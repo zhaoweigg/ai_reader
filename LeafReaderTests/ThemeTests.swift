@@ -47,6 +47,8 @@ final class ThemeTests: XCTestCase {
     func testThemesKeepReadableTextAndActionContrast() {
         for theme in ReadingTheme.allCases {
             XCTAssertGreaterThanOrEqual(contrast(theme.foregroundHex, theme.backgroundHex), 7, theme.title)
+            XCTAssertGreaterThanOrEqual(contrast(theme.quoteForegroundHex, theme.backgroundHex), 7, theme.title)
+            XCTAssertGreaterThanOrEqual(contrast(theme.quoteForegroundHex, theme.foregroundHex), 1.15, theme.title)
             XCTAssertGreaterThanOrEqual(contrast(theme.accentHex, theme.backgroundHex), 4.5, theme.title)
             XCTAssertGreaterThanOrEqual(contrast(theme.accentHex, theme.isDark ? theme.canvasHex : "#FFFFFF"), 4.5, theme.title)
         }
@@ -65,6 +67,7 @@ final class ThemeTests: XCTestCase {
             let prefs = ReaderPreferences(fontSize: 19, lineHeight: 1.65, font: "Georgia", theme: theme, scrolling: false)
             XCTAssertEqual(prefs.payload["colorScheme"] as? String, theme.isDark ? "dark" : "light")
             XCTAssertEqual(prefs.payload["accent"] as? String, theme.accentHex)
+            XCTAssertEqual(prefs.payload["quoteForeground"] as? String, theme.quoteForegroundHex)
         }
     }
 

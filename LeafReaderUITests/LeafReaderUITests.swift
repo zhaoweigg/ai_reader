@@ -335,9 +335,15 @@ final class LeafReaderUITests: XCTestCase {
         tapVisibleLibraryCard(card, app: app)
         waitForBook(app)
 
-        func selectTheme(_ name: String, setFlow: Bool = false) {
+        func selectTheme(_ name: String, setUp: Bool = false) {
             openAppearance(app)
-            if setFlow {
+            if setUp {
+                app.segmentedControls["appearanceTabs"].buttons["Font"].tap()
+                let wenKai = app.buttons.matching(identifier: "typeface")
+                    .matching(NSPredicate(format: "label BEGINSWITH %@", "霞鹜文楷")).firstMatch
+                revealAppearanceControl(app, wenKai)
+                wenKai.tap()
+                XCTAssertTrue(wenKai.isSelected)
                 app.segmentedControls["appearanceTabs"].buttons["Layout"].tap()
                 app.segmentedControls["readingFlow"].buttons[flow].tap()
             }
@@ -352,30 +358,44 @@ final class LeafReaderUITests: XCTestCase {
         let quote = book.staticTexts["深色引文应该清晰可读。"]
         let inline = book.staticTexts["行内颜色也应该清晰可读。"]
         let accent = book.staticTexts["浅蓝引文保留原来的颜色。"]
+        let plainQuote = book.staticTexts["朴素引文使用主题颜色。"]
         let body = book.staticTexts["这里开始一段测试文字。"]
-        func check(_ theme: String, inLandscape: Bool = false) {
-            XCTAssertTrue(quote.waitForExistence(timeout: 8))
-            let dark = theme == "Night"
-            assertRenderedInk(quote, lightInk: dark, app: app)
-            assertRenderedInk(inline, lightInk: dark, app: app)
-            XCTAssertGreaterThan(quote.frame.minX, body.frame.minX + 10, "The publisher’s quote indent stays visible")
-            if dark {
-                assertRenderedInk(accent, lightInk: true, app: app) { red, green, blue in
-                    blue > 215 && green > 175 && Int(blue) > Int(red) + 45
+        func check(_ theme: String, quoteRGB: UInt32, bodyRGB: UInt32, dark: Bool, inLandscape: Bool = false) {
+            func assertColor(_ element: XCUIElement, _ rgb: UInt32) {
+                let expected = [Int(rgb >> 16), Int(rgb >> 8 & 255), Int(rgb & 255)]
+                assertRenderedInk(element, lightInk: dark, app: app) { red, green, blue in
+                    zip([Int(red), Int(green), Int(blue)], expected).allSatisfy { abs($0.0 - $0.1) <= 10 }
                 }
             }
-            capture("\(flow) \(theme) publisher ink" + (inLandscape ? " landscape" : " portrait"))
+            XCTAssertTrue(plainQuote.waitForExistence(timeout: 8))
+            assertColor(body, bodyRGB)
+            assertColor(plainQuote, quoteRGB)
+            XCTAssertGreaterThan(plainQuote.frame.minX, body.frame.minX + 10, "The publisher’s quote indent stays visible")
+            if dark {
+                assertColor(quote, quoteRGB)
+                assertColor(inline, quoteRGB)
+                assertColor(accent, 0x9CDEF8) // Readable publisher ink survives.
+            } else {
+                assertColor(quote, 0x61483B)
+                assertColor(inline, 0x604638)
+                assertColor(accent, quoteRGB) // Light blue on light paper needs repair.
+            }
+            capture("\(flow) \(theme) sage quote" + (inLandscape ? " landscape" : " portrait"))
         }
 
-        selectTheme("Night", setFlow: true)
-        check("Night")
-        selectTheme("Paper")
-        check("Paper")
-        selectTheme("Day")
-        check("Day")
+        let themes: [(name: String, quote: UInt32, body: UInt32, dark: Bool)] = [
+            ("Night", 0xBDCDC6, 0xD7DEE4, true), ("Paper", 0x46503F, 0x493F30, false),
+            ("Day", 0x3D5149, 0x263440, false), ("Sepia", 0x3F4532, 0x493522, false),
+            ("Sage", 0x3B5345, 0x283E33, false), ("Dusk", 0xC1CEC8, 0xE0DFEC, true),
+            ("Black", 0xB5C5BE, 0xD6D6D6, true)
+        ]
+        for (index, theme) in themes.enumerated() {
+            selectTheme(theme.name, setUp: index == 0)
+            check(theme.name, quoteRGB: theme.quote, bodyRGB: theme.body, dark: theme.dark)
+        }
         selectTheme("Night")
         orient(.landscapeLeft)
-        check("Night", inLandscape: true)
+        check("Night", quoteRGB: themes[0].quote, bodyRGB: themes[0].body, dark: true, inLandscape: true)
     }
 
     @MainActor func testLibrarySearchFiltersTitles() {
