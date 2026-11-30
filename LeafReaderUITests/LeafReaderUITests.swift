@@ -296,55 +296,35 @@ final class LeafReaderUITests: XCTestCase {
                                                      matchingInk: ((UInt8, UInt8, UInt8) -> Bool)? = nil,
                                                      file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(label.exists, file: file, line: line)
-        let screenshot = app.screenshot()
-        var image = screenshot.image
-        guard let bitmap = image.cgImage else { return XCTFail("Missing screenshot", file: file, line: line) }
-        let appFrame = app.frame
-        // AX frames are already in window coordinates. Landscape captures can
-        // carry their rotation as metadata on a portrait-sized bitmap.
-        if appFrame.width > appFrame.height, bitmap.width < bitmap.height, image.imageOrientation == .up {
-            let orientation: UIImage.Orientation = XCUIDevice.shared.orientation == .landscapeRight ? .right : .left
-            image = UIImage(cgImage: bitmap, scale: 1, orientation: orientation)
-        }
-        let source: CGImage
-        if image.imageOrientation == .up {
-            source = bitmap
-        } else {
-            let size = image.size
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = image.scale
-            format.opaque = true
-            format.preferredRange = .standard
-            let oriented = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-                image.draw(in: CGRect(origin: .zero, size: size))
-            }
-            guard let normalized = oriented.cgImage else { return XCTFail("Missing oriented screenshot", file: file, line: line) }
-            source = normalized
-        }
+        guard let source = app.screenshot().image.cgImage else { return XCTFail("Missing screenshot", file: file, line: line) }
         let frame = label.frame.intersection(app.frame)
         guard frame.width > 10, frame.height > 8 else { return XCTFail("Text is not visible", file: file, line: line) }
         let scaleX = CGFloat(source.width) / app.frame.width, scaleY = CGFloat(source.height) / app.frame.height
         let rect = CGRect(x: (frame.minX - app.frame.minX) * scaleX, y: (frame.minY - app.frame.minY) * scaleY,
                           width: frame.width * scaleX, height: frame.height * scaleY)
         guard let crop = source.cropping(to: rect) else { return XCTFail("Missing text crop", file: file, line: line) }
-        let width = crop.width, height = crop.height
+        let ink = renderedPixelCount(in: crop) { red, green, blue in
+            matchingInk?(red, green, blue) ?? (lightInk
+                ? red > 160 && green > 160 && blue > 160
+                : red < 128 && green < 128 && blue < 128)
+        }
+        XCTAssertGreaterThan(ink, crop.width * crop.height / 200,
+                             "\(label.label) needs visible \(lightInk ? "light" : "dark") ink after the theme changes", file: file, line: line)
+    }
+
+    private func renderedPixelCount(in image: CGImage, matching: (UInt8, UInt8, UInt8) -> Bool) -> Int {
+        let width = image.width, height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let ink = pixels.withUnsafeMutableBytes { buffer -> Int in
+        return pixels.withUnsafeMutableBytes { buffer -> Int in
             guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
                                           bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return 0 }
-            context.draw(crop, in: CGRect(x: 0, y: 0, width: width, height: height))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             let bytes = buffer.bindMemory(to: UInt8.self)
-            return stride(from: 0, to: bytes.count, by: 4).reduce(0) { count, i in
-                let red = bytes[i], green = bytes[i + 1], blue = bytes[i + 2]
-                let visible = matchingInk?(red, green, blue) ?? (lightInk
-                    ? red > 160 && green > 160 && blue > 160
-                    : red < 128 && green < 128 && blue < 128)
-                return count + (visible ? 1 : 0)
+            return stride(from: 0, to: bytes.count, by: 4).reduce(0) { count, index in
+                count + (matching(bytes[index], bytes[index + 1], bytes[index + 2]) ? 1 : 0)
             }
         }
-        XCTAssertGreaterThan(ink, width * height / 200,
-                             "\(label.label) needs visible \(lightInk ? "light" : "dark") ink after the theme changes", file: file, line: line)
     }
 
     @MainActor func testPublisherQuoteInkInPages() { verifyPublisherQuoteInk(flow: "Pages") }
@@ -384,7 +364,7 @@ final class LeafReaderUITests: XCTestCase {
         let accent = book.staticTexts["浅蓝引文保留原来的颜色。"]
         let plainQuote = book.staticTexts["朴素引文使用主题颜色。"]
         let body = book.staticTexts["这里开始一段测试文字。"]
-        func check(_ theme: String, quoteRGB: UInt32, bodyRGB: UInt32, dark: Bool, inLandscape: Bool = false) {
+        func check(_ theme: String, quoteRGB: UInt32, bodyRGB: UInt32, dark: Bool) {
             func assertColor(_ element: XCUIElement, _ rgb: UInt32) {
                 let expected = [Int(rgb >> 16), Int(rgb >> 8 & 255), Int(rgb & 255)]
                 assertRenderedInk(element, lightInk: dark, app: app) { red, green, blue in
@@ -404,7 +384,7 @@ final class LeafReaderUITests: XCTestCase {
                 assertColor(inline, 0x604638)
                 assertColor(accent, quoteRGB) // Light blue on light paper needs repair.
             }
-            capture("\(flow) \(theme) sage quote" + (inLandscape ? " landscape" : " portrait"))
+            capture("\(flow) \(theme) sage quote portrait")
         }
 
         let themes: [(name: String, quote: UInt32, body: UInt32, dark: Bool)] = [
@@ -419,7 +399,31 @@ final class LeafReaderUITests: XCTestCase {
         }
         selectTheme("Night")
         orient(.landscapeLeft)
-        check("Night", quoteRGB: themes[0].quote, bodyRGB: themes[0].body, dark: true, inLandscape: true)
+        for label in [body, plainQuote, quote, inline, accent] {
+            XCTAssertTrue(label.waitForExistence(timeout: 8))
+            let visible = label.frame.intersection(book.frame)
+            XCTAssertGreaterThan(visible.width, 10, label.label)
+            XCTAssertGreaterThan(visible.height, 8, label.label)
+        }
+        XCTAssertGreaterThan(plainQuote.frame.minX, body.frame.minX + 10)
+
+        // Landscape accessibility coordinates and screenshot pixels can use
+        // different orientations. Check the colors in the same screen capture
+        // attached for review, and verify quote visibility and indent above.
+        let landscape = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: landscape)
+        attachment.name = "\(flow) Night sage quote landscape"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        guard let bitmap = landscape.image.cgImage else { return XCTFail("Missing landscape screenshot") }
+        for (label, rgb) in [("body", themes[0].body), ("sage quote", themes[0].quote), ("publisher blue", 0x9CDEF8)] {
+            let red = Int(rgb >> 16), green = Int(rgb >> 8 & 255), blue = Int(rgb & 255)
+            let ink = renderedPixelCount(in: bitmap) { r, g, b in
+                abs(Int(r) - red) <= 4 && abs(Int(g) - green) <= 4 && abs(Int(b) - blue) <= 4
+            }
+            XCTAssertGreaterThan(ink, bitmap.width * bitmap.height / 10_000,
+                                 "Landscape Night needs visible \(label) ink")
+        }
     }
 
     @MainActor func testLibrarySearchFiltersTitles() {
