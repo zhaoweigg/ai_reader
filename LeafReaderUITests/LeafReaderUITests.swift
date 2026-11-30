@@ -296,7 +296,31 @@ final class LeafReaderUITests: XCTestCase {
                                                      matchingInk: ((UInt8, UInt8, UInt8) -> Bool)? = nil,
                                                      file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(label.exists, file: file, line: line)
-        guard let source = app.screenshot().image.cgImage else { return XCTFail("Missing screenshot", file: file, line: line) }
+        let screenshot = app.screenshot()
+        var image = screenshot.image
+        guard let bitmap = image.cgImage else { return XCTFail("Missing screenshot", file: file, line: line) }
+        let appFrame = app.frame
+        // AX frames are already in window coordinates. Landscape captures can
+        // carry their rotation as metadata on a portrait-sized bitmap.
+        if appFrame.width > appFrame.height, bitmap.width < bitmap.height, image.imageOrientation == .up {
+            let orientation: UIImage.Orientation = XCUIDevice.shared.orientation == .landscapeRight ? .right : .left
+            image = UIImage(cgImage: bitmap, scale: 1, orientation: orientation)
+        }
+        let source: CGImage
+        if image.imageOrientation == .up {
+            source = bitmap
+        } else {
+            let size = image.size
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = image.scale
+            format.opaque = true
+            format.preferredRange = .standard
+            let oriented = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            guard let normalized = oriented.cgImage else { return XCTFail("Missing oriented screenshot", file: file, line: line) }
+            source = normalized
+        }
         let frame = label.frame.intersection(app.frame)
         guard frame.width > 10, frame.height > 8 else { return XCTFail("Text is not visible", file: file, line: line) }
         let scaleX = CGFloat(source.width) / app.frame.width, scaleY = CGFloat(source.height) / app.frame.height
