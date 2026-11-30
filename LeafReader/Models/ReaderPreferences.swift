@@ -40,6 +40,18 @@ enum ReadingTheme: String, CaseIterable, Identifiable {
         case .black: return "#D6D6D6"
         }
     }
+    /// Muted sage ink, adjusted to read as a distinct tone on every page color.
+    var quoteForegroundHex: String {
+        switch self {
+        case .day: return "#3D5149"
+        case .paper: return "#46503F"
+        case .night: return "#BDCDC6"
+        case .sepia: return "#3F4532"
+        case .sage: return "#3B5345"
+        case .dusk: return "#C1CEC8"
+        case .black: return "#B5C5BE"
+        }
+    }
     var canvasHex: String {
         switch self {
         case .day: return "#F2F4F5"
@@ -160,7 +172,7 @@ struct ReaderPreferences: Equatable {
     var payload: [String: Any] {
         var value: [String: Any] = ["fontSize": fontSize, "lineHeight": lineHeight, "font": font, "fontGeneric": typeface.generic,
          "background": theme.backgroundHex, "foreground": theme.foregroundHex, "scrolling": scrolling,
-         "colorScheme": theme.isDark ? "dark" : "light", "accent": theme.accentHex,
+         "colorScheme": theme.isDark ? "dark" : "light", "accent": theme.accentHex, "quoteForeground": theme.quoteForegroundHex,
          "horizontalMargin": horizontalMargin, "verticalMargin": verticalMargin, "paragraphSpacing": paragraphSpacing, "boldText": boldText]
         if let file = typeface.file { value["fontFile"] = file }
         return value

@@ -36,14 +36,16 @@ function colorReader(doc) {
     };
 }
 
-export function applyChapterContrast(doc, { colorScheme, background, foreground, accent }) {
+export function applyChapterContrast(doc, { colorScheme, background, foreground, accent, quoteForeground }) {
     if (!doc?.body) return;
-    const key = colorScheme === 'dark' ? `${background} ${foreground} ${accent}` : null;
+    const dark = colorScheme === 'dark';
+    const key = dark || quoteForeground
+        ? `${colorScheme} ${background} ${foreground} ${accent} ${quoteForeground}` : null;
     const previous = chapterColors.get(doc);
     if (previous?.key === key || (!key && !previous)) return;
     previous?.restore();
     chapterColors.delete(doc);
-    if (!key) return;
+    if (!key || (!dark && !doc.body.querySelector('blockquote'))) return;
 
     const color = colorReader(doc);
     if (!color) return;
@@ -74,6 +76,8 @@ export function applyChapterContrast(doc, { colorScheme, background, foreground,
         const element = node.parentElement;
         if (!element || checked.has(element) || !node.data.trim()) continue;
         checked.add(element);
+        const quote = quoteForeground && element.closest('blockquote');
+        if (!dark && !quote) continue;
         if (element.closest('svg, math, script, style, select, textarea, audio, video')) continue;
         const style = styleOf(element);
         const authored = style.getPropertyValue(textFill);
@@ -82,7 +86,7 @@ export function applyChapterContrast(doc, { colorScheme, background, foreground,
         const backdrop = backdropFor(element);
         if (!backdrop || color(ink)[3] === 0 ||
             contrast(color(ink), backdrop) >= minimumContrast) continue;
-        const preferred = accent && element.closest('a') ? accent : foreground;
+        const preferred = accent && element.closest('a') ? accent : (quote ? quoteForeground : foreground);
         const fallback = contrast(color('#fff'), backdrop) >= contrast(color('#000'), backdrop) ? '#fff' : '#000';
         repairs.set(element, contrast(color(preferred), backdrop) >= minimumContrast ? preferred : fallback);
     }
