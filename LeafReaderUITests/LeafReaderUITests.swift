@@ -1914,7 +1914,7 @@ final class LeafReaderUITests: XCTestCase {
         } : nil
         let isScroll = flow == "Scroll"
         let app = launchApp(mockChat: false, contentsFixture: !isPDF, contentsBook: "EarlierMentions",
-                            contentsLocator: isPDF ? "pdf:1" : "section:2", contentsPDF: pdf,
+                            contentsLocator: isPDF ? "pdf:1" : "section:2", contentsPDF: pdf, largeType: isScroll,
                             extraArguments: ["-reader.scrolling", isScroll ? "YES" : "NO",
                                              "-reader.theme", isScroll ? "night" : "paper"])
         defer { orient(.portrait) }
