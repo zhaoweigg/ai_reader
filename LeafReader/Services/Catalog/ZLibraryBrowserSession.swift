@@ -10,6 +10,20 @@ import WebKit
     private var navigationFailed = false
     private var neutralDocument = true
     private var presented = false
+    // The website sheet. Its page can stop at any time: iOS and WebKit end a page's process
+    // without asking, a load can fail or never answer. None of that may leave the sheet dead.
+    private var fixtureWebsite = false
+    /// The last website page shown, to return to when the website has to be loaded again.
+    private var websitePage: URL?
+    private var committed = false
+    private var mainFrameStatus: Int?
+    private var lastProcessEnd: ContinuousClock.Instant?
+    private var reloadWhenActive = false
+    private var stallWatch: Task<Void, Never>?
+    /// How long a page may load before the sheet says so.
+    var stallAfter: Duration = .seconds(20)
+    /// The page's process ending again this soon is not answered with another automatic reload.
+    static let processEndWindow: Duration = .seconds(30)
     var stateChanged: ((Bool, String?) -> Void)?
     var contextChanged: ((String?) async -> Void)?
 
@@ -22,6 +36,7 @@ import WebKit
         super.init()
         webView.navigationDelegate = self
         webView.isInspectable = false
+        observeActivation()
     }
 
     #if DEBUG
@@ -34,8 +49,12 @@ import WebKit
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         webView.navigationDelegate = self
+        observeActivation()
     }
     #endif
+    private func observeActivation() {
+        NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
 
     #if DEBUG
     /// Ends the page's process without warning, as iOS and WebKit can. Tests only.
@@ -51,33 +70,54 @@ import WebKit
     }
 
     func presentWebsite(fixture: Bool = false) {
-        presented = true
+        presented = true; fixtureWebsite = fixture
         stateChanged?(ready, nil)
-        guard neutralDocument || webView.url == nil else { return }
-        neutralDocument = false
+        // A website page that is showing or on its way is kept. Everything else is loaded:
+        // nothing yet, the hidden request page, a page whose process ended, a failed load.
+        if !neutralDocument, webView.url != nil, ready || webView.isLoading {
+            if !ready { watchStall() }
+            return
+        }
+        loadWebsite(websitePage)
+    }
+
+    /// The sheet's Reload: start the website again, whatever state its page is in.
+    func reloadPresentedWebsite() {
+        guard presented else { return }
+        lastProcessEnd = nil
+        stateChanged?(false, nil)
+        loadWebsite(websitePage)
+    }
+
+    private func loadWebsite(_ page: URL?) {
+        neutralDocument = false; ready = false; navigationFailed = false; reloadWhenActive = false
         #if DEBUG
-        if fixture {
+        if fixtureWebsite {
             webView.loadHTMLString("""
                 <html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head>
                 <body style='font:17px -apple-system;color:#111;background:white;padding:16px'>
                 <h1 style='font-size:24px'>Offline connection fixture</h1>
                 <input aria-label='Website draft' style='font-size:17px;width:100%;box-sizing:border-box'>
-                <script>document.cookie='site_access=refreshed-preview; path=/; Secure';</script></body></html>
+                <p id='load' style='font-size:13px;color:#555'></p>
+                <script>document.cookie='site_access=refreshed-preview; path=/; Secure';
+                document.getElementById('load').textContent='Fixture load '+Date.now();</script></body></html>
                 """, baseURL: origin)
             return
         }
         #endif
-        webView.load(URLRequest(url: origin))
+        webView.load(URLRequest(url: page ?? origin))
     }
 
     func dismissWebsite() {
-        presented = false
+        presented = false; reloadWhenActive = false
+        stallWatch?.cancel()
         stateChanged = nil
         // Retain the document and its browser session after the sheet closes.
     }
 
     func invalidate() {
         stateChanged = nil; contextChanged = nil
+        stallWatch?.cancel(); reloadWhenActive = false
         webView.stopLoading(); webView.navigationDelegate = nil
         ready = false; navigationFailed = true
     }
@@ -253,16 +293,34 @@ import WebKit
         if url.absoluteString == "about:blank" || contains(url) || (action.targetFrame?.isMainFrame == false && url.scheme == "https" && url.user == nil && url.password == nil) {
             decisionHandler(.allow)
         } else {
-            stateChanged?(false, "This link opens another website. Set its trusted address in Connection first.")
+            let host = url.host ?? "another website"
+            stateChanged?(false, action.navigationType == .linkActivated
+                ? "This link opens another website (\(host)). Leaf only opens the address set in Connection."
+                : "The website sent Leaf to \(host). If that is its new address, set it in Connection.")
             decisionHandler(.cancel)
         }
     }
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame { mainFrameStatus = (response.response as? HTTPURLResponse)?.statusCode }
+        // What WebKit decides when it is not asked.
+        decisionHandler(response.canShowMIMEType ? .allow : .cancel)
+    }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        ready = false; navigationFailed = false; stateChanged?(false, nil)
+        ready = false; navigationFailed = false; committed = false; mainFrameStatus = nil
+        stateChanged?(false, nil)
+        watchStall()
+    }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        committed = true
+        if !neutralDocument, let url = webView.url, contains(url) { websitePage = url }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        stallWatch?.cancel()
         guard let url = webView.url, contains(url) else { return }
-        ready = true; navigationFailed = false; stateChanged?(true, nil)
+        ready = true; navigationFailed = false
+        // The provider's access check answers a refused connection with this status and a page saying so.
+        stateChanged?(true, !neutralDocument && mainFrameStatus == 517
+            ? "The website’s access check refused this connection. Switch between Wi-Fi and mobile data, or turn off a VPN, then tap Reload." : nil)
         webView.evaluateJavaScript("navigator.userAgent") { [weak self] value, _ in
             Task { @MainActor in await self?.contextChanged?(value as? String) }
         }
@@ -270,13 +328,56 @@ import WebKit
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     private func failed(_ error: Error) {
-        guard (error as NSError).code != NSURLErrorCancelled else { return }
+        let error = error as NSError
+        guard error.code != NSURLErrorCancelled else { return }
+        stallWatch?.cancel()
         ready = false; navigationFailed = true
-        stateChanged?(false, "The website could not be loaded. Check its address and your connection.")
+        // A redirect Leaf refused has already said where the website wanted to go.
+        if error.domain == "WebKitErrorDomain", error.code == 102 { return }
+        var reason = error.localizedDescription
+        if let last = reason.last, !".!?。".contains(last) { reason += "." }
+        stateChanged?(false, "The website could not be loaded. \(reason) Tap Reload to try again.")
     }
+    // iOS ends the page's process when it wants its memory back, usually while Leaf is in the
+    // background, and WebKit can end it too. WebKit then leaves the view blank: it loads
+    // nothing again by itself once an app handles this call.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        ready = false; navigationFailed = true
-        stateChanged?(false, "The website stopped responding. Close it and try again.")
+        stallWatch?.cancel()
+        ready = false; navigationFailed = true; committed = false
+        // Nothing is left of the page: a hidden request loads its own again, the sheet the website.
+        neutralDocument = true
+        guard presented else { return }
+        let now = ContinuousClock.now
+        let again = lastProcessEnd.map { now - $0 < Self.processEndWindow } ?? false
+        lastProcessEnd = now
+        if again {
+            // Not a third time by itself: a page that ends its process on every load would loop.
+            websitePage = nil
+            stateChanged?(false, "The website closed twice in a row. Tap Reload to start it again.")
+        } else {
+            stateChanged?(false, "The website closed unexpectedly. Loading it again…")
+            if UIApplication.shared.applicationState == .background { reloadWhenActive = true } else { loadWebsite(websitePage) }
+        }
+    }
+    @objc private func becameActive() {
+        guard reloadWhenActive else { return }
+        reloadWhenActive = false
+        if presented { loadWebsite(websitePage) }
+    }
+    private func watchStall() {
+        stallWatch?.cancel()
+        guard presented else { return }
+        stallWatch = Task { [weak self, stallAfter] in
+            try? await Task.sleep(for: stallAfter)
+            guard !Task.isCancelled, let self, self.presented, !self.ready, !self.navigationFailed, self.webView.isLoading else { return }
+            if self.committed, !self.neutralDocument, let url = self.webView.url, self.contains(url) {
+                // The page is on screen and only something on it is still loading: signing in
+                // and Check connection do not have to wait for that.
+                self.ready = true; self.stateChanged?(true, nil)
+            } else {
+                self.stateChanged?(false, "The website is taking a long time to answer. Keep waiting, or tap Reload.")
+            }
+        }
     }
 
     private static let fetchScript = """
