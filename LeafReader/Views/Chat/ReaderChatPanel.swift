@@ -423,6 +423,7 @@ struct ReaderChatPanel: View {
                 if let historyError = session.historyError {
                     HStack {
                         Text(historyError).font(.caption).foregroundStyle(.red).lineLimit(3)
+                            .contentShape(Rectangle()).onTapGesture(perform: focusComposer)
                             .accessibilityIdentifier("chatHistoryError")
                         if session.canSaveHistory {
                             Button("Try saving again") { session.flush() }.font(.caption.bold())
@@ -433,12 +434,14 @@ struct ReaderChatPanel: View {
                 if let error = session.error {
                     HStack(spacing: 8) {
                         Text(error).font(.caption).foregroundStyle(.red).lineLimit(3).accessibilityIdentifier("readerChatError")
+                            .contentShape(Rectangle()).onTapGesture(perform: focusComposer)
                         if session.canRetry { Button("Retry") { session.retry(settings: settings) }.font(.caption.bold()) }
                     }
                     .frame(maxWidth: .infinity).background(composerFocusArea)
                 } else if let notice = session.notice {
                     HStack(spacing: 8) {
                         Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            .contentShape(Rectangle()).onTapGesture(perform: focusComposer)
                         if session.canRetry { Button("Retry") { session.retry(settings: settings) }.font(.caption.bold()) }
                     }
                     .frame(maxWidth: .infinity).background(composerFocusArea)
