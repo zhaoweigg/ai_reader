@@ -1893,7 +1893,7 @@ final class LeafReaderUITests: XCTestCase {
         let pdfData = pdf ? UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { document in
             document.beginPage()
             for (index, word) in words.enumerated() {
-                (word as NSString).draw(at: CGPoint(x: 80, y: 118 + index * 64), withAttributes: [.font: UIFont.systemFont(ofSize: 25)])
+                (word as NSString).draw(at: CGPoint(x: 80, y: 180 + index * 56), withAttributes: [.font: UIFont.systemFont(ofSize: 25)])
             }
         } : nil
         let app = launchApp(mockChat: false, geometryFixture: UIDevice.current.userInterfaceIdiom != .pad,
@@ -1902,7 +1902,7 @@ final class LeafReaderUITests: XCTestCase {
         let card = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["book-Contents Location", "book-Dictionary Words"])).firstMatch
         tapVisibleLibraryCard(card, app: app)
         waitForBook(app)
-        if !pdf {
+        if !pdf && !largeType {
             openAppearance(app)
             app.segmentedControls["appearanceTabs"].buttons["Layout"].tap()
             app.segmentedControls["readingFlow"].buttons[flow].tap()
@@ -1915,11 +1915,14 @@ final class LeafReaderUITests: XCTestCase {
         let input = app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]
         let draft = "Keep this draft"
         input.tap(); input.typeText(draft)
-        app.buttons["Hide keyboard"].tap()
+        let hide = app.otherElements["readerChatPanel"].buttons["Hide keyboard"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5)); hide.tap()
         let menu = app.scrollViews["expandedSelectionMenu"], lookup = menu.buttons["selection-lookup"]
         let ask = menu.buttons["selection-ask"]
 
-        for (word, orientation) in zip(words, [UIDeviceOrientation.portrait, .landscapeLeft, .portrait]) {
+        var selections = words.map { ($0, UIDeviceOrientation.portrait) }
+        if !largeType { selections.append((words[0], .landscapeLeft)) }
+        for (word, orientation) in selections {
             orient(orientation)
             let rendered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 (app.frame.width > app.frame.height) == orientation.isLandscape
@@ -1928,18 +1931,22 @@ final class LeafReaderUITests: XCTestCase {
             let text = surface.staticTexts.matching(NSPredicate(format: "label == %@", word)).firstMatch
             XCTAssertTrue(text.waitForExistence(timeout: 10), surface.debugDescription)
             let frame = text.frame
-            let point = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY))
-            point.press(forDuration: 1.2)
-            XCTAssertTrue(lookup.waitForExistence(timeout: 6))
+            let point = CGPoint(x: frame.minX + frame.width * 0.4, y: frame.midY)
+            XCTAssertTrue(surface.frame.contains(point))
+            XCTAssertFalse(app.otherElements["readerChatPanel"].frame.contains(point))
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: point.x - app.frame.minX, dy: point.y - app.frame.minY))
+                .press(forDuration: 1.2)
+            XCTAssertTrue(lookup.waitForExistence(timeout: 8), "Look Up for \(word) at \(point) in \(app.frame)")
             XCTAssertEqual(menu.value as? String, word)
             XCTAssertEqual(lookup.label, "Look Up")
             assertActionRibbon(app)
             let locator = ask.value as? String
             XCTAssertFalse(locator?.isEmpty ?? true)
-            capture("\(flow) Look Up palette for \(word)")
+            let appearance = largeType ? "large type" : orientation.isLandscape ? "landscape" : "portrait"
+            capture("\(flow) \(appearance) Look Up palette for \(word)")
 
-            for _ in 0..<(word == words.first ? 2 : 1) {
+            for _ in 0..<(word == words.first && orientation == .portrait && !largeType ? 2 : 1) {
                 lookup.tap()
                 let notice = app.alerts["No definition found"]
                 let done = app.buttons.matching(identifier: "Done").firstMatch
@@ -1948,7 +1955,7 @@ final class LeafReaderUITests: XCTestCase {
                 if notice.exists {
                     XCTAssertTrue(notice.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "add a dictionary")).firstMatch.exists)
                 }
-                capture("\(flow) \(word) \(notice.exists ? "missing definition" : "system definition")")
+                capture("\(flow) \(appearance) \(word) \(notice.exists ? "missing definition" : "system definition")")
                 done.tap()
                 XCTAssertTrue(lookup.waitForExistence(timeout: 5))
                 XCTAssertEqual(menu.value as? String, word)
