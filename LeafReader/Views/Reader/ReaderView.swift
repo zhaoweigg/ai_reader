@@ -225,7 +225,7 @@ struct ReaderContent: View {
         .onDisappear { audio.stop(); chat.close(); library.flush() }
         .onChange(of: library.book(book.id)?.annotations ?? []) { _, _ in model.synchronizeAnnotations() }
         .onChange(of: model.annotationDraft) { _, draft in if draft != nil { panel = .annotation } }
-        .onChange(of: model.footnote) { _, note in if note != nil { panel = .footnote } }
+        .onChange(of: model.footnote) { _, note in if note != nil { model.hideControls(); panel = .footnote } }
         .alert("Could not save highlight", isPresented: Binding(get: { model.annotationError != nil }, set: { if !$0 { model.annotationError = nil } })) {
             Button("OK") { model.annotationError = nil }
         } message: { Text(model.annotationError ?? "") }

@@ -765,7 +765,9 @@ final class LeafReaderUITests: XCTestCase {
         tapVisibleLibraryCard(card, app: app)
         openAppearance(app)
         app.segmentedControls["appearanceTabs"].buttons["Layout"].tap()
-        app.segmentedControls["readingFlow"].buttons[flow].tap()
+        // Large text pushes Reading flow below the sheet's first screen.
+        let flowButton = app.segmentedControls["readingFlow"].buttons[flow]
+        revealAppearanceControl(app, flowButton); flowButton.tap()
         app.segmentedControls["appearanceTabs"].buttons["Themes"].tap()
         let themeButton = app.buttons[theme + " theme"]
         revealAppearanceControl(app, themeButton); themeButton.tap()

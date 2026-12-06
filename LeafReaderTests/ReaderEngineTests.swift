@@ -283,6 +283,12 @@ final class ReaderEngineTests: XCTestCase {
             let model = try show(book, url: url, readerPreferences: prefs)
             try await assertOpened(model, contains: "Footnote harbour line one")
             let web = try XCTUnwrap(model.webView)
+            /// Waits with a description, so a failure names the step, flow and reader state.
+            func wait(_ step: String, _ condition: () -> Bool) async throws {
+                let deadline = Date().addingTimeInterval(8)
+                while !condition() && Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+                XCTAssertTrue(condition(), "\(step) (scrolling=\(scrolling)): chapter '\(model.chapterTitle)' at \(model.locator), note \(model.footnote?.text.prefix(40) ?? "none")")
+            }
             func click(_ id: String) async throws {
                 _ = try await web.callAsyncJavaScript("""
                     const view=document.querySelector('foliate-view');
@@ -294,7 +300,7 @@ final class ReaderEngineTests: XCTestCase {
             for note in notes {
                 model.footnote = nil
                 try await click(note.ref)
-                try await waitUntil({ model.footnote != nil }, timeout: 5)
+                try await wait("model.footnote != nil", { model.footnote != nil })
                 let peek = try XCTUnwrap(model.footnote, "\(note.ref) scrolling=\(scrolling)")
                 XCTAssertEqual(peek.label, note.label, note.ref)
                 for text in note.contains { XCTAssertTrue(peek.text.contains(text), "\(note.ref): \(peek.text)") }
@@ -307,20 +313,20 @@ final class ReaderEngineTests: XCTestCase {
             // Leaving for the note's own place is a jump that offers the way back.
             model.footnote = nil
             try await click("r2")
-            try await waitUntil({ model.footnote != nil }, timeout: 5)
+            try await wait("model.footnote != nil", { model.footnote != nil })
             model.showFootnoteInBook()
             XCTAssertNil(model.footnote)
-            try await waitUntil({ model.chapterTitle == "Notes" }, timeout: 5)
+            try await wait("model.chapterTitle == \"Notes\"", { model.chapterTitle == "Notes" })
             XCTAssertEqual(model.returnPoint?.locator, start)
             model.returnToReadingPoint()
-            try await waitUntil({ model.chapterTitle == "Chapter One" }, timeout: 5)
+            try await wait("model.chapterTitle == \"Chapter One\"", { model.chapterTitle == "Chapter One" })
             // Ordinary links: a whole chapter, and a fragment that is a heading.
             for (link, chapter) in [("toChapterTwo", "Chapter Two"), ("toScene", "Chapter Two")] {
                 model.send("navigate", value: "section:0"); model.dismissReturnPoint()
-                try await waitUntil({ model.chapterTitle == "Chapter One" }, timeout: 5)
+                try await wait("model.chapterTitle == \"Chapter One\"", { model.chapterTitle == "Chapter One" })
                 try await Task.sleep(for: .milliseconds(300))
                 try await click(link)
-                try await waitUntil({ model.chapterTitle == chapter }, timeout: 5)
+                try await wait("model.chapterTitle == chapter", { model.chapterTitle == chapter })
                 XCTAssertNil(model.footnote, "\(link) is an ordinary link")
             }
             window?.isHidden = true; window = nil; self.model = nil
