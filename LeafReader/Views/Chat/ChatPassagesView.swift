@@ -38,7 +38,7 @@ struct ChatPassagesView: View {
                 }
                 .foregroundStyle(accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel("Passages Leaf read, \(count)")
             .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
             .accessibilityHint("Shows the book passages shared for this reply")
@@ -56,7 +56,7 @@ struct ChatPassagesView: View {
                         Button { resize(opener: frames.showAll) { showsAll = true } } label: {
                             action(remaining == 1 ? "Show 1 more passage" : "Show \(remaining) more passages")
                         }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).fixedSize(horizontal: false, vertical: true)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.viewport) } action: { [frames] in frames.showAll = $0 }
                             .accessibilityIdentifier("showAllChatPassages")
                     }
@@ -91,7 +91,7 @@ struct ChatPassagesView: View {
                 Button {
                     resize { if isFull { full.remove(index) } else { full.insert(index) } }
                 } label: { action(isFull ? "Show less" : "Show more") }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(isFull ? "Show less of passage \(index + 1)" : "Show more of passage \(index + 1)")
                 .accessibilityIdentifier("toggleChatPassage-\(index)")
             }
@@ -100,8 +100,8 @@ struct ChatPassagesView: View {
     }
 
     /// A text button of the list: in the chat's colour, and on as many lines as large text needs.
-    /// It takes the row's width as the row above the list does: a label left at its own width
-    /// is measured as one line and then drawn over its neighbours at the largest text sizes.
+    /// Its button fixes its own height: the history offers its content the height of the screen,
+    /// and a button that accepts less than its wrapped title needs is drawn over its neighbours.
     private func action(_ title: String) -> some View {
         HStack(spacing: 0) {
             Text(title).font(.caption.weight(.medium)).multilineTextAlignment(.leading)
