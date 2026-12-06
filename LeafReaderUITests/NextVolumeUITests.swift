@@ -63,7 +63,10 @@ final class NextVolumeUITests: XCTestCase {
         }
     }
     @MainActor private func openLibraryBook(_ title: String, app: XCUIApplication) {
-        tapVisibleLibraryCard(app.buttons["book-\(title)"], app: app)
+        // The book just read moves to the front of the grid, which can leave its card above the screen.
+        let card = app.buttons["book-\(title)"]
+        if card.waitForExistence(timeout: 5) { for _ in 0..<6 where card.frame.minY < 120 { app.scrollViews.firstMatch.swipeDown() } }
+        tapVisibleLibraryCard(card, app: app)
         waitForBook(app)
     }
     /// The title in the reader's header, the book now open.
