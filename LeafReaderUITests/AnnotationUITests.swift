@@ -112,17 +112,19 @@ final class AnnotationUITests: XCTestCase {
     @MainActor private func verifyExport(flow: String) {
         continueAfterFailure = false
         let app = XCUIApplication()
+        let pdf = flow == "PDF"
         app.launchArguments = ["--ui-testing"]
-        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_CHAT_MOCK": "1",
-                                 "LEAF_UI_ZLIB_MOCK": "1", "LEAF_UI_SCENE_GEOMETRY_FIXTURE": "1"]
+        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_ZLIB_MOCK": "1"]
+        if !pdf { app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1" }
+        if flow == "Scroll" { app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1" }
         orient(.portrait)
         app.launch(); geometryApp = app; orient(.portrait)
+        XCTAssertGreaterThan(app.frame.height, app.frame.width)
         addTeardownBlock { @MainActor in
             if app.state == .runningForeground { self.setReaderOrientation(.portrait, app: app) }
             app.terminate()
         }
 
-        let pdf = flow == "PDF"
         if pdf {
             let field = app.textFields["librarySearch"]
             XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -147,14 +149,23 @@ final class AnnotationUITests: XCTestCase {
             expectation(for: NSPredicate { _, _ in app.frame.width > app.frame.height }, evaluatedWith: app)
             waitForExpectations(timeout: 10)
         }
-        XCTAssertTrue(app.buttons["openReaderChat"].waitForExistence(timeout: 10))
-        app.buttons["openReaderChat"].tap()
-        let input = chatInput(app)
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        input.tap(); input.typeText("Keep this draft")
-        app.buttons["Hide keyboard"].tap()
+        if !pdf {
+            XCTAssertTrue(app.buttons["openReaderChat"].waitForExistence(timeout: 10))
+            app.buttons["openReaderChat"].tap()
+            let input = chatInput(app)
+            XCTAssertTrue(input.waitForExistence(timeout: 5))
+            input.tap(); input.typeText("Keep this draft")
+            app.buttons["Hide keyboard"].tap()
+            // Closing Ask Leaf exposes the reader's Saved button. The draft must survive both sheets.
+            app.buttons["closeReaderChat"].tap()
+        }
 
-        controls(app); app.buttons["Saved"].tap()
+        controls(app)
+        let progress = app.sliders["readingProgress"].value as? String
+        app.buttons["Saved"].tap()
+        let filter = app.segmentedControls["savedPassageFilter"].buttons["Highlights & notes"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        if !filter.isSelected { filter.tap() }
         let entry = app.buttons["readerExportAnnotations"]
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         capture(flow + " Saved places export entry")
@@ -165,6 +176,18 @@ final class AnnotationUITests: XCTestCase {
         XCTAssertEqual(includesNotes.value as? String, "0")
         let preview = app.buttons["exportPreview"]
         XCTAssertTrue(preview.isEnabled)
+        let privateNote = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "A private note")).firstMatch
+        let markdown = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "> " + selectedText)).firstMatch
+        if flow != "Pages" {
+            capture(flow + " review export with notes off")
+            preview.tap()
+            XCTAssertTrue(markdown.waitForExistence(timeout: 5))
+            XCTAssertFalse(privateNote.exists)
+            XCTAssertTrue(app.buttons["exportShare"].isEnabled)
+            capture(flow + " Markdown preview with notes off")
+            returnFromExport(app, readerEntry: entry, progress: progress, verifyDraft: !pdf)
+            return
+        }
         app.buttons["exportSelectNone"].tap()
         XCTAssertFalse(preview.isEnabled)
         // The row exposes its checkbox state to assistive technologies.
@@ -177,8 +200,6 @@ final class AnnotationUITests: XCTestCase {
         XCTAssertTrue(preview.isEnabled)
         capture(flow + " review export with notes off")
         preview.tap()
-        let privateNote = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "A private note")).firstMatch
-        let markdown = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "> " + selectedText)).firstMatch
         XCTAssertTrue(markdown.waitForExistence(timeout: 5))
         XCTAssertFalse(privateNote.exists)
         app.navigationBars["Markdown preview"].buttons.firstMatch.tap()
@@ -204,13 +225,7 @@ final class AnnotationUITests: XCTestCase {
         }
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
         XCTAssertTrue(share.isEnabled, "Cancelling the share sheet allows retry")
-        app.navigationBars["Markdown preview"].buttons.firstMatch.tap()
-        app.navigationBars["Review export"].buttons["Cancel"].tap()
-        XCTAssertTrue(entry.waitForExistence(timeout: 5))
-        app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["closeReaderChat"].waitForExistence(timeout: 5))
-        XCTAssertEqual(chatInput(app).value as? String, "Keep this draft")
-        app.buttons["closeReaderChat"].tap()
+        returnFromExport(app, readerEntry: entry, progress: progress, verifyDraft: true)
         controls(app); app.buttons["closeBook"].tap()
 
         // Relaunch the same isolated library at the largest accessibility text size.
@@ -218,7 +233,7 @@ final class AnnotationUITests: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch(); orient(.portrait)
         openAllBookNotes(app)
-        let export = app.buttons["libraryExportAnnotations-" + (pdf ? "Notes from the Coast" : "The Art of Noticing")]
+        let export = app.buttons["libraryExportAnnotations-The Art of Noticing"]
         XCTAssertTrue(export.waitForExistence(timeout: 5))
         XCTAssertTrue(export.label.hasPrefix("Export highlights and notes for "))
         capture(flow + " Bookmarks section export entry at accessibility text size")
@@ -228,6 +243,23 @@ final class AnnotationUITests: XCTestCase {
         capture(flow + " Review export at accessibility text size")
         app.navigationBars["Review export"].buttons["Cancel"].tap()
         XCTAssertTrue(export.waitForExistence(timeout: 5))
+    }
+
+    @MainActor private func returnFromExport(_ app: XCUIApplication, readerEntry: XCUIElement,
+                                              progress: String?, verifyDraft: Bool) {
+        app.navigationBars["Markdown preview"].buttons.firstMatch.tap()
+        app.navigationBars["Review export"].buttons["Cancel"].tap()
+        XCTAssertTrue(readerEntry.waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        controls(app)
+        XCTAssertNotNil(progress)
+        XCTAssertEqual(app.sliders["readingProgress"].value as? String, progress, "Export keeps the current reading place")
+        if verifyDraft {
+            app.buttons["openReaderChat"].tap()
+            XCTAssertTrue(app.buttons["closeReaderChat"].waitForExistence(timeout: 5))
+            XCTAssertEqual(chatInput(app).value as? String, "Keep this draft")
+            app.buttons["closeReaderChat"].tap()
+        }
     }
 
     @MainActor func testVoiceNotesInPages() { verifyVoice(flow: "Pages") }
