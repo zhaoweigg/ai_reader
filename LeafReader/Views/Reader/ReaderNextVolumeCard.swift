@@ -19,20 +19,27 @@ struct ReaderNextVolumeCard: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "books.vertical.fill").font(.title3).foregroundStyle(theme.accent).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Next in \(seriesName)").font(.caption).foregroundStyle(theme.foreground.opacity(0.7)).lineLimit(1)
-                Text(volumeNumber.map { "\($0). \(title)" } ?? title).font(.subheadline.weight(.semibold)).lineLimit(2)
-                if let note { Text(note).font(.caption2).foregroundStyle(theme.foreground.opacity(0.7)).lineLimit(2) }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 10) {
+                Image(systemName: "books.vertical.fill").font(.title3).foregroundStyle(theme.accent).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Next in \(seriesName)").font(.caption).foregroundStyle(theme.foreground.opacity(0.7)).lineLimit(2)
+                    Text(heading).font(.subheadline.weight(.semibold)).lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(["Next in \(seriesName)", heading, note].compactMap { $0 }.joined(separator: ", "))
+                .accessibilityIdentifier("nextVolumeTitle")
+                action
+                Button(action: onDismiss) { Image(systemName: "xmark").font(.footnote.weight(.semibold)).frame(width: 32, height: 40) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Dismiss next volume").accessibilityIdentifier("dismissNextVolume")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("nextVolumeTitle")
-            action
-            Button(action: onDismiss) { Image(systemName: "xmark").font(.footnote.weight(.semibold)).frame(width: 32, height: 40) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss next volume").accessibilityIdentifier("dismissNextVolume")
+            // The note gets the card's full width, so it reads whole beside a Download button.
+            if let note {
+                Text(note).font(.caption2).foregroundStyle(theme.foreground.opacity(0.7)).lineLimit(2)
+                    .padding(.trailing, 10).accessibilityHidden(true)
+            }
         }
         .padding(.leading, 14).padding(.trailing, 4).padding(.vertical, 8)
         .frame(maxWidth: Self.maxWidth)
@@ -42,6 +49,8 @@ struct ReaderNextVolumeCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nextVolume")
     }
+
+    private var heading: String { volumeNumber.map { "\($0). \(title)" } ?? title }
 
     private var note: String? {
         switch file {

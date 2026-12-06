@@ -133,6 +133,14 @@ final class NextVolumeUITests: XCTestCase {
         setReaderOrientation(.portrait, app: app)
 
         if flow == "Scroll" {
+            // Rotating reflows Scroll around its top line, which leaves the end below the screen;
+            // read down to the end again so the place saved on closing is the end.
+            let surface = readingSurface(app)
+            for _ in 0..<4 {
+                surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                    .press(forDuration: 0, thenDragTo: surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .fast, thenHoldForDuration: 0)
+            }
+            sleep(1)
             // Dismissed, it stays away for this reading; reopening the volume offers it again.
             app.buttons["dismissNextVolume"].tap()
             XCTAssertTrue(card.waitForNonExistence(timeout: 3))
