@@ -280,7 +280,9 @@ final class ReaderEngineTests: XCTestCase {
         ]
         for scrolling in [false, true] {
             var prefs = preferences; prefs.scrolling = scrolling
-            let model = try show(book, url: url, readerPreferences: prefs)
+            // Each flow starts at the opening: without a locator the second flow would open where
+            // the first one left the book (Chapter Two), and the way back would rightly return there.
+            let model = try show(book, url: url, locator: "section:0", readerPreferences: prefs)
             try await assertOpened(model, contains: "Footnote harbour line one")
             let web = try XCTUnwrap(model.webView)
             /// Waits with a description, so a failure names the step, flow and reader state.
@@ -296,7 +298,7 @@ final class ReaderEngineTests: XCTestCase {
                     """, arguments: ["id": id], in: nil, contentWorld: .page)
             }
             let start = try await web.evaluateJavaScript("window.Leaf.currentLocation()") as? String
-            XCTAssertNotNil(start)
+            XCTAssertTrue(start?.hasPrefix("epubcfi(/6/2!") == true, "Starts in Chapter One: \(start ?? "nil")")
             for note in notes {
                 model.footnote = nil
                 try await click(note.ref)
@@ -310,34 +312,27 @@ final class ReaderEngineTests: XCTestCase {
                 let now = try await web.evaluateJavaScript("window.Leaf.currentLocation()") as? String
                 XCTAssertEqual(now, start, "Peeking at \(note.ref) must not move the page (scrolling=\(scrolling))")
             }
-            if scrolling {
-                // An ordinary link is followed, not peeked. Scroll's jump back from the short
-                // final chapter is checked through the real screen by testFootnotePeekKeepsThePlaceInScroll:
-                // in this 390×720 host the existing jump code stays at the end of Chapter Two.
-                model.footnote = nil
-                try await click("toScene")
-                try await wait("followed toScene", { model.chapterTitle == "Chapter Two" })
-                XCTAssertNil(model.footnote, "toScene is an ordinary link")
-            } else {
-                // Leaving for the note's own place is a jump that offers the way back.
-                model.footnote = nil
-                try await click("r2")
-                try await wait("model.footnote != nil", { model.footnote != nil })
-                model.showFootnoteInBook()
-                XCTAssertNil(model.footnote)
-                try await wait("show in book", { model.chapterTitle == "Notes" })
-                XCTAssertEqual(model.returnPoint?.locator, start)
-                model.returnToReadingPoint()
-                try await wait("back from the note", { model.chapterTitle == "Chapter One" })
-                // Ordinary links: a whole chapter, and a fragment that is a heading.
-                for (link, chapter) in [("toChapterTwo", "Chapter Two"), ("toScene", "Chapter Two")] {
-                    model.send("navigate", value: try XCTUnwrap(start)); model.dismissReturnPoint()
-                    try await wait("back to the start before \(link)", { model.chapterTitle == "Chapter One" })
-                    try await Task.sleep(for: .milliseconds(300))
-                    try await click(link)
-                    try await wait("followed \(link)", { model.chapterTitle == chapter })
-                    XCTAssertNil(model.footnote, "\(link) is an ordinary link")
-                }
+            // Leaving for the note's own place is a jump that offers the way back.
+            model.footnote = nil
+            try await click("r2")
+            try await wait("model.footnote != nil", { model.footnote != nil })
+            model.showFootnoteInBook()
+            XCTAssertNil(model.footnote)
+            try await wait("show in book", { model.chapterTitle == "Notes" })
+            XCTAssertEqual(model.returnPoint?.locator, start)
+            model.returnToReadingPoint()
+            try await wait("back from the note", { model.chapterTitle == "Chapter One" })
+            try await Task.sleep(for: .milliseconds(300))
+            let back = try await web.evaluateJavaScript("window.Leaf.currentLocation()") as? String
+            XCTAssertEqual(back, start, "The way back returns to the same line (scrolling=\(scrolling))")
+            // Ordinary links: a whole chapter, and a fragment that is a heading.
+            for (link, chapter) in [("toChapterTwo", "Chapter Two"), ("toScene", "Chapter Two")] {
+                model.send("navigate", value: try XCTUnwrap(start)); model.dismissReturnPoint()
+                try await wait("back to the start before \(link)", { model.chapterTitle == "Chapter One" })
+                try await Task.sleep(for: .milliseconds(300))
+                try await click(link)
+                try await wait("followed \(link)", { model.chapterTitle == chapter })
+                XCTAssertNil(model.footnote, "\(link) is an ordinary link")
             }
             window?.isHidden = true; window = nil; self.model = nil
         }
