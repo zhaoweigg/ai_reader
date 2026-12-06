@@ -154,8 +154,6 @@ struct ReaderChatPanel: View {
     @State private var confirmsClear = false
     @State private var scrollFollowing = ChatScrollFollowing()
     @State private var selectedMessage: UUID?
-    /// The last opening or closing inside a reply's passages, which the history must not follow.
-    @State private var passagesHold = ChatHistoryHold()
     @State private var editsQuickPrompts = false
     /// A reply ended while the reader was on earlier messages.
     @State private var unseenReply = false
@@ -310,7 +308,7 @@ struct ReaderChatPanel: View {
                                         ReaderChatMessageBubble(message: message, accent: accent, imageURL: session.imageURL,
                                                                 activity: message.id == session.messages.last?.id ? session.activity : nil,
                                                                 onPassagesResize: { opener in
-                                            scrollFollowing.hold(); passagesHold = ChatHistoryHold(count: passagesHold.count + 1, opener: opener)
+                                            scrollFollowing.hold(); historyWindow.hold(ChatHistoryHold(opener: opener))
                                         }) { selected in
                                             if selected { selectedMessage = message.id }
                                             else if selectedMessage == message.id { selectedMessage = nil }
@@ -385,7 +383,7 @@ struct ReaderChatPanel: View {
                             session.keepsLoadedMessages = !scrollFollowing.followsLatest
                         }
                         .onDisappear { session.holdsStreamedText = false; session.keepsLoadedMessages = false }
-                        .modifier(ChatHistoryFollowsLatest(following: followsLatest, paused: selectedMessage != nil, held: passagesHold))
+                        .modifier(ChatHistoryFollowsLatest(following: followsLatest, paused: selectedMessage != nil))
                         .onPreferenceChange(ChatHistoryAtBottom.self) { atBottom in
                             if !ChatHistoryInteraction.usesNativeTracking, let atBottom {
                                 scrollFollowing.updateAtBottom(atBottom); scrollFollowing.updateAway(!atBottom)

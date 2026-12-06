@@ -447,11 +447,11 @@ final class ChatPassagesTests: XCTestCase {
 
         // The history rises only as far as it takes to show what opened, and never so far
         // that the row the reader tapped leaves the top.
-        let low = ChatHistoryHold(count: 1, opener: 300...344)
+        let low = ChatHistoryHold(opener: 300...344)
         XCTAssertEqual(low.rise(growth: 40, viewport: 400), 0, "It fits under the row")
         XCTAssertEqual(low.rise(growth: 200, viewport: 400), 144, "Raised until its end shows")
         XCTAssertEqual(low.rise(growth: 900, viewport: 400), 300, "A long list starts under the row at the top")
-        XCTAssertEqual(ChatHistoryHold(count: 2, opener: nil).rise(growth: 900, viewport: 400), 0, "More of one passage unfolds in place")
+        XCTAssertEqual(ChatHistoryHold(opener: nil).rise(growth: 900, viewport: 400), 0, "More of one passage unfolds in place")
     }
 
     func testALongHistoryKeepsEveryRepliesPassagesAndSendsNoneOfThem() throws {

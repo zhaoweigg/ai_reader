@@ -27,6 +27,9 @@ struct ChatHistoryWindow: UIViewRepresentable {
             guard let probe, probe.isAttached else { return false }
             probe.loadEarlierByHand(); return true
         }
+        /// Call just before something the reader opened inside the history changes its
+        /// height: the history stays where it is and then shows what opened.
+        func hold(_ hold: ChatHistoryHold) { probe?.hold(hold) }
     }
     let handle: Handle
     let hasEarlier: Bool
@@ -64,7 +67,18 @@ struct ChatHistoryWindow: UIViewRepresentable {
         /// puts the old one back is corrected once.
         private var held: (offset: CGFloat, replaced: CGFloat)?
 
+        /// Something inside the history is opening (see `Handle.hold`): where the history
+        /// was and how tall, until that change has been laid out.
+        private var opening: (offset: CGFloat, height: CGFloat, hold: ChatHistoryHold, at: Date)?
+        /// The offset that shows what opened. The history is anchored to its bottom, so
+        /// a layout pass may follow the bottom instead; for a moment that is put right.
+        private var shown: (offset: CGFloat, until: Date)?
+
         var isAttached: Bool { scroll != nil }
+        func hold(_ hold: ChatHistoryHold) {
+            guard let scroll else { return }
+            opening = (scroll.contentOffset.y, scroll.contentSize.height, hold, Date()); shown = nil
+        }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -90,11 +104,22 @@ struct ChatHistoryWindow: UIViewRepresentable {
         func detach() {
             observations.forEach { $0.invalidate() }; observations = []
             settle?.cancel(); settle = nil
-            scroll = nil; busy = false; anchorsTop = false; held = nil; moved = false
+            scroll = nil; busy = false; anchorsTop = false; held = nil; moved = false; opening = nil; shown = nil
         }
 
         private func heightChanged(from old: CGFloat, to new: CGFloat) {
             guard let scroll else { return }
+            if let opening {
+                if Date().timeIntervalSince(opening.at) > 0.5 { self.opening = nil }
+                else if new > opening.height + 0.5 {
+                    let top = -scroll.adjustedContentInset.top
+                    let end = max(top, new + scroll.adjustedContentInset.bottom - scroll.bounds.height)
+                    let rise = opening.hold.rise(growth: new - opening.height, viewport: scroll.bounds.height)
+                    let offset = min(end, max(top, opening.offset + rise))
+                    shown = (offset, opening.at.addingTimeInterval(0.6))
+                    if abs(scroll.contentOffset.y - offset) > 0.01 { scroll.contentOffset.y = offset }
+                } else { shown = nil }
+            }
             if anchorsTop {
                 let top = -scroll.adjustedContentInset.top
                 let end = max(top, new + scroll.adjustedContentInset.bottom - scroll.bounds.height)
@@ -110,6 +135,10 @@ struct ChatHistoryWindow: UIViewRepresentable {
         }
         private func offsetChanged(to y: CGFloat) {
             guard let scroll else { return }
+            if let shown {
+                if Date() > shown.until || scroll.isTracking || scroll.isDragging { self.shown = nil; opening = nil }
+                else if abs(y - shown.offset) > 0.5 { scroll.contentOffset.y = shown.offset; return }
+            }
             if let held, abs(y - held.replaced) < 0.5, abs(y - held.offset) > 0.5, !scroll.isTracking {
                 self.held = nil
                 scroll.contentOffset.y = held.offset

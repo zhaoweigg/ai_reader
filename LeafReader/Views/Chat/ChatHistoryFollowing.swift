@@ -36,10 +36,9 @@ struct ChatScrollFollowing: Equatable {
 
 /// A change of height inside the history that the reader asked for, such as opening a
 /// reply's passages. The history stays where it is through the change and then rises
-/// only as far as it takes to show what opened, never carrying its opener out of view.
+/// only as far as it takes to show what opened, never carrying its opener out of view
+/// (`ChatHistoryWindow` moves it).
 struct ChatHistoryHold: Equatable {
-    /// Counts the changes: each new value is one.
-    var count = 0
     /// Top and bottom, in the history's viewport, of the control that opened content
     /// below itself; nil when nothing needs bringing into view.
     var opener: ClosedRange<CGFloat>?
@@ -82,9 +81,8 @@ enum ReaderChatSizing {
 struct ChatHistoryFollowsLatest: ViewModifier {
     let following: Bool
     let paused: Bool
-    var held = ChatHistoryHold()
     func body(content: Content) -> some View {
-        if #available(iOS 18, *) { content.modifier(ChatHistoryFollowing(following: following, paused: paused, held: held)) }
+        if #available(iOS 18, *) { content.modifier(ChatHistoryFollowing(following: following, paused: paused)) }
         else { content }
     }
 }
@@ -148,16 +146,11 @@ struct ChatHistoryInteraction: ViewModifier {
 private struct ChatHistoryFollowing: ViewModifier {
     let following: Bool
     let paused: Bool
-    let held: ChatHistoryHold
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var offset = Offset()
 
     /// Read only when pausing; publishing every pixel would invalidate the chat.
-    private final class Offset {
-        var y: CGFloat = 0
-        /// Where the history was when something inside it was about to change height.
-        var held: (y: CGFloat, at: Date, hold: ChatHistoryHold)?
-    }
+    private final class Offset { var y: CGFloat = 0 }
 
     private struct Extent: Equatable {
         var contentHeight: CGFloat
@@ -173,18 +166,7 @@ private struct ChatHistoryFollowing: ViewModifier {
                 Extent(contentHeight: geometry.contentSize.height,
                        gap: geometry.contentSize.height + geometry.contentInsets.bottom - geometry.contentOffset.y - geometry.containerSize.height,
                        container: geometry.containerSize.height)
-            } action: { [offset] old, new in
-                // Something the reader opened unfolded: the history goes back to where
-                // it was, in case its bottom edge was followed in that layout pass.
-                if let held = offset.held {
-                    if Date().timeIntervalSince(held.at) >= 0.5 { offset.held = nil }
-                    else if abs(new.contentHeight - old.contentHeight) > 0.5 {
-                        offset.held = nil
-                        let growth = new.contentHeight - old.contentHeight
-                        if growth > 0 { position.scrollTo(y: held.y + held.hold.rise(growth: growth, viewport: new.container)) }
-                        return
-                    }
-                }
+            } action: { old, new in
                 // Only when growth left the newest line below the bottom: a pinned
                 // history needs no change, and a collapsed panel has no bottom to follow.
                 guard new.contentHeight > old.contentHeight + 0.5, new.gap > 1, new.container > 40, following, !paused else { return }
@@ -194,8 +176,5 @@ private struct ChatHistoryFollowing: ViewModifier {
                 // Selected text must not move under its handles while the reply grows.
                 if paused { position.scrollTo(y: offset.y) }
             }
-            // A bottom-edge position would keep the bottom in view and carry the row
-            // the reader just opened out of sight.
-            .onChange(of: held) { _, held in offset.held = (offset.y, Date(), held); position.scrollTo(y: offset.y) }
     }
 }

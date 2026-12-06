@@ -291,6 +291,11 @@ final class ChatPassagesUITests: XCTestCase {
         openBook(app, flow: nil)
         _ = openChat(app)
         hideKeyboard(app)
+        // At this size the panel's reading height holds a line or two; enlarge it as a reader would.
+        let edge = app.descendants(matching: .any)["readerChatDragHandle"].firstMatch
+        let start = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -380)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        XCTAssertTrue(app.buttons["closeReaderChat"].exists, "Resizing must never dismiss chat")
         let toggle = app.buttons["toggleChatPassages"], panel = app.otherElements["readerChatPanel"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         reveal(toggle, in: app)
