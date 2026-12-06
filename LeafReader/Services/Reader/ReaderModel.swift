@@ -44,6 +44,10 @@ final class ReaderModel: NSObject, ObservableObject {
     @Published var recapInvitation: ReadingMarker?
     /// The first text of the screen the reader is on, kept while Ask Leaf shows a recap.
     @Published var readingStart: BookTextBoundary?
+    /// The place `readingStart` was resolved for; it says nothing about another page.
+    var readingStartLocator = ""
+    /// A reading stop old enough for an offer, until the open book confirms it reopened there.
+    var recapCandidate: ReadingMarker?
     private var selectedWebText = ""
     private var selectedWebLocator: String?
     private var selectedWebChapter: String?
@@ -90,7 +94,8 @@ final class ReaderModel: NSObject, ObservableObject {
         locator = initialLocator ?? library.book(bookID)?.locator ?? ""
         fraction = library.book(bookID)?.progress ?? 0
         // Read before opening moves the saved place: a relocation on the way in is not reading.
-        if let book = library.book(bookID), RecapPolicy.offers(book.readingMarker, book: book, openedAt: locator) { recapInvitation = book.readingMarker }
+        // Opening at a bookmark or a search result is a jump, not a return to the stop.
+        if initialLocator == nil, let book = library.book(bookID), RecapPolicy.offers(book.readingMarker, book: book) { recapCandidate = book.readingMarker }
         memoryWarningObserver = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -428,7 +433,7 @@ final class ReaderModel: NSObject, ObservableObject {
             ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
             if let stop = message["locator"] as? String { noteReadingStop(at: stop) }
         case "bridgeReady": openWebBook()
-        case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance()
+        case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer()
         case "footnote": if let note = ReaderFootnote(message: message) { footnote = note }
         case "annotationSelected": if let value = message["id"] as? String, let id = UUID(uuidString: value) { editAnnotation(id) }
         case "error": error = message["message"] as? String ?? "This book could not be opened. Try importing a fresh copy."; isSearching = false

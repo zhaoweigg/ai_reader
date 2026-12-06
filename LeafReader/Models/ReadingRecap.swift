@@ -62,17 +62,30 @@ enum RecapPolicy {
     /// for its own boundary tests.
     static let formats: Set<BookFormat> = [.epub, .mobi, .azw, .azw3, .prc]
 
+    /// The time used to judge the gap; UI tests move it forward instead of waiting three days.
+    static var now: Date {
+        #if DEBUG
+        if let ahead = UITesting.value(.recapClock).flatMap(TimeInterval.init) { return Date().addingTimeInterval(ahead) }
+        #endif
+        return Date()
+    }
     /// The stop a recap may end at, if this book has a reliable one.
     static func stop(for book: Book) -> ReadingMarker? {
         guard formats.contains(book.format), let marker = book.readingMarker,
               marker.edition == book.fingerprint, marker.locator.contains("epubcfi(") else { return nil }
         return marker
     }
-    /// Whether opening the book should offer a recap: the book reopened at its last
-    /// ordinary reading stop, long enough after it.
-    static func offers(_ marker: ReadingMarker?, book: Book, openedAt locator: String, now: Date = Date()) -> Bool {
-        guard let marker, stop(for: book) == marker, !marker.jumpPending, marker.locator == locator else { return false }
+    /// Whether opening the book may offer a recap: it has a reading stop with no jump
+    /// left open, from long enough ago. The reader then checks that the book really
+    /// reopened at that stop (`samePlace`) before offering.
+    static func offers(_ marker: ReadingMarker?, book: Book, now: Date = RecapPolicy.now) -> Bool {
+        guard let marker, stop(for: book) == marker, !marker.jumpPending else { return false }
         return now.timeIntervalSince(marker.readAt) >= offerAfter
+    }
+    /// Two page starts that are the same reading place: a reflow moves the start of a page
+    /// by less than a screen of text.
+    static func samePlace(_ first: BookTextBoundary, _ second: BookTextBoundary) -> Bool {
+        first.section == second.section && abs(first.offset - second.offset) <= samePlaceSlack
     }
 }
 
@@ -110,6 +123,12 @@ struct ChatRecap: Codable, Equatable {
         guard let progress = cutoff.progress, progress.isFinite else { return name.isEmpty ? "Section \(cutoff.section + 1)" : name }
         let percent = "\(Int((min(1, max(0, progress)) * 100).rounded(.down)))%"
         return name.isEmpty ? percent : "\(name) · \(percent)"
+    }
+    /// The points that still have their saved excerpt, with it. A point whose excerpt is
+    /// missing is not shown: a recap never stands without the text it rests on.
+    func supported(by passages: ChatPassages?) -> [(point: Point, source: ChatPassage)] {
+        guard let excerpts = passages?.excerpts else { return [] }
+        return points.compactMap { point in excerpts.indices.contains(point.source) ? (point, excerpts[point.source]) : nil }
     }
     /// Whether the reader is now at an earlier place than this recap ends at, so it
     /// could tell them something they have not read again yet.

@@ -24,12 +24,25 @@ extension ReaderModel {
         // During a jump the last ordinary stop is kept; listening moves the page by itself.
         guard returnPoint == nil, spokenHighlightLocator == nil, stop == locator, stop.contains("epubcfi("),
               let book, RecapPolicy.formats.contains(book.format) else { return }
-        recapInvitation = nil
+        recapInvitation = nil; recapCandidate = nil
         library.setReadingMarker(bookID, ReadingMarker(edition: book.fingerprint, locator: stop, progress: fraction, chapter: chapterTitle, readAt: Date()))
+    }
+    /// Once the book is open: offers a recap if it reopened where reading stopped. Compared
+    /// by text position, because the same page is saved under another location after a
+    /// reflow, and listening or another device may have moved the saved place elsewhere.
+    func confirmRecapOffer() {
+        guard let candidate = recapCandidate else { return }
+        recapCandidate = nil
+        let place = locator
+        Task { [weak self] in
+            guard let self, let stop = try? await self.textStart(of: candidate.locator), let here = try? await self.textStart(of: place),
+                  RecapPolicy.samePlace(stop, here), self.book?.readingMarker == candidate, self.returnPoint == nil else { return }
+            self.recapInvitation = candidate
+        }
     }
     /// The reader jumped away; the stop stays where it was until they return or keep the new place.
     func markJumpPending() {
-        recapInvitation = nil
+        recapInvitation = nil; recapCandidate = nil
         guard var marker = book?.readingMarker, !marker.jumpPending else { return }
         marker.jumpPending = true
         library.setReadingMarker(bookID, marker)
@@ -61,6 +74,7 @@ extension ReaderModel {
         let place = locator
         let start = try? await textStart(of: place)
         guard !Task.isCancelled, place == locator else { return }
+        readingStartLocator = place
         if readingStart != start { readingStart = start }
     }
 
@@ -69,7 +83,8 @@ extension ReaderModel {
     func recapSource(limit: Int) async throws -> RecapSource {
         guard let book, RecapPolicy.formats.contains(book.format) else { throw RecapError.unsupported }
         guard isReady, !isLocked, error == nil, let marker = RecapPolicy.stop(for: book) else { throw RecapError.noStop }
-        guard let cutoff = try await textStart(of: marker.locator) else { throw RecapError.unmatched }
+        // A section too long to be kept whole ends early in the book text: its end is not the stop.
+        guard let cutoff = try await textStart(of: marker.locator), cutoff.offset < BookTextIndex.sectionLimit else { throw RecapError.unmatched }
         try Task.checkCancellation()
         try await bookText.prepareSection(cutoff.section)
         var pieces: [RecapBuilder.Piece] = []
@@ -83,6 +98,8 @@ extension ReaderModel {
             try await bookText.prepareSection(index)
             if let earlier = bookText.read(section: index, position: 0, length: BookTextIndex.sectionLimit, within: cutoff)?.text,
                !earlier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // Text kept only in part does not run up to the next section.
+                guard earlier.utf16.count < BookTextIndex.sectionLimit else { break }
                 pieces.insert(.init(section: index, chapter: bookText.label(index), text: earlier), at: 0); break
             }
             index -= 1

@@ -68,6 +68,8 @@ enum UITestFlag: String, CaseIterable {
     case emptyLibrary = "LEAF_UI_EMPTY_LIBRARY"
     // Now
     case nowPlaying = "LEAF_UI_NOW_PLAYING"
+    // Recap
+    case recapUnsourcedFirst = "LEAF_UI_RECAP_UNSOURCED_FIRST"
     // Saved
     case savedFixture = "LEAF_UI_SAVED_FIXTURE"
     case savedSearchFixture = "LEAF_UI_SAVED_SEARCH_FIXTURE"
@@ -115,6 +117,8 @@ enum UITestValue: String, CaseIterable {
     case contentsLocator = "LEAF_UI_CONTENTS_LOCATOR"
     // Dictation
     case dictationNativeAudio = "LEAF_UI_DICTATION_NATIVE_AUDIO"
+    // Recap
+    case recapClock = "LEAF_UI_RECAP_CLOCK"
     // Voice
     case voiceNotePermission = "LEAF_UI_VOICE_NOTE_PERMISSION"
     // Zlib

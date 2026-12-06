@@ -414,7 +414,7 @@ final class ReaderChatSession: ObservableObject {
         flushPendingText()
         generation = UUID(); task?.cancel(); task = nil; isSending = false
         // A recap has nothing in the conversation until it is complete: stopping one leaves no trace.
-        if recap == .running { recap = nil; recapInput = nil; activity = nil; flush(); return }
+        if recapIsRunning { recap = nil; recapInput = nil; activity = nil; flush(); return }
         if let recorder = activeRecorder {
             recorder.failed("Response stopped.", outcome: .stopped)
             traceStore?.add(recorder.finish(outcome: .stopped)); activeRecorder = nil
@@ -432,12 +432,10 @@ final class ReaderChatSession: ObservableObject {
     /// What the recap card above the composer shows. A recap enters the conversation
     /// only when it is complete and every point is tied to text that was sent.
     enum RecapState: Equatable {
-        /// Waiting for the reader's tap: where the recap would end, and whether that is
-        /// another place than the page they are on.
-        case offered(coverage: String, elsewhere: Bool)
         /// Cannot be asked for yet, with why; `settings` when AI settings can fix it.
         case unavailable(String, settings: Bool)
-        case running
+        /// Being written, from text that ends before `coverage`.
+        case running(coverage: String)
         /// Did not complete. `retry` when the same bounded text can be sent again.
         case failed(String, retry: Bool)
     }
@@ -445,34 +443,38 @@ final class ReaderChatSession: ObservableObject {
     /// The bounded text of the recap being made; a retry sends exactly this again.
     private var recapInput: RecapSource?
     static let recapQuestion = "Recap the last scene"
-    static let recapActivity = "Reading the last pages…"
+    var recapIsRunning: Bool { if case .running = recap { return true } else { return false } }
 
-    /// Shows the card for a recap the reader asked about from the chat itself.
-    func proposeRecap(_ state: RecapState) {
-        guard !isSending, state != .running else { return }
-        recap = state; recapInput = nil; error = nil
+    /// Says why a recap the reader asked for cannot be made.
+    func declineRecap(_ reason: String, settings: Bool = false) {
+        guard !isSending else { return }
+        recap = .unavailable(reason, settings: settings); recapInput = nil
     }
+    /// Takes the card down; a recap in flight is cancelled and leaves nothing behind.
     func dismissRecap() {
-        if recap == .running { stop() } else { recap = nil; recapInput = nil }
+        if recapIsRunning { stop() } else { recap = nil; recapInput = nil }
     }
-    /// Stops a recap in flight when its book, its cutoff or the permission to share changes.
-    func cancelRecap(because reason: String? = nil) {
-        guard recap == .running else { return }
-        stop()
-        if let reason { notice = reason }
+    /// The book, the reader's stop or the permission to share changed: a recap in flight
+    /// is cancelled, and a failed one can no longer be sent again.
+    func invalidateRecap(because reason: String? = nil) {
+        guard recap != nil else { return }
+        let running = recapIsRunning
+        dismissRecap()
+        if running, let reason { notice = reason }
     }
     /// Asks the provider for a recap of the text `source` returns, which must end before
-    /// the reader's stop. `source` receives the most characters it may return.
-    func startRecap(settings: AISettingsStore, source: @escaping @MainActor (Int) async throws -> RecapSource) {
-        runRecap(settings: settings, input: nil, source: source)
+    /// the reader's stop named by `coverage`. `source` receives the most characters it may return.
+    func startRecap(settings: AISettingsStore, coverage: String, source: @escaping @MainActor (Int) async throws -> RecapSource) {
+        runRecap(settings: settings, coverage: coverage, input: nil, source: source)
     }
     /// Sends the same bounded text again after a failure.
     func retryRecap(settings: AISettingsStore) {
         guard case .failed(_, true) = recap, let input = recapInput else { return }
-        runRecap(settings: settings, input: input, source: nil)
+        runRecap(settings: settings, coverage: input.stop.label, input: input, source: nil)
     }
-    private func runRecap(settings: AISettingsStore, input: RecapSource?, source: (@MainActor (Int) async throws -> RecapSource)?) {
+    private func runRecap(settings: AISettingsStore, coverage: String, input: RecapSource?, source: (@MainActor (Int) async throws -> RecapSource)?) {
         guard !isSending, flush() else { return }
+        error = nil; notice = nil
         let provider: any ChatProvider
         do { provider = try settings.provider() }
         catch { recap = .unavailable(error.localizedDescription, settings: true); return }
@@ -482,7 +484,7 @@ final class ReaderChatSession: ObservableObject {
         let limit = min(RecapPolicy.windowCharacters, contextLimits.characters)
         start { [weak self] token in
             guard let self else { return }
-            self.recap = .running; self.recapInput = input
+            self.recap = .running(coverage: coverage); self.recapInput = input
             do {
                 let bounded: RecapSource
                 if let input { bounded = input } else if let source { bounded = try await source(limit) } else { throw RecapError.noStop }

@@ -61,6 +61,8 @@ struct ResizableChatPanel: View {
     let onSettings: () -> Void
     let onButtonSettings: () -> Void
     let onSend: () -> Void
+    /// Recap of the last scene, in the reader only.
+    var recap: ChatRecapAccess? = nil
     @Environment(\.leafTheme) private var theme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage private var heightFraction: Double
@@ -71,8 +73,10 @@ struct ResizableChatPanel: View {
     init(session: ReaderChatSession, location: ReaderChatLauncher.Location, fullHeight: CGFloat, bookTitle: String,
          context: ReaderChatPanel.Context = .reader, onChooseConversation: (() -> Void)? = nil,
          onCompareBooks: (() -> Void)? = nil,
-         onClose: @escaping () -> Void, onSettings: @escaping () -> Void, onButtonSettings: @escaping () -> Void, onSend: @escaping () -> Void) {
+         onClose: @escaping () -> Void, onSettings: @escaping () -> Void, onButtonSettings: @escaping () -> Void, onSend: @escaping () -> Void,
+         recap: ChatRecapAccess? = nil) {
         self.session = session; self.location = location; self.fullHeight = fullHeight; self.bookTitle = bookTitle
+        self.recap = recap
         self.context = context; self.onChooseConversation = onChooseConversation; self.onCompareBooks = onCompareBooks
         self.onClose = onClose; self.onSettings = onSettings; self.onButtonSettings = onButtonSettings; self.onSend = onSend
         // Start the new reader dock at its approved size once. Subsequent user
@@ -94,7 +98,7 @@ struct ResizableChatPanel: View {
             let height = min(limits.upperBound, max(limits.lowerBound, resizedHeight ?? preferred))
             ReaderChatPanel(session: session, bookTitle: bookTitle, isComposing: composing, context: context, onChooseConversation: onChooseConversation,
                 onCompareBooks: onCompareBooks,
-                onClose: onClose, onSettings: onSettings, onButtonSettings: onButtonSettings, onSend: onSend,
+                onClose: onClose, onSettings: onSettings, onButtonSettings: onButtonSettings, onSend: onSend, recap: recap,
                 onResize: { translation, ended in
                     if resizeOrigin == nil { resizeOrigin = height }
                     let resized = min(limits.upperBound, max(limits.lowerBound, (resizeOrigin ?? height) - translation))
@@ -151,6 +155,7 @@ struct ReaderChatPanel: View {
     let onSettings: () -> Void
     let onButtonSettings: () -> Void
     let onSend: () -> Void
+    var recap: ChatRecapAccess? = nil
     let onResize: (CGFloat, Bool) -> Void
     let onResizeStep: (CGFloat) -> Void
     let onResetSize: () -> Void
@@ -164,6 +169,7 @@ struct ReaderChatPanel: View {
     @State private var historyWindow = ChatHistoryWindow.Handle()
 
     private var accent: Color { theme.accent }
+    private static let recapCard = "chatRecapCard"
     /// The newest text is in view and stays in view as it grows. Not at the end of
     /// loaded messages whose newest ones were let go: that is not the latest.
     private var followsLatest: Bool { scrollFollowing.followsLatest && !session.hasNewerMessages }
@@ -248,6 +254,10 @@ struct ReaderChatPanel: View {
                                 }.accessibilityIdentifier("compareBooks")
                             }
                             dictationLanguagePicker
+                            if let recap, context == .reader {
+                                Button("Recap the last scene", systemImage: "clock.arrow.circlepath") { dictation.cancel(); recap.request() }
+                                    .disabled(session.isSending).accessibilityIdentifier("recapFromChatOptions")
+                            }
                             Button("AI settings", systemImage: "gearshape") { dictation.cancel(); onSettings() }
                             Button("Floating button",systemImage:"circle.lefthalf.filled") { dictation.cancel(); onButtonSettings() }
                                 .accessibilityIdentifier("configureChatButton")
@@ -318,6 +328,10 @@ struct ReaderChatPanel: View {
                                         if message.isUser { Spacer(minLength: 32) }
                                         ReaderChatMessageBubble(message: message, accent: accent, imageURL: session.imageURL,
                                                                 activity: message.id == session.messages.last?.id ? session.activity : nil,
+                                                                // Outside the book the reader's place is unknown: the points stay closed.
+                                                                recapIsAhead: message.recap.map { saved in
+                                                                    recap.map { saved.isAhead(of: $0.place, progress: $0.progress) } ?? true
+                                                                } ?? false,
                                                                 onPassagesResize: { opener in
                                             scrollFollowing.hold(); historyWindow.hold(ChatHistoryHold(opener: opener))
                                         }) { selected in
@@ -327,7 +341,7 @@ struct ReaderChatPanel: View {
                                         if !message.isUser { Spacer(minLength: 0) }
                                     }.id(message.id)
                                 }
-                                if session.messages.isEmpty && session.selectedContext == nil {
+                                if session.messages.isEmpty && session.selectedContext == nil && session.recap == nil {
                                     VStack(alignment: .leading, spacing: 8) {
                                         if context == .reader {
                                             Text(ReaderChatMessage.usesChinese(bookTitle) ? "问我解释这段文字、梳理线索，或总结当前页面。" : "Ask about a passage, explore a character’s motives, or recap this page.")
@@ -335,8 +349,21 @@ struct ReaderChatPanel: View {
                                         }
                                         Text(contextHint)
                                             .font(.caption).foregroundStyle(.secondary)
+                                        if let recap, context == .reader {
+                                            Button("Recap the last scene") { dictation.cancel(); recap.request() }.font(.subheadline)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                                .accessibilityIdentifier("recapFromEmptyChat")
+                                        }
                                         Button("AI settings", action: onSettings).font(.subheadline)
                                     }
+                                }
+                                if let state = session.recap {
+                                    ChatRecapCard(state: state, accent: accent, onCancel: { session.dismissRecap() },
+                                                  onRetry: { session.retryRecap(settings: settings) },
+                                                  // Back from settings, a recap needs a new tap.
+                                                  onSettings: { session.dismissRecap(); onSettings() },
+                                                  onKeepReading: { session.dismissRecap(); close() })
+                                        .id(Self.recapCard)
                                 }
                                 if session.hasNewerMessages {
                                     HStack(spacing: 8) {
@@ -414,6 +441,12 @@ struct ReaderChatPanel: View {
                                     withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(last.id, anchor: .bottom) }
                                 }
                             }
+                        }
+                        .onChange(of: session.recap) { _, state in
+                            // The card is the end of the conversation: bring it into view when it appears or changes.
+                            guard state != nil else { return }
+                            scrollFollowing.resume()
+                            DispatchQueue.main.async { proxy.scrollTo(Self.recapCard, anchor: .bottom) }
                         }
                         .onChange(of: session.isSending) { _, sending in
                             if sending {
@@ -711,6 +744,8 @@ private struct ReaderChatMessageBubble: View, Equatable {
     let accent: Color
     var imageURL: (String) -> URL? = { _ in nil }
     var activity: String? = nil
+    /// This reply's recap ends later in the book than the reader is now.
+    var recapIsAhead = false
     var onPassagesResize: (ClosedRange<CGFloat>?) -> Void = { _ in }
     var onSelectionChange: (Bool) -> Void = { _ in }
     @State private var quoteExpanded = false
@@ -718,7 +753,7 @@ private struct ReaderChatMessageBubble: View, Equatable {
     // A streaming reply re-publishes the whole history several times a second; only
     // the bubble whose message changed needs its body and its text view updated.
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.message == rhs.message && lhs.accent == rhs.accent && lhs.activity == rhs.activity
+        lhs.message == rhs.message && lhs.accent == rhs.accent && lhs.activity == rhs.activity && lhs.recapIsAhead == rhs.recapIsAhead
     }
 
     var body: some View {
@@ -748,8 +783,18 @@ private struct ReaderChatMessageBubble: View, Equatable {
             ForEach(message.images ?? [], id: \.self) { name in
                 ChatGeneratedImage(url: imageURL(name), accent: accent)
             }
-            // A finished reply that is only a picture needs no caption.
-            if !(message.text.isEmpty && message.hasImages && message.state != .streaming) {
+            if let recap {
+                // A recap shows its checked points and their excerpts in place of the reply's text.
+                let points = recap.supported(by: message.passages)
+                if points.isEmpty {
+                    Text("The passages this recap rested on are no longer saved, so its points are not shown.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("chatRecapUnsupported")
+                } else {
+                    ChatRecapView(recap: recap, points: points, accent: accent, isAhead: recapIsAhead, onResize: onPassagesResize)
+                }
+            } else if !(message.text.isEmpty && message.hasImages && message.state != .streaming) {
+                // A finished reply that is only a picture needs no caption.
                 SelectableChatText(text: displayText, markdown: !message.isUser,
                                    identifier: message.isUser ? "chatQuestion" : "chatReply",
                                    tint: accent,
@@ -762,7 +807,7 @@ private struct ReaderChatMessageBubble: View, Equatable {
                     .accessibilityElement(children: .ignore).accessibilityLabel(trace.caption)
                     .accessibilityIdentifier("chatReplyTrace")
             }
-            if !message.isUser, message.state == .complete, let passages = message.passages, !passages.isEmpty {
+            if !message.isUser, message.state == .complete, recap == nil, let passages = message.passages, !passages.isEmpty {
                 ChatPassagesView(passages: passages, accent: accent, onResize: onPassagesResize)
             }
             if let evidence = message.comparisonEvidence, !evidence.isEmpty {
@@ -773,6 +818,11 @@ private struct ReaderChatMessageBubble: View, Equatable {
         .background(message.isUser ? accent.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 16))
     }
 
+    /// The recap of a completed reply that has points to show.
+    private var recap: ChatRecap? {
+        guard !message.isUser, message.state == .complete else { return nil }
+        return message.recap
+    }
     private var displayText: String {
         message.text.isEmpty ? (message.state == .streaming ? activity ?? "Thinking…" : "No response text") : message.text
     }

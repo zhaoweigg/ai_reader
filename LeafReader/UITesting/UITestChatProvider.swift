@@ -19,6 +19,22 @@ struct UITestChatProvider: ChatProvider {
                         continuation.yield(.text("Both passages treat attention as a practice. Leaf Editions emphasizes returning to the familiar. Mira Ellis emphasizes looking patiently for change."))
                         continuation.yield(.finished(truncated: false)); continuation.finish(); return
                     }
+                    // A recap: one point from the first block, one that cites a block that was never
+                    // sent, one from the last block. The flag makes the first answer cite nothing real.
+                    if request.system == RecapBuilder.instruction {
+                        try await Task.sleep(for: slow ? .seconds(8) : .milliseconds(500))
+                        let ids = RecapBuilder.citations(in: request.turns.last?.content ?? "").ids
+                        let attempts = UITesting.defaults.integer(forKey: "uitest.recapAttempts")
+                        UITesting.defaults.set(attempts + 1, forKey: "uitest.recapAttempts")
+                        if UITesting.flag(.recapUnsourcedFirst) && attempts == 0 {
+                            continuation.yield(.text("1. A point with no page behind it. [S999]"))
+                        } else {
+                            continuation.yield(.text(["1. The stretch Leaf read opens here. [S\(ids.first ?? 1)]",
+                                                      "2. Something that is not in the pages Leaf read. [S999]",
+                                                      "3. This is where you stopped reading. [S\(ids.last ?? 1)]"].joined(separator: "\n")))
+                        }
+                        continuation.yield(.finished(truncated: false)); continuation.finish(); return
+                    }
                     // The book page's review summary, in the four lines it asks for.
                     if request.turns.last?.content.hasPrefix(BookReviewPrompt.question) == true {
                         try await Task.sleep(for: .milliseconds(600))
