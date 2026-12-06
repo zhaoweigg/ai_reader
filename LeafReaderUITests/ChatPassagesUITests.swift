@@ -84,14 +84,18 @@ final class ChatPassagesUITests: XCTestCase {
     }
     @MainActor private func history(_ app: XCUIApplication) -> XCUIElement { app.scrollViews["chatMessageHistory"] }
     /// Brings an element of the history into the part of it a reader can see, by sliding the history.
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+    /// At the largest text sizes a list is many screens long: `far` lets the slides cover that distance.
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, far: Bool = false) {
         let history = history(app)
-        for _ in 0..<8 {
+        for _ in 0..<(far ? 40 : 8) {
             let frame = element.frame, view = history.frame
             if element.exists, frame.height > 0, frame.midY > view.minY + 12, frame.midY < view.maxY - 12 { return }
             let up = !element.exists || frame.midY >= view.maxY - 12
-            let from = history.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.75 : 0.25))
-            from.press(forDuration: 0.02, thenDragTo: history.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.3 : 0.7)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            // More than a screen away: cover most of a screen at a time, without a fling that could pass it.
+            let distant = far && element.exists && abs(frame.midY - view.midY) > view.height
+            let from = history.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? (distant ? 0.9 : 0.75) : (distant ? 0.1 : 0.25)))
+            let to = history.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? (distant ? 0.1 : 0.3) : (distant ? 0.9 : 0.7)))
+            from.press(forDuration: 0.02, thenDragTo: to, withVelocity: distant ? .default : .slow, thenHoldForDuration: 0.2)
         }
         XCTFail("\(element.identifier) did not come into view")
     }
@@ -310,7 +314,7 @@ final class ChatPassagesUITests: XCTestCase {
         }
         reveal(app.staticTexts["chatPassagesHeading"], in: app)
         capture("Largest text: passages open")
-        reveal(app.buttons["showAllChatPassages"], in: app)
+        reveal(app.buttons["showAllChatPassages"], in: app, far: true)
         XCTAssertGreaterThanOrEqual(app.buttons["showAllChatPassages"].frame.height, 44)
         capture("Largest text: more passages and the count")
     }
