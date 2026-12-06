@@ -358,6 +358,28 @@ final class ICloudSyncTests: XCTestCase {
         await tablet.sync.syncNow(); await phone.sync.syncNow()
         XCTAssertEqual(onPhone.quickPrompts, ChatQuickPrompt.defaults, "The other device's older list does not come back")
     }
+
+    func testAVerdictAndItsPassageReachTheOtherDeviceAndTheNewerEditWinsIncludingAClearing() async throws {
+        let phone = try device(), tablet = try device()
+        let book = try await importBook(phone)
+        let passage = annotation("The line I keep", at: 0.8)
+        try phone.library.saveAnnotation(passage, bookID: book.id)
+        phone.library.setVerdict(book.id, text: "Slow, then unforgettable.", passageID: passage.id)
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        let tabletBook = try XCTUnwrap(tablet.library.books.first)
+        XCTAssertEqual(tabletBook.verdict?.text, "Slow, then unforgettable.")
+        XCTAssertEqual(tabletBook.verdict?.passageID, passage.id)
+
+        try await Task.sleep(for: .milliseconds(20))
+        phone.library.setVerdict(book.id, text: "Older edit from the phone", passageID: passage.id)
+        try await Task.sleep(for: .milliseconds(20))
+        tablet.library.setVerdict(tabletBook.id, text: "", passageID: nil)
+        await tablet.sync.syncNow(); await phone.sync.syncNow(); await tablet.sync.syncNow()
+        for library in [phone.library, tablet.library] {
+            let verdict = try XCTUnwrap(library.books.first?.verdict, "A cleared verdict is kept as a clearing, so it syncs")
+            XCTAssertTrue(verdict.isEmpty, "The tablet's later clearing wins over the phone's earlier edit")
+        }
+    }
 }
 
 @MainActor

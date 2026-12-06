@@ -26,6 +26,20 @@ struct BookBookmark: Identifiable, Codable, Equatable {
     var createdAt = Date()
 }
 
+/// What the reader thought of a book once finished: a few private words and one
+/// favorite saved passage. It stays in their library and, with iCloud Drive sync on,
+/// on their own devices; nothing is shared.
+struct BookVerdict: Codable, Equatable {
+    /// The longest verdict kept, in characters.
+    static let textLimit = 2000
+    var text: String
+    /// One of the book's saved passages (an annotation); nil for none.
+    var passageID: UUID?
+    /// When it last changed, so iCloud sync keeps the newer edit, including a clearing.
+    var updatedAt: Date
+    var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && passageID == nil }
+}
+
 struct Book: Identifiable, Codable, Equatable {
     var id: UUID
     var title: String
@@ -47,6 +61,7 @@ struct Book: Identifiable, Codable, Equatable {
     // keep the newer one. Older libraries have none.
     var positionUpdatedAt: Date?
     var favoriteUpdatedAt: Date?
+    var verdict: BookVerdict?
     var isFinished: Bool { progress >= 0.995 }
     var progressLabel: String { isFinished ? "Finished" : "\(Int(progress * 100))% read" }
     var paletteIndex: Int { Int(fingerprint.prefix(4), radix: 16).map { $0 % 5 } ?? 0 }
@@ -57,7 +72,7 @@ extension Book {
     private enum CodingKeys: String, CodingKey {
         case id, title, author, fileName, format, fingerprint, importedAt, lastOpenedAt
         case progress, locator, coverFileName, metadataVersion, catalogSource, isFavorite, bookmarks, annotations
-        case positionUpdatedAt, favoriteUpdatedAt
+        case positionUpdatedAt, favoriteUpdatedAt, verdict
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -79,6 +94,7 @@ extension Book {
         annotations = try values.decodeIfPresent([BookAnnotation].self, forKey: .annotations) ?? []
         positionUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .positionUpdatedAt)
         favoriteUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .favoriteUpdatedAt)
+        verdict = try values.decodeIfPresent(BookVerdict.self, forKey: .verdict)
     }
 }
 

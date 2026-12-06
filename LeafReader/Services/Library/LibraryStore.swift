@@ -184,6 +184,13 @@ final class LibraryStore: ObservableObject {
             }
         }
     }
+    func setVerdict(_ id: UUID, text: String, passageID: UUID?) {
+        let text = String(text.prefix(BookVerdict.textLimit))
+        guard let book = book(id), book.verdict?.text != text || book.verdict?.passageID != passageID else { return }
+        // A verdict that was never written stays absent; clearing a written one is kept, so sync carries it.
+        if book.verdict == nil, BookVerdict(text: text, passageID: passageID, updatedAt: Date()).isEmpty { return }
+        update(id, { $0.verdict = BookVerdict(text: text, passageID: passageID, updatedAt: Date()) }, immediately: true)
+    }
     func toggleFavorite(_ id: UUID) { update(id, { $0.isFavorite.toggle(); $0.favoriteUpdatedAt = Date() }, immediately: true) }
     func toggleBookmark(_ id: UUID, locator: String, fraction: Double, label: String) {
         guard !locator.isEmpty else { return }

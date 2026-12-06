@@ -25,6 +25,7 @@ struct LibraryView: View {
     @State private var catalogBook: ZLibraryBook?
     @State private var bestsellerBook: BestsellerBook?
     @State private var catalogMatches: [ZLibraryBook] = []
+    @State private var aboutBook: Book?
 
     private var visible: [Book] {
         library.books.filter { book in
@@ -138,6 +139,7 @@ struct LibraryView: View {
                                 .accessibilityIdentifier("book-\(book.title)")
                                 .contextMenu {
                                     Button("Read", systemImage: "book") { openBook(book.id) }
+                                    Button("About this book", systemImage: "info.circle") { searchFocused = false; aboutBook = book }
                                     Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
                                     ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
                                     Button("Remove book", systemImage: "trash", role: .destructive) { deleting = book }
@@ -207,6 +209,16 @@ struct LibraryView: View {
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Close", systemImage: "xmark") { catalogBook = nil }.labelStyle(.iconOnly).accessibilityIdentifier("closeCatalogBook")
+                            }
+                        }
+                }.environment(\.leafTheme, theme).tint(theme.accent)
+            }
+            .sheet(item: $aboutBook) { book in
+                NavigationStack {
+                    BookAboutView(bookID: book.id)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Close", systemImage: "xmark") { aboutBook = nil }.labelStyle(.iconOnly).accessibilityIdentifier("closeBookAbout")
                             }
                         }
                 }.environment(\.leafTheme, theme).tint(theme.accent)

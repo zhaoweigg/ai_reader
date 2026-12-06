@@ -6,20 +6,25 @@ struct BookMetadata: Sendable {
     var title: String?
     var author: String?
     var cover: Data?
+    /// The book's own description, as plain paragraphs.
+    var description: String?
+    /// ISBNs the book's package declares, canonical ISBN-13.
+    var isbns: [String] = []
 }
 
 @MainActor
 enum BookMetadataLoader {
     static let version = 1
 
-    static func load(_ book: Book, from url: URL) async throws -> BookMetadata {
+    /// `cover: false` skips reading the cover, for a description lookup.
+    static func load(_ book: Book, from url: URL, cover: Bool = true) async throws -> BookMetadata {
         if book.format == .pdf {
             return try await Task.detached(priority: .utility) {
                 guard let document = PDFDocument(url: url) else { throw LibraryError.invalidPDF }
                 return BookMetadata(
                     title: document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String,
                     author: document.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String,
-                    cover: document.isLocked ? nil : document.page(at: 0)?
+                    cover: document.isLocked || !cover ? nil : document.page(at: 0)?
                         .thumbnail(of: CGSize(width: 400, height: 600), for: .cropBox).pngData())
             }.value
         }
@@ -27,7 +32,7 @@ enum BookMetadataLoader {
         let request = MetadataRequest()
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
-            return try await withCheckedThrowingContinuation { request.start(book, url: url, continuation: $0) }
+            return try await withCheckedThrowingContinuation { request.start(book, url: url, cover: cover, continuation: $0) }
         } onCancel: {
             Task { @MainActor in request.cancel() }
         }
@@ -41,7 +46,7 @@ private final class MetadataRequest: NSObject, WKScriptMessageHandler, WKNavigat
     private var continuation: CheckedContinuation<BookMetadata, Error>?
     private var deadline: Task<Void, Never>?
 
-    func start(_ book: Book, url: URL, continuation: CheckedContinuation<BookMetadata, Error>) {
+    func start(_ book: Book, url: URL, cover: Bool, continuation: CheckedContinuation<BookMetadata, Error>) {
         self.continuation = continuation
         guard let assets = Bundle.main.url(forResource: "Reader", withExtension: nil) else {
             finish(.failure(CocoaError(.fileNoSuchFile))); return
@@ -59,7 +64,7 @@ private final class MetadataRequest: NSObject, WKScriptMessageHandler, WKNavigat
         location.host = "reader"
         location.path = "/metadata.html"
         location.queryItems = [URLQueryItem(name: "name", value: book.title + "." + book.format.rawValue),
-                               URLQueryItem(name: "format", value: book.format.rawValue)]
+                               URLQueryItem(name: "format", value: book.format.rawValue)] + (cover ? [] : [URLQueryItem(name: "cover", value: "0")])
         guard let address = location.url else { finish(.failure(URLError(.badURL))); return }
         deadline = Task { [weak self] in
             do {
@@ -88,7 +93,11 @@ private final class MetadataRequest: NSObject, WKScriptMessageHandler, WKNavigat
         guard message.frameInfo.isMainFrame, let payload = message.body as? [String: Any] else { return }
         if payload["type"] as? String == "metadata" {
             let cover = (payload["cover"] as? String).flatMap { Data(base64Encoded: $0) }
-            finish(.success(BookMetadata(title: payload["title"] as? String, author: payload["author"] as? String, cover: cover)))
+            let description = (payload["description"] as? String).map { String($0.prefix(6000)) }
+            var seen: Set<String> = []
+            let isbns = ((payload["isbns"] as? [String]) ?? []).prefix(5).compactMap(BestsellerText.canonicalISBN).filter { seen.insert($0).inserted }
+            finish(.success(BookMetadata(title: payload["title"] as? String, author: payload["author"] as? String, cover: cover,
+                                         description: description, isbns: isbns)))
         } else { finish(.failure(URLError(.cannotDecodeContentData))) }
     }
 
