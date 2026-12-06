@@ -154,7 +154,8 @@ final class ReaderModel: NSObject, ObservableObject {
     func readingAgentBook(for context: ReadingChatContext) async throws -> ReadingAgentBook? {
         guard isReady, !isLocked, error == nil else { return nil }
         guard let boundary = try await bookBoundary(for: context.locator.isEmpty ? locator : context.locator) else { return nil }
-        return ReadingAgentBook(index: bookText, boundary: boundary)
+        // Replies keep the passages sent for them for EPUB books first.
+        return ReadingAgentBook(index: bookText, boundary: boundary, edition: book?.format == .epub ? book?.fingerprint : nil)
     }
     /// Prepares text up to the reading position, so the agent's first search does
     /// not wait for the whole book, and records that position so Ask Leaf can search

@@ -131,6 +131,9 @@ struct ChatScreen {
 struct ReadingAgentBook {
     let index: BookTextIndex
     let boundary: BookTextBoundary
+    /// The book file's fingerprint when replies keep the passages sent for them
+    /// (see `ChatPassages`); nil for a book whose replies keep none.
+    var edition: String? = nil
 }
 
 @MainActor
@@ -146,6 +149,10 @@ final class ReadingAgentToolbox {
     private let conversation: ([String]) -> String
     var activity: ((String) -> Void)?
     private(set) var steps: [String] = []
+    /// Passages of the open book in the results delivered so far (see `delivered`).
+    private var sentPassages: [ChatPassageCapture.Candidate] = []
+    /// Where each result of the search that just ran begins in its section.
+    private var searchStarts: [Int] = []
     var limits = AgentLimits()
     var indexDeadline: TimeInterval { TimeInterval(limits.preparationSeconds) }
 
@@ -169,9 +176,26 @@ final class ReadingAgentToolbox {
         recorder?.webSearch(query)
     }
 
+    /// Notes a tool result exactly as it goes into the request, after the result limit.
+    /// Every result noted here is in the transcript of each later request of this run,
+    /// so once the run completes, all of them reached the provider.
+    func delivered(_ call: AgentToolCall, output: String) {
+        defer { searchStarts = [] }
+        guard book?.edition != nil else { return }
+        sentPassages += ChatPassageCapture.candidates(tool: call.name, output: output, starts: searchStarts)
+    }
+    /// The passages to save with the reply this run completed. `progress` is the
+    /// reader's progress through the book when the question was asked.
+    func passages(progress: Double?) -> ChatPassages? {
+        guard let book, let edition = book.edition else { return nil }
+        return ChatPassageCapture.passages(sentPassages, edition: edition,
+            cutoff: .init(section: book.boundary.section, offset: book.boundary.offset, progress: progress))
+    }
+
     /// Runs one call and returns JSON for the model. Bad arguments become an
     /// error the model can correct; only cancellation propagates.
     func run(_ call: AgentToolCall) async throws -> String {
+        searchStarts = []
         let arguments = (try? JSONSerialization.jsonObject(with: Data(call.arguments.utf8))) as? [String: Any] ?? [:]
         if limits.disabledTools.contains(call.name) { return Self.json(["error": "\(call.name) is turned off in AI settings."]) }
         switch call.name {
@@ -232,6 +256,7 @@ final class ReadingAgentToolbox {
         let call = AgentToolCall(id: "call_leaf_seed", name: "search_book", arguments: Self.json(["terms": [term]]))
         let output = String(try await run(call).prefix(limits.toolResultLimit))
         recorder?.tool(call, output: output, seed: true)
+        delivered(call, output: output)
         return [.toolCalls(text: "", calls: [call]), .toolResults([AgentToolResult(id: call.id, name: call.name, output: output)])]
     }
 
@@ -293,6 +318,7 @@ final class ReadingAgentToolbox {
         let limit = Self.integer(arguments["max_results"], default: limits.resultsPerSearch, in: AgentLimits.resultRange)
         let (hits, counts) = book.index.search(terms, within: book.boundary, limit: limit)
         steps.append("searched \(quoted) (\(hits.count))")
+        searchStarts = hits.map(\.start)
         var body: [String: Any] = [
             "results": hits.map { ["section": $0.section, "chapter": $0.chapter, "position": $0.position, "text": $0.text] },
             "term_counts": counts,
@@ -420,6 +446,7 @@ enum ReadingAgentRunner {
                 used += 1
                 let bounded = String(output.prefix(limits.toolResultLimit))
                 recorder?.tool(call, output: bounded, seed: false)
+                toolbox.delivered(call, output: bounded)
                 results.append(AgentToolResult(id: call.id, name: call.name, output: bounded))
             }
             items.append(content.map { AgentItem.providerContent($0.data, text: text, calls: calls) } ?? AgentItem.toolCalls(text: text, calls: calls))

@@ -306,7 +306,10 @@ struct ReaderChatPanel: View {
                                     HStack {
                                         if message.isUser { Spacer(minLength: 32) }
                                         ReaderChatMessageBubble(message: message, accent: accent, imageURL: session.imageURL,
-                                                                activity: message.id == session.messages.last?.id ? session.activity : nil) { selected in
+                                                                activity: message.id == session.messages.last?.id ? session.activity : nil,
+                                                                onPassagesResize: { opener in
+                                            scrollFollowing.hold(); historyWindow.hold(ChatHistoryHold(opener: opener))
+                                        }) { selected in
                                             if selected { selectedMessage = message.id }
                                             else if selectedMessage == message.id { selectedMessage = nil }
                                         }.equatable()
@@ -697,6 +700,7 @@ private struct ReaderChatMessageBubble: View, Equatable {
     let accent: Color
     var imageURL: (String) -> URL? = { _ in nil }
     var activity: String? = nil
+    var onPassagesResize: (ClosedRange<CGFloat>?) -> Void = { _ in }
     var onSelectionChange: (Bool) -> Void = { _ in }
     @State private var quoteExpanded = false
 
@@ -746,6 +750,9 @@ private struct ReaderChatMessageBubble: View, Equatable {
                     .font(.caption2).foregroundStyle(.secondary).lineLimit(3)
                     .accessibilityElement(children: .ignore).accessibilityLabel(trace.caption)
                     .accessibilityIdentifier("chatReplyTrace")
+            }
+            if !message.isUser, message.state == .complete, let passages = message.passages, !passages.isEmpty {
+                ChatPassagesView(passages: passages, accent: accent, onResize: onPassagesResize)
             }
         }
         .padding(message.isUser ? 10 : 0)

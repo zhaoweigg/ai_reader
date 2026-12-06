@@ -9,12 +9,15 @@ struct ChatScrollFollowing: Equatable {
     private var atBottom = true
     /// Far enough from the newest text that a way back to it is offered.
     private(set) var isAwayFromLatest = false
+    /// Set by `hold`. The tap that opened something ends like a drag that never moved,
+    /// which must not resume following while the bottom is still in view.
+    private var held = false
 
     /// The reader's finger or momentum is moving the history.
     var isScrolling: Bool { dragging }
 
-    mutating func beginDragging() { dragging = true; followsLatest = false }
-    mutating func endDragging() { dragging = false; followsLatest = atBottom }
+    mutating func beginDragging() { dragging = true; followsLatest = false; held = false }
+    mutating func endDragging() { dragging = false; followsLatest = atBottom && !held }
     mutating func updateBottomDistance(_ distance: CGFloat) {
         updateAtBottom(distance <= 4)
     }
@@ -22,10 +25,28 @@ struct ChatScrollFollowing: Equatable {
         self.atBottom = atBottom
         // Appending text can move the bottom away. Only a user drag pauses
         // following; reaching the bottom again resumes it, including momentum.
-        if !dragging, atBottom { followsLatest = true }
+        if !dragging, atBottom { followsLatest = true; held = false }
     }
     mutating func updateAway(_ away: Bool) { isAwayFromLatest = away }
-    mutating func resume() { followsLatest = true; isAwayFromLatest = false }
+    mutating func resume() { followsLatest = true; isAwayFromLatest = false; held = false }
+    /// The reader opened something inside the history to read it: what unfolds below
+    /// must not be followed. Reaching the bottom again resumes following.
+    mutating func hold() { followsLatest = false; held = true }
+}
+
+/// A change of height inside the history that the reader asked for, such as opening a
+/// reply's passages. The history stays where it is through the change and then rises
+/// only as far as it takes to show what opened, never carrying its opener out of view
+/// (`ChatHistoryWindow` moves it).
+struct ChatHistoryHold: Equatable {
+    /// Top and bottom, in the history's viewport, of the control that opened content
+    /// below itself; nil when nothing needs bringing into view.
+    var opener: ClosedRange<CGFloat>?
+    /// How far to raise the history after `growth` points opened below the opener.
+    func rise(growth: CGFloat, viewport: CGFloat) -> CGFloat {
+        guard let opener else { return 0 }
+        return max(0, min(opener.upperBound + growth - viewport, opener.lowerBound))
+    }
 }
 
 struct ChatHistoryAtBottom: PreferenceKey {

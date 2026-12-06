@@ -49,6 +49,7 @@ enum UITestFlag: String, CaseIterable {
     case chatImage = "LEAF_UI_CHAT_IMAGE"
     case chatMarkdown = "LEAF_UI_CHAT_MARKDOWN"
     case chatMock = "LEAF_UI_CHAT_MOCK"
+    case chatPassages = "LEAF_UI_CHAT_PASSAGES"
     case chatRecovery = "LEAF_UI_CHAT_RECOVERY"
     case chatRecoveryAgent = "LEAF_UI_CHAT_RECOVERY_AGENT"
     case chatScrollLegacy = "LEAF_UI_CHAT_SCROLL_LEGACY"

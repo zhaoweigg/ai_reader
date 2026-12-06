@@ -252,6 +252,28 @@ flowchart LR
 
 Highlight text, notes and book passages follow the **Include current passage** switch; titles, authors, progress and catalog listings do not. The tools never download, add or change anything.
 
+### Passages Leaf read
+
+When a reply about an EPUB used `search_book` or `read_passage`, a closed row under it, **Passages Leaf read · N**, opens the book text that was sent for that reply. It is a record of what the model was given, not a claim about which sentence supports which part of the answer.
+
+```mermaid
+flowchart LR
+    Tool["search_book / read_passage<br/>(and the search Leaf runs for a selected name)"] --> Bound["result cut to the tool-result limit"]
+    Bound --> Sent["sent to the provider"]
+    Bound --> Parse["ChatPassageCapture<br/>reads the same cut text"]
+    Parse --> Done{"did this attempt<br/>finish the reply?"}
+    Done -->|yes| Keep["ChatPassages on the reply:<br/>6 places, 800 characters each"]
+    Done -->|"no: failed, stopped, retried"| Drop["nothing kept"]
+    Keep --> Store["ChatHistory, and the conversation's<br/>sync record when sync is on"]
+```
+
+- **Only what was sent.** The passages are parsed from the bounded result itself, so text past the limit is never shown; a passage the limit ended inside says so. Each attempt starts empty: a retry, a provider switch or a fallback answer inherits nothing, and a stopped or failed reply has no row.
+- **What is kept.** Up to six distinct places (`ChatPassages.savedLimit`), up to 800 characters each, passages read before search hits. The same place sent twice is one entry; the same words at two places are two. Each keeps its section, chapter label, where it starts in the section's text and how long the sent text was, with the book's fingerprint and the reading position the request was limited to.
+- **What is shown.** Three previews of up to 400 characters; **Show more** gives the saved text, and a button shows the remaining entries. The row says "6 of 9" when more were sent than saved. A section without a chapter title is named by its number. The list starts closed each time, because an old reply may quote text from past where you are now.
+- **Where it lives.** Inside the reply (`ReaderChatMessage.passages`): it syncs with the conversation, is deleted with the message or the chat, and is read back without the book or a provider. It is never added to a later request. Replies saved before this feature open unchanged and have no row. If the passages cannot be written but the answer can, the chat says "Answer saved. Passages couldn’t be saved."
+
+PDF, text and FB2 replies do not keep passages yet.
+
 ### What happens to one request
 
 ```mermaid
@@ -411,7 +433,7 @@ flowchart TB
     UD["UserDefaults"] --> P["Reading preferences · provider choice · theme · button position"]
 ```
 
-The reader's `leaf-reader://` scheme serves only bundled reader resources and the open book. Its WebView blocks outbound network loads and scripts, website data is non-persistent, and a sanitizer strips active markup from imported HTML. AI requests leave from the native chat service only after you press Send, and only with the passage you chose to include. iOS may include Documents in device backups.
+The reader's `leaf-reader://` scheme serves only bundled reader resources and the open book. Its WebView blocks outbound network loads and scripts, website data is non-persistent, and a sanitizer strips active markup from imported HTML. AI requests leave from the native chat service only after you press Send, and only with the passage you chose to include. The book passages kept under a reply are a second copy of that text in the chat history, and in your iCloud Drive folder while sync is on; deleting the reply or the conversation removes them. iOS may include Documents in device backups.
 
 ## Tests
 

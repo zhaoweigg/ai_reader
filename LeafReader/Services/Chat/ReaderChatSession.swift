@@ -212,8 +212,21 @@ final class ReaderChatSession: ObservableObject {
         guard historyReadable else { return false }
         guard let history else { return !historyRequired }
         do { try history.save(values, draft: draft, selection: selection); historyError = nil; return true }
-        catch { historyError = ChatHistoryError.write.localizedDescription; return false }
+        catch {
+            // The answer matters more than its passages: when both cannot be saved
+            // together, the answer is saved alone and the reader is told.
+            let answers = values.map { value in var copy = value; copy.passages = nil; return copy }
+            if answers != values, (try? history.save(answers, draft: draft, selection: selection)) != nil {
+                for index in messages.indices where messages[index].passages != nil && answers.contains(where: { $0.id == messages[index].id }) {
+                    messages[index].passages = nil
+                }
+                historyError = nil; notice = Self.passagesNotSavedNotice
+                return true
+            }
+            historyError = ChatHistoryError.write.localizedDescription; return false
+        }
     }
+    static let passagesNotSavedNotice = "Answer saved. Passages couldn’t be saved."
     @discardableResult func flush() -> Bool {
         flushPendingText()
         checkpoint?.cancel(); checkpoint = nil
@@ -474,6 +487,9 @@ final class ReaderChatSession: ObservableObject {
             isSending = false; task = nil; return
         }
         var trace = ChatTrace()
+        // Book text this attempt sent. A retry, another provider or a reply without
+        // tools starts from none: nothing carries over from an earlier attempt.
+        var passages: ChatPassages?
         imageRefusal = nil
         let asked = history.last(where: \.isUser)
         let tools = provider as? any ToolChatProvider
@@ -521,6 +537,7 @@ final class ReaderChatSession: ObservableObject {
                     onImage: { [weak self] data in try? self?.attachImage(data, to: id, token: token) },
                     onImageRefused: { [weak self] reason in self?.imageToolRefused(reason, token: token) })
                     trace.steps += toolbox.steps; truncated = outcome.truncated
+                    passages = toolbox.passages(progress: asked?.context?.progress)
                 } catch ReadingAgentError.toolsUnsupported {
                     // The model or provider refused tools: answer once without them.
                     trace.steps = []; trace.fellBack = true; recorder?.withoutTools()
@@ -539,7 +556,7 @@ final class ReaderChatSession: ObservableObject {
             if truncated {
                 messages[index].state = .stopped
                 notice = "The reply ended before completion. Retry or ask for a shorter answer."
-            } else { messages[index].state = .complete }
+            } else { messages[index].state = .complete; messages[index].passages = passages }
             // A picture was asked for but the image tool was refused: say so, rather
             // than leave the model's “I can't draw” as the only explanation.
             if !truncated, let refusal = imageRefusal, !messages[index].hasImages, let asked, Self.asksForPicture(asked.text) {

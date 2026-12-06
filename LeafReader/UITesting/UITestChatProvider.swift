@@ -182,6 +182,16 @@ extension UITestChatProvider: ToolChatProvider {
                         continuation.yield(.finished(truncated: false)); continuation.finish(); return
                     }
                     let object = (try? JSONSerialization.jsonObject(with: Data(output.utf8))) as? [String: Any] ?? [:]
+                    // “… then read about X” also reads on from the first match.
+                    if question.contains("then read"), let hit = (object["results"] as? [[String: Any]])?.first, let section = hit["section"] as? Int {
+                        continuation.yield(.toolCall(AgentToolCall(id: "call_2", name: "read_passage",
+                            arguments: ReadingAgentToolbox.json(["section": section, "position": hit["position"] as? Int ?? 0, "length": 300]))))
+                        continuation.yield(.finished(truncated: false)); continuation.finish(); return
+                    }
+                    if let read = object["text"] as? String {
+                        continuation.yield(.text("Agent reply: read \(read.count) characters of \(object["chapter"] as? String ?? "no chapter")."))
+                        continuation.yield(.finished(truncated: false)); continuation.finish(); return
+                    }
                     let hits = object["results"] as? [[String: Any]] ?? []
                     let chapter = hits.first?["chapter"] as? String ?? "no chapter"
                     continuation.yield(.text("Agent reply: found \(hits.count) passages; earliest in \(chapter)."))
