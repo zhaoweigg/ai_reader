@@ -10,6 +10,8 @@ struct CompareBooksView: View {
     @State private var selection: [String] = []
     @State private var topic = ""
     @State private var filter = ""
+    @FocusState private var focused: Field?
+    private enum Field: Hashable { case topic, filter }
 
     private var question: LibraryBookComparison.Question? {
         guard selection.count == 2,
@@ -40,6 +42,7 @@ struct CompareBooksView: View {
                 }.listRowBackground(theme.surface)
                 Section {
                     TextField("Topic or phrase", text: $topic)
+                        .focused($focused, equals: .topic)
                         .accessibilityIdentifier("comparisonTopic")
                         .onChange(of: topic) { _, value in topic = String(value.prefix(LibraryBookComparison.topicLimit)) }
                 } footer: {
@@ -49,6 +52,7 @@ struct CompareBooksView: View {
                     if books.count < 2 { Text("Add two books to your library to try a comparison.") }
                     else {
                         TextField("Filter by title or author", text: $filter)
+                            .focused($focused, equals: .filter)
                             .accessibilityIdentifier("comparisonBookFilter")
                         if visibleBooks.isEmpty { Text("No matching books.").foregroundStyle(.secondary) }
                         ForEach(visibleBooks) { book in choice(book) }
@@ -59,6 +63,10 @@ struct CompareBooksView: View {
                 }.listRowBackground(theme.surface)
             }
             .leafFormStyle()
+            .scrollDismissesKeyboard(.interactively)
+            .submitLabel(.done)
+            .onSubmit { focused = nil }
+            .accessibilityIdentifier("comparisonForm")
             .navigationTitle("Compare two books")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(theme.canvas, for: .navigationBar)
@@ -107,7 +115,7 @@ struct ComparisonEvidenceView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.book.title).font(.subheadline.weight(.semibold))
                     if !item.book.author.isEmpty { Text(item.book.author).font(.caption) }
-                    Text(item.coverage).font(.caption).foregroundStyle(.secondary)
+                    Text(item.coverage).font(.caption)
                     if let excerpt = item.excerpt {
                         if !excerpt.chapter.isEmpty { Text(excerpt.chapter).font(.caption.weight(.medium)) }
                         Text(excerpt.text).font(.callout).textSelection(.enabled)

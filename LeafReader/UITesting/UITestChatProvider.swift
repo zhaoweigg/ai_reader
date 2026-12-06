@@ -16,7 +16,7 @@ struct UITestChatProvider: ChatProvider {
             let task = Task {
                 do {
                     if UITesting.flag(.chatComparison), request.system.hasPrefix("You are Leaf. Compare only these two excerpts") {
-                        continuation.yield(.text("Both passages treat attention as a practice. Leaf Editions emphasizes returning to the familiar; Mira Ellis emphasizes looking patiently for change."))
+                        continuation.yield(.text("Both passages treat attention as a practice. Leaf Editions emphasizes returning to the familiar. Mira Ellis emphasizes looking patiently for change."))
                         continuation.yield(.finished(truncated: false)); continuation.finish(); return
                     }
                     // The book page's review summary, in the four lines it asks for.

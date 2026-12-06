@@ -40,7 +40,7 @@ final class CompareBooksUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["A Habit of Attention"].exists)
     }
 
-    @MainActor func testUnavailableBookAndSharingOffInLargeTypeAndLandscape() {
+    @MainActor func testUnavailableBookInLargeTypeAndLandscape() {
         let app = launch(largeType: true)
         registerSceneGeometryCleanup(app: app)
         setReaderOrientation(.landscapeLeft, app: app)
@@ -61,18 +61,28 @@ final class CompareBooksUITests: XCTestCase {
         let noComparison = app.textViews.matching(NSPredicate(format: "label CONTAINS %@", "A comparison needs a relevant excerpt from each book.")).firstMatch
         XCTAssertTrue(noComparison.exists)
         capture("Comparison coverage when one book is unavailable")
+    }
 
+    @MainActor func testSharingOffBlocksComparisonEvenWithTwoEligibleBooks() {
+        let app = launch()
         app.buttons["chatOptions"].tap()
-        app.buttons["AI settings"].tap()
+        app.buttons["AI settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["AI settings"].waitForExistence(timeout: 5))
         let toggle = app.switches["aiSharePage"]
-        for _ in 0..<8 where !toggle.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        let form = app.collectionViews.firstMatch
+        for _ in 0..<8 where !toggle.isHittable { form.swipeUp() }
         toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        for _ in 0..<8 where !app.buttons["saveAISettings"].isHittable { form.swipeUp() }
         app.buttons["saveAISettings"].tap()
-        if app.buttons["Close"].exists { app.buttons["Close"].tap() }
+        app.navigationBars["AI settings"].buttons["Close"].tap()
         openComparison(app)
         XCTAssertTrue(app.staticTexts["comparisonSharingOff"].exists)
-        XCTAssertFalse(app.buttons["sendBookComparison"].isEnabled)
         capture("Comparison blocked by passage sharing")
+        enterTopic(app)
+        select("A Short History of Stars", app: app)
+        select("The Art of Noticing", app: app)
+        XCTAssertFalse(app.buttons["sendBookComparison"].isEnabled)
     }
 
     @MainActor private func launch(largeType: Bool = false) -> XCUIApplication {
@@ -97,16 +107,17 @@ final class CompareBooksUITests: XCTestCase {
     }
 
     @MainActor private func enterTopic(_ app: XCUIApplication) {
-        let topic = app.textFields["comparisonTopic"], form = app.collectionViews.firstMatch
+        let topic = app.textFields["comparisonTopic"], form = app.collectionViews["comparisonForm"]
         for _ in 0..<4 where !topic.isHittable { form.swipeUp() }
         topic.tap()
-        topic.typeText("attention")
-        form.swipeUp()
+        topic.typeText("attention\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
     }
 
     @MainActor private func select(_ title: String, app: XCUIApplication) {
         let button = app.buttons["comparisonBook-\(title)"]
-        for _ in 0..<5 where !button.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        let form = app.collectionViews["comparisonForm"]
+        for _ in 0..<5 where !button.isHittable { form.swipeUp() }
         button.tap()
     }
 
