@@ -13,9 +13,7 @@ final class AnnotationUITests: XCTestCase {
         tapVisibleLibraryCard(app.buttons["featuredBook"], app: app)
     }
     @MainActor private func openAllBookNotes(_ app: XCUIApplication) {
-        let tabBarButton = app.tabBars.buttons["Bookmarks"]
-        // iPadOS exposes the top tabs as buttons outside a TabBar, with nested duplicates.
-        let bookmarks = tabBarButton.exists ? tabBarButton : app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "bookmark", "Bookmarks")).firstMatch
+        let bookmarks = app.tabBars.buttons["Bookmarks"]
         XCTAssertTrue(bookmarks.waitForExistence(timeout: 5))
         let frame = bookmarks.frame.intersection(app.frame)
         let geometry = XCTAttachment(string: "Bookmarks: \(bookmarks.frame); app: \(app.frame); selected before: \(bookmarks.isSelected)")
