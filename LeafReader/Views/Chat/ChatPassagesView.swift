@@ -53,8 +53,10 @@ struct ChatPassagesView: View {
                         excerpt(passage, at: index)
                     }
                     if remaining > 0 {
-                        Button(remaining == 1 ? "Show 1 more passage" : "Show \(remaining) more passages") { resize(opener: frames.showAll) { showsAll = true } }
-                            .font(.caption.weight(.medium)).tint(accent).frame(minHeight: 44)
+                        Button { resize(opener: frames.showAll) { showsAll = true } } label: {
+                            action(remaining == 1 ? "Show 1 more passage" : "Show \(remaining) more passages")
+                        }
+                            .buttonStyle(.plain)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.viewport) } action: { [frames] in frames.showAll = $0 }
                             .accessibilityIdentifier("showAllChatPassages")
                     }
@@ -86,15 +88,22 @@ struct ChatPassagesView: View {
                     .accessibilityIdentifier("chatPassageShortened-\(index)")
             }
             if preview != nil {
-                Button(isFull ? "Show less" : "Show more") {
+                Button {
                     resize { if isFull { full.remove(index) } else { full.insert(index) } }
-                }
-                .font(.caption.weight(.medium)).tint(accent).frame(minHeight: 44)
+                } label: { action(isFull ? "Show less" : "Show more") }
+                .buttonStyle(.plain)
                 .accessibilityLabel(isFull ? "Show less of passage \(index + 1)" : "Show more of passage \(index + 1)")
                 .accessibilityIdentifier("toggleChatPassage-\(index)")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A text button of the list: in the chat's colour, and on as many lines as large text needs.
+    private func action(_ title: String) -> some View {
+        Text(title).font(.caption.weight(.medium)).foregroundStyle(accent)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
     }
 
     private func resize(opener: CGRect? = nil, _ change: () -> Void) {
