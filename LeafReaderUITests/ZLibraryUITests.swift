@@ -1035,6 +1035,118 @@ final class ZLibraryUITests: XCTestCase {
         check.tap()
         XCTAssertTrue(app.buttons["catalogBook-sample"].waitForExistence(timeout: 10))
     }
+    /// Opens the offline website sheet of a verified preview account while its first load never starts.
+    @MainActor private func openStalledWebsite(theme: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_ZLIB_MOCK": "1", "LEAF_UI_ZLIB_WEBSITE_FIXTURE": "1", "LEAF_UI_ZLIB_WEBSITE_STALL": "1"]
+        app.launch()
+        chooseTheme(theme, in: app)
+        openDiscover(app)
+        XCTAssertTrue(app.buttons["Z-Library connection"].waitForExistence(timeout: 10))
+        app.buttons["Z-Library connection"].tap(); app.buttons["zlibraryPreviewConnect"].tap()
+        XCTAssertTrue(app.buttons["zlibraryCheckWebsite"].waitForExistence(timeout: 10))
+        app.buttons["zlibraryCheckWebsite"].tap()
+        XCTAssertTrue(app.buttons["Check connection"].waitForExistence(timeout: 10))
+        return app
+    }
+    @MainActor private func chooseTheme(_ theme: String, in app: XCUIApplication) {
+        app.tabBars.buttons["Settings"].leafTapVisible(in: app); XCTAssertTrue(app.tabBars.buttons["Settings"].isSelected)
+        app.buttons[theme + " theme"].leafTapVisible(in: app)
+    }
+    /// How clearly a button's label stands out from its fill, measured on its rendered pixels:
+    /// the WCAG contrast ratio between the commonest brightness in the middle of the button
+    /// (the fill) and the brightness furthest from it that at least 1 % of that area has (the label).
+    @MainActor private func labelContrast(of button: XCUIElement, _ name: String) -> Double {
+        guard let image = button.screenshot().image.cgImage else { XCTFail("Missing button pixels"); return 0 }
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { XCTFail("Missing bitmap"); return 0 }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        func linear(_ value: UInt8) -> Double { let v = Double(value) / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        var buckets = [Int](repeating: 0, count: 101), sums = [Double](repeating: 0, count: 101), total = 0
+        // The middle of the button: its label, clear of the rounded ends and the edge.
+        for y in (height * 3 / 10)..<(height * 7 / 10) {
+            for x in (width / 4)..<(width * 3 / 4) {
+                let i = (y * width + x) * 4
+                let luminance = 0.2126 * linear(pixels[i]) + 0.7152 * linear(pixels[i + 1]) + 0.0722 * linear(pixels[i + 2])
+                let bucket = min(100, Int(luminance * 100))
+                buckets[bucket] += 1; sums[bucket] += luminance; total += 1
+            }
+        }
+        guard total > 0, let fill = buckets.indices.max(by: { buckets[$0] < buckets[$1] }) else { XCTFail("Empty button"); return 0 }
+        let label = buckets.indices.filter { buckets[$0] * 100 >= total }.max { abs($0 - fill) < abs($1 - fill) } ?? fill
+        let a = sums[fill] / Double(buckets[fill]), b = sums[label] / Double(max(1, buckets[label]))
+        let ratio = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        let note = XCTAttachment(string: String(format: "%@: label-to-fill contrast %.2f (fill brightness %.3f, label brightness %.3f)", name, ratio, a, b))
+        note.name = "Contrast: " + name; note.lifetime = .keepAlways; add(note)
+        return ratio
+    }
+    // 1.47.7 on the phone: the sheet stayed blank on "Loading…" and Check connection was dark
+    // text on a dark button. Whatever WebKit does or does not report, the sheet says in time
+    // that it is waiting, offers what its browser did to read and copy, and Reload starts over.
+    @MainActor func testWebsiteThatNeverStartsLoadingSaysSoShowsItsLogAndReloads() {
+        continueAfterFailure = false
+        let app = openStalledWebsite(theme: "Night")
+        let check = app.buttons["Check connection"], message = app.staticTexts["zlibraryWebsiteMessage"]
+        XCTAssertFalse(check.isEnabled)
+        XCTAssertTrue(app.descendants(matching: .any)["zlibraryWebsiteLoading"].waitForExistence(timeout: 3), "A waiting sheet says it is loading")
+        capture("Night website sheet waiting")
+        XCTAssertGreaterThanOrEqual(labelContrast(of: check, "Night, button off"), 3, "The label of the button that is off can be read")
+        XCTAssertTrue(message.waitForExistence(timeout: 12), "The wait is announced although no load was ever reported")
+        XCTAssertTrue(message.label.contains("taking a long time"), message.label)
+        XCTAssertTrue(message.label.contains("Details: 0 loads"), message.label)
+        XCTAssertFalse(app.descendants(matching: .any)["zlibraryWebsiteLoading"].exists)
+        XCTAssertFalse(check.isEnabled)
+        capture("Night website sheet after waiting too long")
+        app.buttons["zlibraryWebsiteLog"].tap()
+        let log = app.staticTexts["zlibraryWebsiteLogText"]
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        for line in ["Z-Library website log", "sheet opened", "load asked", "waited too long"] { XCTAssertTrue(log.label.contains(line), "\(line): \(log.label)") }
+        XCTAssertFalse(log.label.contains("refreshed-preview"), "No cookie value is in the log")
+        let copy = app.buttons["zlibraryWebsiteLogCopy"]
+        copy.tap()
+        expectation(for: NSPredicate(format: "label == 'Copied'"), evaluatedWith: copy); waitForExpectations(timeout: 5)
+        capture("Night website log")
+        app.buttons["Done"].tap()
+        app.buttons["zlibraryWebsiteReload"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["Offline connection fixture"].waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: check); waitForExpectations(timeout: 10)
+        XCTAssertFalse(message.exists)
+        assertWebsiteFixtureHasVisibleText(app)
+        capture("Night website sheet after Reload")
+        XCTAssertGreaterThanOrEqual(labelContrast(of: check, "Night, button on"), 3)
+    }
+    // Check connection in every theme, on and off.
+    @MainActor func testCheckConnectionCanBeReadInEveryTheme() {
+        continueAfterFailure = false
+        let app = openStalledWebsite(theme: "Day")
+        let check = app.buttons["Check connection"], heading = app.webViews.staticTexts["Offline connection fixture"]
+        XCTAssertFalse(check.isEnabled)
+        capture("Day website sheet, button off")
+        XCTAssertGreaterThanOrEqual(labelContrast(of: check, "Day, button off"), 3, "The label of the button that is off can be read")
+        app.buttons["zlibraryWebsiteReload"].tap()
+        for theme in ["Day", "Paper", "Sepia", "Sage", "Night", "Dusk", "Black"] {
+            if theme != "Day" {
+                // Closing the website lets the catalog recover, so from here the sheet is
+                // opened from Connection, where it sits on top of the Connection sheet.
+                app.buttons["Cancel"].tap()
+                if app.buttons["Close connection"].waitForExistence(timeout: 2) { app.buttons["Close connection"].tap() }
+                XCTAssertTrue(app.buttons["catalogBook-sample"].waitForExistence(timeout: 10), theme)
+                chooseTheme(theme, in: app)
+                openDiscover(app)
+                XCTAssertTrue(app.buttons["Z-Library connection"].waitForExistence(timeout: 10), theme)
+                app.buttons["Z-Library connection"].tap()
+                XCTAssertTrue(app.buttons["zlibrarySignIn"].waitForExistence(timeout: 10), theme)
+                app.buttons["zlibrarySignIn"].tap()
+            }
+            XCTAssertTrue(heading.waitForExistence(timeout: 10), theme)
+            expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: check); waitForExpectations(timeout: 10)
+            capture(theme + " website sheet, button on")
+            XCTAssertGreaterThanOrEqual(labelContrast(of: check, theme + ", button on"), 3, theme)
+        }
+    }
     @MainActor func testRepeatedSearchPopularNavigationReusesResultsAndRefreshShowsAccessCheck() {
         continueAfterFailure = false
         let app = XCUIApplication()

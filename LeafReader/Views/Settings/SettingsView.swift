@@ -42,6 +42,8 @@ struct SettingsView: View {
                         }
                         Button("Clear recording", role: .destructive) { diagnostics.clear() }
                             .disabled(diagnostics.eventCount == 0).accessibilityIdentifier("diagnosticsClear")
+                        NavigationLink("Z-Library website log") { ZLibraryWebsiteLogView(log: .shared) }
+                            .accessibilityIdentifier("zlibraryWebsiteLogSettings")
                     } header: { Text("Diagnostics") } footer: {
                         Text("For tracking down scrolling and tap problems. While on, Leaf records the book's scroll positions and touch timings, never its text. Share the recording when reporting a problem, then clear it.")
                     }

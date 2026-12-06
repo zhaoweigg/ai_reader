@@ -88,8 +88,17 @@ final class ZLibraryStore: ObservableObject {
             if let userAgent { self.captureWebsiteUserAgent(userAgent) }
             try? await self.saveWebsiteContext()
         }
+        browser.websiteReset = { [weak self] in self?.forgetWebsiteContext() }
         browserSession = browser
         return browser
+    }
+    /// The website sent Leaf's browser round in circles and its cookies were dropped. The saved
+    /// copy must go too, or the next launch would put the same cookies back. The account stays.
+    func forgetWebsiteContext() {
+        guard let existing = session, existing.websiteCookies != nil else { return }
+        let bare = ZLibrarySession(userID: existing.userID, userKey: existing.userKey, websiteCookies: nil, userAgent: existing.userAgent)
+        try? store(bare, for: origin)
+        session = bare
     }
     private var seedingWebsite = false
     private var websiteUserAgent: String?

@@ -400,6 +400,241 @@ private final class CatalogLoopbackServer: @unchecked Sendable {
         XCTAssertEqual(otherStates.last?.ready, false)
     }
 
+    // 1.47.7 on the phone: the sheet stayed on "Loading…" on Wi-Fi and ended in "too many
+    // HTTP redirects" on mobile data, and Discover's profile request was answered HTTP 429,
+    // while another browser on the same phone and network opened the website. The tests below
+    // hold what Leaf does about each of these, against a local website that behaves that way.
+    private typealias States = [(ready: Bool, message: String?)]
+    private static let checkPage = "<html><body>Checking<script>window.onload=function(){document.cookie='fixture_check=passed; path=/';location.reload()}</script></body></html>"
+    /// A website behind an access check: a page whose script sets a cookie and reloads.
+    private func checkedServer() async throws -> CatalogLoopbackServer {
+        try await server { request in
+            let passed = request.headers["cookie"]?.contains("fixture_check=passed") == true
+            if request.path == "/" {
+                return passed ? .init(headers: ["Content-Type": "text/html"], body: "<html><body>Signing in</body></html>")
+                    : .init(status: 503, headers: ["Content-Type": "text/html"], body: Self.checkPage)
+            }
+            return passed ? .init() : .init(status: 517, headers: ["Content-Type": "text/html"], body: "<html><head><title>Access Denied | DiamWall</title></head><body></body></html>")
+        }
+    }
+
+    func testAccessCheckPageThatReloadsIntoTheWebsiteIsOneWait() async throws {
+        let server = try await checkedServer()
+        let browser = browser(server)
+        var states: States = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.ready == true }
+        XCTAssertEqual(websiteLoads(server), 2)
+        XCTAssertEqual(states.filter(\.ready).count, 1, "The check's own page is never offered as the website: \(states)")
+        XCTAssertTrue(states.allSatisfy { $0.message == nil }, "\(states)")
+    }
+
+    func testRequestWaitsForTheAccessCheckToReloadIntoTheWebsite() async throws {
+        let server = try await checkedServer()
+        let browser = browser(server)
+        let result = try await send(request(server), through: browser)
+        XCTAssertEqual(result.response.statusCode, 200)
+        XCTAssertEqual(server.requests.map(\.path), ["/eapi/book/most-popular", "/eapi/book/most-popular", "/", "/", "/eapi/book/most-popular"],
+                       "The website is loaded until its check has passed, then the request is asked once more")
+    }
+
+    func testAccessCheckThatKeepsStartingOverSaysSoAndIsStopped() async throws {
+        nonisolated(unsafe) var open = false
+        let server = try await server { request in
+            guard request.path == "/" else { return .init() }
+            if open { return .init(headers: ["Content-Type": "text/html"], body: "<html><body>Signing in</body></html>") }
+            return .init(status: 503, headers: ["Content-Type": "text/html"],
+                         body: "<html><body>Checking<script>setTimeout(function(){location.reload()},150)</script></body></html>")
+        }
+        let browser = browser(server)
+        browser.stallAfter = .milliseconds(700)
+        var states: States = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.presentWebsite()
+        // Each reload is a new load to WebKit. The wait is the reader's, and it is one wait.
+        try await eventually(timeout: 5, interval: 0.025) { states.last?.message?.contains("access check is not finishing") == true }
+        XCTAssertTrue(states.last?.message?.contains("last answer 503") == true, states.last?.message ?? "nil")
+        try await eventually(timeout: 10, interval: 0.025) { states.last?.message?.contains("kept reloading") == true }
+        XCTAssertFalse(states.contains { $0.ready }, "\(states)")
+        let loads = websiteLoads(server)
+        XCTAssertLessThanOrEqual(loads, ZLibraryBrowserSession.loadLimit + 1)
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(websiteLoads(server), loads, "Stopped: nothing more is asked of the website")
+        XCTAssertTrue(states.last?.message?.contains("kept reloading") == true, "The message stays: \(states.last?.message ?? "nil")")
+        open = true
+        browser.reloadPresentedWebsite()
+        try await eventually(timeout: 5, interval: 0.025) { states.last?.ready == true }
+        XCTAssertNil(states.last?.message)
+    }
+
+    func testLoadThatIsCancelledWithNothingAfterItStillSaysSo() async throws {
+        let server = try await server { request in
+            request.path == "/" ? .init(headers: ["Content-Type": "text/html"], body: "<html><body>Signing in</body></html>", delay: 6) : .init()
+        }
+        let browser = browser(server)
+        browser.stallAfter = .milliseconds(500)
+        var states: States = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.presentWebsite()
+        try await eventually(timeout: 4, interval: 0.025) { self.websiteLoads(server) == 1 }
+        browser.webView.stopLoading()
+        try await eventually(timeout: 4, interval: 0.025) { states.last?.message?.contains("taking a long time") == true }
+        XCTAssertFalse(browser.webView.isLoading, "Nothing is loading, and the sheet still says so")
+        XCTAssertEqual(states.last?.ready, false)
+    }
+
+    func testOlderSheetClosingLateDoesNotSilenceTheNewerOne() async throws {
+        let server = try await websiteServer()
+        let browser = browser(server)
+        let first = browser.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { browser.webView.url?.path == "/" && !browser.webView.isLoading }
+        // The reader closes the sheet and opens it again. SwiftUI takes the first one apart afterwards.
+        var states: States = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        let second = browser.presentWebsite()
+        browser.dismissWebsite(first)
+        XCTAssertNotNil(browser.stateChanged, "The sheet on screen still hears about its page")
+        browser.reloadPresentedWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { self.websiteLoads(server) == 2 && states.last?.ready == true }
+        browser.dismissWebsite(second)
+        XCTAssertNil(browser.stateChanged)
+    }
+
+    /// A website that sends a browser round in circles for as long as it gets a cookie kept from an earlier visit.
+    private func circlingServer(always: Bool = false) async throws -> CatalogLoopbackServer {
+        try await server { request in
+            let stale = always || request.headers["cookie"]?.contains("fixture_stale") == true
+            if request.path == "/" {
+                return stale ? .init(status: 302, headers: ["Location": "/"], body: "")
+                    : .init(headers: ["Content-Type": "text/html"], body: "<html><body>Signing in</body></html>")
+            }
+            return stale ? .init(status: 307, headers: ["Location": request.path], body: "") : .init()
+        }
+    }
+    private func staleCookies() async -> WKWebsiteDataStore {
+        let data = WKWebsiteDataStore.nonPersistent()
+        await data.httpCookieStore.setCookie(HTTPCookie(properties: [.domain: "127.0.0.1", .path: "/", .name: "fixture_stale", .value: "private-old-value"])!)
+        return data
+    }
+
+    func testWebsiteThatRedirectsInCirclesIsStartedCleanOnce() async throws {
+        let server = try await circlingServer(), data = await staleCookies()
+        let browser = browser(server, data: data)
+        var states: States = [], resets = 0
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.websiteReset = { resets += 1 }
+        browser.presentWebsite()
+        try await eventually(timeout: 15, interval: 0.025) { states.last?.ready == true }
+        XCTAssertEqual(resets, 1, "The saved copy of the cookies is forgotten too")
+        XCTAssertTrue(states.allSatisfy { $0.message == nil }, "It recovers without the reader doing anything: \(states)")
+        let cookies = await data.httpCookieStore.allCookies()
+        XCTAssertFalse(cookies.contains { $0.name == "fixture_stale" })
+        let log = browser.log.text
+        XCTAssertTrue(log.contains("redirect loop · starting clean"), log)
+        XCTAssertTrue(log.contains("fixture_stale (this host, session)"), log)
+        for secret in ["private-old-value", "127.0.0.1"] { XCTAssertFalse(log.contains(secret), secret) }
+    }
+
+    func testRequestWhoseWebsiteRedirectsInCirclesStartsCleanToo() async throws {
+        let server = try await circlingServer(), data = await staleCookies()
+        let browser = browser(server, data: data)
+        var resets = 0
+        browser.websiteReset = { resets += 1 }
+        let result = try await send(request(server), through: browser)
+        XCTAssertEqual(result.response.statusCode, 200)
+        XCTAssertEqual(resets, 1)
+    }
+
+    func testWebsiteThatStillRedirectsInCirclesAfterACleanStartSaysSoAndStops() async throws {
+        let server = try await circlingServer(always: true)
+        let browser = browser(server)
+        var states: States = [], resets = 0
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.websiteReset = { resets += 1 }
+        browser.presentWebsite()
+        try await eventually(timeout: 15, interval: 0.025) { states.last?.message?.contains("round in circles") == true }
+        XCTAssertEqual(resets, 1)
+        let loads = websiteLoads(server)
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertEqual(websiteLoads(server), loads, "Two tries, then nothing more by itself")
+        XCTAssertEqual(states.last?.ready, false)
+    }
+
+    func testRequestsPauseAfterTheWebsiteLimitsThem() async throws {
+        let server = try await server { _ in .init(status: 429, headers: ["Retry-After": "300"], body: "{\"success\":0,\"error\":\"private-server-text\"}") }
+        let browser = browser(server)
+        nonisolated(unsafe) var clock = Date()
+        browser.now = { clock }
+        for sent in [true, false] {
+            do { _ = try await send(request(server, "/eapi/user/profile"), through: browser); XCTFail("A limited request must not look answered") }
+            catch let error as ZLibraryRequestFailure {
+                XCTAssertTrue(error.localizedDescription.contains("limiting requests"), error.localizedDescription)
+                XCTAssertTrue(error.diagnostic.contains("GET /eapi/user/profile"), error.diagnostic)
+                XCTAssertEqual(error.diagnostic.contains("not sent"), !sent, error.diagnostic)
+                XCTAssertTrue(error.diagnostic.contains("HTTP 429"), error.diagnostic)
+                for secret in ["private-", "test-account-key", "127.0.0.1"] { XCTAssertFalse(error.diagnostic.contains(secret), secret) }
+            }
+            XCTAssertEqual(server.requests.count, 1, "Asking again would be refused too and keeps the limit in place")
+            clock += 100
+        }
+        clock += 250
+        do { _ = try await send(request(server, "/eapi/user/profile"), through: browser); XCTFail("Still limited") } catch {}
+        XCTAssertEqual(server.requests.count, 2, "After the pause Leaf asks once more")
+    }
+
+    func testFailedAccessCheckIsNotRepeatedForEveryWaitingRequest() async throws {
+        let server = try await server { request in
+            if request.path == "/" { return .init(headers: ["Content-Type": "text/html"], body: "<html><body>Still checking</body></html>") }
+            return .init(status: 307, headers: ["Location": request.path], body: "")
+        }
+        let browser = browser(server)
+        do { _ = try await send(request(server), through: browser); XCTFail("The access check must surface") } catch {}
+        let asked = server.requests.count
+        do { _ = try await send(request(server, "/eapi/user/profile"), through: browser); XCTFail("The access check must surface") }
+        catch let error as ZLibraryRequestFailure {
+            XCTAssertEqual(error.issue, .accessCheck)
+            XCTAssertTrue(error.diagnostic.contains("not sent"), error.diagnostic)
+        }
+        XCTAssertEqual(server.requests.count, asked, "The second request does not run the whole check again")
+        // The reader opens the website (the page the request loaded is kept) and reloads it:
+        // it opens, so the next request may try again.
+        browser.presentWebsite()
+        var states: States = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.reloadPresentedWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { self.websiteLoads(server) == 2 && states.last?.ready == true }
+        browser.dismissWebsite()
+        do { _ = try await send(request(server), through: browser); XCTFail("The access check must surface") }
+        catch let error as ZLibraryRequestFailure { XCTAssertFalse(error.diagnostic.contains("not sent"), error.diagnostic) }
+        XCTAssertGreaterThan(server.requests.count, asked + 2)
+    }
+
+    func testWebsiteAnswersThatAreNotThePageSayWhatHappened() async throws {
+        let limited = try await server { request in
+            request.path == "/" ? .init(status: 429, headers: ["Content-Type": "text/html"], body: "<html><body></body></html>") : .init()
+        }
+        let first = browser(limited)
+        var states: States = []
+        first.stateChanged = { states.append(($0, $1)) }
+        first.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.message?.contains("limiting requests") == true }
+        XCTAssertEqual(websiteLoads(limited), 1, "A limited website is not asked again by itself")
+
+        // WebKit reports a file it will not show as a cancelled load, which by itself says nothing.
+        let file = try await server { request in
+            request.path == "/" ? .init(headers: ["Content-Type": "application/zip"], body: "PK") : .init()
+        }
+        let second = browser(file)
+        var fileStates: States = []
+        second.stateChanged = { fileStates.append(($0, $1)) }
+        second.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { fileStates.last?.message?.contains("file instead of a page") == true }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertTrue(fileStates.last?.message?.contains("file instead of a page") == true, "\(fileStates)")
+        XCTAssertEqual(fileStates.last?.ready, false)
+    }
+
     func testForeignOriginAndNonCatalogRequestsNeverReachTheNetwork() async throws {
         let server = try await server { _ in .init() }, browser = browser(server)
         for text in ["http://127.0.0.1:1/eapi/book/search", server.origin.absoluteString + "/account", "https://untrusted.example/eapi/book/search"] {
