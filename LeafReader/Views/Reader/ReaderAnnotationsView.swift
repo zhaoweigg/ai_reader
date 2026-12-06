@@ -198,6 +198,7 @@ struct ReaderSavedPassagesView: View {
     let onRemoveBookmark: (UUID) -> Void
     @State private var highlights: Bool
     @State private var error: String?
+    @State private var showsExport = false
     init(book: Book, onNavigate: @escaping (String) -> Void, onEdit: @escaping (BookAnnotation) -> Void,
          onDelete: @escaping (UUID) throws -> Void, onRemoveBookmark: @escaping (UUID) -> Void) {
         self.book = book; self.onNavigate = onNavigate; self.onEdit = onEdit
@@ -211,6 +212,10 @@ struct ReaderSavedPassagesView: View {
                 Text("Highlights & notes").tag(true)
             }.pickerStyle(.segmented).listRowBackground(theme.surface).accessibilityIdentifier("savedPassageFilter")
             if highlights {
+                Button { showsExport = true } label: { Label("Export", systemImage: "square.and.arrow.up") }
+                    .accessibilityLabel("Export highlights and notes")
+                    .accessibilityIdentifier("readerExportAnnotations")
+                    .listRowBackground(theme.surface)
                 if book.annotations.isEmpty { Text("Select text in the book, then choose Highlight or Add Note.").foregroundStyle(.secondary) }
                 ForEach(book.annotations.sorted { $0.createdAt > $1.createdAt }) { annotation in
                     AnnotationRow(annotation: annotation, onNavigate: { onNavigate(annotation.locator) }, onEdit: { onEdit(annotation) })
@@ -232,5 +237,6 @@ struct ReaderSavedPassagesView: View {
             }
             if let error { Text(error).foregroundStyle(.red) }
         }.leafFormStyle().navigationTitle("Saved places")
+            .sheet(isPresented: $showsExport) { AnnotationExportView(book: book) }
     }
 }

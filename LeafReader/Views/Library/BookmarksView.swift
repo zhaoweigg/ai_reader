@@ -6,6 +6,7 @@ struct BookmarksView: View {
     let onOpen: (UUID, String) -> Void
     @State private var highlights = false
     @State private var editing: SavedAnnotationReference?
+    @State private var exporting: Book?
     @State private var error: String?
     @StateObject private var chat = TabChat()
     private struct SavedAnnotationReference: Identifiable {
@@ -28,6 +29,9 @@ struct BookmarksView: View {
                         ForEach(books) { book in
                             Section(book.title) {
                                 if highlights {
+                                    Button { exporting = book } label: { Label("Export", systemImage: "square.and.arrow.up") }
+                                        .accessibilityLabel("Export highlights and notes for \(book.title)")
+                                        .accessibilityIdentifier("libraryExportAnnotations-\(book.title)")
                                     ForEach(book.annotations.sorted { $0.createdAt > $1.createdAt }) { annotation in
                                         AnnotationRow(annotation: annotation, onNavigate: { open(book.id, annotation.locator) },
                                             onEdit: { editing = SavedAnnotationReference(bookID: book.id, annotation: annotation) })
@@ -66,6 +70,7 @@ struct BookmarksView: View {
                             onClose: { editing = nil })
                     }.environment(\.leafTheme, theme).tint(theme.accent)
                 }
+                .sheet(item: $exporting) { AnnotationExportView(book: $0) }
                 .alert("Could not update saved passage", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                     Button("OK") { error = nil }
                 } message: { Text(error ?? "") }
