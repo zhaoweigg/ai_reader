@@ -70,7 +70,7 @@ final class BookAboutUITests: XCTestCase {
         chatInput(app).tap(); chatInput(app).typeText("Keep this Library draft")
         app.buttons["closeReaderChat"].tap()
 
-        openAbout("Contents Location", app: app)
+        openAbout("The Keeper's Log", app: app)
         XCTAssertEqual(app.staticTexts["aboutProgress"].label, "Finished")
         let description = app.staticTexts["aboutDescription"]
         XCTAssertTrue(description.waitForExistence(timeout: 10))
@@ -116,7 +116,7 @@ final class BookAboutUITests: XCTestCase {
 
         // Close, reopen: the verdict and passage are kept.
         closeAbout(app)
-        openAbout("Contents Location", app: app)
+        openAbout("The Keeper's Log", app: app)
         let reopened = app.textFields["verdictText"].exists ? app.textFields["verdictText"] : app.textViews["verdictText"]
         reveal(reopened, app: app)
         XCTAssertEqual(reopened.value as? String, "Slow, then unforgettable.")
@@ -137,7 +137,7 @@ final class BookAboutUITests: XCTestCase {
         // The verdict was saved with the book: it is there after a relaunch.
         app.terminate()
         app = launch(finishedFixture: true, testID: testID)
-        openAbout("Contents Location", app: app)
+        openAbout("The Keeper's Log", app: app)
         let relaunched = app.textFields["verdictText"].exists ? app.textFields["verdictText"] : app.textViews["verdictText"]
         reveal(relaunched, app: app)
         XCTAssertEqual(relaunched.value as? String, "Slow, then unforgettable.")
