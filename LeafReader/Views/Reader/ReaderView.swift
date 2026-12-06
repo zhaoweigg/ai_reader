@@ -11,7 +11,7 @@ struct ReaderView: View {
     }
 }
 
-private enum ReaderPanel: String, Identifiable { case contents, appearance, search, bookmarks, aiSettings, buttonAppearance, annotation, audio; var id: String { rawValue } }
+private enum ReaderPanel: String, Identifiable { case contents, appearance, search, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote; var id: String { rawValue } }
 
 struct ReaderContent: View {
     let book: Book
@@ -225,6 +225,7 @@ struct ReaderContent: View {
         .onDisappear { audio.stop(); chat.close(); library.flush() }
         .onChange(of: library.book(book.id)?.annotations ?? []) { _, _ in model.synchronizeAnnotations() }
         .onChange(of: model.annotationDraft) { _, draft in if draft != nil { panel = .annotation } }
+        .onChange(of: model.footnote) { _, note in if note != nil { panel = .footnote } }
         .alert("Could not save highlight", isPresented: Binding(get: { model.annotationError != nil }, set: { if !$0 { model.annotationError = nil } })) {
             Button("OK") { model.annotationError = nil }
         } message: { Text(model.annotationError ?? "") }
@@ -254,7 +255,7 @@ struct ReaderContent: View {
             if phase != .active { chatButtonIsMoving = false; chat.flush() }
             audio.setForeground(phase == .active)
         }
-        .sheet(item: $panel, onDismiss: { model.hideControls() }) { panel in
+        .sheet(item: $panel, onDismiss: { if panel != .footnote { model.footnote = nil }; model.hideControls() }) { panel in
             NavigationStack {
                 Group {
                     switch panel {
@@ -286,6 +287,10 @@ struct ReaderContent: View {
                                 onRemoveBookmark: { library.removeBookmark(book.id, bookmarkID: $0) })
                         }
                     case .search: ReaderSearchView(model: model) { self.panel = nil; model.hideControls() }
+                    case .footnote:
+                        if let note = model.footnote {
+                            FootnotePeekView(note: note) { self.panel = nil; model.showFootnoteInBook() }.id(note.id)
+                        }
                     }
                 }.navigationBarTitleDisplayMode(.inline).toolbar {
                     if panel != .appearance && panel != .annotation {
@@ -298,8 +303,8 @@ struct ReaderContent: View {
             .environment(\.leafTheme, theme)
             .preferredColorScheme(theme.colorScheme)
             .tint(theme.accent)
-            .presentationDetents(panel == .appearance ? [.medium, .large] : [.large])
-            .presentationDragIndicator(panel == .appearance ? .visible : .automatic)
+            .presentationDetents(panel == .appearance || panel == .footnote ? [.medium, .large] : [.large])
+            .presentationDragIndicator(panel == .appearance || panel == .footnote ? .visible : .automatic)
             .presentationBackgroundInteraction(panel == .appearance ? .enabled(upThrough: .medium) : .disabled)
         }
     }

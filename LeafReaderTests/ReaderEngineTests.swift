@@ -267,6 +267,65 @@ final class ReaderEngineTests: XCTestCase {
         XCTAssertEqual(value["pageAfter"] as? String, ""); XCTAssertEqual(value["unchanged"] as? Bool, true)
         XCTAssertLessThanOrEqual(value["loaded"] as? Int ?? 100, 3)
     }
+    /// Each footnote markup pattern opens its note without moving the page; ordinary
+    /// links still go to their target. Clicks the rendered references in both flows.
+    func testFootnoteReferencesPeekWithoutMovingAndOrdinaryLinksStillJumpInBothFlows() async throws {
+        let (book, url) = try prepare("Footnotes.epub", format: .epub, fixtures: true)
+        let notes: [(ref: String, label: String, contains: [String], excludes: [String])] = [
+            ("r1", "1", ["Aside footnote first paragraph", "Aside footnote second paragraph"], []),
+            ("r2", "2", ["Endnote list text: the log ran to forty volumes."], ["↩"]),
+            ("r3", "3", ["Role endnote text: the oldest chart is dated 1702."], ["↩"]),
+            ("r4", "4", ["Plain anchor note text: the pier was built by the parish."], ["[4]"]),
+            ("r5", "*", ["Star note text: the bell was cast in Bristol."], []),
+        ]
+        for scrolling in [false, true] {
+            var prefs = preferences; prefs.scrolling = scrolling
+            let model = try show(book, url: url, readerPreferences: prefs)
+            try await assertOpened(model, contains: "Footnote harbour line one")
+            let web = try XCTUnwrap(model.webView)
+            func click(_ id: String) async throws {
+                _ = try await web.callAsyncJavaScript("""
+                    const view=document.querySelector('foliate-view');
+                    view.renderer.getContents().find(c=>c.index===0).doc.getElementById(id).click();
+                    """, arguments: ["id": id], in: nil, contentWorld: .page)
+            }
+            let start = try await web.evaluateJavaScript("window.Leaf.currentLocation()") as? String
+            XCTAssertNotNil(start)
+            for note in notes {
+                model.footnote = nil
+                try await click(note.ref)
+                try await waitUntil({ model.footnote != nil }, timeout: 5)
+                let peek = try XCTUnwrap(model.footnote, "\(note.ref) scrolling=\(scrolling)")
+                XCTAssertEqual(peek.label, note.label, note.ref)
+                for text in note.contains { XCTAssertTrue(peek.text.contains(text), "\(note.ref): \(peek.text)") }
+                for text in note.excludes { XCTAssertFalse(peek.text.contains(text), "\(note.ref): \(peek.text)") }
+                XCTAssertFalse(peek.truncated)
+                try await Task.sleep(for: .milliseconds(300))
+                let now = try await web.evaluateJavaScript("window.Leaf.currentLocation()") as? String
+                XCTAssertEqual(now, start, "Peeking at \(note.ref) must not move the page (scrolling=\(scrolling))")
+            }
+            // Leaving for the note's own place is a jump that offers the way back.
+            model.footnote = nil
+            try await click("r2")
+            try await waitUntil({ model.footnote != nil }, timeout: 5)
+            model.showFootnoteInBook()
+            XCTAssertNil(model.footnote)
+            try await waitUntil({ model.chapterTitle == "Notes" }, timeout: 5)
+            XCTAssertEqual(model.returnPoint?.locator, start)
+            model.returnToReadingPoint()
+            try await waitUntil({ model.chapterTitle == "Chapter One" }, timeout: 5)
+            // Ordinary links: a whole chapter, and a fragment that is a heading.
+            for (link, chapter) in [("toChapterTwo", "Chapter Two"), ("toScene", "Chapter Two")] {
+                model.send("navigate", value: "section:0"); model.dismissReturnPoint()
+                try await waitUntil({ model.chapterTitle == "Chapter One" }, timeout: 5)
+                try await Task.sleep(for: .milliseconds(300))
+                try await click(link)
+                try await waitUntil({ model.chapterTitle == chapter }, timeout: 5)
+                XCTAssertNil(model.footnote, "\(link) is an ordinary link")
+            }
+            window?.isHidden = true; window = nil; self.model = nil
+        }
+    }
     func testAgentBookSearchStopsAtTheSelectionInBothFlowsWithoutMovingReader() async throws {
         let (book, url) = try prepare("The Art of Noticing.epub", format: .epub)
         for scrolling in [false, true] {

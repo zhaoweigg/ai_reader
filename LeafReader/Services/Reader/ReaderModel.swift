@@ -20,6 +20,8 @@ final class ReaderModel: NSObject, ObservableObject {
     @Published var selectionRequest: ReaderSelectionRequest?
     @Published var listeningRequest: ReaderListeningRequest?
     @Published var annotationDraft: BookAnnotation?
+    /// A note opened from a reference on the page; the page itself does not move.
+    @Published var footnote: ReaderFootnote?
     var annotationStartsWithVoice = false
     @Published var annotationError: String?
     @Published private(set) var liveSelection: ReadingChatContext?
@@ -321,6 +323,12 @@ final class ReaderModel: NSObject, ObservableObject {
         returning = true; send("navigate", value: point.locator); returning = false
     }
     func dismissReturnPoint() { returnPoint = nil }
+    /// Leaves the note sheet for the note's own place, remembering the line the reader was on.
+    func showFootnoteInBook() {
+        guard let note = footnote else { return }
+        footnote = nil
+        send("navigate", value: note.href)
+    }
     private func rememberReturnPoint() {
         guard returnPoint == nil, isReady, !returning else { return }
         returnPoint = ReturnPoint(locator: locator, fraction: fraction, label: positionLabel)
@@ -390,6 +398,7 @@ final class ReaderModel: NSObject, ObservableObject {
         case "readingActivity": ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
         case "bridgeReady": openWebBook()
         case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance()
+        case "footnote": if let note = ReaderFootnote(message: message) { footnote = note }
         case "annotationSelected": if let value = message["id"] as? String, let id = UUID(uuidString: value) { editAnnotation(id) }
         case "error": error = message["message"] as? String ?? "This book could not be opened. Try importing a fresh copy."; isSearching = false
         case "relocate":
