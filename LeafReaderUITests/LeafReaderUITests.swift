@@ -771,7 +771,13 @@ final class LeafReaderUITests: XCTestCase {
         app.segmentedControls["appearanceTabs"].buttons["Themes"].tap()
         let themeButton = app.buttons[theme + " theme"]
         revealAppearanceControl(app, themeButton); themeButton.tap()
-        dismissAppearance(app)
+        // Revealing rows can raise the sheet to full height; each drag lowers it one detent.
+        for _ in 0..<3 where app.segmentedControls["appearanceTabs"].exists {
+            app.navigationBars["Appearance"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            _ = app.segmentedControls["appearanceTabs"].waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(app.segmentedControls["appearanceTabs"].exists, "Appearance closes before the notes are read")
         let surface = readingSurface(app)
         XCTAssertTrue(surface.links["1"].waitForExistence(timeout: 10))
         /// Where each line of the chapter's opening is drawn, read from one snapshot.

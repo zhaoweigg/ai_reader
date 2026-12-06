@@ -316,17 +316,17 @@ final class ReaderEngineTests: XCTestCase {
             try await wait("model.footnote != nil", { model.footnote != nil })
             model.showFootnoteInBook()
             XCTAssertNil(model.footnote)
-            try await wait("model.chapterTitle == \"Notes\"", { model.chapterTitle == "Notes" })
+            try await wait("show in book", { model.chapterTitle == "Notes" })
             XCTAssertEqual(model.returnPoint?.locator, start)
             model.returnToReadingPoint()
-            try await wait("model.chapterTitle == \"Chapter One\"", { model.chapterTitle == "Chapter One" })
+            try await wait("back from the note", { model.chapterTitle == "Chapter One" })
             // Ordinary links: a whole chapter, and a fragment that is a heading.
             for (link, chapter) in [("toChapterTwo", "Chapter Two"), ("toScene", "Chapter Two")] {
-                model.send("navigate", value: "section:0"); model.dismissReturnPoint()
-                try await wait("model.chapterTitle == \"Chapter One\"", { model.chapterTitle == "Chapter One" })
+                model.send("navigate", value: try XCTUnwrap(start)); model.dismissReturnPoint()
+                try await wait("back to the start before \(link)", { model.chapterTitle == "Chapter One" })
                 try await Task.sleep(for: .milliseconds(300))
                 try await click(link)
-                try await wait("model.chapterTitle == chapter", { model.chapterTitle == chapter })
+                try await wait("followed \(link)", { model.chapterTitle == chapter })
                 XCTAssertNil(model.footnote, "\(link) is an ordinary link")
             }
             window?.isHidden = true; window = nil; self.model = nil
