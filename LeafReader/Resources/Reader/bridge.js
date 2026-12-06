@@ -362,8 +362,10 @@ async function open(config) {
             let fraction = Number.isFinite(detail.fraction) ? detail.fraction : count > 1 ? fixedIndex / (count - 1) : 0;
             // Scroll reports the top of the screen; at the bottom of the last section the book is
             // read to its end, as the last page is in Pages, where the fraction is the page's end.
-            const renderer = view.renderer;
-            if (renderer?.scrolled && fixedIndex === count - 1 && renderer.end >= renderer.viewSize - 2) fraction = 1;
+            // The view's relocate carries the section as section.current/total, not index.
+            const renderer = view.renderer, section = detail.section;
+            if (renderer?.scrolled && section && section.current === section.total - 1
+                && renderer.end >= renderer.viewSize - 2) fraction = 1;
             post('relocate', { locator:detail.cfi || `section:${fixedIndex}`, fraction,
                 chapterID:detail.tocItem?.id != null ? String(detail.tocItem.id) : null,
                 label:languageText(detail.tocItem?.label) || (view.isFixedLayout ? `Page ${fixedIndex + 1} of ${count}` : '') });

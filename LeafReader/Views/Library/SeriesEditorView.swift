@@ -63,7 +63,7 @@ struct SeriesEditorView: View {
             if !suggestions.isEmpty {
                 Section {
                     Button {
-                        withAnimation { add(suggestions.map(\.id)) }
+                        add(suggestions.map(\.id))
                     } label: {
                         Label(suggestions.count == 1 ? "Add the matching title" : "Add all \(suggestions.count) matching titles", systemImage: "plus.circle.fill")
                             .font(.subheadline.weight(.semibold))
@@ -99,7 +99,7 @@ struct SeriesEditorView: View {
     }
 
     private func candidateRow(_ candidate: Book) -> some View {
-        Button { withAnimation { add([candidate.id]) } } label: {
+        Button { add([candidate.id]) } label: {
             HStack(spacing: 12) {
                 Image(systemName: "plus.circle").foregroundStyle(theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
@@ -121,6 +121,10 @@ struct SeriesEditorView: View {
                 members.insert(id, at: index)
             } else { members.append(id) }
         }
+        // A List gives rows inserted while it is editing no remove or reorder controls; turning
+        // editing off and on again gives every row its controls.
+        editMode = .inactive
+        Task { @MainActor in try? await Task.sleep(for: .milliseconds(60)); editMode = .active }
     }
 
     private func load() {
