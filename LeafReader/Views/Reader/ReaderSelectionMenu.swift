@@ -45,6 +45,19 @@ struct ReaderSelectionHooks {
     var listen: ((String) -> Void)?
 }
 
+enum ReaderLookupTerm {
+    static let maximumLength = 24
+    static let maximumWords = 4
+
+    static func from(_ selection: String) -> String? {
+        let words = selection.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty, words.count <= maximumWords else { return nil }
+        let term = words.joined(separator: " ")
+        guard term.count <= maximumLength, term.rangeOfCharacter(from: .letters) != nil else { return nil }
+        return term
+    }
+}
+
 @MainActor private func showSelectionMenu(on view: UIView, presenter: ReaderSelectionMenuPresenter, hooks: ReaderSelectionHooks) {
     let context = hooks.context()
     #if DEBUG
@@ -79,6 +92,12 @@ struct ReaderSelectionHooks {
         #endif
         presenter?.observeCopiedSelection()
     })
+    if let term = ReaderLookupTerm.from(context.text) {
+        actions.append(ReaderSelectionAction(title: "Look Up", image: "book", id: "lookup",
+                                             placement: .reference, keepsPalette: true) { [weak presenter] in
+            presenter?.showLookup(term)
+        })
+    }
     #if DEBUG
     if UITesting.isActive {
         let identity = (view is PDFView && annotation?.pdfRanges.isEmpty == false)
@@ -192,17 +211,22 @@ enum ReaderSelectionRow {
 }
 
 private struct ReaderSelectionAction {
+    enum Placement { case primary, reference }
     let title: String
     /// The label on the palette button; the full title stays the accessibility label.
     let compactTitle: String
     let image: String
     let id: String
+    let placement: Placement
+    let keepsPalette: Bool
     let perform: () -> Void
     #if DEBUG
     var testLocator: String?
     #endif
-    init(title: String, compactTitle: String? = nil, image: String, id: String, perform: @escaping () -> Void) {
-        self.title = title; self.compactTitle = compactTitle ?? title; self.image = image; self.id = id; self.perform = perform
+    init(title: String, compactTitle: String? = nil, image: String, id: String, placement: Placement = .primary,
+         keepsPalette: Bool = false, perform: @escaping () -> Void) {
+        self.title = title; self.compactTitle = compactTitle ?? title; self.image = image; self.id = id
+        self.placement = placement; self.keepsPalette = keepsPalette; self.perform = perform
     }
 }
 
@@ -441,7 +465,10 @@ private final class ReaderSelectionTouchObserver: UIGestureRecognizer {
             controller.update(actions: actions, selectedText: selectedText); return
         }
         let controller = ReaderSelectionActionsController(actions: actions, theme: theme, source: source)
-        controller.choose = { [weak self] action in self?.dismiss(); action() }
+        controller.choose = { [weak self] action in
+            if !action.keepsPalette { self?.dismiss() }
+            action.perform()
+        }
         let menuWindow = ReaderSelectionWindow(windowScene: scene)
         menuWindow.backgroundColor = .clear; menuWindow.windowLevel = window.windowLevel + 1
         menuWindow.overrideUserInterfaceStyle = source.traitCollection.userInterfaceStyle
@@ -454,6 +481,21 @@ private final class ReaderSelectionTouchObserver: UIGestureRecognizer {
         #if DEBUG
         readerSelectionMenuTrace("shown", source: source)
         #endif
+    }
+    func showLookup(_ term: String) {
+        guard let controller, controller.presentedViewController == nil else { return }
+        // Present from the non-key selection window so the book keeps its native range.
+        if UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm: term) {
+            let definition = UIReferenceLibraryViewController(term: term)
+            definition.modalPresentationStyle = .formSheet
+            controller.present(definition, animated: true)
+        } else {
+            let notice = UIAlertController(title: "No definition found",
+                message: "No installed dictionary has a definition for “\(term)”. Try a shorter selection or add a dictionary for its language in Settings › General › Dictionary.",
+                preferredStyle: .alert)
+            notice.addAction(UIAlertAction(title: "Done", style: .cancel))
+            controller.present(notice, animated: true)
+        }
     }
     private func installOutsideObservers(on window: UIWindow) {
         guard observers.isEmpty else { return }
@@ -537,6 +579,7 @@ private final class ReaderSelectionTouchObserver: UIGestureRecognizer {
 final class ReaderSelectionWindow: UIWindow {
     override var canBecomeKey: Bool { false }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if rootViewController?.presentedViewController != nil { return super.hitTest(point, with: event) }
         guard let root = rootViewController?.view else { return nil }
         return root.hitTest(convert(point, to: root), with: event)
     }
@@ -554,7 +597,7 @@ private final class ReaderSelectionOverlayView: UIView {
 
 @MainActor private final class ReaderSelectionActionsController: UIViewController {
     private var actions: [ReaderSelectionAction]
-    var choose: ((() -> Void) -> Void)?
+    var choose: ((ReaderSelectionAction) -> Void)?
     let scrollView = UIScrollView()
     private var buttons: [UIButton] = []
     private var dividers: [UIView] = []
@@ -608,7 +651,7 @@ private final class ReaderSelectionOverlayView: UIView {
             configuration.title = action.compactTitle
             configuration.image = UIImage(systemName: action.image)
             configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 19, weight: .regular)
-            configuration.imagePlacement = .top
+            configuration.imagePlacement = action.placement == .primary ? .top : .leading
             configuration.imagePadding = 5
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 3, bottom: 6, trailing: 3)
             configuration.baseForegroundColor = UIColor(action.id == "ask" ? theme.accent : theme.foreground)
@@ -629,12 +672,15 @@ private final class ReaderSelectionOverlayView: UIView {
             #endif
             button.addAction(UIAction { [weak self] _ in
                 guard let self, index < self.actions.count else { return }
-                self.choose?(self.actions[index].perform)
+                self.choose?(self.actions[index])
             }, for: .touchUpInside)
             scrollView.addSubview(button); buttons.append(button)
         }
-        let line = UIView(); line.backgroundColor = UIColor(theme.foreground).withAlphaComponent(0.1); line.isUserInteractionEnabled = false
-        scrollView.addSubview(line); dividers = [line]
+        dividers = (0..<(actions.contains { $0.placement == .reference } ? 2 : 1)).map { _ in
+            let line = UIView(); line.backgroundColor = UIColor(theme.foreground).withAlphaComponent(0.1); line.isUserInteractionEnabled = false
+            scrollView.addSubview(line)
+            return line
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -643,7 +689,11 @@ private final class ReaderSelectionOverlayView: UIView {
         let safe = view.bounds.inset(by: view.safeAreaInsets).insetBy(dx: 12, dy: 8)
         let anchor = source.convert(source.selectionAnchor, to: view)
         let handles = source.selectionHandles.map { source.convert($0, to: view) }
-        let contentHeight = max(56, ceil(buttons.map { $0.intrinsicContentSize.height }.max() ?? 56))
+        let primary = zip(buttons, actions).filter { $0.1.placement == .primary }.map(\.0)
+        let references = zip(buttons, actions).filter { $0.1.placement == .reference }.map(\.0)
+        let primaryHeight = max(56, ceil(primary.map { $0.intrinsicContentSize.height }.max() ?? 56))
+        let referenceHeight = references.isEmpty ? 0 : max(44, ceil(references.map { $0.intrinsicContentSize.height }.max() ?? 0))
+        let contentHeight = primaryHeight + referenceHeight
         let height = min(contentHeight + 12, safe.height)
         let width = min(420, safe.width)
         // Prefer above the entire selection, with enough clearance for its
@@ -666,14 +716,21 @@ private final class ReaderSelectionOverlayView: UIView {
         material.frame = overlay.card.bounds
         scrollView.frame = overlay.card.bounds.insetBy(dx: 6, dy: 6)
         let rowWidth = scrollView.bounds.width
-        let widths = ReaderSelectionRow.widths(fitting: buttons.map { $0.intrinsicContentSize.width }, in: rowWidth)
-        var x: CGFloat = 0
-        for (button, width) in zip(buttons, widths) {
-            button.frame = CGRect(x: x, y: 0, width: width, height: contentHeight); x += width
+        let primaryWidths = ReaderSelectionRow.widths(fitting: primary.map { $0.intrinsicContentSize.width }, in: rowWidth)
+        func layOut(_ row: [UIButton], widths: [CGFloat], y: CGFloat, height: CGFloat) {
+            var x: CGFloat = 0
+            for (button, width) in zip(row, widths) {
+                button.frame = CGRect(x: x, y: y, width: width, height: height); x += width
+            }
         }
-        // Quiet separation for the reading companion; every action remains
-        // visible in the same row, including at compact phone widths.
-        dividers.first?.frame = CGRect(x: widths.first ?? 0, y: 6, width: 1, height: max(0, contentHeight - 12))
+        layOut(primary, widths: primaryWidths, y: 0, height: primaryHeight)
+        dividers.first?.frame = CGRect(x: primaryWidths.first ?? 0, y: 6, width: 1, height: max(0, primaryHeight - 12))
+        if !references.isEmpty {
+            let natural = references.map { max(88, $0.intrinsicContentSize.width + 20) }
+            let width = min(rowWidth, natural.reduce(0, +))
+            layOut(references, widths: ReaderSelectionRow.widths(fitting: natural, in: width), y: primaryHeight, height: referenceHeight)
+            dividers.last?.frame = CGRect(x: 6, y: primaryHeight, width: max(0, rowWidth - 12), height: 1)
+        }
         scrollView.contentSize = CGSize(width: rowWidth, height: contentHeight)
         scrollView.isScrollEnabled = contentHeight > scrollView.bounds.height
         scrollView.contentOffset = .zero
