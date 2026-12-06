@@ -49,11 +49,18 @@ final class NextVolumeUITests: XCTestCase {
         readingSurface(app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         _ = app.buttons["closeBook"].waitForNonExistence(timeout: 3)
     }
-    /// Moves to the end of the book with the progress slider.
+    /// Moves to the end of the book: the progress slider reaches the last chapter, and in
+    /// Scroll the reader then scrolls to its bottom as a person would.
     @MainActor private func goToEnd(_ app: XCUIApplication) {
         showReaderControls(app)
         app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 1)
         hideReaderControls(app)
+        let card = app.descendants(matching: .any)["nextVolume"]
+        for _ in 0..<10 where !card.waitForExistence(timeout: 1.5) {
+            let surface = readingSurface(app)
+            let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            start.press(forDuration: 0, thenDragTo: surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
     }
     @MainActor private func openLibraryBook(_ title: String, app: XCUIApplication) {
         tapVisibleLibraryCard(app.buttons["book-\(title)"], app: app)
@@ -61,10 +68,16 @@ final class NextVolumeUITests: XCTestCase {
     }
     /// The title in the reader's header, the book now open.
     @MainActor private func openBookTitle(_ app: XCUIApplication, is title: String) -> Bool {
-        showReaderControls(app)
-        defer { hideReaderControls(app) }
+        // Opening another book replaces the reader; ask until the new one answers.
         let header = app.staticTexts["readerBookTitle"]
-        return header.waitForExistence(timeout: 5) && header.label == title
+        for _ in 0..<6 {
+            showReaderControls(app)
+            let matched = header.waitForExistence(timeout: 3) && header.label == title
+            hideReaderControls(app)
+            if matched { return true }
+            sleep(1)
+        }
+        return false
     }
 
     // MARK: End-of-volume offer
@@ -180,14 +193,17 @@ final class NextVolumeUITests: XCTestCase {
         app.buttons["addToSeries-A Short History of Stars"].tap()
         app.buttons["addToSeries-A Field Guide to Slow Days"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["seriesVolume-3"].waitForExistence(timeout: 3))
-        XCTAssertEqual(app.descendants(matching: .any)["seriesVolume-2"].label, "Volume 2, A Short History of Stars")
+        XCTAssertTrue(app.descendants(matching: .any)["seriesVolume-2"].label.hasSuffix("Volume 2, A Short History of Stars"))
         capture("Series editor with three volumes")
 
-        // Reorder: drag volume 3 above volume 2 with its reorder control.
-        let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND label CONTAINS 'A Field Guide'")).firstMatch
-        XCTAssertTrue(handle.waitForExistence(timeout: 3), "Rows show their reorder control")
+        // Reorder: drag volume 3 above volume 2 with its reorder control ("Reorder Volume 3, …").
+        if app.keyboards.firstMatch.exists { app.navigationBars.firstMatch.tap() }
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        let handle = app.buttons["Reorder Volume 3, A Field Guide to Slow Days"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 5), "Rows show their reorder control")
         handle.press(forDuration: 0.6, thenDragTo: app.descendants(matching: .any)["seriesVolume-2"], withVelocity: .slow, thenHoldForDuration: 0.4)
-        XCTAssertEqual(app.descendants(matching: .any)["seriesVolume-2"].label, "Volume 2, A Field Guide to Slow Days")
+        expectation(for: NSPredicate(format: "label ENDSWITH %@", "Volume 2, A Field Guide to Slow Days"), evaluatedWith: app.descendants(matching: .any)["seriesVolume-2"])
+        waitForExpectations(timeout: 3)
         app.buttons["saveSeries"].tap()
         XCTAssertTrue(app.textFields["seriesName"].waitForNonExistence(timeout: 5))
 

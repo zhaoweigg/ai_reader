@@ -21,6 +21,9 @@ struct ReaderContent: View {
     var onOpenBook: ((UUID) -> Void)?
     @EnvironmentObject private var sync: ICloudSync
     @State private var nextVolumeDismissed = false
+    /// The end was reached in this reading: rotating or resizing can reflow the last page
+    /// back below the Finished threshold, and the offer should not vanish with it.
+    @State private var reachedEnd = false
     @State private var nextVolumeFailed: UUID?
     @StateObject private var model: ReaderModel
     @StateObject private var audio: ReadAloudSession
@@ -252,6 +255,7 @@ struct ReaderContent: View {
         .onDisappear { audio.stop(); chat.close(); library.flush() }
         .onChange(of: library.book(book.id)?.annotations ?? []) { _, _ in model.synchronizeAnnotations() }
         .onChange(of: model.annotationDraft) { _, draft in if draft != nil { panel = .annotation } }
+        .onChange(of: library.book(book.id)?.isFinished == true) { _, finished in if finished { reachedEnd = true } }
         .onChange(of: model.footnote) { _, note in if note != nil { model.hideControls(); panel = .footnote } }
         .onChange(of: model.earlierMentionsRequest) { _, request in if request != nil { panel = .earlierMentions } }
         .alert("Could not save highlight", isPresented: Binding(get: { model.annotationError != nil }, set: { if !$0 { model.annotationError = nil } })) {
@@ -413,7 +417,7 @@ struct ReaderContent: View {
     }
     /// The next owned volume, once this one is finished (the same threshold as Library's Finished).
     private var nextVolume: Book? {
-        library.book(book.id)?.isFinished == true ? library.nextVolume(after: book.id) : nil
+        reachedEnd || library.book(book.id)?.isFinished == true ? library.nextVolume(after: book.id) : nil
     }
     private func nextVolumeFile(_ next: Book) -> ReaderNextVolumeCard.FileState {
         if library.isDownloaded(next) { return .ready }
