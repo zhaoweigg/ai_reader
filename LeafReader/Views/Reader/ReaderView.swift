@@ -383,8 +383,9 @@ struct ReaderContent: View {
     }
     /// Back after days away, at the page where reading stopped: the offer sits where the way back would be.
     @ViewBuilder private var recapOffer: some View {
+        // The next volume's card has this corner while it shows; the offer waits behind it.
         if let stop = model.recapInvitation, model.returnPoint == nil, model.isReady, model.error == nil, !model.isLocked,
-           panel == nil, !chatIsPresented, !chatButtonIsMoving, recapCanBeSent {
+           panel == nil, !chatIsPresented, !chatButtonIsMoving, recapCanBeSent, nextVolume == nil || nextVolumeDismissed || onOpenBook == nil {
             VStack {
                 Spacer(minLength: 0)
                 HStack {
