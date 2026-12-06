@@ -154,6 +154,8 @@ struct ReaderChatMessage: Identifiable, Equatable, Codable {
     var passages: ChatPassages? = nil
     var comparison: LibraryBookComparison.Question? = nil
     var comparisonEvidence: [LibraryBookComparison.Evidence]? = nil
+    /// Set on a reply that is a recap of the last scene; its text repeats the points.
+    var recap: ChatRecap? = nil
     init(id: UUID = UUID(), isUser: Bool, text: String, state: State = .complete, context: ReadingChatContext? = nil) {
         self.id = id; self.isUser = isUser; self.text = text; self.state = state; self.context = context
     }

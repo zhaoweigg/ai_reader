@@ -397,7 +397,8 @@ async function open(config) {
             const next = { index:detail.index, node:detail.range?.startContainer, offset:detail.range?.startOffset };
             const changed = viewportStart && (next.index !== viewportStart.index || next.node !== viewportStart.node || next.offset !== viewportStart.offset);
             viewportStart = next;
-            if (changed && ['snap', 'page', 'scroll'].includes(detail.reason)) post('readingActivity');
+            // The reader turned a page or scrolled: where they are now is a reading stop.
+            if (changed && ['snap', 'page', 'scroll'].includes(detail.reason)) post('readingActivity', {locator:view.lastLocation?.cfi ?? ''});
         });
         applyPreferences(config.preferences);
         post('toc', { items:flattenTOC(book.toc) });
@@ -504,6 +505,7 @@ window.Leaf = { open, close, command, applyPreferences, search, tap, allowsReade
     },
     cancelEarlierMentions: ({id}) => { if (earlierMentionsID === id) earlierMentionsID = null; },
     navigateEarlierMention,
+    textStart: ({locator}) => textBoundary(view, locator, sanitize, true),
     setSpokenRange: config => {
         const bottomClearance = Math.max(readingClearance, config.bottomClearance || 0);
         // The final chapter needs enough native scroll range to lift its last

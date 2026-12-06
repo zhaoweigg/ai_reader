@@ -55,7 +55,9 @@ export async function sectionText(view, index, prepare) {
 }
 
 // The reader's position: everything up to the end of the visible page or selection.
-export async function textBoundary(view, locator, prepare) {
+// With `start`, everything before the first text of that page instead; `exact` then
+// says whether the place was found in this copy of the book.
+export async function textBoundary(view, locator, prepare, start = false) {
     const target = view.resolveCFI(locator);
     const index = target?.index;
     if (!Number.isInteger(index)) return null;
@@ -63,8 +65,9 @@ export async function textBoundary(view, locator, prepare) {
     let range = null;
     try { range = target.anchor?.(doc); } catch {}
     // An unresolvable anchor excludes the whole current section, never reveals it.
-    if (!range?.endContainer || range.endContainer.ownerDocument !== doc) return {section: index, offset: 0};
-    return {section: index, offset: walk(doc, range).offset};
+    if (!range?.endContainer || range.endContainer.ownerDocument !== doc) return {section: index, offset: 0, exact: false};
+    if (start) { range = range.cloneRange(); range.collapse(true); }
+    return {section: index, offset: walk(doc, range).offset, exact: true};
 }
 
 // Use the same sanitized chapter as the renderer. Only ranges wholly before

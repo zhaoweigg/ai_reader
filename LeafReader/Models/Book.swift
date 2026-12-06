@@ -76,6 +76,8 @@ struct Book: Identifiable, Codable, Equatable {
     var series: BookSeries?
     /// When the series membership last changed, so iCloud sync keeps the newer one, a removal included.
     var seriesUpdatedAt: Date?
+    /// The last place reached by ordinary reading, for Recap. Kept on this device.
+    var readingMarker: ReadingMarker?
     var isFinished: Bool { progress >= 0.995 }
     var progressLabel: String { isFinished ? "Finished" : "\(Int(progress * 100))% read" }
     var paletteIndex: Int { Int(fingerprint.prefix(4), radix: 16).map { $0 % 5 } ?? 0 }
@@ -86,7 +88,7 @@ extension Book {
     private enum CodingKeys: String, CodingKey {
         case id, title, author, fileName, format, fingerprint, importedAt, lastOpenedAt
         case progress, locator, coverFileName, metadataVersion, catalogSource, isFavorite, bookmarks, annotations
-        case positionUpdatedAt, favoriteUpdatedAt, verdict, series, seriesUpdatedAt
+        case positionUpdatedAt, favoriteUpdatedAt, verdict, series, seriesUpdatedAt, readingMarker
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -111,6 +113,8 @@ extension Book {
         verdict = try values.decodeIfPresent(BookVerdict.self, forKey: .verdict)
         series = try values.decodeIfPresent(BookSeries.self, forKey: .series)
         seriesUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .seriesUpdatedAt)
+        // A marker that cannot be read is no marker; the book itself still opens.
+        readingMarker = (try? values.decodeIfPresent(ReadingMarker.self, forKey: .readingMarker)) ?? nil
     }
 }
 
