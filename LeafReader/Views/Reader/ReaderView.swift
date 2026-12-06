@@ -110,7 +110,7 @@ struct ReaderContent: View {
             if audio.isPresented, panel == nil {
                 VStack {
                     if !chatIsPresented { Spacer(minLength: 0) }
-                    ReaderAudioPlayer(session: audio) { panel = .audio }
+                    ReaderAudioPlayer(session: audio, onMark: { try await model.markSpokenSentence($0) }) { panel = .audio }
                         .background(GeometryReader { geometry in
                             Color.clear.preference(key: ReaderAudioFrame.self, value: geometry.frame(in: .global))
                         })

@@ -1,4 +1,5 @@
 import { Overlayer } from './foliate/overlayer.js';
+import { languageText } from './metadata-text.js';
 
 // Each request returns one bounded passage and a CFI cursor. Detached chapter
 // documents are temporary; speech never renders or retains the whole book.
@@ -19,6 +20,16 @@ function readable(node) {
         if (style.display === 'none' || style.visibility === 'hidden') return false;
     }
     return true;
+}
+
+function readingBlock(node) {
+    return node.parentElement.closest('p,div,li,h1,h2,h3,h4,h5,h6,blockquote,td,tr,pre,figcaption,dt,dd,section,article') ?? node.ownerDocument.body;
+}
+
+function hasBreakBetween(doc, breaks, last, lastEnd, node, start) {
+    if (!breaks.length) return false;
+    const gap = doc.createRange(); gap.setStart(last, lastEnd); gap.setEnd(node, start);
+    return breaks.some(br => gap.intersectsNode(br));
 }
 
 function passageEnd(text, start) {
@@ -79,17 +90,13 @@ export async function readAloudChunk(view, locator, sanitize = doc => doc) {
                     if (point.compareBoundaryPoints(Range.START_TO_START, anchor) < 0) continue;
                 }
             }
-            const parent = node.parentElement.closest('p,div,li,h1,h2,h3,h4,h5,h6,blockquote,td,tr,pre,figcaption,dt,dd,section,article') ?? doc.body;
+            const parent = readingBlock(node);
             if (first && parent !== block) break;
-            if (first && breaks.length) {
-                const gap = doc.createRange(); gap.setStart(last, lastEnd); gap.setEnd(node, start);
-                if (breaks.some(br => gap.intersectsNode(br))) {
-                    // A separator belongs only to the spoken string. Keep the
-                    // original text nodes and CFI offsets completely unchanged.
-                    parts.push('\n');
-                    spokenOffset++;
-                    if (--remaining <= 0) break;
-                }
+            if (first && hasBreakBetween(doc, breaks, last, lastEnd, node, start)) {
+                // The separator only exists in the spoken string, not the DOM.
+                parts.push('\n');
+                spokenOffset++;
+                if (--remaining <= 0) break;
             }
             let end = Math.min(passageEnd(node.data, start), start + remaining);
             if (end < node.length && /[\uD800-\uDBFF]/.test(node.data[end - 1])) --end;
@@ -136,6 +143,75 @@ export async function readAloudChunk(view, locator, sanitize = doc => doc) {
         await new Promise(resolve => setTimeout(resolve, 0));
     }
     return null;
+}
+
+async function markDocument(view, index, sanitize) {
+    const mounted = view.renderer.getContents?.().find(item => item.index === index)?.doc;
+    if (mounted) return mounted;
+    const document = await view.book.sections[index]?.createDocument?.();
+    return document ? sanitize(document) : null;
+}
+
+export async function readAloudMarkContext(view, {locator, sample, offset, reach}, sanitize) {
+    const target = view?.resolveCFI(locator);
+    if (!Number.isInteger(target?.index)) return null;
+    const doc = await markDocument(view, target.index, sanitize);
+    const anchor = doc && target.anchor(doc);
+    const spoken = anchor?.startContainer;
+    if (spoken?.nodeType !== Node.TEXT_NODE || !readable(spoken)
+        || spoken.data.slice(anchor.startOffset, anchor.startOffset + sample.length) !== sample
+        || offset < 0 || offset >= sample.length) return null;
+    const block = readingBlock(spoken);
+    const breaks = [...block.querySelectorAll('br')].filter(br => !br.closest(excluded));
+    const walker = doc.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    let length = 0, at = null, last = null, truncated = false, node;
+    const pieces = [];
+    while ((node = walker.nextNode())) {
+        if (!readable(node)) continue;
+        if (readingBlock(node) !== block) {
+            if (at !== null) break;
+            pieces.length = 0; length = 0; last = null;
+            continue;
+        }
+        if (last && hasBreakBetween(doc, breaks, last, last.length, node, 0)) {
+            pieces.push({text: '\n', start: length++});
+        }
+        if (node === spoken) at = length + anchor.startOffset + offset;
+        if (at !== null && length >= at + reach) { truncated = true; break; }
+        pieces.push({node, text: node.data, start: length});
+        length += node.length;
+        last = node;
+    }
+    if (at === null) return null;
+    const from = Math.max(0, at - reach), to = Math.min(length, at + reach);
+    const text = [], segments = [];
+    for (const piece of pieces) {
+        const start = Math.max(from, piece.start), end = Math.min(to, piece.start + piece.text.length);
+        if (end <= start) continue;
+        text.push(piece.text.slice(start - piece.start, end - piece.start));
+        if (!piece.node) continue;
+        const range = doc.createRange();
+        range.setStart(piece.node, start - piece.start); range.setEnd(piece.node, end - piece.start);
+        segments.push({locator: view.getCFI(target.index, range), offset: start - from, length: end - start});
+    }
+    return {text: text.join(''), offset: at - from, segments, clippedStart: from > 0, clippedEnd: truncated || to < length};
+}
+
+export async function readAloudMarkLocation(view, {first, last, startOffset, endOffset}, sanitize) {
+    const start = view?.resolveCFI(first), end = view?.resolveCFI(last);
+    if (!Number.isInteger(start?.index) || start.index !== end?.index) return null;
+    const doc = await markDocument(view, start.index, sanitize);
+    if (!doc) return null;
+    const a = start.anchor(doc), b = end.anchor(doc);
+    if (a?.startContainer.nodeType !== Node.TEXT_NODE || b?.startContainer.nodeType !== Node.TEXT_NODE
+        || startOffset < 0 || startOffset >= a.endOffset - a.startOffset
+        || endOffset <= 0 || endOffset > b.endOffset - b.startOffset) return null;
+    const range = doc.createRange();
+    range.setStart(a.startContainer, a.startOffset + startOffset);
+    range.setEnd(b.startContainer, b.startOffset + endOffset);
+    if (range.collapsed) return null;
+    const chapter = languageText(view.getProgressOf(start.index, range)?.tocItem?.label) || `Section ${start.index + 1}`;
+    return {locator: view.getCFI(start.index, range), chapter, fraction: Math.min(1, view.getSectionFractions()[start.index] ?? 0)};
 }
 
 const spokenViews = new WeakMap();

@@ -1,7 +1,7 @@
 import { makeBook } from './foliate/view.js';
 import { openBookSource } from './book-source.js';
 import { createAnnotations } from './annotations.js';
-import { readAloudChunk, revealReadAloud, clearReadAloud, setSpokenRange, clearSpokenRange } from './read-aloud.js';
+import { readAloudChunk, readAloudMarkContext, readAloudMarkLocation, revealReadAloud, clearReadAloud, setSpokenRange, clearSpokenRange } from './read-aloud.js';
 import { languageText, contributor } from './metadata-text.js';
 import { nearbyChatText } from './chat-context.js';
 import { earlierMentions, sectionText, textBoundary } from './book-text.js';
@@ -496,6 +496,8 @@ window.Leaf = { open, close, command, applyPreferences, search, tap, allowsReade
         if (view) { clearSpokenRange(view); setReadingClearance({ height:readingClearance }); }
     },
     readAloudChunk: ({ locator }) => readAloudChunk(view, locator, sanitize),
+    readAloudMarkContext: config => readAloudMarkContext(view, config, sanitize),
+    readAloudMarkLocation: config => readAloudMarkLocation(view, config, sanitize),
     revealReadAloud: ({ locator }) => revealReadAloud(view, locator),
     clearReadAloud: () => {
         spokenClearance = 0;
