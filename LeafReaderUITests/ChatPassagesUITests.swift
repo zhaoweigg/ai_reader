@@ -106,13 +106,13 @@ final class ChatPassagesUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY)).tap()
     }
     /// The row the reader tapped is still in view, and what it opened shows under it.
-    @MainActor private func assertOpenedInView(_ toggle: XCUIElement, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    @MainActor private func assertOpenedInView(_ toggle: XCUIElement, _ app: XCUIApplication, _ stage: String = "", file: StaticString = #filePath, line: UInt = #line) {
         let view = history(app).frame, row = toggle.frame
         let note = XCTAttachment(string: "history \(view); row \(row); heading \(app.staticTexts["chatPassagesHeading"].frame)")
-        note.name = "Opened passages geometry"; note.lifetime = .keepAlways; add(note)
-        XCTAssertGreaterThanOrEqual(row.minY, view.minY - 2, "The row stays in view", file: file, line: line)
-        XCTAssertLessThanOrEqual(row.maxY, view.maxY + 2, "The row stays in view", file: file, line: line)
-        XCTAssertLessThan(app.staticTexts["chatPassagesHeading"].frame.minY, view.maxY - 8, "The list shows under its row", file: file, line: line)
+        note.name = "Opened passages geometry" + (stage.isEmpty ? "" : ", " + stage); note.lifetime = .keepAlways; add(note)
+        XCTAssertGreaterThanOrEqual(row.minY, view.minY - 2, "The row stays in view " + stage, file: file, line: line)
+        XCTAssertLessThanOrEqual(row.maxY, view.maxY + 2, "The row stays in view " + stage, file: file, line: line)
+        XCTAssertLessThan(app.staticTexts["chatPassagesHeading"].frame.minY, view.maxY - 8, "The list shows under its row " + stage, file: file, line: line)
     }
     @MainActor private func passageText(_ index: Int, _ app: XCUIApplication) -> XCUIElement {
         app.staticTexts["chatPassageText-\(index)"]
@@ -287,6 +287,58 @@ final class ChatPassagesUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.textViews.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved reply")).firstMatch.exists)
         capture("Conversation cleared: no reply, no passages")
+    }
+
+    // MARK: The opened row stays in view at every height of the panel.
+
+    @MainActor func testOpenedPassagesRowStaysInViewInPages() { verifyOpenedRowStaysInView(flow: "Pages") }
+    @MainActor func testOpenedPassagesRowStaysInViewInScroll() { verifyOpenedRowStaysInView(flow: "Scroll") }
+
+    /// A conversation shorter than the history sits at the bottom of it, with empty room
+    /// above. A long list that opened then carried its row up by that room and out of
+    /// view: by a few points in the short panel of the widest iPhone, by more in a tall panel.
+    @MainActor private func verifyOpenedRowStaysInView(flow: String) {
+        continueAfterFailure = false
+        let app = launchApp(savedPassages: true)
+        openBook(app, flow: flow)
+        let place = readingPlace(app)
+        _ = openChat(app)
+        hideKeyboard(app)
+        let toggle = app.buttons["toggleChatPassages"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        func openAndClose(_ stage: String) {
+            XCTAssertEqual(toggle.value as? String, "Collapsed", stage)
+            tap(toggle, in: app)
+            XCTAssertTrue(passageText(0, app).waitForExistence(timeout: 5), stage)
+            assertOpenedInView(toggle, app, "in the " + stage)
+            // The history keeps that place once its layout has settled.
+            Thread.sleep(forTimeInterval: 0.8)
+            assertOpenedInView(toggle, app, "in the " + stage + ", settled")
+            capture(flow + " passages opened in the " + stage)
+            tap(toggle, in: app)
+            XCTAssertTrue(passageText(0, app).waitForNonExistence(timeout: 5), stage)
+        }
+        /// Drags the panel's top edge, as a reader does, and reports how tall the history then is.
+        func enlarge(by distance: CGFloat) -> CGFloat {
+            let edge = app.descendants(matching: .any)["readerChatDragHandle"].firstMatch
+            let start = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .slow, thenHoldForDuration: 0.1)
+            XCTAssertTrue(app.buttons["closeReaderChat"].exists, "Resizing must never dismiss chat")
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            return history(app).frame.height
+        }
+        let short = history(app).frame.height
+        openAndClose("short panel")
+        XCTAssertGreaterThan(enlarge(by: 280), short + 150, "The panel is tall")
+        openAndClose("tall panel")
+
+        setReaderOrientation(.landscapeLeft, app: app)
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        // The short landscape panel has no room for a row and its list; enlarge it as a reader would.
+        XCTAssertGreaterThan(enlarge(by: 200), 100, "The landscape panel has room for the row and its list")
+        openAndClose("landscape panel")
+        setReaderOrientation(.portrait, app: app)
+        XCTAssertEqual(readingPlace(app), place, "The book keeps its page")
     }
 
     @MainActor func testSavedPassagesAtTheLargestTextSize() {

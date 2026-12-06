@@ -452,6 +452,14 @@ final class ChatPassagesTests: XCTestCase {
         XCTAssertEqual(low.rise(growth: 200, viewport: 400), 144, "Raised until its end shows")
         XCTAssertEqual(low.rise(growth: 900, viewport: 400), 300, "A long list starts under the row at the top")
         XCTAssertEqual(ChatHistoryHold(opener: nil).rise(growth: 900, viewport: 400), 0, "More of one passage unfolds in place")
+        // A conversation shorter than the history sits at its bottom with empty room above.
+        // Here that room is 60 points: the row moves up by it when the list outgrows the
+        // history, and the content grows by 60 points less than the list is tall.
+        let short = ChatHistoryHold(opener: 300...344, slack: 60)
+        XCTAssertEqual(short.rise(growth: 840, viewport: 400), 240, "The row stops at the top, not the room above the conversation beyond it")
+        XCTAssertEqual(short.rise(growth: 140, viewport: 400), 84, "Raised until the end of the list shows")
+        XCTAssertEqual(short.rise(growth: 20, viewport: 400), 0, "The list fits once the room above is used")
+        XCTAssertEqual(ChatHistoryHold(opener: 40...84, slack: 40).rise(growth: 900, viewport: 400), 0, "A row that lands at the top stays there")
     }
 
     func testALongHistoryKeepsEveryRepliesPassagesAndSendsNoneOfThem() throws {

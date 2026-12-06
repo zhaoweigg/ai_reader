@@ -2169,20 +2169,26 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertFalse(frame.isNull, "The fixture paragraph is on screen")
         // The paragraph's first line; both drags stay on it.
         let line = frame.minY + frame.height * (pdf ? 0.25 : 0.1)
-        func dragOutSelection(from start: CGFloat, to end: CGFloat, _ stage: String) {
-            let points = [start, end].map { CGPoint(x: frame.minX + frame.width * $0, y: line) }
-            for id in ["selection-start-geometry", "selection-end-geometry"] {
-                let grip = app.descendants(matching: .any)[id].firstMatch
-                if grip.exists { XCTAssertFalse(grip.frame.insetBy(dx: -24, dy: -24).contains(points[0]), "The press starts clear of the native grips") }
+        func dragOutSelection(from preferred: CGFloat, length: CGFloat, _ stage: String) {
+            // The grips of the selection made before are at a different place on the line
+            // for each screen width, and a press on one moves that selection. Press at the
+            // first place from `preferred` rightwards that is clear of both.
+            let grips = ["selection-start-geometry", "selection-end-geometry"].map { app.descendants(matching: .any)[$0].firstMatch }
+                .filter { $0.exists }.map { $0.frame.insetBy(dx: -24, dy: -24) }
+            func point(_ fraction: CGFloat) -> CGPoint { CGPoint(x: frame.minX + frame.width * fraction, y: line) }
+            let clear = stride(from: preferred, through: 0.96 - length, by: 0.02).first { fraction in !grips.contains { $0.contains(point(fraction)) } }
+            guard let start = clear else {
+                XCTFail("No press point on the line is clear of the native grips \(grips), " + stage); return
             }
+            let points = [point(start), point(start + length)]
             if menu.exists { XCTAssertFalse(menu.frame.insetBy(dx: -12, dy: -12).contains(points[0]), "The press starts clear of the palette") }
             let coordinates = points.map { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: $0.x - app.frame.minX, dy: $0.y - app.frame.minY)) }
-            let proof = XCTAttachment(string: "Paragraph: \(frame); press at \(points[0]), drag to \(points[1]); screen points: \(coordinates.map(\.screenPoint))")
+            let proof = XCTAttachment(string: "Paragraph: \(frame); press at \(points[0]), drag to \(points[1]); grips kept clear of: \(grips); screen points: \(coordinates.map(\.screenPoint))")
             proof.name = flow + " dragged selection gesture, " + stage; proof.lifetime = .keepAlways; add(proof)
             // One touch: hold until the word is selected, drag on without lifting, then lift.
             coordinates[0].press(forDuration: 1.0, thenDragTo: coordinates[1], withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        dragOutSelection(from: 0.12, to: 0.45, "no palette showing")
+        dragOutSelection(from: 0.12, length: 0.33, "no palette showing")
         if !menu.waitForExistence(timeout: 6) {
             capture(flow + " no palette after dragging out a selection")
             XCTFail("The palette did not appear after dragging out a selection in " + flow); return
@@ -2192,7 +2198,7 @@ final class LeafReaderUITests: XCTestCase {
         assertActionRibbon(app)
         capture(flow + " palette after dragging out a selection")
 
-        dragOutSelection(from: 0.62, to: 0.84, "palette showing")
+        dragOutSelection(from: 0.62, length: 0.22, "palette showing")
         expectation(for: NSPredicate { _, _ in menu.exists && !(menu.value as? String ?? "").isEmpty && menu.value as? String != first }, evaluatedWith: menu)
         waitForExpectations(timeout: 6)
         let second = menu.value as? String ?? ""

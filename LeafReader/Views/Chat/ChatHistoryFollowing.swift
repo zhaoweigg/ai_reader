@@ -42,10 +42,16 @@ struct ChatHistoryHold: Equatable {
     /// Top and bottom, in the history's viewport, of the control that opened content
     /// below itself; nil when nothing needs bringing into view.
     var opener: ClosedRange<CGFloat>?
-    /// How far to raise the history after `growth` points opened below the opener.
+    /// The empty room above a conversation shorter than the history, which sits at the
+    /// bottom of it. Once the conversation outgrows the history that room is gone, and
+    /// everything above what opened, the opener included, has moved up by it.
+    var slack: CGFloat = 0
+    /// How far to raise the history after its content became `growth` points taller.
+    /// The room above a short conversation is used up first, so the content grows by
+    /// that much less than what opened.
     func rise(growth: CGFloat, viewport: CGFloat) -> CGFloat {
         guard let opener else { return 0 }
-        return max(0, min(opener.upperBound + growth - viewport, opener.lowerBound))
+        return max(0, min(opener.upperBound + growth - viewport, opener.lowerBound - slack))
     }
 }
 
