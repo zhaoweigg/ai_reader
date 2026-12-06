@@ -29,7 +29,10 @@ struct ChatHistoryWindow: UIViewRepresentable {
         }
         /// Call just before something the reader opened inside the history changes its
         /// height: the history stays where it is and then shows what opened.
-        func hold(_ hold: ChatHistoryHold) { probe?.hold(hold) }
+        func hold(_ hold: ChatHistoryHold) { probe?.hold(hold, contentHeight: contentHeight) }
+        /// How tall the conversation itself is. A short one sits at the bottom of a
+        /// history-tall frame, so the scroll view's content is taller than this.
+        var contentHeight: CGFloat = 0
     }
     let handle: Handle
     let hasEarlier: Bool
@@ -75,8 +78,10 @@ struct ChatHistoryWindow: UIViewRepresentable {
         private var shown: (offset: CGFloat, until: Date)?
 
         var isAttached: Bool { scroll != nil }
-        func hold(_ hold: ChatHistoryHold) {
+        func hold(_ hold: ChatHistoryHold, contentHeight: CGFloat) {
             guard let scroll else { return }
+            var hold = hold
+            if contentHeight > 0 { hold.slack = max(0, scroll.contentSize.height - contentHeight) }
             opening = (scroll.contentOffset.y, scroll.contentSize.height, hold, Date()); shown = nil
         }
 

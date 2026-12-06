@@ -375,6 +375,8 @@ struct ReaderChatPanel: View {
                                     .accessibilityIdentifier("loadNewerChatMessages")
                                 }
                             }.padding(.vertical, 2)
+                                // Read when a reply's passages open: see `ChatHistoryHold.slack`.
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [historyWindow] in historyWindow.contentHeight = $0 }
                                 // A short chat grows inside a viewport-tall, bottom-aligned
                                 // frame, so streaming does not move the scroll offset at all.
                                 .frame(minHeight: viewport.size.height, alignment: .bottom)
