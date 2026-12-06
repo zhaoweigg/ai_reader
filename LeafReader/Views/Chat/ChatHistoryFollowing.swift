@@ -26,6 +26,9 @@ struct ChatScrollFollowing: Equatable {
     }
     mutating func updateAway(_ away: Bool) { isAwayFromLatest = away }
     mutating func resume() { followsLatest = true; isAwayFromLatest = false }
+    /// The reader opened something inside the history to read it: what unfolds below
+    /// must not be followed. Reaching the bottom again resumes following.
+    mutating func hold() { followsLatest = false }
 }
 
 struct ChatHistoryAtBottom: PreferenceKey {
@@ -60,8 +63,11 @@ enum ReaderChatSizing {
 struct ChatHistoryFollowsLatest: ViewModifier {
     let following: Bool
     let paused: Bool
+    /// Changes whenever the history must stay at its present offset through a change
+    /// of height inside it, such as a reply's passages opening.
+    var held = 0
     func body(content: Content) -> some View {
-        if #available(iOS 18, *) { content.modifier(ChatHistoryFollowing(following: following, paused: paused)) }
+        if #available(iOS 18, *) { content.modifier(ChatHistoryFollowing(following: following, paused: paused, held: held)) }
         else { content }
     }
 }
@@ -125,6 +131,7 @@ struct ChatHistoryInteraction: ViewModifier {
 private struct ChatHistoryFollowing: ViewModifier {
     let following: Bool
     let paused: Bool
+    let held: Int
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var offset = Offset()
 
@@ -155,5 +162,8 @@ private struct ChatHistoryFollowing: ViewModifier {
                 // Selected text must not move under its handles while the reply grows.
                 if paused { position.scrollTo(y: offset.y) }
             }
+            // A bottom-edge position would keep the bottom in view and carry the row
+            // the reader just opened out of sight.
+            .onChange(of: held) { _, _ in position.scrollTo(y: offset.y) }
     }
 }

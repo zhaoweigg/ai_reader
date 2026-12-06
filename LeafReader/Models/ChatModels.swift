@@ -149,6 +149,9 @@ struct ReaderChatMessage: Identifiable, Equatable, Codable {
     /// File names of pictures the model generated for this reply, kept beside the
     /// chat database (see `ChatImageStore`). Absent in older saved conversations.
     var images: [String]? = nil
+    /// Book text that reached the provider for this completed reply. Absent in older
+    /// saved conversations and on replies that used none.
+    var passages: ChatPassages? = nil
     init(id: UUID = UUID(), isUser: Bool, text: String, state: State = .complete, context: ReadingChatContext? = nil) {
         self.id = id; self.isUser = isUser; self.text = text; self.state = state; self.context = context
     }

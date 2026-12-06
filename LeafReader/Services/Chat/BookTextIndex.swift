@@ -36,6 +36,8 @@ final class BookTextIndex {
         let position: Int
         let text: String
         let terms: Int
+        /// Where `text` begins in the section; `position` is where its first match is.
+        var start = 0
     }
     private weak var source: (any BookTextSource)?
     private let directory: URL?
@@ -199,7 +201,7 @@ final class BookTextIndex {
             guard let text = text(cluster.section, within: boundary) as NSString? else { return nil }
             let start = max(0, cluster.start - 150), end = min(text.length, max(cluster.end + 210, start + 360), start + 600)
             return Hit(section: cluster.section, chapter: label(cluster.section), position: cluster.start,
-                       text: text.substring(with: NSRange(location: start, length: end - start)), terms: cluster.terms.count)
+                       text: text.substring(with: NSRange(location: start, length: end - start)), terms: cluster.terms.count, start: start)
         }
         return (hits, counts)
     }
