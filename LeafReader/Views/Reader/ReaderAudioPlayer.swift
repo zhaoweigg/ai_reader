@@ -15,12 +15,12 @@ struct ReaderAudioPlayer: View {
     @State private var markFeedback: MarkFeedback?
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(spacing: 4) {
                 Button(action: onSettings) {
                     HStack(spacing: 8) {
                         Image(systemName: "headphones").foregroundStyle(theme.accent)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(status).font(.caption.weight(.semibold))
+                            Text(status).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
                             Text(session.passage?.label ?? "Read aloud").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
