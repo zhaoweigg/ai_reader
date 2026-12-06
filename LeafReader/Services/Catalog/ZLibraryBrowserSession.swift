@@ -10,6 +10,8 @@ import WebKit
     private var navigationFailed = false
     private var neutralDocument = true
     private var presented = false
+    /// Which opening of the sheet owns the page: an older one closing late must not silence it.
+    private var presentation = 0
     // The website sheet. Its page can stop at any time: iOS and WebKit end a page's process
     // without asking, a load can fail or never answer. None of that may leave the sheet dead.
     private var fixtureWebsite = false
@@ -20,16 +22,49 @@ import WebKit
     private var lastProcessEnd: ContinuousClock.Instant?
     private var navigationStarted: ContinuousClock.Instant?
     private var reloadWhenActive = false
+    // One wait runs from the moment the sheet starts waiting for the website until its page
+    // is ready or has failed. Loads the page starts itself, such as the access check's
+    // reload, belong to the same wait: they neither restart its clock nor clear its message.
+    private var waitStarted: ContinuousClock.Instant?
+    private var waitLoads = 0
+    private var notice: String?
+    /// Set once a page will not stop reloading: nothing but Leaf may start a load then.
+    private var held = false
     private var stallWatch: Task<Void, Never>?
-    /// How long a page may load before the sheet says so.
+    /// How long the sheet may wait for the website before it says so.
     var stallAfter: Duration = .seconds(20)
+    /// A page that has loaded this many times in one wait is stopped: it is going round in circles.
+    static let loadLimit = 12
+    let log: ZLibraryWebsiteLog
+    private var lastFailure: Int?
+    // Leaf's own requests must not make things worse. A website that limits requests
+    // (HTTP 429) refuses every further one and may count them: nothing is sent until the
+    // pause is over. A failed access check is not repeated for every waiting request either.
+    private var limitedUntil: Date?
+    private var limitedAt: Date?
+    private var checkFailedAt: ContinuousClock.Instant?
+    static let limitPause: ClosedRange<TimeInterval> = 120...900
+    static let checkPause: Duration = .seconds(60)
+    var now: () -> Date = Date.init
+    // A website that sends a browser round in circles is reacting to what the browser sent,
+    // and what Leaf's browser sends that a new one does not is the cookies it kept from
+    // earlier visits. They are forgotten once, and the website is loaded again.
+    private var cleanedAt: ContinuousClock.Instant?
+    static let cleanPause: Duration = .seconds(600)
+    /// The store forgets its own saved copy of the website's cookies.
+    var websiteReset: (() async -> Void)?
+    #if DEBUG
+    /// Tests: the fixture website's first load never starts, as when WebKit never answers.
+    var fixtureStalls = false
+    private var fixtureStalled = false
+    #endif
     /// The page's process ending again this soon is not answered with another automatic reload.
     static let processEndWindow: Duration = .seconds(30)
     var stateChanged: ((Bool, String?) -> Void)?
     var contextChanged: ((String?) async -> Void)?
 
-    init(origin: ZLibraryOrigin, dataStore: WKWebsiteDataStore) {
-        self.origin = origin.url
+    init(origin: ZLibraryOrigin, dataStore: WKWebsiteDataStore, log: ZLibraryWebsiteLog = .shared) {
+        self.origin = origin.url; self.log = log
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -44,7 +79,7 @@ import WebKit
     // Real WebKit network/cookie tests use an ephemeral loopback HTTP server.
     init(testOrigin: URL, dataStore: WKWebsiteDataStore) {
         precondition(testOrigin.scheme == "http" && testOrigin.host == "127.0.0.1")
-        origin = testOrigin
+        origin = testOrigin; log = ZLibraryWebsiteLog()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -55,6 +90,7 @@ import WebKit
     #endif
     private func observeActivation() {
         NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(wentToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
 
     #if DEBUG
@@ -70,30 +106,36 @@ import WebKit
             && url.user == nil && url.password == nil
     }
 
-    func presentWebsite(fixture: Bool = false) {
-        presented = true; fixtureWebsite = fixture
-        stateChanged?(ready, nil)
+    /// Shows the website in the sheet. The result names this opening for `dismissWebsite`.
+    @discardableResult func presentWebsite(fixture: Bool = false) -> Int {
+        presentation += 1
+        presented = true; fixtureWebsite = fixture; notice = nil
         // A website page that is showing or on its way is kept. Everything else is loaded:
         // nothing yet, the hidden request page, a page whose process ended, a failed load.
-        if !neutralDocument, webView.url != nil, ready || webView.isLoading {
-            if !ready { watchStall() }
-            return
-        }
-        loadWebsite(websitePage)
+        let kept = !neutralDocument && webView.url != nil && (ready || webView.isLoading)
+        log.note("sheet opened · \(kept ? (ready ? "page kept" : "page still loading") : "website to be loaded")")
+        stateChanged?(kept && ready, nil)
+        if !kept { loadWebsite(websitePage) } else if !ready { startWait() }
+        return presentation
     }
 
     /// The sheet's Reload: start the website again, whatever state its page is in.
     func reloadPresentedWebsite() {
         guard presented else { return }
         lastProcessEnd = nil
+        log.note("Reload tapped")
         stateChanged?(false, nil)
         loadWebsite(websitePage)
     }
 
     private func loadWebsite(_ page: URL?) {
-        neutralDocument = false; ready = false; navigationFailed = false; reloadWhenActive = false
+        neutralDocument = false; ready = false; navigationFailed = false; reloadWhenActive = false; held = false
+        // The wait starts here and not when WebKit reports the load: it may never report it.
+        startWait()
+        log.note("load asked · \(page == nil ? "front page" : "last page shown")")
         #if DEBUG
         if fixtureWebsite {
+            if fixtureStalls, !fixtureStalled { fixtureStalled = true; return }
             webView.loadHTMLString("""
                 <html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head>
                 <body style='font:17px -apple-system;color:#111;background:white;padding:16px'>
@@ -109,29 +151,33 @@ import WebKit
         webView.load(URLRequest(url: page ?? origin))
     }
 
-    func dismissWebsite() {
+    /// Closes the sheet. An opening that has since been replaced by a newer one changes nothing.
+    func dismissWebsite(_ opening: Int? = nil) {
+        if let opening, opening != presentation { return }
+        if presented { log.note("sheet closed") }
         presented = false; reloadWhenActive = false
-        stallWatch?.cancel()
+        stallWatch?.cancel(); waitStarted = nil; notice = nil
         stateChanged = nil
         // Retain the document and its browser session after the sheet closes.
     }
 
     func invalidate() {
         stateChanged = nil; contextChanged = nil
-        stallWatch?.cancel(); reloadWhenActive = false
+        stallWatch?.cancel(); waitStarted = nil; reloadWhenActive = false
         webView.stopLoading(); webView.navigationDelegate = nil
         ready = false; navigationFailed = true
     }
 
     private func prepare() async throws {
         if !ready && !webView.isLoading && !presented {
-            neutralDocument = true; navigationFailed = false
+            neutralDocument = true; navigationFailed = false; held = false
             webView.loadHTMLString("<!doctype html><html><body></body></html>", baseURL: origin)
         }
         let deadline = ContinuousClock.now + .seconds(15)
         while !ready {
             try Task.checkCancellation()
             if navigationFailed || ContinuousClock.now >= deadline {
+                log.note("request page \(navigationFailed ? "failed to load" : "not ready after 15 s")")
                 throw ZLibraryRequestFailure(issue: .unreachable, diagnostic: "website document \(navigationFailed ? "failed to load" : "timed out after 15 s")")
             }
             try await Task.sleep(for: .milliseconds(25))
@@ -173,6 +219,18 @@ import WebKit
         // The app API, and the website's search page when the app search is refused.
         let website = url.path.hasPrefix("/s/") && (request.httpMethod ?? "GET") == "GET"
         guard contains(url), url.path.hasPrefix("/eapi/") || website, ["GET", "POST"].contains(request.httpMethod ?? "GET") else { throw ZLibraryError.address }
+        let attempt = "\(request.httpMethod ?? "GET") \(Self.diagnosticPath(url.path))"
+        if let until = limitedUntil, let since = limitedAt {
+            if until > now() { throw Self.limited(attempt, until: until, since: since, now: now(), sent: false) }
+            limitedUntil = nil; limitedAt = nil
+        }
+        if let failed = checkFailedAt {
+            let waited = ContinuousClock.now - failed
+            if waited < Self.checkPause {
+                throw ZLibraryRequestFailure(issue: .accessCheck, diagnostic: "\(attempt) · not sent · the access check failed \(Int(waited / .seconds(1))) s ago · next attempt after \(Int(Self.checkPause / .seconds(1))) s or a visit to the website")
+            }
+            checkFailedAt = nil
+        }
         try await prepare()
         // Cookie/User-Agent/Origin are browser-managed. Credentials only reach this exact origin.
         let headers = (request.allHTTPHeaderFields ?? [:]).filter {
@@ -196,16 +254,26 @@ import WebKit
         await contextChanged?(nil)
         guard let result = result as? [String: Any], let kind = result["kind"] as? String else { throw ZLibraryError.response }
         let path = Self.diagnosticPath(url.path)
+        if retries > 0 || attempts > 1 || kind != "response" {
+            log.note("request \(path) · \(kind)\((result["status"] as? Int).map { " \($0)" } ?? "") · retries \(retries) · attempts \(attempts) · website reload \(reload)")
+        }
         if kind == "redirect" {
+            checkFailedAt = .now
             throw ZLibraryRequestFailure(issue: .accessCheck, diagnostic: "\(request.httpMethod ?? "GET") \(path) · browser redirect · retries: \(retries)/\(Self.challengeRetries) · website reload: \(reload) · website verification required")
         }
-        let attempt = "\(request.httpMethod ?? "GET") \(path)"
         if kind == "timeout" { throw ZLibraryRequestFailure(issue: .unreachable, diagnostic: "\(attempt) · no response after 30 s") }
         if kind == "network" {
             throw ZLibraryRequestFailure(issue: .unreachable, diagnostic: Self.droppedDiagnostic(attempt, attempts: attempts, result: result,
                 background: UIApplication.shared.applicationState == .background))
         }
         if kind == "size" { throw ZLibraryError.response }
+        if kind == "response", result["status"] as? Int == 429 {
+            let asked = (result["retryAfter"] as? String).flatMap { TimeInterval($0.trimmingCharacters(in: .whitespaces)) } ?? 0
+            let pause = min(max(asked, Self.limitPause.lowerBound), Self.limitPause.upperBound)
+            limitedAt = now(); limitedUntil = now().addingTimeInterval(pause)
+            log.note("requests paused for \(Int(pause)) s after HTTP 429")
+            throw Self.limited(attempt, until: limitedUntil!, since: limitedAt!, now: now(), sent: true)
+        }
         guard kind == "response", let status = result["status"] as? Int,
               let text = result["text"] as? String, text.utf8.count <= 2 * 1024 * 1024,
               let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil,
@@ -215,6 +283,13 @@ import WebKit
         return ZLibraryPayload(data: Data(text.utf8), file: nil, response: response)
     }
 
+    /// Fixed words, a clock time and numbers only.
+    static func limited(_ attempt: String, until: Date, since: Date, now: Date, sent: Bool) -> ZLibraryRequestFailure {
+        let clock = DateFormatter(); clock.dateStyle = .none; clock.timeStyle = .short
+        let message = "Z-Library is limiting requests from this account or connection. Leaf will not ask again before \(clock.string(from: until)): asking sooner keeps the limit in place."
+        let detail = sent ? "HTTP 429" : "not sent · HTTP 429 received \(Int(now.timeIntervalSince(since))) s ago"
+        return ZLibraryRequestFailure(issue: .service(message), diagnostic: "\(attempt) · \(detail) · requests paused for \(max(0, Int(until.timeIntervalSince(now)))) s more")
+    }
     static let challengeRetries = 3
     /// Pauses before repeating a request that got no response at all. Every catalog request
     /// only reads: book/search is the one POST, so repeating one changes nothing.
@@ -273,12 +348,20 @@ import WebKit
     // Load the same document the Open website sheet shows, without presenting it.
     private func reloadWebsite() async throws -> Bool {
         guard !presented else { return false }
-        neutralDocument = false; ready = false; navigationFailed = false
-        webView.load(URLRequest(url: origin))
-        let deadline = ContinuousClock.now + .seconds(15)
-        while !ready && !navigationFailed && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(25))
+        for round in 0..<2 {
+            neutralDocument = false; ready = false; navigationFailed = false; held = false; lastFailure = nil
+            webView.load(URLRequest(url: origin))
+            let deadline = ContinuousClock.now + .seconds(15)
+            while !ready && !navigationFailed && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            guard round == 0, !ready, !presented, lastFailure == NSURLErrorHTTPTooManyRedirects, await startClean() else { break }
         }
+        if !ready, !presented, webView.isLoading {
+            // Nobody is watching this page: do not leave it loading, or reloading, in the background.
+            held = true; webView.stopLoading()
+        }
+        log.note("website loaded out of sight for a request · \(ready ? "finished" : "not finished") · last answer \(mainFrameStatus.map(String.init) ?? "none")")
         return ready
     }
 
@@ -291,38 +374,76 @@ import WebKit
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
+        if held, action.targetFrame?.isMainFrame != false { decisionHandler(.cancel); return }
         if url.absoluteString == "about:blank" || contains(url) || (action.targetFrame?.isMainFrame == false && url.scheme == "https" && url.user == nil && url.password == nil) {
             decisionHandler(.allow)
         } else {
             let host = url.host ?? "another website"
-            stateChanged?(false, action.navigationType == .linkActivated
+            log.note("load of another website refused · \(host)")
+            notice = action.navigationType == .linkActivated
                 ? "This link opens another website (\(host)). Leaf only opens the address set in Connection."
-                : "The website sent Leaf to \(host). If that is its new address, set it in Connection.")
+                : "The website sent Leaf to \(host). If that is its new address, set it in Connection."
+            stateChanged?(false, notice)
             decisionHandler(.cancel)
         }
     }
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if response.isForMainFrame { mainFrameStatus = (response.response as? HTTPURLResponse)?.statusCode }
+        if response.isForMainFrame {
+            mainFrameStatus = (response.response as? HTTPURLResponse)?.statusCode
+            if !neutralDocument { log.note("answer \(mainFrameStatus.map(String.init) ?? "without a status")\(response.canShowMIMEType ? "" : " · a kind of file the page cannot show")") }
+        }
+        if response.isForMainFrame, !response.canShowMIMEType, !neutralDocument {
+            // WebKit reports the refusal as a cancelled load, which says nothing by itself.
+            notice = "The website answered with a file instead of a page\(mainFrameStatus.map { " (HTTP \($0))" } ?? ""). Tap Reload to try again."
+            stateChanged?(false, notice)
+        }
         // What WebKit decides when it is not asked.
         decisionHandler(response.canShowMIMEType ? .allow : .cancel)
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         ready = false; navigationFailed = false; committed = false; mainFrameStatus = nil
         navigationStarted = .now
-        stateChanged?(false, nil)
-        watchStall()
+        guard presented else { return }
+        // The reader followed a link on a page that was ready: a new wait.
+        if waitStarted == nil { startWait() }
+        waitLoads += 1
+        log.note("load \(waitLoads) started")
+        if waitLoads > Self.loadLimit, !held {
+            // The access check reloads its page once. A page that keeps doing so would go on
+            // for ever, using the battery, and never show the website.
+            held = true; webView.stopLoading()
+            notice = "The website kept reloading without opening, so Leaf stopped it. Tap Reload to try again. \(waitDetails())"
+            log.note("stopped a page that kept reloading")
+        }
+        stateChanged?(false, notice)
+    }
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        if presented { log.note("redirected") }
     }
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         committed = true
         if !neutralDocument, let url = webView.url, contains(url) { websitePage = url }
+        if presented { log.note("page shown") }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        stallWatch?.cancel()
-        guard let url = webView.url, contains(url) else { return }
+        // A page from somewhere else is not the website: the wait goes on and speaks up in time.
+        guard let url = webView.url, contains(url) else { if presented { log.note("load finished somewhere else") }; return }
+        if presented { log.note("load finished") }
+        // The provider's access check first answers with this status and a page whose script
+        // works out a cookie and then reloads. That page is not the website yet.
+        if !neutralDocument, mainFrameStatus == 503 { return }
+        stallWatch?.cancel(); waitStarted = nil
         ready = true; navigationFailed = false
+        notice = switch neutralDocument ? nil : mainFrameStatus {
         // The provider's access check answers a refused connection with this status and a page saying so.
-        stateChanged?(true, !neutralDocument && mainFrameStatus == 517
-            ? "The website’s access check refused this connection. Switch between Wi-Fi and mobile data, or turn off a VPN, then tap Reload." : nil)
+        case 517: "The website’s access check refused this connection. Switch between Wi-Fi and mobile data, or turn off a VPN, then tap Reload."
+        case 429: "Z-Library is limiting requests from this account or connection (HTTP 429). Wait a few minutes before trying again: reloading sooner keeps the limit in place."
+        case let status? where status >= 500: "The website answered with an error (HTTP \(status)). Tap Reload to try again."
+        default: nil
+        }
+        // A visit that got through: the next request may try the access check again.
+        if !neutralDocument, (mainFrameStatus ?? 200) < 400 { checkFailedAt = nil }
+        stateChanged?(true, notice)
         webView.evaluateJavaScript("navigator.userAgent") { [weak self] value, _ in
             Task { @MainActor in await self?.contextChanged?(value as? String) }
         }
@@ -331,14 +452,32 @@ import WebKit
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     private func failed(_ error: Error) {
         let error = error as NSError
-        guard error.code != NSURLErrorCancelled else { return }
-        stallWatch?.cancel()
+        // Usually a newer load took its place. If none did, the wait says so when it runs out.
+        guard error.code != NSURLErrorCancelled else { if presented { log.note("load cancelled") }; return }
+        if presented { log.note("load failed · \(error.domain) \(error.code)") }
+        lastFailure = error.domain == NSURLErrorDomain ? error.code : nil
+        stallWatch?.cancel(); waitStarted = nil
         ready = false; navigationFailed = true
-        // A redirect Leaf refused has already said where the website wanted to go.
+        // A load Leaf refused has already said why.
         if error.domain == "WebKitErrorDomain", error.code == 102 { return }
+        if lastFailure == NSURLErrorHTTPTooManyRedirects, !neutralDocument {
+            guard presented else { return }   // a request's own website load starts clean itself
+            stateChanged?(false, nil)
+            Task { [weak self] in
+                guard let self else { return }
+                if await self.startClean(), self.presented {
+                    self.loadWebsite(nil)
+                } else if self.presented {
+                    self.notice = "The website keeps sending Leaf round in circles (too many redirects), also without the cookies Leaf had kept. Tap Reload to try again. If it stays this way, send the website log."
+                    self.stateChanged?(false, self.notice)
+                }
+            }
+            return
+        }
         var reason = error.localizedDescription
         if let last = reason.last, !".!?。".contains(last) { reason += "." }
-        stateChanged?(false, "The website could not be loaded. \(reason) Tap Reload to try again.")
+        notice = "The website could not be loaded. \(reason) Tap Reload to try again."
+        stateChanged?(false, notice)
     }
     // iOS ends the page's process when it wants its memory back, usually while Leaf is in the
     // background, and WebKit can end it too. WebKit then leaves the view blank: it loads
@@ -363,7 +502,8 @@ import WebKit
     }
     private func pageProcessEnded(reason: Int?) {
         let details = processEndDetails(reason)
-        stallWatch?.cancel()
+        log.note("page process ended · \(details)")
+        stallWatch?.cancel(); waitStarted = nil
         ready = false; navigationFailed = true; committed = false
         // Nothing is left of the page: a hidden request loads its own again, the sheet the website.
         neutralDocument = true
@@ -374,30 +514,82 @@ import WebKit
         if again {
             // Not a third time by itself: a page that ends its process on every load would loop.
             websitePage = nil
-            stateChanged?(false, "The website closed twice in a row. Tap Reload to start it again. \(details)")
+            notice = "The website closed twice in a row. Tap Reload to start it again. \(details)"
+            stateChanged?(false, notice)
         } else {
             stateChanged?(false, "The website closed unexpectedly. Loading it again… \(details)")
             if UIApplication.shared.applicationState == .background { reloadWhenActive = true } else { loadWebsite(websitePage) }
         }
     }
     @objc private func becameActive() {
-        guard reloadWhenActive else { return }
-        reloadWhenActive = false
-        if presented { loadWebsite(websitePage) }
+        if presented { log.note("Leaf in front") }
+        if reloadWhenActive {
+            reloadWhenActive = false
+            if presented { loadWebsite(websitePage) }
+        } else if presented, waitStarted != nil, !ready {
+            // The time Leaf spent in the background is not the website's.
+            waitStarted = .now; watchWait()
+        }
     }
-    private func watchStall() {
+    @objc private func wentToBackground() {
+        if presented { log.note("Leaf in the background") }
+    }
+
+    private func startClean() async -> Bool {
+        if let cleanedAt, ContinuousClock.now - cleanedAt < Self.cleanPause { log.note("redirect loop again after a clean start"); return false }
+        cleanedAt = .now
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        let host = origin.host ?? ""
+        let cookies = await store.allCookies().filter { $0.hostDomain == host || host.hasSuffix("." + $0.hostDomain) }
+        log.note("redirect loop · starting clean · cookies Leaf held for the website: \(Self.cookieSummary(cookies))")
+        for cookie in cookies { await store.deleteCookie(cookie) }
+        await websiteReset?()
+        return true
+    }
+    /// Names and kinds only, never a value. Site-chosen names are cut down to plain characters.
+    static func cookieSummary(_ cookies: [HTTPCookie]) -> String {
+        if cookies.isEmpty { return "none" }
+        let rows = cookies.map { cookie -> String in
+            let name = String(cookie.name.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "_-.".contains($0)) }.prefix(32))
+            let kinds = [cookie.domain.hasPrefix(".") ? "all hosts" : "this host", cookie.expiresDate == nil ? "session" : "kept", cookie.isSecure ? "secure" : nil].compactMap { $0 }
+            return "\(name) (\(kinds.joined(separator: ", ")))"
+        }.sorted()
+        return rows.prefix(40).joined(separator: "; ") + (rows.count > 40 ? "; and \(rows.count - 40) more" : "")
+    }
+
+    private func startWait() {
+        waitStarted = .now; waitLoads = 0; notice = nil
+        watchWait()
+    }
+    /// Fixed words and numbers only: nothing from the website or the account.
+    private func waitDetails() -> String {
+        let waited = waitStarted.map { Int((ContinuousClock.now - $0) / .seconds(1)) } ?? 0
+        return "Details: \(waitLoads) \(waitLoads == 1 ? "load" : "loads") in \(waited) s · last answer \(mainFrameStatus.map(String.init) ?? "none") · \(committed ? "page shown" : "page not shown yet")."
+    }
+    // Speaks up when the wait has lasted too long, whatever WebKit did or did not report in
+    // the meantime: a load that never started, one that was cancelled with nothing after it,
+    // a page that finished somewhere else, an access check that keeps starting over.
+    private func watchWait() {
         stallWatch?.cancel()
-        guard presented else { return }
+        guard presented, let began = waitStarted else { return }
         stallWatch = Task { [weak self, stallAfter] in
-            try? await Task.sleep(for: stallAfter)
-            guard !Task.isCancelled, let self, self.presented, !self.ready, !self.navigationFailed, self.webView.isLoading else { return }
-            if self.committed, !self.neutralDocument, let url = self.webView.url, self.contains(url) {
+            try? await Task.sleep(until: began + stallAfter, clock: .continuous)
+            guard !Task.isCancelled, let self, self.presented, self.waitStarted == began, !self.ready, !self.navigationFailed, !self.held else { return }
+            let shown = self.committed && !self.neutralDocument && (self.webView.url.map(self.contains) ?? false)
+            if shown, self.webView.isLoading, (self.mainFrameStatus ?? 200) < 400 {
                 // The page is on screen and only something on it is still loading: signing in
                 // and Check connection do not have to wait for that.
+                self.waitStarted = nil
                 self.ready = true; self.stateChanged?(true, nil)
-            } else {
-                self.stateChanged?(false, "The website is taking a long time to answer. Keep waiting, or tap Reload.")
+                self.log.note("page taken as ready while something on it still loads")
+                return
             }
+            let details = self.waitDetails()
+            self.notice = self.mainFrameStatus == 503
+                ? "The website’s access check is not finishing in Leaf. Tap Reload to try it again. \(details)"
+                : "The website is taking a long time to answer. Keep waiting, or tap Reload. \(details)"
+            self.log.note("waited too long · \(details)")
+            self.stateChanged?(false, self.notice)
         }
     }
 
@@ -423,7 +615,8 @@ import WebKit
             }
             text += decoder.decode();
         }
-        return {kind: 'response', status: response.status, contentType: response.headers.get('Content-Type') || '', text};
+        return {kind: 'response', status: response.status, contentType: response.headers.get('Content-Type') || '',
+            retryAfter: response.headers.get('Retry-After') || '', text};
     } catch (error) {
         return controller.signal.aborted ? {kind: 'timeout'} : {kind: 'network', error: String(error?.name || 'Error').slice(0, 40), online: navigator.onLine};
     }

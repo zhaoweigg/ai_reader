@@ -95,6 +95,7 @@ enum UITestFlag: String, CaseIterable {
     case zlibTrace = "LEAF_UI_ZLIB_TRACE"
     case zlibWebsiteFixture = "LEAF_UI_ZLIB_WEBSITE_FIXTURE"
     case zlibWebsiteProcessEnd = "LEAF_UI_ZLIB_WEBSITE_PROCESS_END"
+    case zlibWebsiteStall = "LEAF_UI_ZLIB_WEBSITE_STALL"
 }
 
 /// Launch environment keys whose value is read, not just checked for "1".

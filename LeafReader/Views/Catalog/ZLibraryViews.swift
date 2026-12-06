@@ -422,6 +422,7 @@ struct ZLibraryWebsiteSignIn: View {
     @State private var checking = false
     @State private var checkTask: Task<Void,Never>?
     @State private var browserReady = false
+    @State private var showingLog = false
     var body: some View {
         NavigationStack {
             VStack(spacing:0) {
@@ -435,7 +436,13 @@ struct ZLibraryWebsiteSignIn: View {
                                 .accessibilityElement(children:.combine).accessibilityIdentifier("zlibraryWebsiteLoading")
                         }
                     }
-                if let message { Text(message).font(.footnote).foregroundStyle(.secondary).padding().accessibilityIdentifier("zlibraryWebsiteMessage") }
+                if let message {
+                    VStack(spacing:6) {
+                        Text(message).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("zlibraryWebsiteMessage")
+                        // Whatever went wrong, what the browser did is there to read and to send.
+                        Button("Website log") { showingLog = true }.font(.footnote).accessibilityIdentifier("zlibraryWebsiteLog")
+                    }.padding()
+                }
                 if let error = catalog.connectionError { Text(error).font(.footnote).foregroundStyle(.red).padding() }
                 Button { checking = true; checkTask = Task {
                     let cookies = await catalog.websiteData.httpCookieStore.allCookies()
@@ -444,7 +451,10 @@ struct ZLibraryWebsiteSignIn: View {
                     } else { message = "Finish signing in on the website, then tap Check connection." }
                     checking = false
                 } } label: { HStack { if checking { ProgressView() }; Text("Check connection") }.frame(maxWidth:.infinity) }
-                    .buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent).controlSize(.large).disabled(checking || !browserReady).padding()
+                    // The theme's own text colour suits the filled button only. Disabled, the fill
+                    // turns grey, and in a dark theme that colour is as dark as the grey.
+                    .buttonStyle(.borderedProminent).foregroundStyle(checking || !browserReady ? Color.primary.opacity(0.55) : theme.onAccent)
+                    .controlSize(.large).disabled(checking || !browserReady).padding()
                 #if DEBUG
                 if UITesting.flag(.zlibWebsiteProcessEnd) {
                     Button("End page process") { catalog.websiteBrowser.endPageProcessForTesting() }
@@ -460,6 +470,7 @@ struct ZLibraryWebsiteSignIn: View {
                         .accessibilityIdentifier("zlibraryWebsiteReload")
                 }
             }
+            .sheet(isPresented:$showingLog) { NavigationStack { ZLibraryWebsiteLogView(log:catalog.websiteBrowser.log,closes:true) } }
             .onDisappear {
                 checkTask?.cancel()
                 Task { try? await catalog.saveWebsiteContext() }
@@ -485,15 +496,19 @@ private struct ZLibrarySignInWebView: UIViewRepresentable {
         var fixture = false
         #if DEBUG
         fixture = store.isPreview && UITesting.flag(.zlibWebsiteFixture)
+        if UITesting.flag(.zlibWebsiteStall) { browser.fixtureStalls = true; browser.stallAfter = .seconds(3) }
         #endif
-        browser.presentWebsite(fixture: fixture)
+        context.coordinator.opening = browser.presentWebsite(fixture: fixture)
         return browser.webView
     }
     func updateUIView(_ uiView: WKWebView, context: Context) { context.coordinator.parent = self }
-    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) { coordinator.browser?.dismissWebsite() }
+    // SwiftUI may take an older sheet apart after a newer one has opened: only the opening
+    // that still owns the page closes it.
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) { coordinator.browser?.dismissWebsite(coordinator.opening) }
     final class Coordinator {
         var parent: ZLibrarySignInWebView
         var browser: ZLibraryBrowserSession?
+        var opening: Int?
         init(_ parent: ZLibrarySignInWebView) { self.parent = parent }
     }
 }
