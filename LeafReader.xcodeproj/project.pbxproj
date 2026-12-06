@@ -31,6 +31,7 @@
 		27FCE683764E298FA942E19A /* BookListStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99A02E77B77CF71F0E5025DC /* BookListStore.swift */; };
 		2A552ED39A924995B00B75AF /* DiscoverListViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D0428484CADA7B0023A537 /* DiscoverListViews.swift */; };
 		30AC44B6FCED33B9B5D44150 /* ReaderChatSizingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C6B988ABBAD66FABEDB1E8E /* ReaderChatSizingTests.swift */; };
+		312C794F96C1D6CFA02D5A76 /* DictionaryWords.epub in Resources */ = {isa = PBXBuildFile; fileRef = 7BC21F32472EAAB7A62DEF52 /* DictionaryWords.epub */; };
 		3226B955F56C3B620A6DC75E /* ReaderSelectionRowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D346D4EC9D2B2996FC39390 /* ReaderSelectionRowTests.swift */; };
 		33267E3E700037F88455E427 /* AnnotationExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F69459F1A10C4D72BF993FCE /* AnnotationExportTests.swift */; };
 		36730BF910AF1DBF55AE4EA9 /* ChatProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2776E6B6192B8E7EC19E4B8F /* ChatProvider.swift */; };
@@ -264,6 +265,7 @@
 		764F9B499BFF20AAAEF67FB2 /* LeafReader.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LeafReader.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B0A001B552DF5A366FE42C0 /* VoiceNoteFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceNoteFiles.swift; sourceTree = "<group>"; };
 		7B97ED0947C770CBF7936D60 /* BookReviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookReviewViews.swift; sourceTree = "<group>"; };
+		7BC21F32472EAAB7A62DEF52 /* DictionaryWords.epub */ = {isa = PBXFileReference; path = DictionaryWords.epub; sourceTree = "<group>"; };
 		82117EEE859571C1C384882F /* BookCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookCover.swift; sourceTree = "<group>"; };
 		833243C5AEA94BA073C5301D /* SyncFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncFolder.swift; sourceTree = "<group>"; };
 		833E41CE2FEB4E7A66694630 /* ChatScrollFollowingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatScrollFollowingTests.swift; sourceTree = "<group>"; };
@@ -607,6 +609,7 @@
 			isa = PBXGroup;
 			children = (
 				0F0C5D848755DE54F2DF81FA /* ContentsLocation.epub */,
+				7BC21F32472EAAB7A62DEF52 /* DictionaryWords.epub */,
 				66849535EE426F671D2490AF /* Footnotes.epub */,
 				F271C8C2F1E75C60658A4C34 /* Mandarin.m4a */,
 				A087D20657DAAB24ABCF99E5 /* ReaderInk.epub */,
@@ -800,6 +803,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7EBAC4CC3E7CAC3FFB7A032E /* ContentsLocation.epub in Resources */,
+				312C794F96C1D6CFA02D5A76 /* DictionaryWords.epub in Resources */,
 				6602AAA00D7A93CBFA9CE12D /* Footnotes.epub in Resources */,
 				48596F0F4CFC8E414023BAE2 /* Mandarin.m4a in Resources */,
 				16C4A1BE2A06C424CFC9DAF8 /* ReaderInk.epub in Resources */,

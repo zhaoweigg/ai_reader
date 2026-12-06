@@ -2,6 +2,20 @@ import XCTest
 @testable import LeafReader
 
 final class ReaderSelectionRowTests: XCTestCase {
+    func testLookupAcceptsWordsAndShortPhrasesInBothScripts() {
+        XCTAssertEqual(ReaderLookupTerm.from(" ocean\n"), "ocean")
+        XCTAssertEqual(ReaderLookupTerm.from("\u{3000}海洋\u{3000}"), "海洋")
+        XCTAssertEqual(ReaderLookupTerm.from("in  spite\nof"), "in spite of")
+        XCTAssertEqual(ReaderLookupTerm.from("l’esprit"), "l’esprit")
+    }
+
+    func testLookupRejectsBlankNonwordsAndPassages() {
+        XCTAssertNil(ReaderLookupTerm.from("\n "))
+        XCTAssertNil(ReaderLookupTerm.from("2026…"))
+        XCTAssertNil(ReaderLookupTerm.from("a new word in a book"))
+        XCTAssertNil(ReaderLookupTerm.from(String(repeating: "海", count: ReaderLookupTerm.maximumLength + 1)))
+    }
+
     func testShortRowKeepsEqualShares() {
         let widths = ReaderSelectionRow.widths(fitting: [55, 43, 57, 36, 40, 38], in: 366)
         XCTAssertEqual(widths, Array(repeating: 61, count: 6))

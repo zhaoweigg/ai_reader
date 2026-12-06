@@ -7,12 +7,15 @@ final class LeafReaderUITests: XCTestCase {
         if let app = geometryApp, app.state == .runningForeground { setReaderOrientation(direction, app: app) }
         else { XCUIDevice.shared.orientation = direction }
     }
-    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, extraArguments: [String] = []) -> XCUIApplication {
+    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, contentsPDF: Data? = nil, largeType: Bool = false, extraArguments: [String] = []) -> XCUIApplication {
 
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"] + extraArguments
+        if largeType { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
-        if contentsFixture {
+        if let contentsPDF {
+            app.launchEnvironment["LEAF_UI_CONTENTS_BOOK"] = contentsPDF.base64EncodedString()
+        } else if contentsFixture {
             let fixture = Bundle(for: LeafReaderUITests.self).url(forResource: contentsBook, withExtension: "epub")!
             app.launchEnvironment["LEAF_UI_CONTENTS_BOOK"] = try! Data(contentsOf: fixture).base64EncodedString()
             if let contentsLocator { app.launchEnvironment["LEAF_UI_CONTENTS_LOCATOR"] = contentsLocator }
@@ -1843,7 +1846,8 @@ final class LeafReaderUITests: XCTestCase {
         let menu = app.scrollViews["expandedSelectionMenu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 6))
         let identifiers = ["ask", "listen", "translate", "highlight", "note", "voiceNote", "copy"]
-        XCTAssertEqual(menu.buttons.count, identifiers.count, "Exactly the seven approved actions appear, without overflow")
+        let lookup = menu.buttons["selection-lookup"]
+        XCTAssertEqual(menu.buttons.count, identifiers.count + (lookup.exists ? 1 : 0), "Keep the primary actions and the optional Look Up available")
         let row = app.buttons["selection-ask"].frame, bounds = menu.frame
         for id in identifiers {
             let button = app.buttons["selection-" + id]
@@ -1857,8 +1861,14 @@ final class LeafReaderUITests: XCTestCase {
         let order = identifiers.map { app.buttons["selection-" + $0].frame.minX }
         XCTAssertEqual(order, order.sorted(), "Actions read left to right as Ask Leaf, Listen, Translate, Highlight, Note, Voice, Copy")
         XCTAssertGreaterThanOrEqual(bounds.height, 44)
-        XCTAssertLessThanOrEqual(bounds.height, 84, "Keep the reference design's compact single row")
-        for id in ["system", "more", "lookup", "share", "back"] {
+        if lookup.exists {
+            XCTAssertTrue(lookup.isHittable && bounds.insetBy(dx: -1, dy: -1).contains(lookup.frame))
+            XCTAssertGreaterThanOrEqual(lookup.frame.height, 44)
+            XCTAssertGreaterThan(lookup.frame.midY, row.maxY, "Keep Look Up below the primary actions")
+        } else {
+            XCTAssertLessThanOrEqual(bounds.height, 84, "Keep long selections to one row")
+        }
+        for id in ["system", "more", "share", "back"] {
             XCTAssertFalse(app.buttons["selection-" + id].exists, "No overflow or unapproved action: " + id)
         }
         XCTAssertEqual(app.menuItems.count, 0, "The reader never presents the stock selection toolbar")
@@ -1870,6 +1880,81 @@ final class LeafReaderUITests: XCTestCase {
         assertActionRibbon(app)
         return app.buttons["selection-" + id]
     }
+
+    @MainActor func testLookUpPreservesSelectionInPages() { verifyLookUp(flow: "Pages") }
+    @MainActor func testLookUpPreservesSelectionInScroll() { verifyLookUp(flow: "Scroll") }
+    @MainActor func testLookUpPreservesSelectionInPDF() { verifyLookUp(flow: "PDF") }
+    @MainActor func testLookUpWithLargeDynamicTypeInPages() { verifyLookUp(flow: "Pages", largeType: true) }
+
+    @MainActor private func verifyLookUp(flow: String, largeType: Bool = false) {
+        continueAfterFailure = false
+        let words = ["ocean", "海洋", "qzxvplm"]
+        let pdf = flow == "PDF"
+        let pdfData = pdf ? UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { document in
+            document.beginPage()
+            for (index, word) in words.enumerated() {
+                (word as NSString).draw(at: CGPoint(x: 80, y: 118 + index * 64), withAttributes: [.font: UIFont.systemFont(ofSize: 25)])
+            }
+        } : nil
+        let app = launchApp(contentsFixture: !pdf, contentsBook: "DictionaryWords", contentsLocator: "section:0",
+                            contentsPDF: pdfData, largeType: largeType)
+        tapVisibleLibraryCard(app.buttons["book-Contents Location"], app: app)
+        waitForBook(app)
+        if !pdf {
+            openAppearance(app)
+            app.segmentedControls["appearanceTabs"].buttons["Layout"].tap()
+            app.segmentedControls["readingFlow"].buttons[flow].tap()
+            app.segmentedControls["appearanceTabs"].buttons["Themes"].tap()
+            app.buttons[(flow == "Pages" ? "Paper" : "Night") + " theme"].tap()
+            dismissAppearance(app)
+        }
+        let surface = readingSurface(app)
+        app.buttons["openReaderChat"].tap()
+        let input = app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]
+        let draft = "Keep this draft"
+        input.tap(); input.typeText(draft)
+        app.buttons["Hide keyboard"].tap()
+        let menu = app.scrollViews["expandedSelectionMenu"], lookup = menu.buttons["selection-lookup"]
+        let ask = menu.buttons["selection-ask"]
+
+        for (word, orientation) in zip(words, [UIDeviceOrientation.portrait, .landscapeLeft, .portrait]) {
+            orient(orientation)
+            let text = surface.staticTexts.matching(NSPredicate(format: "label == %@", word)).firstMatch
+            XCTAssertTrue(text.waitForExistence(timeout: 10), surface.debugDescription)
+            let frame = text.frame
+            let point = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY))
+            point.press(forDuration: 1.2)
+            XCTAssertTrue(lookup.waitForExistence(timeout: 6))
+            XCTAssertEqual(menu.value as? String, word)
+            XCTAssertEqual(lookup.label, "Look Up")
+            assertActionRibbon(app)
+            let locator = ask.value as? String
+            XCTAssertFalse(locator?.isEmpty ?? true)
+            capture("\(flow) Look Up palette for \(word)")
+
+            for _ in 0..<(word == words.first ? 2 : 1) {
+                lookup.tap()
+                let notice = app.alerts["No definition found"]
+                let done = app.buttons.matching(identifier: "Done").firstMatch
+                XCTAssertTrue(done.waitForExistence(timeout: 8), app.debugDescription)
+                if word == words.last { XCTAssertTrue(notice.exists, "Unknown text must explain the missing definition locally") }
+                if notice.exists {
+                    XCTAssertTrue(notice.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "add a dictionary")).firstMatch.exists)
+                }
+                capture("\(flow) \(word) \(notice.exists ? "missing definition" : "system definition")")
+                done.tap()
+                XCTAssertTrue(lookup.waitForExistence(timeout: 5))
+                XCTAssertEqual(menu.value as? String, word)
+                XCTAssertEqual(ask.value as? String, locator)
+                XCTAssertEqual(text.frame, frame, "Closing the definition returns to the same line")
+                XCTAssertEqual(input.value as? String, draft)
+                XCTAssertTrue(app.buttons["closeReaderChat"].exists)
+            }
+            tapBookOutsideSelectionPalette(app)
+        }
+    }
+
     @MainActor private func tapBookOutsideSelectionPalette(_ app: XCUIApplication) {
         let menu = app.scrollViews["expandedSelectionMenu"]
         XCTAssertTrue(menu.exists)

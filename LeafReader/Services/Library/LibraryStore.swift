@@ -143,14 +143,16 @@ final class LibraryStore: ObservableObject {
         }
         #if DEBUG
         if let encoded = UITesting.value(.contentsBook), let data = Data(base64Encoded: encoded) {
-            let fixture = disk.root.appendingPathComponent("Contents Location.epub")
+            let isPDF = data.starts(with: "%PDF-".utf8)
+            let fixture = disk.root.appendingPathComponent(isPDF ? "Contents Location.pdf" : "Contents Location.epub")
             try data.write(to: fixture)
             defer { try? FileManager.default.removeItem(at: fixture) }
             var book = try disk.prepareImport(fixture, existing: Set(books.map(\.fingerprint)))
             book.title = "Contents Location"
             // The usual fixture opens deep in a long book; a case can ask for another place.
             let start = UITesting.value(.contentsLocator)
-            book.locator = start ?? "section:23"; book.progress = start == nil ? 0.65 : 0
+            book.locator = start ?? (isPDF ? PDFLocator.page(0) : "section:23")
+            book.progress = start == nil && !isPDF ? 0.65 : 0
             books.append(book)
         }
         #endif
