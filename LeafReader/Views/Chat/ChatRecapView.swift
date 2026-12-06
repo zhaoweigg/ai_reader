@@ -2,8 +2,8 @@ import SwiftUI
 
 /// What Ask Leaf needs from the open book for Recap; absent outside the reader.
 struct ChatRecapAccess {
-    /// The first text of the screen now shown, when it is known, and the progress there.
-    var place: BookTextBoundary?
+    /// The text of the screen now shown, when it is known, and the progress there.
+    var place: BookTextSpan?
     var progress: Double?
     /// The reader asked for a recap of the last scene.
     var request: () -> Void
@@ -18,7 +18,7 @@ struct ChatRecapView: View {
     /// The points with their saved excerpts (`ChatRecap.supported`).
     let points: [(point: ChatRecap.Point, source: ChatPassage)]
     let accent: Color
-    /// The recap ends later in the book than the page now shown.
+    /// The recap ends later in the book than the screen now shown does.
     let isAhead: Bool
     /// Called before the view changes height, with the control that opens content below itself.
     var onResize: (ClosedRange<CGFloat>?) -> Void = { _ in }

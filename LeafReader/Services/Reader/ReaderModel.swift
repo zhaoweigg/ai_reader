@@ -42,10 +42,10 @@ final class ReaderModel: NSObject, ObservableObject {
     /// Set when the book reopened at its last reading stop long enough after it: the
     /// stop a recap is offered for. Reading on, or dismissing the offer, clears it.
     @Published var recapInvitation: ReadingMarker?
-    /// The first text of the screen the reader is on, kept while Ask Leaf shows a recap.
-    @Published var readingStart: BookTextBoundary?
-    /// The place `readingStart` was resolved for; it says nothing about another page.
-    var readingStartLocator = ""
+    /// The text of the screen the reader is on, kept while Ask Leaf shows a recap.
+    @Published var readingPage: BookTextSpan?
+    /// The place `readingPage` was resolved for; it says nothing about another page.
+    var readingPageLocator = ""
     /// A reading stop old enough for an offer, until the open book confirms it reopened there.
     var recapCandidate: ReadingMarker?
     private var selectedWebText = ""

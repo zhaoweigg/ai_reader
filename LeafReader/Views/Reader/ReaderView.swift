@@ -378,7 +378,7 @@ struct ReaderContent: View {
     }
     private var recapAccess: ChatRecapAccess? {
         guard RecapPolicy.formats.contains(book.format) else { return nil }
-        return ChatRecapAccess(place: model.readingStartLocator == model.locator ? model.readingStart : nil,
+        return ChatRecapAccess(place: model.readingPageLocator == model.locator ? model.readingPage : nil,
                                progress: model.fraction, request: requestRecap)
     }
     /// Back after days away, at the page where reading stopped: the offer sits where the way back would be.
@@ -495,7 +495,7 @@ private struct RecapUpkeep: ViewModifier {
     private var needsPlace: Bool { chatIsPresented && model.isReady && chat.messages.contains { $0.recap != nil } }
     func body(content: Content) -> some View {
         content
-            .task(id: Place(locator: model.locator, needed: needsPlace)) { if needsPlace { await model.refreshReadingStart() } }
+            .task(id: Place(locator: model.locator, needed: needsPlace)) { if needsPlace { await model.refreshReadingPage() } }
             .onChange(of: stop) { _, _ in chat.invalidateRecap(because: "Recap stopped because your reading place changed.") }
             .onChange(of: shares) { _, shares in
                 if !shares { chat.invalidateRecap(because: RecapError.sharingOff.localizedDescription) }

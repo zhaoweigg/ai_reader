@@ -27,16 +27,17 @@ extension ReaderModel {
         recapInvitation = nil; recapCandidate = nil
         library.setReadingMarker(bookID, ReadingMarker(edition: book.fingerprint, locator: stop, progress: fraction, chapter: chapterTitle, readAt: Date()))
     }
-    /// Once the book is open: offers a recap if it reopened where reading stopped. Compared
-    /// by text position, because the same page is saved under another location after a
-    /// reflow, and listening or another device may have moved the saved place elsewhere.
+    /// Once the book is open: offers a recap if the screen it reopened on shows where
+    /// reading stopped. Compared by text position, because the same text is saved under
+    /// another location after a reflow, and listening or another device may have moved
+    /// the saved place elsewhere.
     func confirmRecapOffer() {
         guard let candidate = recapCandidate else { return }
         recapCandidate = nil
         let place = locator
         Task { [weak self] in
-            guard let self, let stop = try? await self.textStart(of: candidate.locator), let here = try? await self.textStart(of: place),
-                  RecapPolicy.samePlace(stop, here), self.book?.readingMarker == candidate, self.returnPoint == nil else { return }
+            guard let self, let stop = try? await self.textStart(of: candidate.locator), let here = try? await self.textSpan(of: place),
+                  here.shows(stop), self.book?.readingMarker == candidate, self.returnPoint == nil else { return }
             self.recapInvitation = candidate
         }
     }
@@ -59,23 +60,27 @@ extension ReaderModel {
         library.setReadingMarker(bookID, ReadingMarker(edition: book.fingerprint, locator: locator, progress: fraction, chapter: chapterTitle, readAt: Date()))
     }
 
-    /// The first text of the screen saved at `locator`, in the book text's coordinates.
+    /// The text of the screen saved at `locator`, in the book text's coordinates.
     /// Nil when the place cannot be found in this copy of the book.
-    func textStart(of locator: String) async throws -> BookTextBoundary? {
+    func textSpan(of locator: String) async throws -> BookTextSpan? {
         guard let webView, isReady, !locator.isEmpty else { return nil }
         let value = try await webView.callAsyncJavaScript("return await window.Leaf.textStart({locator});",
             arguments: ["locator": locator], in: nil, contentWorld: .page) as? [String: Any]
         guard value?["exact"] as? Bool == true, let section = (value?["section"] as? NSNumber)?.intValue,
-              let offset = (value?["offset"] as? NSNumber)?.intValue else { return nil }
-        return BookTextBoundary(section: section, offset: offset)
+              let start = (value?["offset"] as? NSNumber)?.intValue, let end = (value?["end"] as? NSNumber)?.intValue else { return nil }
+        return BookTextSpan(section: section, start: start, end: max(start, end))
     }
-    /// Refreshes `readingStart` for the screen now shown.
-    func refreshReadingStart() async {
+    /// The first text of that screen.
+    func textStart(of locator: String) async throws -> BookTextBoundary? {
+        try await textSpan(of: locator)?.first
+    }
+    /// Refreshes `readingPage` for the screen now shown.
+    func refreshReadingPage() async {
         let place = locator
-        let start = try? await textStart(of: place)
+        let page = try? await textSpan(of: place)
         guard !Task.isCancelled, place == locator else { return }
-        readingStartLocator = place
-        if readingStart != start { readingStart = start }
+        readingPageLocator = place
+        if readingPage != page { readingPage = page }
     }
 
     /// The text a recap may send: at most `limit` characters ending immediately before

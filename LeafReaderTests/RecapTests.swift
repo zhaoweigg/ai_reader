@@ -105,11 +105,17 @@ final class RecapTests: XCTestCase {
         for format in [BookFormat.epub, .mobi, .azw, .azw3, .prc] { XCTAssertEqual(RecapPolicy.stop(for: book(marker, format: format)), marker, "\(format)") }
         for format in [BookFormat.pdf, .txt] { XCTAssertNil(RecapPolicy.stop(for: book(marker, format: format)), "\(format)") }
 
-        // The same page after a reflow starts within a screen of text; another chapter is another place.
-        let place = BookTextBoundary(section: 3, offset: 9_000)
-        XCTAssertTrue(RecapPolicy.samePlace(place, BookTextBoundary(section: 3, offset: 9_000 - RecapPolicy.samePlaceSlack)))
-        XCTAssertFalse(RecapPolicy.samePlace(place, BookTextBoundary(section: 3, offset: 9_000 - RecapPolicy.samePlaceSlack - 1)))
-        XCTAssertFalse(RecapPolicy.samePlace(place, BookTextBoundary(section: 2, offset: 9_000)))
+        // The book reopened at the stop when the screen shows its text: at its top, or
+        // further down after a reflow. The text after the screen and another chapter are not on it.
+        let screen = BookTextSpan(section: 3, start: 8_400, end: 9_600)
+        XCTAssertEqual(screen.first, BookTextBoundary(section: 3, offset: 8_400))
+        XCTAssertTrue(screen.shows(BookTextBoundary(section: 3, offset: 8_400)))
+        XCTAssertTrue(screen.shows(BookTextBoundary(section: 3, offset: 9_599)))
+        XCTAssertFalse(screen.shows(BookTextBoundary(section: 3, offset: 9_600)), "The first text of the next screen")
+        XCTAssertFalse(screen.shows(BookTextBoundary(section: 3, offset: 8_399)))
+        XCTAssertFalse(screen.shows(BookTextBoundary(section: 2, offset: 9_000)))
+        // A screen without text of its own, such as a picture, still is the place it starts at.
+        XCTAssertTrue(BookTextSpan(section: 3, start: 700, end: 700).shows(BookTextBoundary(section: 3, offset: 700)))
         XCTAssertEqual(marker.label, "Chapter 3 · 41%")
         XCTAssertEqual(ReadingMarker(edition: edition, locator: "epubcfi(/6/2)", progress: 0.079, chapter: " ", readAt: readAt).label, "7%")
     }
@@ -142,7 +148,7 @@ final class RecapTests: XCTestCase {
         XCTAssertEqual(RecapPolicy.windowCharacters, 6_000); XCTAssertEqual(RecapPolicy.largerWindowCharacters, 12_000)
         let english = (1...140).map { "Paragraph \($0). The lamp turned and the tide came in under the rocks while Mara counted ships." }.joined(separator: "\n\n")
         // No paragraph breaks, astral characters and joined emoji: nothing may be cut inside a character.
-        let chinese = String(repeating: "她点亮了灯，潮水漫过礁石。𠮷野家的船在黑暗里回了三下光👨‍👩‍👧‍👦！“谁来守灯？”父亲问。", count: 260)
+        let chinese = String(repeating: "她点亮了灯，潮水漫过礁石。𠮷野家的船在黑暗里回了三下光👨‍👩‍👧‍👦！“谁来守灯？”父亲问。", count: 400)
         for (name, current) in [("English", english), ("Chinese", chinese)] {
             let sections = [2: earlier, 3: current]
             for limit in [2_000, RecapPolicy.windowCharacters, RecapPolicy.largerWindowCharacters] {
@@ -277,12 +283,16 @@ final class RecapTests: XCTestCase {
         XCTAssertTrue(ChatRecap(cutoff: checked.recap.cutoff, chapter: "", points: [.init(text: "Orphan", source: 4)]).supported(by: checked.passages).isEmpty)
 
         let recap = ChatRecap(cutoff: .init(section: 3, offset: 9_000, progress: 0.41), chapter: "Chapter 3", points: checked.recap.points)
-        XCTAssertFalse(recap.isAhead(of: BookTextBoundary(section: 3, offset: 9_000), progress: 0.41))
-        XCTAssertFalse(recap.isAhead(of: BookTextBoundary(section: 3, offset: 9_000 - RecapPolicy.samePlaceSlack), progress: 0.2), "The same page after a reflow")
-        XCTAssertTrue(recap.isAhead(of: BookTextBoundary(section: 3, offset: 9_000 - RecapPolicy.samePlaceSlack - 1), progress: 0.41))
-        XCTAssertTrue(recap.isAhead(of: BookTextBoundary(section: 2, offset: 50_000), progress: 0.41))
-        XCTAssertFalse(recap.isAhead(of: BookTextBoundary(section: 4, offset: 0), progress: 0.1), "The exact place decides when it is known")
-        // Only the progress is known until the page's first text has been found.
+        // The screen the reader stopped on, the one before it (which ends where the recap
+        // ends) and a reflowed screen holding the stop are not earlier; a screen that ends
+        // before the recap does is.
+        XCTAssertFalse(recap.isAhead(of: BookTextSpan(section: 3, start: 9_000, end: 10_200), progress: 0.41))
+        XCTAssertFalse(recap.isAhead(of: BookTextSpan(section: 3, start: 7_800, end: 9_000), progress: 0.2), "The page before the stop")
+        XCTAssertFalse(recap.isAhead(of: BookTextSpan(section: 3, start: 8_400, end: 9_600), progress: 0.2), "The same text after a reflow")
+        XCTAssertTrue(recap.isAhead(of: BookTextSpan(section: 3, start: 7_800, end: 8_999), progress: 0.41))
+        XCTAssertTrue(recap.isAhead(of: BookTextSpan(section: 2, start: 50_000, end: 51_000), progress: 0.41))
+        XCTAssertFalse(recap.isAhead(of: BookTextSpan(section: 4, start: 0, end: 900), progress: 0.1), "The exact place decides when it is known")
+        // Only the progress is known until the text of the screen has been found.
         XCTAssertTrue(recap.isAhead(of: nil, progress: 0.39)); XCTAssertFalse(recap.isAhead(of: nil, progress: 0.405))
         XCTAssertFalse(recap.isAhead(of: nil, progress: nil))
         XCTAssertEqual(ChatRecap(cutoff: .init(section: 3, offset: 0, progress: nil), chapter: "", points: []).coverage, "Section 4")

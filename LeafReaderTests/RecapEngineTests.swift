@@ -54,15 +54,28 @@ final class RecapEngineTests: XCTestCase {
         XCTAssertTrue(condition(), "Timed out waiting for: \(what). Reader error: \(model?.error ?? "none")", file: file, line: line)
     }
     private func marker(_ book: Book) -> ReadingMarker? { store?.book(book.id)?.readingMarker }
-    /// Turns pages (or scrolls a screen) the way a swipe does, until the reader reports a new place.
-    private func turn(_ model: ReaderModel, _ steps: Int, back: Bool = false) async throws {
+    /// Waits until the reader has stayed at one place for a moment: a scrolled screen
+    /// reports places on its way.
+    private func settle(_ model: ReaderModel) async throws {
+        var place = model.locator, since = Date()
+        let deadline = Date().addingTimeInterval(10)
+        while Date().timeIntervalSince(since) < 0.5, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+            if model.locator != place { place = model.locator; since = Date() }
+        }
+    }
+    /// Turns pages (or scrolls a screen) with the reader's own page command, until the reader
+    /// is at a new place and, unless a jump is open, has recorded it as the reading stop.
+    private func turn(_ model: ReaderModel, _ steps: Int, back: Bool = false, duringJump: Bool = false) async throws {
         for _ in 0..<steps {
             let before = model.locator
-            _ = try await model.webView?.callAsyncJavaScript("const r=document.querySelector('foliate-view').renderer; await (back ? r.prev() : r.next());",
-                                                             arguments: ["back": back], in: nil, contentWorld: .page)
+            model.send(back ? "previous" : "next")
             try await waitUntil("page turn") { model.locator != before }
+            try await settle(model)
+            if !duringJump {
+                try await waitUntil("reading stop at the new page") { self.store?.book(model.bookID)?.readingMarker?.locator == model.locator }
+            }
         }
-        try await Task.sleep(for: .milliseconds(300))
     }
     /// The text of the page now shown, as the engine reports it.
     private func pageText(_ model: ReaderModel) async throws -> String {
@@ -147,6 +160,11 @@ final class RecapEngineTests: XCTestCase {
             let start = try await model.textStart(of: stop.locator)
             let cutoff = try XCTUnwrap(start, context)
             XCTAssertEqual(BookTextBoundary(section: source.cutoff.section, offset: source.cutoff.offset), cutoff, context)
+            let shown = try await model.textSpan(of: model.locator)
+            let stopScreen = try XCTUnwrap(shown, context)
+            XCTAssertTrue(stopScreen.shows(cutoff), "\(stopScreen) \(cutoff) \(context)"); XCTAssertGreaterThan(stopScreen.end, stopScreen.start, context)
+            let recap = ChatRecap(cutoff: source.cutoff, chapter: source.chapter, points: [])
+            XCTAssertFalse(recap.isAhead(of: stopScreen, progress: nil), context)
 
             // Turning back moves the stop back: the recap then ends earlier.
             try await turn(model, 1, back: true)
@@ -155,6 +173,15 @@ final class RecapEngineTests: XCTestCase {
             let earlierStart = try await model.textStart(of: earlier.locator)
             let earlierCutoff = try XCTUnwrap(earlierStart, context)
             XCTAssertTrue(earlierCutoff.section < cutoff.section || earlierCutoff.offset < cutoff.offset, "\(earlierCutoff) vs \(cutoff), \(context)")
+            // The page before the stop ends where the recap ends: nothing in the recap is
+            // later than what this screen shows.
+            let before = try await model.textSpan(of: earlier.locator)
+            let earlierScreen = try XCTUnwrap(before, context)
+            if earlierScreen.section == cutoff.section {
+                XCTAssertGreaterThanOrEqual(earlierScreen.end, cutoff.offset, context)
+                XCTAssertFalse(recap.isAhead(of: earlierScreen, progress: nil), "\(earlierScreen) \(cutoff) \(context)")
+                if !scrolling { XCTAssertEqual(earlierScreen.end, cutoff.offset, "In Pages one page ends where the next begins: \(context)") }
+            }
             let earlierPage = try await pageText(model)
             let earlierSource = try await model.recapSource(limit: RecapPolicy.windowCharacters)
             try await verify(earlierSource, in: model, pageStartsWith: earlierPage, limit: RecapPolicy.windowCharacters, context: "\(context), turned back")
@@ -168,7 +195,7 @@ final class RecapEngineTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(300))
             var kept = try XCTUnwrap(marker(book), context)
             XCTAssertTrue(kept.jumpPending, context); XCTAssertEqual(kept.locator, stop.locator, context); XCTAssertEqual(kept.readAt, stop.readAt, context)
-            try await turn(model, 1, back: true)
+            try await turn(model, 1, back: true, duringJump: true)
             XCTAssertEqual(marker(book)?.locator, stop.locator, context)
             let duringJump = try await model.recapSource(limit: RecapPolicy.windowCharacters)
             XCTAssertEqual(duringJump.cutoff, source.cutoff, "A recap asked for during a jump still ends at the reading stop: \(context)")
@@ -188,6 +215,8 @@ final class RecapEngineTests: XCTestCase {
             XCTAssertEqual(marker(book), kept, context)
             let reflowedStart = try await model.textStart(of: kept.locator)
             XCTAssertEqual(reflowedStart, cutoff, "The stop moved in the text after a reflow: \(context)")
+            let reopened = try await model.textSpan(of: model.locator)
+            XCTAssertTrue(try XCTUnwrap(reopened, context).shows(cutoff), "The reopened screen shows the stop: \(String(describing: reopened)) \(cutoff) \(context)")
             let reflowedSource = try await model.recapSource(limit: RecapPolicy.windowCharacters)
             XCTAssertEqual(reflowedSource.blocks, source.blocks, context)
             try await Task.sleep(for: .milliseconds(500))
@@ -269,6 +298,9 @@ final class RecapEngineTests: XCTestCase {
                 if shown.contains("Chapter 2, paragraph") { break }
                 try await turn(model, 1); turns += 1
             }
+            // The first page of a chapter is a reading stop like any other.
+            XCTAssertEqual(marker(book)?.locator, model.locator, context)
+            XCTAssertLessThan(turns, 40, context)
             try await turn(model, 1)
             stop = try XCTUnwrap(marker(book), context)
             XCTAssertEqual(stop.locator, model.locator, context)

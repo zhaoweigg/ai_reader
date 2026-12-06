@@ -1703,7 +1703,8 @@ export class Paginator extends HTMLElement {
 
     }
     focusView() {
-        this.#view.document.defaultView.focus()
+        // A navigation overtaken by a newer one has no page left to focus.
+        this.#view?.document?.defaultView?.focus()
     }
     destroy() {
         this.#observer.disconnect()

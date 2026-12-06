@@ -482,9 +482,10 @@ final class ReaderChatSession: ObservableObject {
         adopt(settings.configuration)
         if hasNewerMessages { loadLatest(); guard historyError == nil else { return } }
         let limit = min(RecapPolicy.windowCharacters, contextLimits.characters)
+        // Shown at once, before any text has been read from the book.
+        recap = .running(coverage: coverage); recapInput = input
         start { [weak self] token in
             guard let self else { return }
-            self.recap = .running(coverage: coverage); self.recapInput = input
             do {
                 let bounded: RecapSource
                 if let input { bounded = input } else if let source { bounded = try await source(limit) } else { throw RecapError.noStop }

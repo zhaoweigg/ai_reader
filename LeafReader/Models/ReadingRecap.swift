@@ -39,6 +39,20 @@ struct ReadingMarker: Codable, Equatable {
     }
 }
 
+/// The text of one screen of the book, in the book text's coordinates.
+struct BookTextSpan: Equatable {
+    let section: Int
+    /// Its first text.
+    let start: Int
+    /// The first text after it.
+    let end: Int
+    var first: BookTextBoundary { BookTextBoundary(section: section, offset: start) }
+    /// Whether the text at `place` is on this screen.
+    func shows(_ place: BookTextBoundary) -> Bool {
+        place.section == section && place.offset >= start && (place.offset < end || place.offset == start)
+    }
+}
+
 /// The sizes and thresholds of Recap, each in one place.
 enum RecapPolicy {
     /// How long after the last reading stop Leaf offers a recap by itself.
@@ -53,10 +67,8 @@ enum RecapPolicy {
     static let blockCharacters = 600
     static let points = 3
     static let pointCharacters = 400
-    /// The reader counts as back at the recap's place within this much text before it:
-    /// after a reflow the same page can begin up to a screen earlier.
-    static let samePlaceSlack = 4_000
-    /// The same allowance where only the book's progress is known.
+    /// Until the text of the screen is known, the reader counts as back at a recap's
+    /// place within this much of the book's progress before it.
     static let samePlaceProgress = 0.01
     /// Formats whose saved place resolves to an exact text position. A text PDF waits
     /// for its own boundary tests.
@@ -76,16 +88,11 @@ enum RecapPolicy {
         return marker
     }
     /// Whether opening the book may offer a recap: it has a reading stop with no jump
-    /// left open, from long enough ago. The reader then checks that the book really
-    /// reopened at that stop (`samePlace`) before offering.
+    /// left open, from long enough ago. The reader then checks that the screen the book
+    /// reopened on really shows that stop (`BookTextSpan.shows`) before offering.
     static func offers(_ marker: ReadingMarker?, book: Book, now: Date = RecapPolicy.now) -> Bool {
         guard let marker, stop(for: book) == marker, !marker.jumpPending else { return false }
         return now.timeIntervalSince(marker.readAt) >= offerAfter
-    }
-    /// Two page starts that are the same reading place: a reflow moves the start of a page
-    /// by less than a screen of text.
-    static func samePlace(_ first: BookTextBoundary, _ second: BookTextBoundary) -> Bool {
-        first.section == second.section && abs(first.offset - second.offset) <= samePlaceSlack
     }
 }
 
@@ -130,12 +137,12 @@ struct ChatRecap: Codable, Equatable {
         guard let excerpts = passages?.excerpts else { return [] }
         return points.compactMap { point in excerpts.indices.contains(point.source) ? (point, excerpts[point.source]) : nil }
     }
-    /// Whether the reader is now at an earlier place than this recap ends at, so it
-    /// could tell them something they have not read again yet.
-    func isAhead(of place: BookTextBoundary?, progress: Double?) -> Bool {
-        if let place {
-            if place.section != cutoff.section { return place.section < cutoff.section }
-            return place.offset + RecapPolicy.samePlaceSlack < cutoff.offset
+    /// Whether this recap ends later in the book than the screen the reader is on ends,
+    /// so it could tell them something they have not read again yet.
+    func isAhead(of page: BookTextSpan?, progress: Double?) -> Bool {
+        if let page {
+            if page.section != cutoff.section { return page.section < cutoff.section }
+            return page.end < cutoff.offset
         }
         guard let progress, let end = cutoff.progress else { return false }
         return progress + RecapPolicy.samePlaceProgress < end
