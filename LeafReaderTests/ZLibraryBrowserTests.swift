@@ -678,6 +678,77 @@ private final class CatalogLoopbackServer: @unchecked Sendable {
         }
     }
 
+    // Leaf 1.47.10's connection test on the phone: a new browser got in, also with nothing but
+    // the account's two cookies, while Leaf's own browser was answered 429 for every page and
+    // request. What kept it out was something the website had left in it earlier.
+    private static let oops = CatalogLoopbackServer.Reply(status: 429, headers: ["Content-Type": "application/octet-stream", "Retry-After": "15"],
+                                                          body: "Oops! Something went wrong. Please reload the page and try again.")
+    /// A website that refuses a browser for a cookie it left there itself.
+    private func leftoverServer(always: Bool = false) async throws -> CatalogLoopbackServer {
+        try await server { request in
+            if always || request.headers["cookie"]?.contains("fixture_stale") == true { return Self.oops }
+            return request.path == "/" ? Self.page : .init()
+        }
+    }
+    private func cookieNames(_ data: WKWebsiteDataStore) async -> [String] { await data.httpCookieStore.allCookies().map(\.name).sorted() }
+    func testLimitTiedToWhatTheWebsiteLeftIsEndedByStartingAfresh() async throws {
+        // One of Leaf's own requests.
+        let server = try await leftoverServer(), data = await leafStore(stale: true), browser = browser(server, data: data)
+        var resets = 0
+        browser.websiteReset = { resets += 1 }
+        let payload = try await send(request(server), through: browser)
+        XCTAssertEqual(payload.response.statusCode, 200)
+        XCTAssertEqual(server.requests.count, 2, "Refused once, then asked again without what the website had left")
+        let again = server.requests.last?.headers["cookie"] ?? ""
+        XCTAssertTrue(again.contains("remix_userid=") && again.contains("remix_userkey="), "The account stays: \(again)")
+        XCTAssertFalse(again.contains("fixture_stale"), again)
+        XCTAssertEqual(resets, 1, "The saved copy goes too, or the next launch would put it back")
+        let names = await cookieNames(data)
+        XCTAssertEqual(names, ["remix_userid", "remix_userkey"])
+        XCTAssertTrue(browser.log.text.contains("HTTP 429 · starting afresh · dropped what the website left in Leaf’s browser: fixture_stale (this host, session) · the account’s cookies stay"), browser.log.text)
+        XCTAssertFalse(browser.log.text.contains("private-"), browser.log.text)
+        _ = try await send(request(server), through: browser)
+        XCTAssertEqual(server.requests.count, 3, "Nothing is paused: the limit is gone")
+
+        // The website sheet.
+        let site = try await leftoverServer(), siteData = await leafStore(stale: true), sheet = self.browser(site, data: siteData)
+        var states: States = []
+        sheet.stateChanged = { states.append(($0, $1)) }
+        sheet.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.ready == true }
+        XCTAssertNil(states.last?.message, "\(states)")
+        XCTAssertEqual(websiteLoads(site), 2)
+        XCTAssertFalse(states.contains { $0.message?.contains("limiting requests") == true }, "The reader is not told about a limit Leaf ends itself: \(states)")
+        let sheetNames = await cookieNames(siteData)
+        XCTAssertEqual(sheetNames, ["remix_userid", "remix_userkey"])
+    }
+    func testLimitThatStaysAfterStartingAfreshIsWaitedOut() async throws {
+        let server = try await leftoverServer(always: true), browser = browser(server, data: await leafStore(stale: true))
+        for sent in [true, false] {
+            do { _ = try await send(request(server), through: browser); XCTFail("A limited request must not look answered") }
+            catch let error as ZLibraryRequestFailure { XCTAssertEqual(error.diagnostic.contains("not sent"), !sent, error.diagnostic) }
+            XCTAssertEqual(server.requests.count, 2, "Asked again once without what the website left, then not at all")
+        }
+
+        // With nothing but the account's cookies there is nothing to drop and nothing to repeat.
+        let bare = try await leftoverServer(always: true), account = self.browser(bare, data: await leafStore())
+        do { _ = try await send(request(bare), through: account); XCTFail("Limited") } catch {}
+        XCTAssertEqual(bare.requests.count, 1)
+
+        // The sheet says so, and its Reload does not drop anything a second time.
+        let site = try await leftoverServer(always: true), sheet = self.browser(site, data: await leafStore(stale: true))
+        var states: States = []
+        sheet.stateChanged = { states.append(($0, $1)) }
+        sheet.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.message?.contains("also after Leaf dropped") == true }
+        XCTAssertEqual(websiteLoads(site), 2)
+        XCTAssertEqual(states.last?.ready, false)
+        sheet.reloadPresentedWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { self.websiteLoads(site) == 3 && states.last?.message?.contains("limiting requests") == true }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(websiteLoads(site), 3)
+    }
+
     func testLogWordsKeepNothingThatCouldNameTheReader() {
         XCTAssertEqual(ZLibraryWebsiteLog.words("{\"success\":0,\"error\":\"Too many requests\",\"user\":{\"id\":7781234,\"email\":\"reader@example.org\"}}"),
                        "{\"success\":#,\"error\":\"Too many requests\",\"user\":{\"id\":#,\"email\":\"#\"}}")

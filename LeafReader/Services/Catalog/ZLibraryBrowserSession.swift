@@ -56,6 +56,13 @@ import WebKit
     static let cleanPause: Duration = .seconds(600)
     /// The store forgets its own saved copy of the website's cookies.
     var websiteReset: (() async -> Void)?
+    // A website can also refuse a browser for what it left there itself. On the phone, Leaf
+    // 1.47.10's connection test showed it: a new browser got in, also one with nothing but
+    // the account's two cookies, while Leaf's own was answered 429 every time. Leaf then
+    // starts afresh once: it drops every cookie of the website except the account's two and
+    // asks again. A limit that is still there after that is a limit, and is waited out.
+    private var afreshAt: ContinuousClock.Instant?
+    static let accountCookies = ["remix_userid", "remix_userkey"]
     #if DEBUG
     /// Tests: the fixture website's first load never starts, as when WebKit never answers.
     var fixtureStalls = false
@@ -206,6 +213,9 @@ import WebKit
     }
 
     func send(_ request: URLRequest, toFile: Bool, progress: @escaping @Sendable (Double?) -> Void) async throws -> ZLibraryPayload {
+        try await send(request, toFile: toFile, progress: progress, afresh: false)
+    }
+    private func send(_ request: URLRequest, toFile: Bool, progress: @escaping @Sendable (Double?) -> Void, afresh: Bool) async throws -> ZLibraryPayload {
         guard let url = request.url else { throw ZLibraryError.address }
         if toFile {
             var download = request
@@ -295,6 +305,10 @@ import WebKit
         }
         if kind == "size" { throw ZLibraryError.response }
         if kind == "response", result["status"] as? Int == 429 {
+            // Not under a website the reader is using: the sheet's own loads see to that.
+            if !afresh, !presented, await startAfresh() {
+                return try await send(request, toFile: toFile, progress: progress, afresh: true)
+            }
             let asked = (result["retryAfter"] as? String).flatMap { TimeInterval($0.trimmingCharacters(in: .whitespaces)) } ?? 0
             let pause = min(max(asked, Self.limitPause.lowerBound), Self.limitPause.upperBound)
             limitedAt = now(); limitedUntil = now().addingTimeInterval(pause)
@@ -420,6 +434,17 @@ import WebKit
             mainFrameStatus = (response.response as? HTTPURLResponse)?.statusCode
             if !neutralDocument { log.note("answer \(mainFrameStatus.map(String.init) ?? "without a status")\(response.canShowMIMEType ? "" : " · a kind of file the page cannot show") · \(ZLibraryWebsiteLog.answer(response.response))") }
         }
+        if response.isForMainFrame, presented, !neutralDocument, mainFrameStatus == 429, canStartAfresh {
+            // Not shown: the website is asked again without what it left in Leaf's browser.
+            decisionHandler(.cancel)
+            stateChanged?(false, nil)
+            Task { [weak self] in
+                guard let self else { return }
+                if await self.startAfresh(), self.presented { self.loadWebsite(nil) }
+                else if self.presented { self.notice = Self.limitNotice; self.stateChanged?(false, self.notice) }
+            }
+            return
+        }
         if response.isForMainFrame, !response.canShowMIMEType, !neutralDocument {
             // WebKit reports the refusal as a cancelled load, which says nothing by itself.
             // A limit of the website's front server comes as a bare answer, not as a page.
@@ -447,7 +472,7 @@ import WebKit
         }
         stateChanged?(false, notice)
     }
-    static let limitNotice = "Z-Library is limiting requests from Leaf’s browser (HTTP 429). Website log has a test that shows what the limit is tied to."
+    static let limitNotice = "Z-Library is limiting requests from Leaf’s browser (HTTP 429), also after Leaf dropped what the website had left in it. Wait a few minutes, then tap Reload. Website log has a test that shows what the limit is tied to."
     func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
         guard presented else { return }
         // Never the address itself: its path or query may name the reader.
@@ -569,6 +594,21 @@ import WebKit
         if presented { log.note("Leaf in the background") }
     }
 
+    private var canStartAfresh: Bool { afreshAt.map { ContinuousClock.now - $0 >= Self.cleanPause } ?? true }
+    /// Drops what the website left in Leaf's browser, and the saved copy of it. The account's
+    /// two cookies stay, so the reader stays signed in. False when this was done a short
+    /// while ago or when there is nothing to drop: the limit is then not about that.
+    private func startAfresh() async -> Bool {
+        guard canStartAfresh else { log.note("HTTP 429 again after starting afresh"); return false }
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        let left = await websiteCookies().filter { !Self.accountCookies.contains($0.name) }
+        guard !left.isEmpty else { log.note("HTTP 429 · Leaf’s browser holds nothing of the website but the account’s cookies"); return false }
+        afreshAt = .now
+        log.note("HTTP 429 · starting afresh · dropped what the website left in Leaf’s browser: \(Self.cookieSummary(left)) · the account’s cookies stay")
+        for cookie in left { await store.deleteCookie(cookie) }
+        await websiteReset?()
+        return true
+    }
     private func startClean() async -> Bool {
         if let cleanedAt, ContinuousClock.now - cleanedAt < Self.cleanPause { log.note("redirect loop again after a clean start"); return false }
         cleanedAt = .now
