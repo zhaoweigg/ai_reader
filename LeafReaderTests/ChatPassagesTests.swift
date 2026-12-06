@@ -226,7 +226,8 @@ final class ChatPassagesTests: XCTestCase {
         for end in 0..<whole.count {
             let cut = String(whole.prefix(end))
             guard let passage = ChatPassageCapture.candidates(tool: "read_passage", output: cut).first else { continue }
-            XCTAssertTrue(passage.cut)
+            // Losing only the closing brace loses none of the text.
+            XCTAssertEqual(passage.cut, end < whole.count - 1, "Cut at \(end)")
             XCTAssertTrue(text.hasPrefix(passage.text), "Cut at \(end)")
             XCTAssertTrue(cut.contains(escaped(passage.text)), "Cut at \(end)")
             XCTAssertEqual([passage.section, passage.start], [2, 7])
@@ -424,6 +425,33 @@ final class ChatPassagesTests: XCTestCase {
         XCTAssertTrue(try phone.page(before: nil, after: nil, limit: 24).messages.isEmpty)
         let merged = try JSONEncoder().encode(try phone.export(conversation).merged(with: before))
         XCTAssertFalse(String(decoding: merged, as: UTF8.self).contains("Mara found the logbook."), "A deleted reply's passages are not kept for syncing")
+    }
+
+    func testOpeningPassagesHoldsTheHistoryUntilTheReaderReturnsToTheBottom() {
+        var state = ChatScrollFollowing()
+        // The tap that opens the list is a touch that begins and ends without moving.
+        state.beginDragging(); state.hold(); state.endDragging()
+        XCTAssertFalse(state.followsLatest, "The list unfolds below; the bottom is not followed")
+        state.updateAtBottom(false)
+        XCTAssertFalse(state.followsLatest)
+        // Showing more of a passage after sliding down to the end of the list.
+        state.beginDragging(); state.updateAtBottom(true); state.endDragging()
+        XCTAssertTrue(state.followsLatest)
+        state.beginDragging(); state.hold(); state.endDragging()
+        XCTAssertFalse(state.followsLatest)
+        // Closing the list brings the bottom back into view, and following with it.
+        state.updateAtBottom(false); state.beginDragging(); state.hold(); state.endDragging(); state.updateAtBottom(true)
+        XCTAssertTrue(state.followsLatest)
+        state.hold(); state.resume()
+        XCTAssertTrue(state.followsLatest, "A new question follows its reply")
+
+        // The history rises only as far as it takes to show what opened, and never so far
+        // that the row the reader tapped leaves the top.
+        let low = ChatHistoryHold(count: 1, opener: 300...344)
+        XCTAssertEqual(low.rise(growth: 40, viewport: 400), 0, "It fits under the row")
+        XCTAssertEqual(low.rise(growth: 200, viewport: 400), 144, "Raised until its end shows")
+        XCTAssertEqual(low.rise(growth: 900, viewport: 400), 300, "A long list starts under the row at the top")
+        XCTAssertEqual(ChatHistoryHold(count: 2, opener: nil).rise(growth: 900, viewport: 400), 0, "More of one passage unfolds in place")
     }
 
     func testALongHistoryKeepsEveryRepliesPassagesAndSendsNoneOfThem() throws {

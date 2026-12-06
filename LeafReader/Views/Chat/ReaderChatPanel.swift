@@ -154,8 +154,8 @@ struct ReaderChatPanel: View {
     @State private var confirmsClear = false
     @State private var scrollFollowing = ChatScrollFollowing()
     @State private var selectedMessage: UUID?
-    /// Counts openings and closings of a reply's passages, each of which keeps the history in place.
-    @State private var passagesResized = 0
+    /// The last opening or closing inside a reply's passages, which the history must not follow.
+    @State private var passagesHold = ChatHistoryHold()
     @State private var editsQuickPrompts = false
     /// A reply ended while the reader was on earlier messages.
     @State private var unseenReply = false
@@ -309,7 +309,9 @@ struct ReaderChatPanel: View {
                                         if message.isUser { Spacer(minLength: 32) }
                                         ReaderChatMessageBubble(message: message, accent: accent, imageURL: session.imageURL,
                                                                 activity: message.id == session.messages.last?.id ? session.activity : nil,
-                                                                onPassagesResize: { scrollFollowing.hold(); passagesResized += 1 }) { selected in
+                                                                onPassagesResize: { opener in
+                                            scrollFollowing.hold(); passagesHold = ChatHistoryHold(count: passagesHold.count + 1, opener: opener)
+                                        }) { selected in
                                             if selected { selectedMessage = message.id }
                                             else if selectedMessage == message.id { selectedMessage = nil }
                                         }.equatable()
@@ -383,7 +385,7 @@ struct ReaderChatPanel: View {
                             session.keepsLoadedMessages = !scrollFollowing.followsLatest
                         }
                         .onDisappear { session.holdsStreamedText = false; session.keepsLoadedMessages = false }
-                        .modifier(ChatHistoryFollowsLatest(following: followsLatest, paused: selectedMessage != nil, held: passagesResized))
+                        .modifier(ChatHistoryFollowsLatest(following: followsLatest, paused: selectedMessage != nil, held: passagesHold))
                         .onPreferenceChange(ChatHistoryAtBottom.self) { atBottom in
                             if !ChatHistoryInteraction.usesNativeTracking, let atBottom {
                                 scrollFollowing.updateAtBottom(atBottom); scrollFollowing.updateAway(!atBottom)
@@ -700,7 +702,7 @@ private struct ReaderChatMessageBubble: View, Equatable {
     let accent: Color
     var imageURL: (String) -> URL? = { _ in nil }
     var activity: String? = nil
-    var onPassagesResize: () -> Void = {}
+    var onPassagesResize: (ClosedRange<CGFloat>?) -> Void = { _ in }
     var onSelectionChange: (Bool) -> Void = { _ in }
     @State private var quoteExpanded = false
 

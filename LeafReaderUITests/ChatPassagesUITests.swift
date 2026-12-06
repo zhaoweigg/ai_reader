@@ -43,8 +43,8 @@ final class ChatPassagesUITests: XCTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in appearance.exists && appearance.isHittable }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
     }
-    /// Opens the sample book in the given flow, or the sample PDF.
-    @MainActor private func openBook(_ app: XCUIApplication, flow: String) {
+    /// Opens the sample book in the given flow (nil: as it opens, in Pages), or the sample PDF.
+    @MainActor private func openBook(_ app: XCUIApplication, flow: String?) {
         if flow == "PDF" {
             let search = app.textFields["librarySearch"]
             XCTAssertTrue(search.waitForExistence(timeout: 10)); search.tap(); search.typeText("Coast")
@@ -54,7 +54,9 @@ final class ChatPassagesUITests: XCTestCase {
             return
         }
         XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 10))
-        app.buttons["featuredBook"].tap(); waitForBook(app); showReaderControls(app)
+        app.buttons["featuredBook"].tap(); waitForBook(app)
+        guard let flow else { return }
+        showReaderControls(app)
         app.buttons["Appearance"].tap()
         XCTAssertTrue(app.segmentedControls["appearanceTabs"].waitForExistence(timeout: 10))
         app.segmentedControls["appearanceTabs"].buttons["Layout"].tap()
@@ -99,6 +101,15 @@ final class ChatPassagesUITests: XCTestCase {
         let frame = element.frame
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY)).tap()
     }
+    /// The row the reader tapped is still in view, and what it opened shows under it.
+    @MainActor private func assertOpenedInView(_ toggle: XCUIElement, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let view = history(app).frame, row = toggle.frame
+        let note = XCTAttachment(string: "history \(view); row \(row); heading \(app.staticTexts["chatPassagesHeading"].frame)")
+        note.name = "Opened passages geometry"; note.lifetime = .keepAlways; add(note)
+        XCTAssertGreaterThanOrEqual(row.minY, view.minY - 2, "The row stays in view", file: file, line: line)
+        XCTAssertLessThanOrEqual(row.maxY, view.maxY + 2, "The row stays in view", file: file, line: line)
+        XCTAssertLessThan(app.staticTexts["chatPassagesHeading"].frame.minY, view.maxY - 8, "The list shows under its row", file: file, line: line)
+    }
     @MainActor private func passageText(_ index: Int, _ app: XCUIApplication) -> XCUIElement {
         app.staticTexts["chatPassageText-\(index)"]
     }
@@ -126,12 +137,10 @@ final class ChatPassagesUITests: XCTestCase {
         XCTAssertFalse(app.otherElements["chatPassages"].exists, "The list starts closed")
         capture(flow + " reply with its passages row closed")
 
-        reveal(toggle, in: app)
-        let rowTop = toggle.frame.minY
         tap(toggle, in: app)
         XCTAssertTrue(passageText(0, app).waitForExistence(timeout: 5))
         XCTAssertEqual(toggle.value as? String, "Expanded")
-        XCTAssertEqual(toggle.frame.minY, rowTop, accuracy: 2, "Opening the list leaves the history where it was")
+        assertOpenedInView(toggle, app)
         XCTAssertEqual(readingSurface(app).frame, bookFrame, "The book keeps its size")
         XCTAssertEqual(readingPlace(app), place, "The book keeps its page")
         XCTAssertTrue(app.staticTexts["chatPassagesHeading"].label.hasPrefix("Book passages shared for this reply"), app.staticTexts["chatPassagesHeading"].label)
@@ -214,11 +223,9 @@ final class ChatPassagesUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
         capture("Saved reply with its passages row closed")
 
-        reveal(toggle, in: app)
-        let rowTop = toggle.frame.minY
         tap(toggle, in: app)
         XCTAssertTrue(passageText(0, app).waitForExistence(timeout: 5))
-        XCTAssertEqual(toggle.frame.minY, rowTop, accuracy: 2, "Opening the list leaves the history where it was")
+        assertOpenedInView(toggle, app)
         XCTAssertEqual(readingPlace(app), place)
         XCTAssertEqual(app.staticTexts["chatPassagesHeading"].label, "Book passages shared for this reply, from the book up to your place then (42%).")
         // Three previews; a long passage shows its first 400 characters, marked as cut short.
@@ -281,7 +288,7 @@ final class ChatPassagesUITests: XCTestCase {
     @MainActor func testSavedPassagesAtTheLargestTextSize() {
         continueAfterFailure = false
         let app = launchApp(savedPassages: true, textSize: "UICTContentSizeCategoryAccessibilityXXXL")
-        openBook(app, flow: "Pages")
+        openBook(app, flow: nil)
         _ = openChat(app)
         hideKeyboard(app)
         let toggle = app.buttons["toggleChatPassages"], panel = app.otherElements["readerChatPanel"]

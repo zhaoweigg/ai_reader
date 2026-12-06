@@ -6,8 +6,14 @@ import SwiftUI
 struct ChatPassagesView: View {
     let passages: ChatPassages
     let accent: Color
-    /// Called before the list changes height, so the history can stay where it is.
-    var onResize: () -> Void = {}
+    /// Called before the list changes height, so the history can stay where it is. The
+    /// range is the top and bottom, in the history's viewport, of a control that opens
+    /// content below itself, which the history then brings into view.
+    var onResize: (ClosedRange<CGFloat>?) -> Void = { _ in }
+    /// Where the controls that open content are, read only when one is tapped.
+    private final class Frames { var toggle = CGRect.zero; var showAll = CGRect.zero }
+    @State private var frames = Frames()
+    private static let viewport = CoordinateSpace.named("chatHistoryViewport")
     @State private var isOpen = false
     @State private var showsAll = false
     /// Saved passages shown in full, by their place in the list.
@@ -23,7 +29,7 @@ struct ChatPassagesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button { resize { isOpen.toggle() } } label: {
+            Button { resize(opener: isOpen ? nil : frames.toggle) { isOpen.toggle() } } label: {
                 HStack(spacing: 6) {
                     Label("Passages Leaf read · \(count)", systemImage: "text.book.closed")
                         .font(.caption.weight(.medium)).multilineTextAlignment(.leading)
@@ -37,6 +43,7 @@ struct ChatPassagesView: View {
             .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
             .accessibilityHint("Shows the book passages shared for this reply")
             .accessibilityIdentifier("toggleChatPassages")
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.viewport) } action: { [frames] in frames.toggle = $0 }
             if isOpen {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(Self.heading(passages))
@@ -46,8 +53,9 @@ struct ChatPassagesView: View {
                         excerpt(passage, at: index)
                     }
                     if remaining > 0 {
-                        Button(remaining == 1 ? "Show 1 more passage" : "Show \(remaining) more passages") { resize { showsAll = true } }
+                        Button(remaining == 1 ? "Show 1 more passage" : "Show \(remaining) more passages") { resize(opener: frames.showAll) { showsAll = true } }
                             .font(.caption.weight(.medium)).tint(accent).frame(minHeight: 44)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.viewport) } action: { [frames] in frames.showAll = $0 }
                             .accessibilityIdentifier("showAllChatPassages")
                     }
                     if passages.isSample {
@@ -89,7 +97,9 @@ struct ChatPassagesView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func resize(_ change: () -> Void) { onResize(); change() }
+    private func resize(opener: CGRect? = nil, _ change: () -> Void) {
+        onResize(opener.map { $0.minY...max($0.minY, $0.maxY) }); change()
+    }
 
     /// What the list is and how far into the book it could reach.
     static func heading(_ passages: ChatPassages) -> String {
