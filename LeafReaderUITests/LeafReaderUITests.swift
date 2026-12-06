@@ -1120,6 +1120,27 @@ final class LeafReaderUITests: XCTestCase {
     /// A device joining an iCloud Drive folder that another device filled lists
     /// the synced book with its position before the file is here, downloads it
     /// when opened, and shows the folder in Settings › iCloud.
+    /// Settings › Diagnostics › Z-Library website log opens without the website sheet and
+    /// runs the connection test (a fixture here, which loads nothing).
+    @MainActor func testWebsiteLogInSettingsRunsTheConnectionTest() {
+        continueAfterFailure = false
+        let app = launchApp()
+        app.selectTab("Settings")
+        let row = app.buttons["zlibraryWebsiteLogSettings"]
+        revealSettingsRow(row, app: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let log = app.staticTexts["zlibraryWebsiteLogText"]
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        XCTAssertTrue(log.label.contains("Z-Library website log"), log.label)
+        app.buttons["zlibraryWebsiteTest"].tap()
+        let reading = app.staticTexts["zlibraryWebsiteTestReading"]
+        XCTAssertTrue(reading.waitForExistence(timeout: 5))
+        XCTAssertTrue(reading.label.contains("fixture"), reading.label)
+        XCTAssertTrue(log.label.contains("test finished"), log.label)
+        capture("Website log in Settings after the connection test")
+    }
+
     /// Settings › Diagnostics records reader touches without a special launch,
     /// shows how much was recorded, offers the file for sharing, and clears it.
     @MainActor func testDiagnosticsRecordingCanBeTurnedOnSharedAndCleared() {

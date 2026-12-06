@@ -635,6 +635,133 @@ private final class CatalogLoopbackServer: @unchecked Sendable {
         XCTAssertEqual(fileStates.last?.ready, false)
     }
 
+    // Leaf 1.47.9 on the phone: the first request after opening Leaf was answered 429, and so
+    // was the sheet's page load, after one redirect and with a kind of file a page cannot
+    // show. Who answers so, and what the limit is tied to, the log of 1.47.9 could not say.
+    private static let limitText = "Too many requests from 203.0.113.9 for user 4471234 someone@example.com key a81f0c2d9e77b6a4f1"
+    private func limitingServer() async throws -> CatalogLoopbackServer {
+        try await server { request in
+            if request.headers["cookie"]?.contains("fixture_wall=issued") != true {
+                return .init(status: 307, headers: ["Location": request.path, "Set-Cookie": "fixture_wall=issued; Path=/"], body: "")
+            }
+            return .init(status: 429, headers: ["Content-Type": "application/octet-stream", "Server": "frontfixture", "Retry-After": "77",
+                                                "X-Limit-Rule": "private-header-value"], body: Self.limitText)
+        }
+    }
+    func testLimitThatComesAsAFileSaysSoAndTheLogSaysWhoAnswered() async throws {
+        let server = try await limitingServer(), browser = browser(server)
+        var states: States = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.message?.contains("limiting requests") == true }
+        XCTAssertEqual(states.last?.ready, false)
+        XCTAssertTrue(states.last?.message?.contains("Website log") == true, "\(states)")
+        try await eventually(timeout: 8, interval: 0.025) { browser.log.entries.contains { $0.contains("cookies held for the website") } }
+        var log = browser.log.text
+        for line in ["browser · Mozilla", "connection ", "redirected · to the same address",
+                     "answer 429 · a kind of file the page cannot show · type application/octet-stream",
+                     "server frontfixture", "retry-after 77", "x-limit-rule"] {
+            XCTAssertTrue(log.contains(line), "\(line): \(log)")
+        }
+        browser.dismissWebsite()
+
+        // The same limit on one of Leaf's own requests: what it said is kept, masked.
+        do { _ = try await send(request(server, "/eapi/user/profile"), through: browser); XCTFail("A limited request must not look answered") } catch {}
+        log = browser.log.text
+        for line in ["request /eapi/user/profile · answer 429 · type application/octet-stream", "server frontfixture",
+                     "text (\(Self.limitText.utf8.count) bytes): “Too many requests from # for user # # key #”",
+                     "requests paused for 120 s after HTTP 429 · the answer asked for 77 s"] {
+            XCTAssertTrue(log.contains(line), "\(line): \(log)")
+        }
+        for secret in ["203.0.113", "4471234", "someone", "example.com", "a81f0c", "private-header-value", "test-account-key", "issued", "127.0.0.1"] {
+            XCTAssertFalse(log.contains(secret), "\(secret): \(log)")
+        }
+    }
+
+    func testLogWordsKeepNothingThatCouldNameTheReader() {
+        XCTAssertEqual(ZLibraryWebsiteLog.words("{\"success\":0,\"error\":\"Too many requests\",\"user\":{\"id\":7781234,\"email\":\"reader@example.org\"}}"),
+                       "{\"success\":#,\"error\":\"Too many requests\",\"user\":{\"id\":#,\"email\":\"#\"}}")
+        XCTAssertEqual(ZLibraryWebsiteLog.words("Rate limited\n\nIP 2001:db8::7334 (10.0.0.12) token ZXhhbXBsZXRva2VudmFsdWVsb25nZXJ0aGFuYXdvcmQ"), "Rate limited IP #:#::# (#) token #")
+        XCTAssertEqual(ZLibraryWebsiteLog.words(String(repeating: "word ", count: 100)).count, 160)
+        XCTAssertEqual(ZLibraryWebsiteLog.words("<html><title>429 Too Many Requests</title>"), "<html><title># Too Many Requests</title>")
+        let answer = ZLibraryWebsiteLog.answer(type: "text/html; charset=utf-8", length: 167, headers:
+            ["Server": "openresty", "X-ZBackend": "v2-02", "Set-Cookie": "session=private-value", "CF-Ray": "private-ray"])
+        XCTAssertEqual(answer, "type text/html; charset=utf-8 · length 167 · server openresty · x-zbackend v2-02 · other headers: cf-ray, set-cookie")
+        XCTAssertEqual(ZLibraryWebsiteTest.safariName(from: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"),
+                       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1")
+    }
+
+    // The connection test loads the front page in browsers that differ in one thing each.
+    private static let page = CatalogLoopbackServer.Reply(headers: ["Content-Type": "text/html"], body: "<html><body>Signing in</body></html>")
+    private static let limit = CatalogLoopbackServer.Reply(status: 429, headers: ["Content-Type": "application/octet-stream", "Server": "frontfixture"], body: "")
+    private func leafStore(stale: Bool = false, account: Bool = true) async -> WKWebsiteDataStore {
+        let data = WKWebsiteDataStore.nonPersistent()
+        var cookies = account ? [("remix_userid", "private-user-7781"), ("remix_userkey", "private-key-value")] : []
+        if stale { cookies.append(("fixture_stale", "private-old-value")) }
+        for (name, value) in cookies {
+            await data.httpCookieStore.setCookie(HTTPCookie(properties: [.domain: "127.0.0.1", .path: "/", .name: name, .value: value])!)
+        }
+        return data
+    }
+    private func connectionTest(_ server: CatalogLoopbackServer, own: WKWebsiteDataStore) async -> (reading: String, log: String) {
+        let test = ZLibraryWebsiteTest(), log = ZLibraryWebsiteLog()
+        test.gap = .zero; test.probeTimeout = .seconds(8)
+        await test.run(origin: server.origin, own: own, log: log)
+        for secret in ["private-", "7781"] { XCTAssertFalse(log.text.contains(secret), "\(secret): \(log.text)") }
+        return (test.reading ?? "", log.text)
+    }
+    func testConnectionTestNamesWhatALimitIsTiedTo() async throws {
+        // The account: its two cookies alone are enough to be kept out.
+        let account = try await server { $0.headers["cookie"]?.contains("remix_userid") == true ? Self.limit : Self.page }
+        var result = await connectionTest(account, own: await leafStore())
+        XCTAssertTrue(result.reading.contains("tied to the account"), result.log)
+        for line in ["test 1 · a new browser without cookies · got in · answers: 200", "test 2 · a new browser with only the account’s two cookies · limited, HTTP 429 · answers: 429",
+                     "test 3 · Leaf’s own browser as it is · limited, HTTP 429", "server frontfixture", "a kind of file a page cannot show", "test 4 skipped",
+                     "Leaf’s browser holds: remix_userid (this host, session); remix_userkey (this host, session)"] {
+            XCTAssertTrue(result.log.contains(line), "\(line): \(result.log)")
+        }
+        XCTAssertEqual(account.requests.count, 3, "One request for each way")
+
+        // Something else the website left in Leaf's browser.
+        let stale = try await server { $0.headers["cookie"]?.contains("fixture_stale") == true ? Self.limit : Self.page }
+        result = await connectionTest(stale, own: await leafStore(stale: true))
+        XCTAssertTrue(result.reading.contains("what the website left in Leaf’s browser, not to the account"), result.log)
+        result = await connectionTest(stale, own: await leafStore(stale: true, account: false))
+        XCTAssertTrue(result.reading.contains("tied to what Leaf’s browser holds"), result.log)
+        XCTAssertTrue(result.log.contains("test 2 skipped"), result.log)
+
+        // The name the browser gives.
+        let named = try await server { $0.headers["user-agent"]?.contains("Safari/") == true ? Self.page : Self.limit }
+        result = await connectionTest(named, own: await leafStore())
+        XCTAssertTrue(result.reading.contains("tied to the name Leaf’s browser gives"), result.log)
+        XCTAssertTrue(result.log.contains("under Safari’s name · got in"), result.log)
+
+        // Nothing the browser sends.
+        let everyone = try await server { _ in Self.limit }
+        result = await connectionTest(everyone, own: await leafStore())
+        XCTAssertTrue(result.reading.contains("not tied to what Leaf’s browser holds or to its name"), result.log)
+        XCTAssertEqual(everyone.requests.count, 4)
+    }
+    func testConnectionTestFollowsTheAccessCheckAndDoesNotRepeatItselfAtOnce() async throws {
+        let server = try await checkedServer()
+        let test = ZLibraryWebsiteTest(), log = ZLibraryWebsiteLog(), own = await leafStore()
+        test.gap = .zero; test.probeTimeout = .seconds(8)
+        await test.run(origin: server.origin, own: own, log: log)
+        XCTAssertTrue(test.reading?.contains("Leaf’s own browser got in") == true, log.text)
+        XCTAssertTrue(log.text.contains("test 3 · Leaf’s own browser as it is · got in · answers: 503, 200"), log.text)
+        let asked = server.requests.count
+        await test.run(origin: server.origin, own: own, log: log)
+        XCTAssertEqual(server.requests.count, asked, "A second run within a minute sends nothing")
+        XCTAssertTrue(test.reading?.contains("less than a minute ago") == true)
+
+        // A website that never answers is given up on, one way at a time.
+        let silent = try await self.server { _ in .init(delay: 30) }
+        let slow = ZLibraryWebsiteTest(); slow.gap = .zero; slow.probeTimeout = .milliseconds(400)
+        await slow.run(origin: silent.origin, own: own, log: log)
+        XCTAssertTrue(log.text.contains("no answer in time"), log.text)
+        XCTAssertTrue(slow.reading?.contains("not tied to what Leaf’s browser holds or to its name") == true, slow.reading ?? "")
+    }
+
     func testForeignOriginAndNonCatalogRequestsNeverReachTheNetwork() async throws {
         let server = try await server { _ in .init() }, browser = browser(server)
         for text in ["http://127.0.0.1:1/eapi/book/search", server.origin.absoluteString + "/account", "https://untrusted.example/eapi/book/search"] {
