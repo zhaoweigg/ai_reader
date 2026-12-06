@@ -1896,9 +1896,11 @@ final class LeafReaderUITests: XCTestCase {
                 (word as NSString).draw(at: CGPoint(x: 80, y: 118 + index * 64), withAttributes: [.font: UIFont.systemFont(ofSize: 25)])
             }
         } : nil
-        let app = launchApp(contentsFixture: !pdf, contentsBook: "DictionaryWords", contentsLocator: "section:0",
+        let app = launchApp(mockChat: false, geometryFixture: UIDevice.current.userInterfaceIdiom != .pad,
+                            contentsFixture: !pdf, contentsBook: "DictionaryWords", contentsLocator: "section:0",
                             contentsPDF: pdfData, largeType: largeType)
-        tapVisibleLibraryCard(app.buttons["book-Contents Location"], app: app)
+        let card = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["book-Contents Location", "book-Dictionary Words"])).firstMatch
+        tapVisibleLibraryCard(card, app: app)
         waitForBook(app)
         if !pdf {
             openAppearance(app)
@@ -1919,6 +1921,10 @@ final class LeafReaderUITests: XCTestCase {
 
         for (word, orientation) in zip(words, [UIDeviceOrientation.portrait, .landscapeLeft, .portrait]) {
             orient(orientation)
+            let rendered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (app.frame.width > app.frame.height) == orientation.isLandscape
+            }, object: app)
+            XCTAssertEqual(XCTWaiter.wait(for: [rendered], timeout: 8), .completed)
             let text = surface.staticTexts.matching(NSPredicate(format: "label == %@", word)).firstMatch
             XCTAssertTrue(text.waitForExistence(timeout: 10), surface.debugDescription)
             let frame = text.frame
@@ -2273,7 +2279,7 @@ final class LeafReaderUITests: XCTestCase {
         continueAfterFailure = false
         orient(.portrait)
         defer { orient(.portrait) }
-        let app = launchApp(); openSelectionFixture(flow, app: app)
+        let app = launchApp(geometryFixture: UIDevice.current.userInterfaceIdiom != .pad); openSelectionFixture(flow, app: app)
         app.buttons["openReaderChat"].tap()
         selectFixturePassage(flow, app: app)
         let menu = app.scrollViews["expandedSelectionMenu"]
