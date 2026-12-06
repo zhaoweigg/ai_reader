@@ -2686,7 +2686,6 @@ final class LeafReaderUITests: XCTestCase {
         let surface = readingSurface(app)
         let line = surface.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "The lantern stayed lit")).firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 6))
-        let original = line.frame
 
         showReaderControls(app)
         app.buttons["Listen"].tap()
@@ -2696,9 +2695,13 @@ final class LeafReaderUITests: XCTestCase {
         let speed = app.sliders["listeningSpeedSlider"]
         for _ in 0..<4 where !follow.isHittable || !speed.isHittable { app.swipeUp() }
         XCTAssertTrue(follow.isHittable && speed.isHittable)
-        if follow.value as? String == "1" { follow.tap() }
-        XCTAssertEqual(follow.value as? String, "0")
+        if follow.value as? String == "1" {
+            follow.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        let followingOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: follow)
+        XCTAssertEqual(XCTWaiter.wait(for: [followingOff], timeout: 5), .completed, follow.debugDescription)
         speed.adjust(toNormalizedSliderPosition: 0)
+        capture(flow + " listening settings with following off")
         for _ in 0..<4 where !fromPage.isHittable { app.swipeDown() }
         fromPage.tap()
         let mark = app.buttons["markSpokenSentence"], pause = app.buttons["audioPlayPause"]
@@ -2708,6 +2711,7 @@ final class LeafReaderUITests: XCTestCase {
         let spoken = app.staticTexts["spokenPassage"].label
         XCTAssertTrue(spoken.hasPrefix("The lantern stayed lit"), spoken)
         XCTAssertEqual(pause.label, "Pause listening")
+        let original = line.frame
         mark.tap()
         let feedback = app.staticTexts["spokenMarkFeedback"]
         XCTAssertTrue(feedback.waitForExistence(timeout: 6))
