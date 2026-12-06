@@ -805,6 +805,13 @@ final class ReaderWebView: WKWebView {
 }
 
 final class ReaderPDFView: PDFView {
+    struct EarlierMentionsPosition: Equatable {
+        let destination: PDFDestination
+        let offset: CGPoint
+        let viewport: CGSize
+        let scale: CGFloat
+    }
+
     private let clearance = PDFReadingClearance()
     var readingClearance: CGFloat = 0 {
         didSet { clearance.apply(readingClearance, to: self) }
@@ -813,6 +820,18 @@ final class ReaderPDFView: PDFView {
     var selectionHooks = ReaderSelectionHooks()
     var afterInitialLayout: (() -> Void)?
     var isHandlingNativeSelectionGesture: Bool { selectionMenu.isHandlingNativeSelectionGesture }
+    func earlierMentionsPosition() -> EarlierMentionsPosition? {
+        guard let scroll = clearance.scroll, let destination = currentDestination else { return nil }
+        return EarlierMentionsPosition(destination: destination, offset: scroll.contentOffset,
+                                       viewport: scroll.bounds.size, scale: scaleFactor)
+    }
+    func restoreEarlierMentionsPosition(_ position: EarlierMentionsPosition) {
+        if let scroll = clearance.scroll, scroll.bounds.size == position.viewport, scaleFactor == position.scale {
+            scroll.setContentOffset(position.offset, animated: false)
+        } else {
+            go(to: position.destination)
+        }
+    }
     override func layoutSubviews() {
         super.layoutSubviews()
         clearance.apply(readingClearance, to: self)

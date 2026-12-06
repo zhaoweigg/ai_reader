@@ -22,7 +22,7 @@ enum ReaderClearance {
 /// PDFKit owns layout and zoom. Only extend its native scroll range, never its
 /// page bounds, so highlights, selected ranges and saved PDF locations stay valid.
 @MainActor final class PDFReadingClearance {
-    private weak var scroll: UIScrollView?
+    private(set) weak var scroll: UIScrollView?
     private var baselineBottom: CGFloat = 0
     private var appliedBottom: CGFloat?
     private var amount: CGFloat = 0

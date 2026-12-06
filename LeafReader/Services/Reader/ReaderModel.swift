@@ -35,7 +35,7 @@ final class ReaderModel: NSObject, ObservableObject {
         /// spot while the jump is landing must not take the point down.
         var left = false
         var isEarlierMentions = false
-        var pdfDestination: PDFDestination?
+        var pdfPosition: ReaderPDFView.EarlierMentionsPosition?
     }
     @Published private(set) var returnPoint: ReturnPoint?
     private var returning = false
@@ -326,8 +326,8 @@ final class ReaderModel: NSObject, ObservableObject {
     func returnToReadingPoint() {
         guard let point = returnPoint else { return }
         returnPoint = nil
-        if let pdfView, let destination = point.pdfDestination {
-            hideControls(); pdfView.go(to: destination); return
+        if let pdfView = pdfView as? ReaderPDFView, let position = point.pdfPosition {
+            hideControls(); pdfView.restoreEarlierMentionsPosition(position); return
         }
         if point.isEarlierMentions { navigateEarlierMention(to: point.locator); return }
         returning = true; send("navigate", value: point.locator); returning = false

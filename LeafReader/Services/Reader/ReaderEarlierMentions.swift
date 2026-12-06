@@ -60,7 +60,7 @@ extension ReaderModel {
     func openEarlierMentions(term: String, location: String) {
         guard isReady, !isLocked, error == nil else { return }
         let origin = ReturnPoint(locator: locator, fraction: fraction, label: positionLabel,
-                                 isEarlierMentions: true, pdfDestination: pdfView?.currentDestination)
+                                 isEarlierMentions: true, pdfPosition: (pdfView as? ReaderPDFView)?.earlierMentionsPosition())
         earlierMentionsRequest = ReaderEarlierMentionsRequest(term: term, location: location, origin: origin)
         hideControls()
     }
