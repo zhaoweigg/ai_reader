@@ -69,7 +69,9 @@ final class RecapEngineTests: XCTestCase {
     private func turn(_ model: ReaderModel, _ steps: Int, back: Bool = false, duringJump: Bool = false) async throws {
         for _ in 0..<steps {
             let before = model.locator
-            model.send(back ? "previous" : "next")
+            // The command the reader's page controls send, waited for until the turn is over.
+            _ = try await model.webView?.callAsyncJavaScript("await window.Leaf.command({action});",
+                                                             arguments: ["action": back ? "previous" : "next"], in: nil, contentWorld: .page)
             try await waitUntil("page turn") { model.locator != before }
             try await settle(model)
             if !duringJump {
@@ -177,10 +179,10 @@ final class RecapEngineTests: XCTestCase {
             // later than what this screen shows.
             let before = try await model.textSpan(of: earlier.locator)
             let earlierScreen = try XCTUnwrap(before, context)
-            if earlierScreen.section == cutoff.section {
-                XCTAssertGreaterThanOrEqual(earlierScreen.end, cutoff.offset, context)
+            // (A screen scrolled back can end a line short of the stop: its edges are margins.)
+            if !scrolling, earlierScreen.section == cutoff.section {
+                XCTAssertEqual(earlierScreen.end, cutoff.offset, "In Pages one page ends where the next begins: \(context)")
                 XCTAssertFalse(recap.isAhead(of: earlierScreen, progress: nil), "\(earlierScreen) \(cutoff) \(context)")
-                if !scrolling { XCTAssertEqual(earlierScreen.end, cutoff.offset, "In Pages one page ends where the next begins: \(context)") }
             }
             let earlierPage = try await pageText(model)
             let earlierSource = try await model.recapSource(limit: RecapPolicy.windowCharacters)
@@ -314,6 +316,30 @@ final class RecapEngineTests: XCTestCase {
             XCTAssertEqual(Set(source.blocks.map(\.section)), [source.cutoff.section - 1, source.cutoff.section], context)
             XCTAssertTrue(sent.contains("Chapter 1, paragraph 40."), context)
         }
+    }
+
+    /// Found by the recap flow: moving the progress bar while an earlier move was still
+    /// loading its chapter ended in "This book could not be opened".
+    func testAJumpOvertakenByAnotherLeavesTheBookOpenInPages() async throws {
+        let (book, url) = try prepare("The Art of Noticing.epub")
+        let model = try await show(book, url: url, locator: "section:1", preferences: preferences)
+        try await turn(model, 2)
+        for targets in [[0.0, 0.0], [0.9, 0.5], [0.2, 0.7, 0.0]] {
+            let before = model.locator
+            for target in targets { model.send("seek", value: target) }
+            try await waitUntil("a new place after \(targets)") { model.locator != before || model.error != nil }
+            try await settle(model)
+            try await Task.sleep(for: .milliseconds(700))
+            XCTAssertNil(model.error, "\(targets)")
+        }
+        // The reader still goes where it is sent.
+        let last = model.locator
+        model.send("seek", value: 0.45)
+        try await waitUntil("one more jump") { model.locator != last || model.error != nil }
+        try await settle(model)
+        XCTAssertNil(model.error); XCTAssertEqual(model.fraction, 0.45, accuracy: 0.15)
+        let text = try await pageText(model)
+        XCTAssertGreaterThan(squeezed(text).count, 40)
     }
 
     func testPlacesWithoutAReliableStopAreRefusedInWords() async throws {
