@@ -22,6 +22,7 @@ final class ReaderModel: NSObject, ObservableObject {
     @Published var annotationDraft: BookAnnotation?
     /// A note opened from a reference on the page; the page itself does not move.
     @Published var footnote: ReaderFootnote?
+    @Published var earlierMentionsRequest: ReaderEarlierMentionsRequest?
     var annotationStartsWithVoice = false
     @Published var annotationError: String?
     @Published private(set) var liveSelection: ReadingChatContext?
@@ -33,6 +34,8 @@ final class ReaderModel: NSObject, ObservableObject {
         /// Set once the reader has moved away; relocates that still report the
         /// spot while the jump is landing must not take the point down.
         var left = false
+        var isEarlierMentions = false
+        var pdfPosition: ReaderPDFView.EarlierMentionsPosition?
     }
     @Published private(set) var returnPoint: ReturnPoint?
     private var returning = false
@@ -99,6 +102,7 @@ final class ReaderModel: NSObject, ObservableObject {
     var positionLabel: String { "\(Int(fraction * 100))%" }
     func reload() {
         library.flush()
+        dismissEarlierMentions()
         error = nil; isReady = false; isSearching = false; selectedWebText = ""; liveSelection = nil
         currentChapterID = nil; returnPoint = nil
         selectedWebLocator = nil; selectedWebChapter = nil
@@ -322,6 +326,10 @@ final class ReaderModel: NSObject, ObservableObject {
     func returnToReadingPoint() {
         guard let point = returnPoint else { return }
         returnPoint = nil
+        if let pdfView = pdfView as? ReaderPDFView, let position = point.pdfPosition {
+            hideControls(); pdfView.restoreEarlierMentionsPosition(position); return
+        }
+        if point.isEarlierMentions { navigateEarlierMention(to: point.locator); return }
         returning = true; send("navigate", value: point.locator); returning = false
     }
     func dismissReturnPoint() { returnPoint = nil }
@@ -331,6 +339,17 @@ final class ReaderModel: NSObject, ObservableObject {
         footnote = nil
         send("navigate", value: note.href)
     }
+    func visitEarlierMention(_ mention: ReaderEarlierMention, from request: ReaderEarlierMentionsRequest) {
+        guard request.id == earlierMentionsRequest?.id, isReady else { return }
+        returnPoint = request.origin
+        clearNativeSelection()
+        navigateEarlierMention(to: mention.locator)
+    }
+    private func navigateEarlierMention(to target: String) {
+        hideControls()
+        if pdfView != nil { navigatePDF(target) }
+        else { evaluate("navigateEarlierMention", ["locator": target]) }
+    }
     private func rememberReturnPoint() {
         guard returnPoint == nil, isReady, !returning else { return }
         returnPoint = ReturnPoint(locator: locator, fraction: fraction, label: positionLabel)
@@ -338,7 +357,7 @@ final class ReaderModel: NSObject, ObservableObject {
     /// Arriving back at the spot by any route takes the return point down, once
     /// the reader has actually left it.
     private func clearReturnPointIfReached() {
-        guard let point = returnPoint else { return }
+        guard let point = returnPoint, !point.isEarlierMentions else { return }
         let atSpot = point.locator == locator || abs(fraction - point.fraction) < 0.0025
         if !point.left { if !atSpot { returnPoint?.left = true } }
         else if atSpot { returnPoint = nil }
@@ -499,9 +518,13 @@ final class ReaderModel: NSObject, ObservableObject {
         pdfPageChanged()
     }
     private func navigatePDF(_ target: String) {
-        guard let index = PDFLocator.pageIndex(target), let page = pdfView?.document?.page(at: index) else { return }
+        guard let cursor = PDFLocator.cursor(target), let pdfView, let page = pdfView.document?.page(at: cursor.page) else { return }
         initialPDFPage = nil
-        pdfView?.go(to: page)
+        if target == PDFLocator.position(page: cursor.page, offset: cursor.offset), cursor.offset < page.numberOfCharacters {
+            let bounds = page.characterBounds(at: cursor.offset)
+            if !bounds.isEmpty, !bounds.isInfinite { pdfView.go(to: bounds, on: page); return }
+        }
+        pdfView.go(to: page)
     }
     func pdfPageChanged() {
         guard isReady, let view = pdfView, let doc = view.document else { return }

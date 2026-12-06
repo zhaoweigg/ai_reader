@@ -19,6 +19,7 @@
 		1608AF5DEBCE97A8D9E72A38 /* LibraryChatUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C305916984C83F7392C1B44 /* LibraryChatUITests.swift */; };
 		16C4A1BE2A06C424CFC9DAF8 /* ReaderInk.epub in Resources */ = {isa = PBXBuildFile; fileRef = A087D20657DAAB24ABCF99E5 /* ReaderInk.epub */; };
 		1B293EB7DE5FCF6510EED2FA /* BestsellerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A4C4867078B5F16DB104464 /* BestsellerUITests.swift */; };
+		1C9A61906F7CC0D182220D49 /* EarlierMentions.epub in Resources */ = {isa = PBXBuildFile; fileRef = 0B45038FDA1FA9F95C82273B /* EarlierMentions.epub */; };
 		1E3BF827E383440C5A2D80B1 /* SelectionMenuTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D712A7A841422FB46413096 /* SelectionMenuTrace.swift */; };
 		1FF920A8F11D058C38545531 /* ICloudSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23958D92E043626C40397CC6 /* ICloudSyncView.swift */; };
 		214C6E7114A703B8239F3559 /* UITestChatHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705B8E191CF5FF65065A0E42 /* UITestChatHistory.swift */; };
@@ -37,6 +38,7 @@
 		33267E3E700037F88455E427 /* AnnotationExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F69459F1A10C4D72BF993FCE /* AnnotationExportTests.swift */; };
 		36730BF910AF1DBF55AE4EA9 /* ChatProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2776E6B6192B8E7EC19E4B8F /* ChatProvider.swift */; };
 		39449338F9C5C73F57364EE8 /* UITestBookListClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE36A80FCC5A4F4BA6C18379 /* UITestBookListClient.swift */; };
+		3967AEFDBEF5A1764E694DD1 /* ReaderEarlierMentions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68245F69852CD9BF621E0C4C /* ReaderEarlierMentions.swift */; };
 		39D2C18DF85C766105BAC111 /* SyncRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED98147DE846BB43C9EB14D /* SyncRecords.swift */; };
 		3A0320B99863917D56BE6A42 /* ChatDictationFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6B8CBBB2075399F903C32E1 /* ChatDictationFixtures.swift */; };
 		3CA5993172D5FFD0B0840727 /* BookReviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B97ED0947C770CBF7936D60 /* BookReviewViews.swift */; };
@@ -167,6 +169,7 @@
 		E93B7D17296395C3647C8FA3 /* ChatRetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECE0B0B1A3129724B6D79720 /* ChatRetry.swift */; };
 		E976361D3FBE88AD01068D86 /* BestsellerFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3475C52E8C222723CBFEDE85 /* BestsellerFeed.swift */; };
 		EC7EA1F054D80E4D80DC1836 /* ThemePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA96704ABD8936392916433A /* ThemePicker.swift */; };
+		F1A51853514ECC377E3CE34A /* ReaderEarlierMentionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD365CBFBAA85171783E3BAE /* ReaderEarlierMentionsView.swift */; };
 		F20BBAA712CEF1CD15FE1D7B /* AboutBook.epub in Resources */ = {isa = PBXBuildFile; fileRef = 9B8FBA44EC5C9AF10AF21317 /* AboutBook.epub */; };
 		F2D614D85BAD8310C7BCF688 /* ChatHistoryWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3A4762C6AA2E9F3C087E83 /* ChatHistoryWindow.swift */; };
 		F3588E3C296EDDD160CD9AB8 /* ReaderAssetHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724277E1B0B03646862A6E49 /* ReaderAssetHandler.swift */; };
@@ -207,6 +210,7 @@
 		0A29D7F7474B11EFDEACA101 /* FootnotePeekView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootnotePeekView.swift; sourceTree = "<group>"; };
 		0A4C4867078B5F16DB104464 /* BestsellerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BestsellerUITests.swift; sourceTree = "<group>"; };
 		0B445AC900DDA3658C76EE4B /* BestsellerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BestsellerViews.swift; sourceTree = "<group>"; };
+		0B45038FDA1FA9F95C82273B /* EarlierMentions.epub */ = {isa = PBXFileReference; path = EarlierMentions.epub; sourceTree = "<group>"; };
 		0BDC23D6DB5D69EFF445C397 /* ChatGPTConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTConnectionView.swift; sourceTree = "<group>"; };
 		0F0C5D848755DE54F2DF81FA /* ContentsLocation.epub */ = {isa = PBXFileReference; path = ContentsLocation.epub; sourceTree = "<group>"; };
 		1051D5AB21E7A898C1333857 /* UITestBestsellerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestBestsellerClient.swift; sourceTree = "<group>"; };
@@ -274,6 +278,7 @@
 		66849535EE426F671D2490AF /* Footnotes.epub */ = {isa = PBXFileReference; path = Footnotes.epub; sourceTree = "<group>"; };
 		66BAD76F8459044DE3D5132E /* BestsellerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BestsellerTests.swift; sourceTree = "<group>"; };
 		67C0EABD4860E67FD17C2D3D /* SavedPassageSearchResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPassageSearchResults.swift; sourceTree = "<group>"; };
+		68245F69852CD9BF621E0C4C /* ReaderEarlierMentions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderEarlierMentions.swift; sourceTree = "<group>"; };
 		6850C7062B504A73A5242F98 /* ChatGPTBrowserSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTBrowserSignIn.swift; sourceTree = "<group>"; };
 		687B8AAE8964C70DF3E0FB05 /* ZLibraryImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZLibraryImageTests.swift; sourceTree = "<group>"; };
 		6C58276EB1F4A939EEC2C0D2 /* Reader */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Reader; path = LeafReader/Resources/Reader; sourceTree = SOURCE_ROOT; };
@@ -374,6 +379,7 @@
 		F9FE6D0C6333D39E8685F587 /* BookReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookReviewTests.swift; sourceTree = "<group>"; };
 		FA96704ABD8936392916433A /* ThemePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemePicker.swift; sourceTree = "<group>"; };
 		FC7F6702710B8ED091479F1B /* ZLibraryBrowserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZLibraryBrowserTests.swift; sourceTree = "<group>"; };
+		FD365CBFBAA85171783E3BAE /* ReaderEarlierMentionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderEarlierMentionsView.swift; sourceTree = "<group>"; };
 		FDFDA3B1B04E80DC6E19DE41 /* BookAnnotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookAnnotation.swift; sourceTree = "<group>"; };
 		FF96FF360E492577BC90BFBA /* ZLibraryClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZLibraryClient.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -426,6 +432,7 @@
 			isa = PBXGroup;
 			children = (
 				724277E1B0B03646862A6E49 /* ReaderAssetHandler.swift */,
+				68245F69852CD9BF621E0C4C /* ReaderEarlierMentions.swift */,
 				CD54466195F35A732BB92D6D /* ReaderModel.swift */,
 				D0770C645A214C06554898EA /* ReaderModel+BookText.swift */,
 				8BC3843EB5C0270C177A7D71 /* ReaderScrollDiagnostics.swift */,
@@ -592,6 +599,7 @@
 				A9098326F79EA4CF72B27690 /* ReaderAppearancePanel.swift */,
 				2B181E0AFB9936C93845C62B /* ReaderAudioPlayer.swift */,
 				B28594B2A0344D302F90FB55 /* ReaderClearance.swift */,
+				FD365CBFBAA85171783E3BAE /* ReaderEarlierMentionsView.swift */,
 				A32CB86C05D421354677AE69 /* ReaderSelectionMenu.swift */,
 				DE9CBAC22571C7AB574F89D5 /* ReaderSurfaces.swift */,
 				E8437F6D95DE2E1E2C615D87 /* ReaderView.swift */,
@@ -645,6 +653,7 @@
 				9B8FBA44EC5C9AF10AF21317 /* AboutBook.epub */,
 				0F0C5D848755DE54F2DF81FA /* ContentsLocation.epub */,
 				7BC21F32472EAAB7A62DEF52 /* DictionaryWords.epub */,
+				0B45038FDA1FA9F95C82273B /* EarlierMentions.epub */,
 				66849535EE426F671D2490AF /* Footnotes.epub */,
 				F271C8C2F1E75C60658A4C34 /* Mandarin.m4a */,
 				A087D20657DAAB24ABCF99E5 /* ReaderInk.epub */,
@@ -841,6 +850,7 @@
 				F20BBAA712CEF1CD15FE1D7B /* AboutBook.epub in Resources */,
 				7EBAC4CC3E7CAC3FFB7A032E /* ContentsLocation.epub in Resources */,
 				312C794F96C1D6CFA02D5A76 /* DictionaryWords.epub in Resources */,
+				1C9A61906F7CC0D182220D49 /* EarlierMentions.epub in Resources */,
 				6602AAA00D7A93CBFA9CE12D /* Footnotes.epub in Resources */,
 				48596F0F4CFC8E414023BAE2 /* Mandarin.m4a in Resources */,
 				16C4A1BE2A06C424CFC9DAF8 /* ReaderInk.epub in Resources */,
@@ -961,6 +971,8 @@
 				F991C299F7791BF7A6ECA1C4 /* ReaderChatPanel.swift in Sources */,
 				629FC1922792EEB8C5174BEC /* ReaderChatSession.swift in Sources */,
 				6AFF58E764AD2A1A544838DD /* ReaderClearance.swift in Sources */,
+				3967AEFDBEF5A1764E694DD1 /* ReaderEarlierMentions.swift in Sources */,
+				F1A51853514ECC377E3CE34A /* ReaderEarlierMentionsView.swift in Sources */,
 				3CA7AC074753C941A7C46D98 /* ReaderModel+BookText.swift in Sources */,
 				275BC72255F49BF1B6A36DD4 /* ReaderModel.swift in Sources */,
 				88921C02F99C02FBC5B4505E /* ReaderPreferences.swift in Sources */,
