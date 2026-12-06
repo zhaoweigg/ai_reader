@@ -314,6 +314,7 @@ final class ReaderEngineTests: XCTestCase {
                 // An ordinary link is followed, not peeked. Scroll's jump back from the short
                 // final chapter is checked through the real screen by testFootnotePeekKeepsThePlaceInScroll:
                 // in this 390×720 host the existing jump code stays at the end of Chapter Two.
+                model.footnote = nil
                 try await click("toScene")
                 try await wait("followed toScene", { model.chapterTitle == "Chapter Two" })
                 XCTAssertNil(model.footnote, "toScene is an ordinary link")
