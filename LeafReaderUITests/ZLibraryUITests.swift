@@ -1129,11 +1129,17 @@ final class ZLibraryUITests: XCTestCase {
         app.buttons["zlibraryWebsiteReload"].tap()
         for theme in ["Day", "Paper", "Sepia", "Sage", "Night", "Dusk", "Black"] {
             if theme != "Day" {
+                // Closing the website lets the catalog recover, so from here the sheet is
+                // opened from Connection, where it sits on top of the Connection sheet.
                 app.buttons["Cancel"].tap()
+                if app.buttons["Close connection"].waitForExistence(timeout: 2) { app.buttons["Close connection"].tap() }
+                XCTAssertTrue(app.buttons["catalogBook-sample"].waitForExistence(timeout: 10), theme)
                 chooseTheme(theme, in: app)
                 openDiscover(app)
-                XCTAssertTrue(app.buttons["zlibraryCheckWebsite"].waitForExistence(timeout: 10))
-                app.buttons["zlibraryCheckWebsite"].tap()
+                XCTAssertTrue(app.buttons["Z-Library connection"].waitForExistence(timeout: 10), theme)
+                app.buttons["Z-Library connection"].tap()
+                XCTAssertTrue(app.buttons["zlibrarySignIn"].waitForExistence(timeout: 10), theme)
+                app.buttons["zlibrarySignIn"].tap()
             }
             XCTAssertTrue(heading.waitForExistence(timeout: 10), theme)
             expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: check); waitForExpectations(timeout: 10)
