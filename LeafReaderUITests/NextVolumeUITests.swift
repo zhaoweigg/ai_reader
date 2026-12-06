@@ -1,0 +1,210 @@
+import XCTest
+
+/// Continue to the next volume: grouping owned books into a series in Library, and the
+/// end-of-volume offer in the reader, in Pages and Scroll and both orientations.
+final class NextVolumeUITests: XCTestCase {
+    @MainActor private func launch(seriesFixture: Bool = true, contentsBook: Bool = true, sync: Bool = false,
+                                   flow: String? = nil, theme: String? = nil, largeType: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        if largeType { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"] }
+        if let flow { app.launchArguments += ["-reader.scrolling", flow == "Scroll" ? "YES" : "NO"] }
+        if let theme { app.launchArguments += ["-reader.theme", theme] }
+        app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
+        app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
+        app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
+        if seriesFixture { app.launchEnvironment["LEAF_UI_SERIES_FIXTURE"] = "1" }
+        if contentsBook {
+            let fixture = Bundle(for: NextVolumeUITests.self).url(forResource: "AboutBook", withExtension: "epub")!
+            app.launchEnvironment["LEAF_UI_CONTENTS_BOOK"] = try! Data(contentsOf: fixture).base64EncodedString()
+            app.launchEnvironment["LEAF_UI_CONTENTS_LOCATOR"] = "section:0"
+        }
+        if sync { app.launchEnvironment["LEAF_UI_SYNC_FIXTURE"] = "1"; app.launchEnvironment["LEAF_UI_EMPTY_LIBRARY"] = "1" }
+        app.launch()
+        setReaderOrientation(.portrait, app: app)
+        registerSceneGeometryCleanup(app: app)
+        return app
+    }
+
+    // MARK: Reader helpers
+
+    @MainActor private func readingSurface(_ app: XCUIApplication) -> XCUIElement { app.webViews["bookWebView"] }
+    @MainActor private func waitForBook(_ app: XCUIApplication) {
+        XCTAssertTrue(readingSurface(app).waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Opening your book…"].waitForNonExistence(timeout: 60))
+        XCTAssertFalse(app.otherElements["readerError"].exists)
+        XCTAssertTrue(readingSurface(app).staticTexts.firstMatch.waitForExistence(timeout: 10))
+    }
+    @MainActor private func showReaderControls(_ app: XCUIApplication) {
+        if !app.buttons["closeBook"].exists {
+            let surface = readingSurface(app)
+            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if !app.buttons["closeBook"].waitForExistence(timeout: 2) { surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap() }
+        }
+        XCTAssertTrue(app.buttons["closeBook"].waitForExistence(timeout: 5))
+    }
+    @MainActor private func hideReaderControls(_ app: XCUIApplication) {
+        guard app.buttons["closeBook"].exists else { return }
+        readingSurface(app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        _ = app.buttons["closeBook"].waitForNonExistence(timeout: 3)
+    }
+    /// Moves to the end of the book with the progress slider.
+    @MainActor private func goToEnd(_ app: XCUIApplication) {
+        showReaderControls(app)
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 1)
+        hideReaderControls(app)
+    }
+    @MainActor private func openLibraryBook(_ title: String, app: XCUIApplication) {
+        tapVisibleLibraryCard(app.buttons["book-\(title)"], app: app)
+        waitForBook(app)
+    }
+    /// The title in the reader's header, the book now open.
+    @MainActor private func openBookTitle(_ app: XCUIApplication, is title: String) -> Bool {
+        showReaderControls(app)
+        defer { hideReaderControls(app) }
+        let header = app.staticTexts["readerBookTitle"]
+        return header.waitForExistence(timeout: 5) && header.label == title
+    }
+
+    // MARK: End-of-volume offer
+
+    @MainActor func testTheEndOfAVolumeOffersTheNextInPagesAndOpensItOnlyWhenTapped() { endOfVolume(flow: "Pages", theme: "night") }
+    @MainActor func testTheEndOfAVolumeOffersTheNextInScrollAndOpensItOnlyWhenTapped() { endOfVolume(flow: "Scroll", theme: "paper") }
+
+    @MainActor private func endOfVolume(flow: String, theme: String) {
+        continueAfterFailure = false
+        let app = launch(flow: flow, theme: theme)
+        openLibraryBook("The Keeper's Log", app: app)
+        let card = app.descendants(matching: .any)["nextVolume"]
+        XCTAssertFalse(card.exists, "Nothing is offered before the end")
+        let surface = readingSurface(app)
+        let width = surface.frame.width
+
+        goToEnd(app)
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "The end of the volume offers the next")
+        let title = app.descendants(matching: .any)["nextVolumeTitle"]
+        XCTAssertTrue(title.label.contains("Next in Harbour Tales"), title.label)
+        XCTAssertTrue(title.label.contains("2. The Art of Noticing"), title.label)
+        XCTAssertEqual(app.buttons["openNextVolume"].label, "Open The Art of Noticing")
+        XCTAssertEqual(surface.frame.width, width, accuracy: 0.5, "The card floats: the text keeps its width")
+        assertOnScreen(card, in: app, overBars: true, "Next-volume card in portrait")
+        capture("\(flow) end of volume offers the next, portrait")
+
+        // Never opened on its own.
+        sleep(3)
+        XCTAssertTrue(openBookTitle(app, is: "The Keeper's Log"))
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+
+        // Ask Leaf covers the card while open; a draft is kept, and the card is back after closing.
+        app.buttons["openReaderChat"].tap()
+        let input = app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        XCTAssertFalse(card.exists, "The card steps aside for Ask Leaf")
+        input.tap(); input.typeText("Keep this draft at the end")
+        app.buttons["closeReaderChat"].tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        app.buttons["openReaderChat"].tap()
+        XCTAssertEqual((app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]).value as? String,
+                       "Keep this draft at the end")
+        app.buttons["closeReaderChat"].tap()
+
+        setReaderOrientation(.landscapeLeft, app: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        assertOnScreen(card, in: app, overBars: true, "Next-volume card in landscape")
+        XCTAssertLessThanOrEqual(card.frame.width, 361, "The card does not span a landscape page")
+        capture("\(flow) end of volume offers the next, landscape")
+        setReaderOrientation(.portrait, app: app)
+
+        if flow == "Scroll" {
+            // Dismissed, it stays away for this reading; reopening the volume offers it again.
+            app.buttons["dismissNextVolume"].tap()
+            XCTAssertTrue(card.waitForNonExistence(timeout: 3))
+            showReaderControls(app); app.buttons["closeBook"].tap()
+            openLibraryBook("The Keeper's Log", app: app)
+            XCTAssertTrue(card.waitForExistence(timeout: 8), "A finished volume offers the next when reopened")
+        }
+
+        XCTAssertTrue(app.buttons["openNextVolume"].waitForExistence(timeout: 3))
+        app.buttons["openNextVolume"].tap()
+        waitForBook(app)
+        XCTAssertTrue(openBookTitle(app, is: "The Art of Noticing"), "Open goes to the next volume")
+        XCTAssertFalse(card.exists, "The next volume, not finished, offers nothing")
+        capture("\(flow) next volume opened")
+        showReaderControls(app); app.buttons["closeBook"].tap()
+        XCTAssertTrue(app.buttons["openLibraryChat"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testANextVolumeStillInICloudDownloadsWhileTheReaderKeepsReading() {
+        continueAfterFailure = false
+        let app = launch(contentsBook: false, sync: true)
+        // The synced library lists the first volume; opening it downloads it.
+        openLibraryBook("A Field Guide to Slow Days", app: app)
+        goToEnd(app)
+        let card = app.descendants(matching: .any)["nextVolume"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)["nextVolumeTitle"].label.contains("In iCloud Drive"))
+        XCTAssertFalse(app.buttons["openNextVolume"].exists, "A file not yet here cannot be opened")
+        capture("Next volume in iCloud Drive")
+        app.buttons["downloadNextVolume"].tap()
+        XCTAssertTrue(app.buttons["openNextVolume"].waitForExistence(timeout: 20), "Once downloaded, it can be opened")
+        // Downloading neither closed nor replaced the open volume.
+        XCTAssertTrue(openBookTitle(app, is: "A Field Guide to Slow Days"))
+        XCTAssertTrue(card.exists)
+        capture("Next volume downloaded, still reading the first")
+        app.buttons["openNextVolume"].tap()
+        waitForBook(app)
+        XCTAssertTrue(openBookTitle(app, is: "A Second Field Guide"))
+        XCTAssertTrue(readingSurface(app).staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "second volume begins")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    // MARK: Grouping in Library
+
+    @MainActor func testGroupingASeriesInLibraryTakesAFewTapsAndAReorderOrRemovalKeepsTheOrder() {
+        continueAfterFailure = false
+        let app = launch(seriesFixture: false, contentsBook: false)
+        let card = app.buttons["book-The Art of Noticing"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        for _ in 0..<6 where visibleLibraryCardFrame(card, app: app).height < 120 { app.scrollViews.firstMatch.swipeUp() }
+        pressVisibleCentre(of: card, in: app, duration: 1.2)
+        XCTAssertTrue(app.buttons["Add to a series"].waitForExistence(timeout: 5))
+        app.buttons["Add to a series"].tap()
+        let name = app.textFields["seriesName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "The Art of Noticing", "A new series is named after the book")
+        XCTAssertTrue(app.buttons["saveSeries"].isEnabled, "One volume is enough to save")
+        name.tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 24)); name.typeText("Leaf Samples")
+        XCTAssertEqual(name.value as? String, "Leaf Samples")
+        if app.buttons["Hide keyboard"].exists { app.buttons["Hide keyboard"].tap() }
+        app.buttons["addToSeries-A Short History of Stars"].tap()
+        app.buttons["addToSeries-A Field Guide to Slow Days"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["seriesVolume-3"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.descendants(matching: .any)["seriesVolume-2"].label, "Volume 2, A Short History of Stars")
+        capture("Series editor with three volumes")
+
+        // Reorder: drag volume 3 above volume 2 with its reorder control.
+        let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND label CONTAINS 'A Field Guide'")).firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: 3), "Rows show their reorder control")
+        handle.press(forDuration: 0.6, thenDragTo: app.descendants(matching: .any)["seriesVolume-2"], withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertEqual(app.descendants(matching: .any)["seriesVolume-2"].label, "Volume 2, A Field Guide to Slow Days")
+        app.buttons["saveSeries"].tap()
+        XCTAssertTrue(app.textFields["seriesName"].waitForNonExistence(timeout: 5))
+
+        XCTAssertEqual(card.label, "The Art of Noticing, Leaf Editions, EPUB, volume 1 of Leaf Samples")
+        let stars = app.buttons["book-A Short History of Stars"]
+        XCTAssertTrue(stars.label.hasSuffix("volume 3 of Leaf Samples"), stars.label)
+        capture("Library cards show their series")
+
+        // Removing volume 2 from the library renumbers the rest.
+        let guide = app.buttons["book-A Field Guide to Slow Days"]
+        for _ in 0..<6 where visibleLibraryCardFrame(guide, app: app).height < 120 { app.scrollViews.firstMatch.swipeUp() }
+        pressVisibleCentre(of: guide, in: app, duration: 1.2)
+        XCTAssertTrue(app.buttons["Remove book"].waitForExistence(timeout: 5))
+        app.buttons["Remove book"].tap()
+        app.buttons["Remove from library"].tap()
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        expectation(for: NSPredicate(format: "label ENDSWITH %@", "volume 2 of Leaf Samples"), evaluatedWith: stars)
+        waitForExpectations(timeout: 5)
+    }
+}

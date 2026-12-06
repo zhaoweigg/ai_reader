@@ -26,6 +26,7 @@ struct LibraryView: View {
     @State private var bestsellerBook: BestsellerBook?
     @State private var catalogMatches: [ZLibraryBook] = []
     @State private var aboutBook: Book?
+    @State private var seriesBook: Book?
 
     private var visible: [Book] {
         library.books.filter { book in
@@ -122,6 +123,10 @@ struct LibraryView: View {
                                             .overlay(alignment: .top) { coverBadges(book) }
                                         Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                                         Text(book.author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        if let series = book.series {
+                                            Label("\(series.name) · \(library.volumeNumber(book.id) ?? series.position)", systemImage: "books.vertical").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                                .accessibilityIdentifier("bookSeries-\(book.title)")
+                                        }
                                         HStack {
                                             Text(book.format.label).font(.system(size: 10, weight: .semibold)).padding(.horizontal, 6).padding(.vertical, 3)
                                                 .background(.quaternary, in: .rect(cornerRadius: 4))
@@ -134,12 +139,13 @@ struct LibraryView: View {
                                     }.contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("\(book.title), \(book.author), \(book.format.label)")
+                                .accessibilityLabel("\(book.title), \(book.author), \(book.format.label)" + (book.series.map { ", volume \(library.volumeNumber(book.id) ?? $0.position) of \($0.name)" } ?? ""))
                                 .accessibilityValue(book.isFinished ? Text("Finished") : Text(""))
                                 .accessibilityIdentifier("book-\(book.title)")
                                 .contextMenu {
                                     Button("Read", systemImage: "book") { openBook(book.id) }
                                     Button("About this book", systemImage: "info.circle") { searchFocused = false; aboutBook = book }
+                                    Button(book.series == nil ? "Add to a series" : "Series", systemImage: "books.vertical") { searchFocused = false; seriesBook = book }
                                     Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
                                     ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
                                     Button("Remove book", systemImage: "trash", role: .destructive) { deleting = book }
@@ -222,6 +228,10 @@ struct LibraryView: View {
                             }
                         }
                 }.environment(\.leafTheme, theme).tint(theme.accent)
+            }
+            .sheet(item: $seriesBook) { book in
+                NavigationStack { SeriesEditorView(bookID: book.id, close: { seriesBook = nil }) }
+                    .environment(\.leafTheme, theme).tint(theme.accent)
             }
             .safeAreaInset(edge: .bottom) {
                 if library.isImporting { HStack { ProgressView(); Text("Importing books… \(library.importCount) added").font(.subheadline) }.padding().frame(maxWidth: .infinity).background(.regularMaterial) }

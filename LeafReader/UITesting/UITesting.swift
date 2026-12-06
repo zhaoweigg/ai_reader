@@ -25,6 +25,8 @@ enum UITesting {
 enum UITestFlag: String, CaseIterable {
     // About this book
     case aboutFinished = "LEAF_UI_ABOUT_FINISHED"
+    // Series: the contents fixture book, then two samples, as three volumes
+    case seriesFixture = "LEAF_UI_SERIES_FIXTURE"
     // Speech
     case appleSpeech = "LEAF_UI_APPLE_SPEECH"
     // Audio

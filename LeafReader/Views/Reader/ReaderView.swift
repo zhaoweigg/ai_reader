@@ -4,9 +4,11 @@ struct ReaderView: View {
     @EnvironmentObject private var library: LibraryStore
     let bookID: UUID
     let initialLocator: String?
+    /// Opens another book in the reader's place, for the next volume of a series.
+    var onOpenBook: ((UUID) -> Void)? = nil
     var body: some View {
         if let book = library.book(bookID), let url = library.fileURL(book) {
-            ReaderContent(book: book, url: url, library: library, initialLocator: initialLocator)
+            ReaderContent(book: book, url: url, library: library, initialLocator: initialLocator, onOpenBook: onOpenBook)
         } else { ContentUnavailableView("Book unavailable", systemImage: "book.closed", description: Text("Import this book again from Files.")) }
     }
 }
@@ -16,6 +18,10 @@ private enum ReaderPanel: String, Identifiable { case contents, appearance, sear
 struct ReaderContent: View {
     let book: Book
     let url: URL
+    var onOpenBook: ((UUID) -> Void)?
+    @EnvironmentObject private var sync: ICloudSync
+    @State private var nextVolumeDismissed = false
+    @State private var nextVolumeFailed: UUID?
     @StateObject private var model: ReaderModel
     @StateObject private var audio: ReadAloudSession
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -58,8 +64,8 @@ struct ReaderContent: View {
                           horizontalMargin: horizontalMargin, verticalMargin: verticalMargin, paragraphSpacing: paragraphSpacing, boldText: boldText)
     }
 
-    init(book: Book, url: URL, library: LibraryStore, initialLocator: String?) {
-        self.book = book; self.url = url
+    init(book: Book, url: URL, library: LibraryStore, initialLocator: String?, onOpenBook: ((UUID) -> Void)? = nil) {
+        self.book = book; self.url = url; self.onOpenBook = onOpenBook
         _model = StateObject(wrappedValue: ReaderModel(bookID: book.id, library: library, initialLocator: initialLocator))
         #if DEBUG
         let defaults = UITesting.defaults
@@ -142,6 +148,23 @@ struct ReaderContent: View {
                     model.hideControls()
                     chatIsPresented = true
                 }
+            }
+            if let next = nextVolume, !nextVolumeDismissed, onOpenBook != nil, model.isReady, model.error == nil, panel == nil, !chatIsPresented {
+                // Floats above the way-back pill when both show; never moves the text.
+                VStack {
+                    Spacer(minLength: 0)
+                    HStack {
+                        ReaderNextVolumeCard(seriesName: next.series?.name ?? "", volumeNumber: library.volumeNumber(next.id), title: next.title,
+                                             file: nextVolumeFile(next), onOpen: { onOpenBook?(next.id) },
+                                             onDownload: { downloadNextVolume(next) }, onDismiss: { nextVolumeDismissed = true })
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 84) // Clear of Ask Leaf's resting place on the trailing edge.
+                .padding(.bottom, (showsControls ? ReaderChatPlacement.bottom : 20) + (audio.isPresented ? 84 : 0) + (model.returnPoint == nil ? 0 : 52))
+                .transition(.opacity)
+                .environment(\.leafTheme, theme)
             }
             if let point = model.returnPoint, model.isReady, model.error == nil, panel == nil,
                !chatIsPresented || point.isEarlierMentions {
@@ -351,7 +374,7 @@ struct ReaderContent: View {
             HStack(spacing: 16) {
                 Button { library.flush(); dismiss() } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel("Close book").accessibilityIdentifier("closeBook")
                 VStack(spacing: 3) {
-                    Text(library.book(book.id)?.title ?? book.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(library.book(book.id)?.title ?? book.title).font(.subheadline.weight(.semibold)).lineLimit(1).accessibilityIdentifier("readerBookTitle")
                     Text(model.chapterTitle.isEmpty ? book.author : model.chapterTitle).font(.caption).foregroundStyle(theme.foreground.opacity(0.65)).lineLimit(1).accessibilityIdentifier("readerChapterTitle")
                 }.frame(maxWidth: .infinity)
                 Button { model.toggleBookmark() } label: { Image(systemName: model.isBookmarked ? "bookmark.fill" : "bookmark").frame(width: 44, height: 44) }
@@ -387,6 +410,23 @@ struct ReaderContent: View {
             }.padding(.horizontal, 12).padding(.bottom, 8).disabled(!model.isReady)
         }
         .background(theme.background)
+    }
+    /// The next owned volume, once this one is finished (the same threshold as Library's Finished).
+    private var nextVolume: Book? {
+        library.book(book.id)?.isFinished == true ? library.nextVolume(after: book.id) : nil
+    }
+    private func nextVolumeFile(_ next: Book) -> ReaderNextVolumeCard.FileState {
+        if library.isDownloaded(next) { return .ready }
+        if sync.downloading.contains(next.id) { return .downloading }
+        if !sync.isConnected { return .unavailable }
+        return nextVolumeFailed == next.id ? .failed : .inCloud
+    }
+    /// Downloads the next volume while this one stays open; opening it is still the reader's tap.
+    private func downloadNextVolume(_ next: Book) {
+        nextVolumeFailed = nil
+        Task {
+            do { try await sync.download(next) } catch { nextVolumeFailed = next.id }
+        }
     }
     private func panelButton(_ title: String, _ image: String, _ panel: ReaderPanel) -> some View {
         Button { self.panel = panel } label: { VStack(spacing: 4) { Image(systemName: image).font(.system(size: 18)); Text(title).font(.system(size: 10)) }.frame(minWidth: 48, minHeight: 44) }.accessibilityLabel(title)

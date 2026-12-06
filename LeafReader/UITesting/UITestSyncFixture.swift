@@ -17,11 +17,27 @@ enum UITestSyncFixture {
             book.lastOpenedAt = Date(); book.progress = 0.4; book.positionUpdatedAt = Date()
             let destination = folder.books.appendingPathComponent(fingerprint + ".txt")
             if !FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.copyItem(at: source, to: destination) }
+            if UITesting.flag(.seriesFixture) { try seedSeries(after: &book, in: folder) }
             try JSONEncoder().encode(SyncedBook(book)).write(to: folder.library.appendingPathComponent(fingerprint + ".json"))
             if UITesting.flag(.savedSearchFixture) { try seedSavedSearch(in: folder) }
             if UITesting.flag(.syncOtherDevice) { imitateOtherDevice(in: folder) }
             return folder.root
         } catch { return nil }
+    }
+
+    /// The sample is volume 1 of a series whose volume 2 waits in iCloud Drive, not yet downloaded.
+    private static func seedSeries(after book: inout Book, in folder: SyncFolder) throws {
+        let series = UUID(uuidString: "5E81E5F1-0000-4000-8000-000000000001")!, stamp = Date(timeIntervalSince1970: 1_700_000_000)
+        book.series = BookSeries(id: series, name: "Slow Days", position: 1); book.seriesUpdatedAt = stamp
+        let source = folder.root.appendingPathComponent("slow-days-two.txt")
+        try Data("A Second Field Guide\n\nThe second volume begins where the first one ended, on a slow afternoon.\n".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let fingerprint = try LibraryDisk.fingerprint(source)
+        let file = folder.books.appendingPathComponent(fingerprint + ".txt")
+        if !FileManager.default.fileExists(atPath: file.path) { try FileManager.default.copyItem(at: source, to: file) }
+        var second = Book(id: UUID(), title: "A Second Field Guide", author: "Leaf Editions", fileName: "", format: .txt, fingerprint: fingerprint)
+        second.series = BookSeries(id: series, name: "Slow Days", position: 2); second.seriesUpdatedAt = stamp
+        try JSONEncoder().encode(SyncedBook(second)).write(to: folder.library.appendingPathComponent(fingerprint + ".json"))
     }
 
     private static func seedSavedSearch(in folder: SyncFolder) throws {
