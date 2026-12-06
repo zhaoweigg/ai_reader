@@ -315,7 +315,14 @@ final class ChatPassagesUITests: XCTestCase {
         reveal(app.staticTexts["chatPassagesHeading"], in: app)
         capture("Largest text: passages open")
         reveal(app.buttons["showAllChatPassages"], in: app, far: true)
-        XCTAssertGreaterThanOrEqual(app.buttons["showAllChatPassages"].frame.height, 44)
+        let showAll = app.buttons["showAllChatPassages"]
+        XCTAssertGreaterThanOrEqual(showAll.frame.height, 44)
+        // On an iPhone this wide its title needs two lines at this size, and the button must be laid out
+        // that tall: one measured as a single line was drawn over the passage above it.
+        if panel.frame.width < 420 {
+            XCTAssertGreaterThan(showAll.frame.height, app.buttons["toggleChatPassage-0"].frame.height * 1.5, "The button is as tall as its wrapped title")
+        }
+        XCTAssertGreaterThanOrEqual(showAll.frame.minY, passageText(2, app).frame.maxY - 1, "The button starts below the passage above it")
         capture("Largest text: more passages and the count")
     }
 }

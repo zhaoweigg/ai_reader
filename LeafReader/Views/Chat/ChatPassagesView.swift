@@ -100,10 +100,14 @@ struct ChatPassagesView: View {
     }
 
     /// A text button of the list: in the chat's colour, and on as many lines as large text needs.
+    /// It takes the row's width as the row above the list does: a label left at its own width
+    /// is measured as one line and then drawn over its neighbours at the largest text sizes.
     private func action(_ title: String) -> some View {
-        Text(title).font(.caption.weight(.medium)).foregroundStyle(accent)
-            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-            .frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        HStack(spacing: 0) {
+            Text(title).font(.caption.weight(.medium)).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
     }
 
     private func resize(opener: CGRect? = nil, _ change: () -> Void) {
