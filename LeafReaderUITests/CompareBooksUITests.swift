@@ -71,10 +71,11 @@ final class CompareBooksUITests: XCTestCase {
         let toggle = app.switches["aiSharePage"]
         let form = app.collectionViews.firstMatch
         for _ in 0..<8 where !toggle.isHittable { form.swipeUp() }
-        toggle.tap()
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "0")
         for _ in 0..<8 where !app.buttons["saveAISettings"].isHittable { form.swipeUp() }
         app.buttons["saveAISettings"].tap()
+        XCTAssertTrue(app.staticTexts["AI settings saved"].waitForExistence(timeout: 5))
         app.navigationBars["AI settings"].buttons["Close"].tap()
         openComparison(app)
         XCTAssertTrue(app.staticTexts["comparisonSharingOff"].exists)
