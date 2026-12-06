@@ -4,6 +4,7 @@ import UIKit
 
 struct ReaderAudioPlayer: View {
     @Environment(\.leafTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var textSize
     @ObservedObject var session: ReadAloudSession
     let onMark: (ReadAloudSpokenPosition) async throws -> Void
     let onSettings: () -> Void
@@ -42,13 +43,7 @@ struct ReaderAudioPlayer: View {
                 Button { session.next() } label: { Image(systemName: "forward.end.fill").frame(width: 36, height: 44) }
                     .disabled(session.passage == nil || session.state == .finished || session.state == .loading)
                     .accessibilityLabel("Next passage").accessibilityIdentifier("audioNext")
-                Button(action: mark) {
-                    Image(systemName: "highlighter").frame(width: 44, height: 44)
-                }
-                .disabled(session.markPosition == nil)
-                .accessibilityLabel("Mark this sentence")
-                .accessibilityHint("Saves a highlight in Bookmarks.")
-                .accessibilityIdentifier("markSpokenSentence")
+                if !textSize.isAccessibilitySize { markButton }
                 Button { session.stop() } label: { Image(systemName: "xmark").frame(width: 32, height: 44) }
                     .accessibilityLabel("Stop listening").accessibilityIdentifier("stopListening")
             }
@@ -59,20 +54,13 @@ struct ReaderAudioPlayer: View {
                     .accessibilityIdentifier("nowPlayingProbe").accessibilityValue(SystemNowPlayingPresenter.probe())
             }
             #endif
-            if let error = session.error { Text(error).font(.caption).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading) }
-            else if let feedback = markFeedback {
-                Label(feedback.title, systemImage: feedback.saved ? "checkmark" : "exclamationmark.circle")
-                    .font(.caption).foregroundStyle(feedback.saved ? theme.accent : theme.foreground)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("spokenMarkFeedback")
-            }
-            else if let passage = session.passage {
-                Text(passage.text).font(.caption).lineLimit(1).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("spokenPassage")
-                #if DEBUG
-                    // Equal paragraphs still have distinct source locations.
-                    .accessibilityValue(UITesting.flag(.backgroundAudio) ? session.backgroundPlaybackTestEvidence
-                        : UITesting.testID == nil ? "" : passage.locator)
-                #endif
+            if textSize.isAccessibilitySize {
+                HStack(spacing: 8) {
+                    caption.frame(maxWidth: .infinity, alignment: .leading)
+                    markButton
+                }
+            } else {
+                caption.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -87,6 +75,29 @@ struct ReaderAudioPlayer: View {
             guard markFeedback != nil else { return }
             do { try await Task.sleep(for: .seconds(2.5)) } catch { return }
             markFeedback = nil
+        }
+    }
+    private var markButton: some View {
+        Button(action: mark) { Image(systemName: "highlighter").frame(width: 44, height: 44) }
+            .disabled(session.markPosition == nil)
+            .accessibilityLabel("Mark this sentence")
+            .accessibilityHint("Saves a highlight in Bookmarks.")
+            .accessibilityIdentifier("markSpokenSentence")
+    }
+    @ViewBuilder private var caption: some View {
+        if let error = session.error {
+            Text(error).font(.caption).foregroundStyle(.red)
+        } else if let feedback = markFeedback {
+            Label(feedback.title, systemImage: feedback.saved ? "checkmark" : "exclamationmark.circle")
+                .font(.caption).foregroundStyle(feedback.saved ? theme.accent : theme.foreground)
+                .accessibilityIdentifier("spokenMarkFeedback")
+        } else if let passage = session.passage {
+            Text(passage.text).font(.caption).lineLimit(1).foregroundStyle(.secondary).accessibilityIdentifier("spokenPassage")
+            #if DEBUG
+                // Equal paragraphs still have distinct source locations.
+                .accessibilityValue(UITesting.flag(.backgroundAudio) ? session.backgroundPlaybackTestEvidence
+                    : UITesting.testID == nil ? "" : passage.locator)
+            #endif
         }
     }
     private func mark() {
