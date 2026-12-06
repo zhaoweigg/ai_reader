@@ -649,10 +649,11 @@ import WebKit
             }
             text += decoder.decode();
         }
-        const headers = {};
-        if (response.status >= 400) for (const [name, value] of response.headers) headers[name] = String(value).slice(0, 80);
+        // `headers` is the request's: the answer's need a name of their own.
+        const answered = {};
+        if (response.status >= 400) for (const [name, value] of response.headers) answered[name] = String(value).slice(0, 80);
         return {kind: 'response', status: response.status, contentType: response.headers.get('Content-Type') || '',
-            retryAfter: response.headers.get('Retry-After') || '', headers, text};
+            retryAfter: response.headers.get('Retry-After') || '', headers: answered, text};
     } catch (error) {
         return controller.signal.aborted ? {kind: 'timeout'} : {kind: 'network', error: String(error?.name || 'Error').slice(0, 40), online: navigator.onLine};
     }
