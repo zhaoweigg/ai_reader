@@ -1921,7 +1921,7 @@ final class LeafReaderUITests: XCTestCase {
         let ask = menu.buttons["selection-ask"]
 
         var selections = words.map { ($0, UIDeviceOrientation.portrait) }
-        if !largeType { selections.append((words[0], .landscapeLeft)) }
+        if !largeType && flow == "Scroll" { selections.append((words[0], .landscapeLeft)) }
         for (word, orientation) in selections {
             orient(orientation)
             let rendered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -1938,7 +1938,13 @@ final class LeafReaderUITests: XCTestCase {
                 .withOffset(CGVector(dx: point.x - app.frame.minX, dy: point.y - app.frame.minY))
                 .press(forDuration: 1.2)
             XCTAssertTrue(lookup.waitForExistence(timeout: 8), "Look Up for \(word) at \(point) in \(app.frame)")
-            XCTAssertEqual(menu.value as? String, word)
+            guard let selected = menu.value as? String else { return XCTFail("The native selection must have text") }
+            if pdf && word == words.last {
+                // PDFKit can select a shorter part of a nonword. Verify exactly what it picked.
+                XCTAssertTrue(word.hasPrefix(selected) && selected.count >= 4, "Unexpected PDF selection: \(selected)")
+            } else {
+                XCTAssertEqual(selected, word)
+            }
             XCTAssertEqual(lookup.label, "Look Up")
             assertActionRibbon(app)
             let locator = ask.value as? String
@@ -1953,12 +1959,14 @@ final class LeafReaderUITests: XCTestCase {
                 XCTAssertTrue(done.waitForExistence(timeout: 8), app.debugDescription)
                 if word == words.last { XCTAssertTrue(notice.exists, "Unknown text must explain the missing definition locally") }
                 if notice.exists {
-                    XCTAssertTrue(notice.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "add a dictionary")).firstMatch.exists)
+                    let message = notice.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "add a dictionary")).firstMatch
+                    XCTAssertTrue(message.exists)
+                    XCTAssertTrue(message.label.contains("“\(selected)”"))
                 }
                 capture("\(flow) \(appearance) \(word) \(notice.exists ? "missing definition" : "system definition")")
                 done.tap()
                 XCTAssertTrue(lookup.waitForExistence(timeout: 5))
-                XCTAssertEqual(menu.value as? String, word)
+                XCTAssertEqual(menu.value as? String, selected)
                 XCTAssertEqual(ask.value as? String, locator)
                 XCTAssertEqual(text.frame, frame, "Closing the definition returns to the same line")
                 XCTAssertEqual(input.value as? String, draft)
@@ -2325,6 +2333,17 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertEqual(menu.value as? String, landscapeSelection)
         XCTAssertEqual(app.buttons["selection-ask"].value as? String, landscapeLocator)
         capture(flow + " expanded selection menu landscape")
+        if flow == "Pages" || flow == "PDF" {
+            revealSelectionAction("lookup", app: app).tap()
+            let done = app.buttons.matching(identifier: "Done").firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 8), app.debugDescription)
+            capture(flow + " landscape Look Up")
+            done.tap()
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            XCTAssertEqual(menu.value as? String, landscapeSelection)
+            XCTAssertEqual(app.buttons["selection-ask"].value as? String, landscapeLocator)
+            XCTAssertEqual(passage.label, landscapeSelection)
+        }
         self.orient(.portrait)
 
         expectation(for: NSPredicate { _, _ in app.frame.height > app.frame.width }, evaluatedWith: app); waitForExpectations(timeout: 6)
