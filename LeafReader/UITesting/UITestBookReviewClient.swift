@@ -33,6 +33,8 @@ struct UITestBookReviewClient: BookReviewServing {
             if query.listed?.site != .weread {
                 result.ratings.append(WeReadRatings.rating(permille: 912, count: 8_420, verdict: "好评如潮", url: nil)!)
             }
+        } else if Self.unmatchedTitles.contains(query.title), query.isbns.isEmpty {
+            // No site knows this sample, for About this book's no-scores case.
         } else {
             if failsDouban { result.unavailable = [.openLibrary] } else {
                 result.ratings.append(BookRating(site: .openLibrary, score: "4.3", stars: 4.3, count: "1,204 ratings",
@@ -48,6 +50,8 @@ struct UITestBookReviewClient: BookReviewServing {
         return result
     }
 
+    /// Library samples no review site has a match for.
+    static let unmatchedTitles: Set<String> = ["A Field Guide to Slow Days"]
     /// 豆瓣's feed for the fixture book: 26 short reviews, the first page repeating the three
     /// on the book page. With the failure flag, the first request for more does not answer.
     static let doubanTotal = 26

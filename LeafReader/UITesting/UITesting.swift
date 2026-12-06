@@ -23,6 +23,8 @@ enum UITesting {
 /// value is the environment key the test target passes; adding a fixture means
 /// adding a case here, so the full list of test seams stays in one place.
 enum UITestFlag: String, CaseIterable {
+    // About this book
+    case aboutFinished = "LEAF_UI_ABOUT_FINISHED"
     // Speech
     case appleSpeech = "LEAF_UI_APPLE_SPEECH"
     // Audio

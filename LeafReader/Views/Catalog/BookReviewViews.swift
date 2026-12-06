@@ -166,7 +166,7 @@ struct BookReviewsSection: View {
 
 /// Each site's score on a card. The cards are one height. They share the width while they
 /// all fit; when they do not, they are swiped sideways and the next one shows at the edge.
-private struct BookRatingCards: View {
+struct BookRatingCards: View {
     let ratings: [BookRating]
     /// The section's padding: the swiped row runs through it to the section's edge.
     let edge: CGFloat

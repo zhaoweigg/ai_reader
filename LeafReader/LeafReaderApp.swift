@@ -75,6 +75,16 @@ struct LeafReaderApp: App {
         if UITesting.flag(.savedFixture), let book = libraryStore.books.first(where: { $0.format != .pdf }), book.bookmarks.isEmpty {
             libraryStore.toggleBookmark(book.id, locator: "leaf-ui-saved-fixture", fraction: 0.42, label: "Fixture bookmark")
         }
+        // The contents fixture book, finished, with two saved passages to choose a favorite from.
+        if UITesting.flag(.aboutFinished), let book = libraryStore.books.first(where: { $0.title == "Contents Location" }), book.annotations.isEmpty {
+            libraryStore.update(book.id, { book in
+                book.progress = 1; book.lastOpenedAt = Date()
+                book.annotations = [
+                    BookAnnotation(text: "The tide went out slowly over the flats, and the gulls followed it.", locator: "epubcfi(/6/2!/4/4)", chapter: "Chapter One", fraction: 0.1),
+                    BookAnnotation(text: "Calling to each other across the shining mud.", locator: "epubcfi(/6/6!/4/6)", chapter: "Chapter Three", fraction: 0.9, color: .green)
+                ]
+            }, immediately: true)
+        }
         #endif
         _agentTraces = StateObject(wrappedValue: AgentTraceStore(directory: libraryStore.disk?.root.appendingPathComponent("AgentTraces", isDirectory: true)))
         _aiSettings = StateObject(wrappedValue: AISettingsStore(defaults: defaults, credentials: chatCredentials, providerOverride: chatProvider, chatGPTOverride: chatGPT))

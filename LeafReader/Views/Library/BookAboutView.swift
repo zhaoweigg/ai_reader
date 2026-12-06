@@ -1,0 +1,250 @@
+import SwiftUI
+
+/// About this book, from Library: the book's own description, the scores the review sites
+/// give it with where each comes from and how it was matched, and, once the book is
+/// finished, the reader's private verdict and one favorite saved passage.
+/// Full reviews and ending discussions stay out, so finishing a book exposes no ending.
+struct BookAboutView: View {
+    /// Lines of the description shown before More.
+    static let descriptionPreviewLines = 6
+    /// Characters of a saved passage shown in the passage menu.
+    static let passageMenuLength = 80
+
+    let bookID: UUID
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var reviews: BookReviewStore
+    @EnvironmentObject private var sync: ICloudSync
+    @Environment(\.leafTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
+
+    private enum Details: Equatable {
+        case loading, notDownloaded, failed
+        case loaded(description: String?, isbns: [String])
+    }
+    @State private var details: Details = .loading
+    @State private var expanded = false
+    @State private var draft = ""
+    @State private var draftLoaded = false
+    @FocusState private var verdictFocused: Bool
+
+    private var book: Book? { library.book(bookID) }
+    private var isbns: [String] { if case .loaded(_, let isbns) = details { return isbns } else { return [] } }
+    private var detailsSettled: Bool { details != .loading }
+
+    var body: some View {
+        ScrollView {
+            if let book {
+                VStack(alignment: .leading, spacing: 22) {
+                    header(book)
+                    descriptionSection
+                    scoresSection(book)
+                    if book.isFinished || !(book.verdict?.isEmpty ?? true) { verdictSection(book) }
+                }
+                .padding(.horizontal, 20).padding(.vertical, 16).frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
+            } else {
+                ContentUnavailableView("This book is no longer in your library", systemImage: "book.closed")
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(theme.canvas.ignoresSafeArea())
+        .navigationTitle("About this book")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("bookAbout")
+        .task(id: bookID) { await loadDetails() }
+        .onAppear {
+            guard !draftLoaded else { return }
+            draft = book?.verdict?.text ?? ""; draftLoaded = true
+        }
+        // The verdict is kept when the field is left, the sheet closes or the app goes to the background.
+        .onChange(of: verdictFocused) { _, focused in if !focused { saveVerdict() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { saveVerdict() } }
+        .onDisappear { saveVerdict() }
+    }
+
+    private func header(_ book: Book) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            BookCover(book: book, coverURL: library.coverURL(book)).frame(width: 78).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(book.title).font(.system(.title3, design: .serif)).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(book.author).font(.subheadline).foregroundStyle(.secondary)
+                Text(book.lastOpenedAt == nil && !book.isFinished ? "Not started" : book.progressLabel)
+                    .font(.caption.weight(.semibold)).foregroundStyle(book.isFinished ? theme.accent : .secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("aboutHeader")
+    }
+
+    // MARK: Description
+
+    @ViewBuilder private var descriptionSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Description").font(.headline).accessibilityAddTraits(.isHeader)
+            switch details {
+            case .loading:
+                ProgressView("Reading the book’s details…").font(.subheadline).accessibilityIdentifier("aboutDescriptionLoading")
+            case .notDownloaded:
+                note("The book is in iCloud Drive and not on this iPhone yet. Open it once to download it, then its description appears here.")
+                    .accessibilityIdentifier("aboutDescriptionMissing")
+            case .failed:
+                note("The book’s details could not be read.").accessibilityIdentifier("aboutDescriptionMissing")
+            case .loaded(let description, _):
+                if let description, !description.isEmpty {
+                    Text(description)
+                        .font(.system(.body, design: .serif)).lineSpacing(3)
+                        .lineLimit(expanded ? nil : Self.descriptionPreviewLines)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("aboutDescription")
+                    HStack {
+                        Button(expanded ? "Less" : "More") { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } }
+                            .font(.subheadline.weight(.semibold))
+                            .accessibilityLabel(expanded ? "Show less of the description" : "Show the whole description")
+                            .accessibilityIdentifier("aboutDescriptionMore")
+                        Spacer()
+                        Text("From the book’s own file").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("aboutDescriptionSource")
+                    }
+                } else {
+                    note("This book’s file carries no description.").accessibilityIdentifier("aboutDescriptionMissing")
+                }
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(theme.surface, in: .rect(cornerRadius: 16))
+    }
+
+    // MARK: Scores
+
+    private func query(_ book: Book) -> BookReviewQuery { BookReviewQuery(title: book.title, author: book.author, isbns: isbns) }
+
+    private func scoresSection(_ book: Book) -> some View {
+        let query = query(book)
+        let entry = detailsSettled ? reviews.reviews(for: query) : nil
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Scores").font(.headline).accessibilityAddTraits(.isHeader)
+            if let entry, !entry.ratings.isEmpty {
+                BookRatingCards(ratings: entry.ratings, edge: 16)
+            }
+            if !detailsSettled || reviews.isLoading(query) && (entry == nil || entry?.unavailable.isEmpty == false) {
+                ProgressView("Looking for scores…").font(.subheadline).accessibilityIdentifier("aboutScoresLoading")
+            } else if let entry {
+                if !entry.unavailable.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        note("\(ListFormatter.localizedString(byJoining: entry.unavailable.map(\.title))) didn’t answer this time.")
+                            .accessibilityIdentifier("aboutScoresUnavailable")
+                        Button("Try again") { Task { await reviews.load(query, force: true) } }
+                            .font(.footnote.weight(.semibold)).accessibilityIdentifier("retryAboutScores")
+                    }
+                } else if entry.ratings.isEmpty {
+                    note(query.isbns.isEmpty ? "No site has scores for this title and author." : "No site has scores for this edition.")
+                        .accessibilityIdentifier("aboutScoresEmpty")
+                }
+                if !entry.ratings.isEmpty || !entry.unavailable.isEmpty { matchNote(query) }
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(theme.surface, in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .contain)
+        .task(id: detailsSettled ? query.key : "") { if detailsSettled { await reviews.load(query) } }
+    }
+
+    /// How the scores were matched to this book, so a title match is not taken for this edition.
+    private func matchNote(_ query: BookReviewQuery) -> some View {
+        Label {
+            Text(query.isbns.first.map { "Matched by this edition’s ISBN, \($0)." }
+                 ?? "Matched by title and author only. The scores may belong to another edition.")
+        } icon: { Image(systemName: query.isbns.isEmpty ? "exclamationmark.circle" : "checkmark.seal") }
+            .font(.caption).foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("aboutScoresMatch")
+    }
+
+    // MARK: Verdict
+
+    private func verdictSection(_ book: Book) -> some View {
+        let passages = book.annotations.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let chosen = book.verdict?.passageID.flatMap { id in passages.first { $0.id == id } }
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("My verdict").font(.headline).accessibilityAddTraits(.isHeader)
+                Text(sync.isConnected ? "Private. It stays with the book in your library and your own iCloud Drive."
+                                      : "Private. It stays with the book in your library.")
+                    .font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("verdictPrivacy")
+            }
+            TextField("What did you make of it?", text: $draft, axis: .vertical)
+                .lineLimit(3...12)
+                .focused($verdictFocused)
+                .padding(12)
+                .background(theme.canvas.opacity(0.6), in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.25), lineWidth: 0.75))
+                .onChange(of: draft) { _, text in if text.count > BookVerdict.textLimit { draft = String(text.prefix(BookVerdict.textLimit)) } }
+                .accessibilityLabel("My verdict")
+                .accessibilityIdentifier("verdictText")
+            if draft.count > BookVerdict.textLimit - 200 {
+                Text("\(BookVerdict.textLimit - draft.count) characters left").font(.caption2).foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Favorite passage").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    if !passages.isEmpty {
+                        Menu {
+                            Button("None") { choosePassage(nil) }
+                            ForEach(passages) { passage in
+                                Button { choosePassage(passage.id) } label: {
+                                    Text(String(passage.text.prefix(Self.passageMenuLength)) + (passage.text.count > Self.passageMenuLength ? "…" : ""))
+                                }
+                            }
+                        } label: {
+                            Text(chosen == nil ? "Choose" : "Change").font(.subheadline.weight(.semibold))
+                        }
+                        .accessibilityLabel(chosen == nil ? "Choose a favorite passage" : "Change the favorite passage")
+                        .accessibilityIdentifier("chooseVerdictPassage")
+                    }
+                }
+                if let chosen {
+                    HStack(alignment: .top, spacing: 10) {
+                        RoundedRectangle(cornerRadius: 1.5).fill(chosen.color.color).frame(width: 3)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(chosen.text).font(.system(.callout, design: .serif)).italic().fixedSize(horizontal: false, vertical: true)
+                            if !chosen.chapter.isEmpty { Text(chosen.chapter).font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Favorite passage: \(chosen.text)" + (chosen.chapter.isEmpty ? "" : ", \(chosen.chapter)"))
+                    .accessibilityIdentifier("verdictPassage")
+                } else if passages.isEmpty {
+                    note("Highlight a line while reading, and you can keep one here.").accessibilityIdentifier("verdictNoPassages")
+                }
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(theme.surface, in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("verdictSection")
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func choosePassage(_ id: UUID?) {
+        guard let book else { return }
+        library.setVerdict(bookID, text: draftLoaded ? draft : book.verdict?.text ?? "", passageID: id)
+    }
+
+    private func saveVerdict() {
+        guard draftLoaded, let book else { return }
+        library.setVerdict(bookID, text: draft, passageID: book.verdict?.passageID)
+    }
+
+    private func loadDetails() async {
+        guard let book, details == .loading else { return }
+        guard library.isDownloaded(book), let url = library.fileURL(book) else { details = .notDownloaded; return }
+        do {
+            let metadata = try await BookMetadataLoader.load(book, from: url, cover: false)
+            details = .loaded(description: metadata.description, isbns: metadata.isbns)
+        } catch {
+            if !Task.isCancelled { details = .failed }
+        }
+    }
+}
