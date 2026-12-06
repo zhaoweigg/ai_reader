@@ -1386,6 +1386,30 @@ private final class CatalogURLProtocol: URLProtocol {
         XCTAssertEqual(seeded.first { $0.name == "site_access" }?.value,"opaque")
         XCTAssertTrue(seeded.allSatisfy { $0.domain.trimmingCharacters(in:CharacterSet(charactersIn:".")) == "catalog.example" })
     }
+    // The phone, Leaf 1.47.10: Leaf's browser held the access check's pass as a copy Leaf had
+    // put back itself, and was answered 429 where a new browser got in.
+    func testAccessCheckCookiesAreNeitherSavedNorPutBack() async throws {
+        let client = CatalogService(), (store,credentials,defaults) = store(client)
+        func cookie(_ name: String,_ value: String) -> HTTPCookie {
+            HTTPCookie(properties:[.domain:"catalog.example",.path:"/",.name:name,.value:value,.secure:"TRUE"])!
+        }
+        let candidate = try XCTUnwrap(store.cookieCandidate([
+            cookie("remix_userid","42"),cookie("remix_userkey","key"),cookie("c_token","pass"),cookie("c_time","1.5"),
+            cookie("__diamwall","wall"),cookie("bsrv","server"),cookie("siteLanguage","en")
+        ]))
+        XCTAssertEqual(candidate.websiteCookies?.map(\.name),["siteLanguage"])
+        // A copy saved by an earlier version still holds them.
+        let old = ZLibrarySession(userID:"42",userKey:"key",websiteCookies:["bsrv","c_token","siteLanguage"].map {
+            ZLibraryWebsiteCookie(name:$0,value:"saved",path:"/",expires:nil)
+        })
+        XCTAssertEqual(old.cookieHeader(for:URL(string:"https://catalog.example/eapi/book/most-popular")!),"remix_userid=42; remix_userkey=key; siteLanguage=saved")
+        let connected = await store.connect(old);XCTAssertTrue(connected)
+        let restored = ZLibraryStore(defaults:defaults,credentials:credentials,client:client)
+        await restored.loadPopular()
+        await restored.seedWebsite()
+        let seeded = await restored.websiteData.httpCookieStore.allCookies().map(\.name).sorted()
+        XCTAssertEqual(seeded,["remix_userid","remix_userkey","siteLanguage"])
+    }
     func testNewStoreRestoresNewerBrowserCookiesWithoutOpeningWebsiteOrCheckingConnection() async throws {
         let client = CatalogService(), (first, credentials, defaults) = store(client)
         let old = ZLibrarySession(userID: "42", userKey: "key", websiteCookies: [

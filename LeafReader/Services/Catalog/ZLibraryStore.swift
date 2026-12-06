@@ -273,7 +273,7 @@ final class ZLibraryStore: ObservableObject {
         guard let user = trusted.first(where: { $0.name == "remix_userid" }), let key = trusted.first(where: { $0.name == "remix_userkey" }) else { return nil }
         let context = trusted.filter { !["remix_userid", "remix_userkey"].contains($0.name) }.map {
             ZLibraryWebsiteCookie(name: $0.name, value: $0.value, path: $0.path, expires: $0.expiresDate)
-        }.filter(\.valid)
+        }.filter(\.restorable)
         let candidate = ZLibrarySession(userID: user.value, userKey: key.value, websiteCookies: context.isEmpty ? nil : context.sorted { ($0.name, $0.path) < ($1.name, $1.path) }, userAgent: websiteUserAgent ?? session?.userAgent)
         return candidate.valid ? candidate : nil
     }
@@ -316,7 +316,8 @@ final class ZLibraryStore: ObservableObject {
                 await data.httpCookieStore.setCookie(cookie)
             }
         }
-        for context in session.websiteCookies ?? [] where context.valid && (context.expires.map { $0 > Date() } ?? true) {
+        // A copy saved by an earlier version may still hold the access check's cookies.
+        for context in session.websiteCookies ?? [] where context.restorable && (context.expires.map { $0 > Date() } ?? true) {
             guard token == generation else { return }
             if browser == nil, cookies.contains(where: {
                 $0.hostDomain == source.url.host && $0.name == context.name && $0.path == context.path && ($0.expiresDate.map { $0 > Date() } ?? true)

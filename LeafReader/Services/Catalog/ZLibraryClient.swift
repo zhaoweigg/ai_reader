@@ -69,8 +69,16 @@ struct ZLibraryWebsiteCookie: Codable, Equatable {
         && path.hasPrefix("/") && path.count <= 1024 && !path.contains("\r") && !path.contains("\n")
         && (expires.map { $0.timeIntervalSince1970.isFinite } ?? true)
     }
+    // The access check's pass and its 5-minute cookie, and the server's routing cookie, belong
+    // to one visit: a browser forgets them when it is closed. Leaf used to save them and put
+    // them back at every launch. On the phone its browser was then kept out (HTTP 429) for
+    // something the website had left in it, without ever being shown the check again, and
+    // the pass it held was such a copy. They are neither saved nor put back.
+    static let passing: Set<String> = ["c_token", "c_time", "__diamwall", "bsrv"]
+    /// Worth keeping between launches.
+    var restorable: Bool { valid && !Self.passing.contains(name) }
     func applies(to url: URL, now: Date = Date()) -> Bool {
-        guard valid, expires.map({ $0 > now }) ?? true else { return false }
+        guard restorable, expires.map({ $0 > now }) ?? true else { return false }
         return Self.pathMatches(cookiePath: path, url: url)
     }
     /// RFC 6265 path matching: the cookie path is the request path itself or one of its directory prefixes.
