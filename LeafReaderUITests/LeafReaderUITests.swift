@@ -1863,7 +1863,8 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(bounds.height, 44)
         if lookup.exists {
             XCTAssertTrue(lookup.isHittable && bounds.insetBy(dx: -1, dy: -1).contains(lookup.frame))
-            XCTAssertGreaterThanOrEqual(lookup.frame.height, 44)
+            // Accessibility's screen-coordinate conversion can round a 44 pt target down.
+            XCTAssertGreaterThanOrEqual(lookup.frame.height, 44 - 0.01)
             XCTAssertGreaterThan(lookup.frame.midY, row.maxY, "Keep Look Up below the primary actions")
         } else {
             XCTAssertLessThanOrEqual(bounds.height, 84, "Keep long selections to one row")
