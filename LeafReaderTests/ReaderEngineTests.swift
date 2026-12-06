@@ -317,6 +317,8 @@ final class ReaderEngineTests: XCTestCase {
             model.showFootnoteInBook()
             XCTAssertNil(model.footnote)
             try await wait("show in book", { model.chapterTitle == "Notes" })
+            // Scroll prepends the previous chapter after a cold jump; a reader takes longer than this to look back.
+            try await Task.sleep(for: .milliseconds(1500))
             XCTAssertEqual(model.returnPoint?.locator, start)
             model.returnToReadingPoint()
             try await wait("back from the note", { model.chapterTitle == "Chapter One" })

@@ -304,7 +304,8 @@ final class ReaderModel: NSObject, ObservableObject {
         editAnnotation(id)
     }
     func toggleControls() {
-        guard isReady, !isLocked, error == nil else { return }
+        // The tap that opened a note can arrive after it; the controls stay down under the note.
+        guard isReady, !isLocked, error == nil, footnote == nil else { return }
         controlsVisible.toggle()
         ReaderScrollDiagnostics.shared.note("controls", ["visible": controlsVisible, "via": "toggle"])
     }
