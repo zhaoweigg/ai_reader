@@ -4,7 +4,7 @@ import { createAnnotations } from './annotations.js';
 import { readAloudChunk, revealReadAloud, clearReadAloud, setSpokenRange, clearSpokenRange } from './read-aloud.js';
 import { languageText, contributor } from './metadata-text.js';
 import { nearbyChatText } from './chat-context.js';
-import { sectionText, textBoundary } from './book-text.js';
+import { earlierMentions, sectionText, textBoundary } from './book-text.js';
 import { applyChapterContrast } from './reader-colors.js';
 import { noteReference, peekNote } from './footnote-peek.js';
 
@@ -14,6 +14,7 @@ const escapeHTML = text => text.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;
 let view;
 let annotationLayer;
 let searchGeneration;
+let earlierMentionsID;
 let preferences;
 let fixedIndex = 0;
 let lastLinkActivation = 0;
@@ -457,6 +458,12 @@ async function search({query, generation}) {
 window.Leaf = { open, close, command, applyPreferences, search, tap, allowsReaderTap, setReadingClearance,
     sectionText: ({index}) => sectionText(view, index, sanitize),
     textBoundary: ({locator}) => textBoundary(view, locator, sanitize),
+    earlierMentions: config => {
+        const source = view;
+        earlierMentionsID = config.id;
+        return earlierMentions(source, config, sanitize, () => source === view && earlierMentionsID === config.id);
+    },
+    cancelEarlierMentions: ({id}) => { if (earlierMentionsID === id) earlierMentionsID = null; },
     setSpokenRange: config => {
         const bottomClearance = Math.max(readingClearance, config.bottomClearance || 0);
         // The final chapter needs enough native scroll range to lift its last

@@ -372,6 +372,73 @@ final class ReaderEngineTests: XCTestCase {
             XCTAssertEqual(saved.locator, model.locator); XCTAssertEqual(saved.progress, model.fraction, accuracy: 0.0001)
         }
     }
+    func testEarlierMentionsFindExactPastPlacesAndReportUnavailableSections() async throws {
+        let (book, url) = try prepare("EarlierMentions.epub", format: .epub, fixtures: true)
+        for scrolling in [false, true] {
+            var prefs = preferences; prefs.scrolling = scrolling
+            let model = try show(book, url: url, locator: "section:2", readerPreferences: prefs)
+            try await assertOpened(model, contains: "signed the guest book")
+            let web = try XCTUnwrap(model.webView)
+            let selected = try await web.callAsyncJavaScript("""
+                const view = document.querySelector('foliate-view');
+                const doc = view.renderer.getContents().find(c => c.index === 2).doc;
+                const range = doc.createRange();
+                range.selectNodeContents(doc.querySelector('#selected').firstChild);
+                return view.getCFI(2, range);
+                """, arguments: [:], in: nil, contentWorld: .page) as? String
+            let origin = model.locator
+            model.openEarlierMentions(term: "林舟", location: try XCTUnwrap(selected))
+            let request = try XCTUnwrap(model.earlierMentionsRequest)
+            let results = try await model.loadEarlierMentions(request)
+            XCTAssertEqual(results.items.map(\.label), ["Arrival", "Crossing", "Lantern"])
+            XCTAssertFalse(results.incomplete)
+            XCTAssertEqual(model.locator, origin)
+            XCTAssertEqual(Set(results.items.map(\.locator)).count, 3)
+            XCTAssertTrue(results.items.allSatisfy { !$0.snippet.contains("PLANTED") && !$0.snippet.contains("FUTURE") })
+
+            for (item, expected) in zip(results.items, ["local", "second", "first"]) {
+                model.visitEarlierMention(item, from: request)
+                let deadline = Date.now.addingTimeInterval(5)
+                var id: String?
+                repeat {
+                    id = try await web.callAsyncJavaScript("""
+                        const view = document.querySelector('foliate-view');
+                        if (!window.Leaf.isLocationVisible(locator)) return null;
+                        const target = view.resolveCFI(locator);
+                        const doc = view.renderer.getContents().find(c => c.index === target.index)?.doc;
+                        return doc && target.anchor(doc).startContainer.parentElement.closest('p')?.id;
+                        """, arguments: ["locator": item.locator], in: nil, contentWorld: .page) as? String
+                    if id == nil { try await Task.sleep(for: .milliseconds(50)) }
+                } while id == nil && Date.now < deadline
+                XCTAssertEqual(id, expected, "Each result opens its exact occurrence (scrolling=\(scrolling))")
+                XCTAssertTrue(model.returnPoint?.isEarlierMentions == true)
+                model.returnToReadingPoint()
+                try await waitUntil { model.chapterTitle == "Arrival" }
+                let returned = try await web.callAsyncJavaScript("return window.Leaf.isLocationVisible(location);",
+                    arguments: ["location": origin], in: nil, contentWorld: .page) as? Bool
+                XCTAssertEqual(returned, true)
+            }
+
+            _ = try await web.callAsyncJavaScript("""
+                document.querySelector('foliate-view').book.sections[1].createDocument = async () => { throw Error('unavailable'); };
+                """, arguments: [:], in: nil, contentWorld: .page)
+            let partial = try await model.loadEarlierMentions(request)
+            XCTAssertTrue(partial.incomplete)
+            XCTAssertNotNil(partial.coverageNotice)
+            XCTAssertEqual(partial.items.map(\.label), ["Arrival", "Lantern"])
+            model.dismissEarlierMentions()
+        }
+    }
+    func testEarlierPDFMentionsUseUTF16OffsetsAndClipAtSelection() {
+        let text = "😀 林舟 at dawn. 林舟 at noon. 林舟 PLANTED FUTURE 林舟" as NSString
+        let selected = text.range(of: "林舟 PLANTED").location
+        let results = ReaderEarlierMentions.matches(onPage: 3, text: text, term: "林舟", before: selected, limit: 6)
+        let positions = [text.range(of: "林舟 at noon").location, text.range(of: "林舟 at dawn").location]
+        XCTAssertEqual(results.map(\.locator), positions.map { PDFLocator.position(page: 3, offset: $0) })
+        XCTAssertEqual(results.map(\.label), ["Page 4", "Page 4"])
+        XCTAssertTrue(results.allSatisfy { !$0.snippet.contains("PLANTED") && $0.snippet.hasSuffix("noon.") })
+        XCTAssertTrue(ReaderEarlierMentions.matches(onPage: 3, text: text, term: "林舟", before: 0, limit: 6).isEmpty)
+    }
     func testSelectionRefreshKeepsTheLatestNeighborCFIWhenAnotherChapterRetainsASelection() async throws {
         let (book, url) = try prepare("The Art of Noticing.epub", format: .epub)
         var prefs = preferences; prefs.scrolling = true

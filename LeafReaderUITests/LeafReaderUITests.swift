@@ -1847,7 +1847,9 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 6))
         let identifiers = ["ask", "listen", "translate", "highlight", "note", "voiceNote", "copy"]
         let lookup = menu.buttons["selection-lookup"]
-        XCTAssertEqual(menu.buttons.count, identifiers.count + (lookup.exists ? 1 : 0), "Keep the primary actions and the optional Look Up available")
+        let earlier = menu.buttons["selection-earlier-mentions"]
+        XCTAssertEqual(menu.buttons.count, identifiers.count + [lookup, earlier].filter(\.exists).count,
+                       "Keep the primary and reference actions available")
         let row = app.buttons["selection-ask"].frame, bounds = menu.frame
         for id in identifiers {
             let button = app.buttons["selection-" + id]
@@ -1866,6 +1868,12 @@ final class LeafReaderUITests: XCTestCase {
             // Accessibility's screen-coordinate conversion can round a 44 pt target down.
             XCTAssertGreaterThanOrEqual(lookup.frame.height, 44 - 0.01)
             XCTAssertGreaterThan(lookup.frame.midY, row.maxY, "Keep Look Up below the primary actions")
+            if earlier.exists {
+                XCTAssertTrue(earlier.isHittable && bounds.insetBy(dx: -1, dy: -1).contains(earlier.frame))
+                XCTAssertGreaterThanOrEqual(earlier.frame.height, 44 - 0.01)
+                XCTAssertGreaterThanOrEqual(earlier.frame.minX, lookup.frame.maxX - 0.01)
+                XCTAssertEqual(earlier.frame.midY, lookup.frame.midY, accuracy: 1)
+            }
         } else {
             XCTAssertLessThanOrEqual(bounds.height, 84, "Keep long selections to one row")
         }
@@ -1886,6 +1894,92 @@ final class LeafReaderUITests: XCTestCase {
     @MainActor func testLookUpPreservesSelectionInScroll() { verifyLookUp(flow: "Scroll") }
     @MainActor func testLookUpPreservesSelectionInPDF() { verifyLookUp(flow: "PDF") }
     @MainActor func testLookUpWithLargeDynamicTypeInPages() { verifyLookUp(flow: "Pages", largeType: true) }
+
+    @MainActor func testEarlierMentionsJumpAndReturnInPages() { verifyEarlierMentions(flow: "Pages") }
+    @MainActor func testEarlierMentionsJumpAndReturnInScrollLandscape() { verifyEarlierMentions(flow: "Scroll") }
+    @MainActor func testEarlierMentionsJumpAndReturnInPDF() { verifyEarlierMentions(flow: "PDF") }
+
+    @MainActor private func verifyEarlierMentions(flow: String) {
+        continueAfterFailure = false
+        let isPDF = flow == "PDF"
+        let term = "林舟"
+        let pdf = isPDF ? UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { context in
+            let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 25)]
+            context.beginPage()
+            ("林舟 carried the lantern." as NSString).draw(at: CGPoint(x: 80, y: 200), withAttributes: attributes)
+            context.beginPage()
+            ("林舟 signed the guest book." as NSString).draw(at: CGPoint(x: 80, y: 148), withAttributes: attributes)
+            (term as NSString).draw(at: CGPoint(x: 80, y: 207), withAttributes: attributes)
+            ("PLANTED FUTURE: 林舟 sailed away." as NSString).draw(at: CGPoint(x: 80, y: 270), withAttributes: attributes)
+        } : nil
+        let isScroll = flow == "Scroll"
+        let app = launchApp(mockChat: false, contentsFixture: !isPDF, contentsBook: "EarlierMentions",
+                            contentsLocator: isPDF ? "pdf:1" : "section:2", contentsPDF: pdf,
+                            extraArguments: ["-reader.scrolling", isScroll ? "YES" : "NO",
+                                             "-reader.theme", isScroll ? "night" : "paper"])
+        defer { orient(.portrait) }
+        let card = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["book-Contents Location", "book-Earlier Mentions"])).firstMatch
+        tapVisibleLibraryCard(card, app: app)
+        waitForBook(app)
+        app.buttons["openReaderChat"].tap()
+        let input = app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]
+        input.tap(); input.typeText("Keep the draft")
+        let hide = app.otherElements["readerChatPanel"].buttons["Hide keyboard"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5)); hide.tap()
+        if isScroll { orient(.landscapeLeft) }
+        let surface = readingSurface(app)
+        let word = surface.staticTexts.matching(NSPredicate(format: "label == %@", term)).firstMatch
+        let earlier = app.buttons["selection-earlier-mentions"]
+        func selectWord() {
+            XCTAssertTrue(word.waitForExistence(timeout: 10))
+            let frame = word.frame
+            XCTAssertTrue(surface.frame.contains(CGPoint(x: frame.midX, y: frame.midY)))
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX - app.frame.minX - 2, dy: frame.midY - app.frame.minY))
+                .press(forDuration: 1.2)
+            XCTAssertTrue(earlier.waitForExistence(timeout: 8))
+        }
+        selectWord()
+        let originalLine = word.frame
+        assertActionRibbon(app)
+        XCTAssertEqual(earlier.label, "Earlier mentions")
+        capture("\(flow) Earlier mentions beside Look Up")
+        earlier.tap()
+        let sheet = app.navigationBars["Earlier mentions"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 8))
+        let result = app.buttons.matching(identifier: "earlierMentionResult")
+        XCTAssertTrue(result.firstMatch.waitForExistence(timeout: 10))
+        sheet.buttons["Done"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(word.waitForExistence(timeout: 6))
+        XCTAssertEqual(input.value as? String, "Keep the draft")
+        if !earlier.exists { selectWord() }
+        earlier.tap()
+        XCTAssertTrue(result.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(result.count, isPDF ? 2 : 3)
+        XCTAssertTrue(result.firstMatch.label.contains(isPDF ? "Page 2" : "Arrival"))
+        XCTAssertFalse(result.allElementsBoundByIndex.contains { $0.label.contains("PLANTED") || $0.label.contains("FUTURE") })
+        capture("\(flow) earlier results")
+        let oldest = result.element(boundBy: isPDF ? 1 : 2)
+        XCTAssertTrue(oldest.label.contains(isPDF ? "Page 1" : "Lantern"))
+        if !oldest.isHittable { app.scrollViews["earlierMentions"].swipeUp() }
+        oldest.tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 6))
+        let returnButton = app.buttons["returnToReading"]
+        XCTAssertTrue(returnButton.waitForExistence(timeout: 8))
+        XCTAssertEqual(returnButton.label, "Return to reading")
+        let destination = surface.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "carried the lantern")).firstMatch
+        XCTAssertTrue(destination.waitForExistence(timeout: 8))
+        XCTAssertTrue(destination.isHittable)
+        capture("\(flow) earlier jump with way back")
+        returnButton.tap()
+        XCTAssertTrue(returnButton.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(word.waitForExistence(timeout: 8))
+        XCTAssertTrue(word.isHittable)
+        if !originalLine.isEmpty { XCTAssertEqual(word.frame.midY, originalLine.midY, accuracy: 8) }
+        XCTAssertEqual(input.value as? String, "Keep the draft")
+        capture("\(flow) resumed with draft")
+    }
 
     @MainActor private func verifyLookUp(flow: String, largeType: Bool = false) {
         continueAfterFailure = false

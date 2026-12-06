@@ -11,7 +11,7 @@ struct ReaderView: View {
     }
 }
 
-private enum ReaderPanel: String, Identifiable { case contents, appearance, search, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote; var id: String { rawValue } }
+private enum ReaderPanel: String, Identifiable { case contents, appearance, search, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote, earlierMentions; var id: String { rawValue } }
 
 struct ReaderContent: View {
     let book: Book
@@ -143,17 +143,21 @@ struct ReaderContent: View {
                     chatIsPresented = true
                 }
             }
-            if let point = model.returnPoint, model.isReady, model.error == nil, panel == nil, !chatIsPresented {
+            if let point = model.returnPoint, model.isReady, model.error == nil, panel == nil,
+               !chatIsPresented || point.isEarlierMentions {
                 // A floating pill, like the Ask Leaf button: the text keeps its full width.
                 VStack {
                     Spacer(minLength: 0)
                     HStack {
-                        ReaderReturnPill(label: point.label, onReturn: model.returnToReadingPoint, onDismiss: model.dismissReturnPoint)
+                        ReaderReturnPill(label: point.isEarlierMentions ? "Return to reading" : "Back to \(point.label)",
+                            onReturn: model.returnToReadingPoint, onDismiss: model.dismissReturnPoint)
                         Spacer(minLength: 0)
                     }
                 }
                 .padding(.leading, 16)
-                .padding(.bottom, (showsControls ? ReaderChatPlacement.bottom : 20) + (audio.isPresented ? 84 : 0))
+                .padding(.bottom, chatIsPresented
+                    ? ReaderClearance.height(book: bookViewportFrame, chat: chatFrame) + 8
+                    : (showsControls ? ReaderChatPlacement.bottom : 20) + (audio.isPresented ? 84 : 0))
                 .transition(.opacity)
                 .environment(\.leafTheme, theme)
             }
@@ -226,6 +230,7 @@ struct ReaderContent: View {
         .onChange(of: library.book(book.id)?.annotations ?? []) { _, _ in model.synchronizeAnnotations() }
         .onChange(of: model.annotationDraft) { _, draft in if draft != nil { panel = .annotation } }
         .onChange(of: model.footnote) { _, note in if note != nil { model.hideControls(); panel = .footnote } }
+        .onChange(of: model.earlierMentionsRequest) { _, request in if request != nil { panel = .earlierMentions } }
         .alert("Could not save highlight", isPresented: Binding(get: { model.annotationError != nil }, set: { if !$0 { model.annotationError = nil } })) {
             Button("OK") { model.annotationError = nil }
         } message: { Text(model.annotationError ?? "") }
@@ -255,7 +260,11 @@ struct ReaderContent: View {
             if phase != .active { chatButtonIsMoving = false; chat.flush() }
             audio.setForeground(phase == .active)
         }
-        .sheet(item: $panel, onDismiss: { if panel != .footnote { model.footnote = nil }; model.hideControls() }) { panel in
+        .sheet(item: $panel, onDismiss: {
+            if panel != .footnote { model.footnote = nil }
+            if panel != .earlierMentions { model.dismissEarlierMentions() }
+            model.hideControls()
+        }) { panel in
             NavigationStack {
                 Group {
                     switch panel {
@@ -290,6 +299,13 @@ struct ReaderContent: View {
                     case .footnote:
                         if let note = model.footnote {
                             FootnotePeekView(note: note) { self.panel = nil; model.showFootnoteInBook() }.id(note.id)
+                        }
+                    case .earlierMentions:
+                        if let request = model.earlierMentionsRequest {
+                            ReaderEarlierMentionsView(request: request, load: { try await model.loadEarlierMentions(request) }) { mention in
+                                model.visitEarlierMention(mention, from: request)
+                                self.panel = nil
+                            }.id(request.id)
                         }
                     }
                 }.navigationBarTitleDisplayMode(.inline).toolbar {
@@ -386,9 +402,9 @@ struct ReaderReturnPill: View {
     var body: some View {
         HStack(spacing: 0) {
             Button(action: onReturn) {
-                Label("Back to \(label)", systemImage: "arrow.uturn.backward").font(.footnote.weight(.semibold))
+                Label(label, systemImage: "arrow.uturn.backward").font(.footnote.weight(.semibold))
                     .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 40)
-            }.accessibilityLabel("Back to \(label)").accessibilityIdentifier("returnToReading")
+            }.accessibilityLabel(label).accessibilityIdentifier("returnToReading")
             Button(action: onDismiss) { Image(systemName: "xmark").font(.footnote.weight(.semibold)).frame(width: 36, height: 40) }
                 .accessibilityLabel("Dismiss return point").accessibilityIdentifier("dismissReturnPoint")
         }

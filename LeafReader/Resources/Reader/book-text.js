@@ -7,7 +7,7 @@ const BLOCKS = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'B
     'ARTICLE', 'PRE', 'DT', 'DD', 'FIGCAPTION', 'TD', 'TH', 'BR', 'HR', 'TABLE', 'UL', 'OL']);
 const LIMIT = 400000;
 
-function walk(doc, end) {
+function walk(doc, end, before = null, textNodes = null) {
     const root = doc?.body ?? doc?.documentElement;
     if (!root) return {text: '', offset: 0};
     const walker = doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
@@ -16,6 +16,7 @@ function walk(doc, end) {
     });
     let text = '', offset = null, node;
     while ((node = walker.nextNode()) && text.length < LIMIT) {
+        if (before && before.comparePoint(node, 0) > 0) break;
         if (node.nodeType === 1) {
             if (BLOCKS.has(node.tagName.toUpperCase()) && text && !text.endsWith('\n')) text += '\n';
             continue;
@@ -24,9 +25,15 @@ function walk(doc, end) {
             if (end.comparePoint(node, 0) > 0) offset = text.length;
             else if (end.endContainer === node) offset = text.length + end.endOffset;
         }
-        text += node.data;
+        const count = Math.min(LIMIT - text.length, before?.startContainer === node ? before.startOffset : node.length);
+        if (count > 0) {
+            textNodes?.push({node, start: text.length, count});
+            text += node.data.slice(0, count);
+        }
+        if (before?.startContainer === node) break;
     }
-    return {text: text.slice(0, LIMIT), offset: Math.min(offset ?? text.length, LIMIT)};
+    const truncated = text.length === LIMIT;
+    return {text: text.slice(0, LIMIT), offset: Math.min(offset ?? text.length, LIMIT), truncated};
 }
 
 async function detached(section, prepare) {
@@ -58,4 +65,49 @@ export async function textBoundary(view, locator, prepare) {
     // An unresolvable anchor excludes the whole current section, never reveals it.
     if (!range?.endContainer || range.endContainer.ownerDocument !== doc) return {section: index, offset: 0};
     return {section: index, offset: walk(doc, range).offset};
+}
+
+// Use the same sanitized chapter as the renderer. Only ranges wholly before
+// the selected start are searched or used to make excerpts.
+export async function earlierMentions(view, {term, locator, hitLimit, sectionLimit, before, after}, prepare, current) {
+    const items = [];
+    const owner = view?.resolveCFI?.(locator);
+    if (!view || !Number.isInteger(owner?.index) || !view.book.sections[owner.index] || !term)
+        return {items, incomplete: true};
+    const oldest = Math.max(0, owner.index - sectionLimit + 1);
+    let incomplete = oldest > 0;
+    for (let index = owner.index; index >= oldest && items.length < hitLimit && current(); index--) {
+        const section = view.book.sections[index];
+        if (section.linear === 'no') continue;
+        try {
+            const doc = await detached(section, prepare);
+            if (!current()) break;
+            if (!doc) { incomplete = true; continue; }
+            const cutoff = index === owner.index ? owner.anchor?.(doc)?.cloneRange() : null;
+            if (index === owner.index && !cutoff) { incomplete = true; continue; }
+            cutoff?.collapse(true);
+            const nodes = [];
+            const {text, truncated} = walk(doc, null, cutoff, nodes);
+            incomplete ||= truncated;
+            let until = text.length;
+            let nodeIndex = nodes.length - 1;
+            while (until >= term.length && items.length < hitLimit) {
+                const start = text.lastIndexOf(term, until - term.length);
+                if (start < 0) break;
+                until = start;
+                while (nodeIndex >= 0 && nodes[nodeIndex].start > start) nodeIndex--;
+                const node = nodes[nodeIndex];
+                if (!node || start >= node.start + node.count) continue;
+                const range = doc.createRange();
+                range.setStart(node.node, start - node.start);
+                range.collapse(true);
+                const from = Math.max(0, start - before);
+                const to = Math.min(text.length, start + term.length + after);
+                const snippet = `${from ? '…' : ''}${text.slice(from, to).replace(/\s+/gu, ' ').trim()}${to < text.length ? '…' : ''}`;
+                const label = languageText(view.getProgressOf(index, range)?.tocItem?.label) || `Section ${index + 1}`;
+                items.push({locator: view.getCFI(index, range), label, snippet});
+            }
+        } catch { incomplete = true; }
+    }
+    return {items, incomplete};
 }
