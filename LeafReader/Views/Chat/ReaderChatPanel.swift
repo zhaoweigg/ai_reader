@@ -56,6 +56,7 @@ struct ResizableChatPanel: View {
     let bookTitle: String
     let context: ReaderChatPanel.Context
     let onChooseConversation: (() -> Void)?
+    let onCompareBooks: (() -> Void)?
     let onClose: () -> Void
     let onSettings: () -> Void
     let onButtonSettings: () -> Void
@@ -69,9 +70,10 @@ struct ResizableChatPanel: View {
 
     init(session: ReaderChatSession, location: ReaderChatLauncher.Location, fullHeight: CGFloat, bookTitle: String,
          context: ReaderChatPanel.Context = .reader, onChooseConversation: (() -> Void)? = nil,
+         onCompareBooks: (() -> Void)? = nil,
          onClose: @escaping () -> Void, onSettings: @escaping () -> Void, onButtonSettings: @escaping () -> Void, onSend: @escaping () -> Void) {
         self.session = session; self.location = location; self.fullHeight = fullHeight; self.bookTitle = bookTitle
-        self.context = context; self.onChooseConversation = onChooseConversation
+        self.context = context; self.onChooseConversation = onChooseConversation; self.onCompareBooks = onCompareBooks
         self.onClose = onClose; self.onSettings = onSettings; self.onButtonSettings = onButtonSettings; self.onSend = onSend
         // Start the new reader dock at its approved size once. Subsequent user
         // resizes persist independently of the existing keyboard preference.
@@ -91,6 +93,7 @@ struct ResizableChatPanel: View {
                 fullHeight: full, availableHeight: geometry.size.height, composing: composing, hasSelection: hasSelection, hasStatus: hasStatus)
             let height = min(limits.upperBound, max(limits.lowerBound, resizedHeight ?? preferred))
             ReaderChatPanel(session: session, bookTitle: bookTitle, isComposing: composing, context: context, onChooseConversation: onChooseConversation,
+                onCompareBooks: onCompareBooks,
                 onClose: onClose, onSettings: onSettings, onButtonSettings: onButtonSettings, onSend: onSend,
                 onResize: { translation, ended in
                     if resizeOrigin == nil { resizeOrigin = height }
@@ -143,6 +146,7 @@ struct ReaderChatPanel: View {
     let isComposing: Bool
     var context: Context = .reader
     var onChooseConversation: (() -> Void)? = nil
+    var onCompareBooks: (() -> Void)? = nil
     let onClose: () -> Void
     let onSettings: () -> Void
     let onButtonSettings: () -> Void
@@ -234,8 +238,15 @@ struct ReaderChatPanel: View {
                     } else if context == .reader && !isComposing && !compact {
                         Text(settings.configuration.profile.model).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    if !isComposing && !compact {
+                    if !isComposing && (!compact || onCompareBooks != nil) {
                         Menu {
+                            if let onCompareBooks {
+                                Button("Compare two books", systemImage: "books.vertical") {
+                                    dictation.cancel()
+                                    inputFocused = false
+                                    onCompareBooks()
+                                }.accessibilityIdentifier("compareBooks")
+                            }
                             dictationLanguagePicker
                             Button("AI settings", systemImage: "gearshape") { dictation.cancel(); onSettings() }
                             Button("Floating button",systemImage:"circle.lefthalf.filled") { dictation.cancel(); onButtonSettings() }
@@ -753,6 +764,9 @@ private struct ReaderChatMessageBubble: View, Equatable {
             }
             if !message.isUser, message.state == .complete, let passages = message.passages, !passages.isEmpty {
                 ChatPassagesView(passages: passages, accent: accent, onResize: onPassagesResize)
+            }
+            if let evidence = message.comparisonEvidence, !evidence.isEmpty {
+                ComparisonEvidenceView(evidence: evidence, accent: accent)
             }
         }
         .padding(message.isUser ? 10 : 0)

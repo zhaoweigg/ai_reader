@@ -21,6 +21,19 @@ private actor ChartService: BestsellerServing {
     }
 }
 
+private final class ComparisonProvider: ChatProvider {
+    private(set) var requests: [ChatRequest] = []
+
+    func stream(_ request: ChatRequest) -> AsyncThrowingStream<ChatEvent, Error> {
+        requests.append(request)
+        return AsyncThrowingStream { continuation in
+            continuation.yield(.text("The passages offer two accounts of the same image."))
+            continuation.yield(.finished(truncated: false))
+            continuation.finish()
+        }
+    }
+}
+
 private final class HeldAppReplyProvider: ToolChatProvider {
     var rounds: [[AgentItem]] = []
     var offeredTools: [[String]] = []
@@ -100,6 +113,82 @@ private final class HeldAppReplyProvider: ToolChatProvider {
         XCTAssertFalse(toolbox.tools.contains { $0.name == "search_my_books" })
         let refused = try await toolbox.run(AgentToolCall(id: "2", name: "search_my_books", arguments: #"{"terms":["白虎"]}"#))
         XCTAssertTrue(refused.contains("passage sharing"))
+    }
+
+    func testComparisonUsesExactEditionsAndPreparedCutoffsAndPersistsEvidence() async throws {
+        let (data, _, open) = try await app()
+        let library = data.library
+        let read = try XCTUnwrap(library.books.first { $0.fingerprint == "fp-read" })
+        // An identical display title must not replace the selected edition.
+        library.update(open.id, { $0.title = read.title }, immediately: true)
+        let renamed = try XCTUnwrap(library.books.first { $0.id == open.id })
+        let question = try XCTUnwrap(LibraryBookComparison.Question(first: renamed, second: read, topic: "白虎"))
+        XCTAssertNil(LibraryBookComparison.Question(first: read, second: read, topic: "白虎"))
+        let provider = ComparisonProvider()
+        let settings = AISettingsStore(defaults: defaults(), credentials: credentials(), providerOverride: provider)
+        let directory = try XCTUnwrap(library.disk).root.appendingPathComponent("ChatHistory")
+        let session = ReaderChatSession(directory: directory, conversation: "comparison")
+        session.comparisonLibrary = library
+        session.draft = "Unsent library draft"
+        session.send(settings: settings, comparison: question) { XCTFail("Comparison must not load the current page"); return nil }
+        await waitUntil { !session.isSending }
+
+        XCTAssertEqual(session.draft, "Unsent library draft")
+        XCTAssertEqual(provider.requests.count, 1)
+        let request = try XCTUnwrap(provider.requests.first)
+        XCTAssertEqual(request.turns.count, 1)
+        let content = try XCTUnwrap(request.turns.first?.content)
+        XCTAssertTrue(content.contains("白虎在开着的书里"))
+        XCTAssertTrue(content.contains("白虎守门") || content.contains("白虎回来了"))
+        XCTAssertFalse(content.contains("FUTURE") || content.contains("秘密") || content.contains("Unsent library draft"))
+        let reopened = ReaderChatSession(directory: directory, conversation: "comparison")
+        XCTAssertEqual(reopened.messages.first?.comparison, question)
+        let evidence = try XCTUnwrap(reopened.messages.last?.comparisonEvidence)
+        XCTAssertEqual(evidence.map(\.book.fingerprint), ["fp-open", "fp-read"])
+        XCTAssertEqual(evidence.map(\.percent), [50, 40])
+        XCTAssertEqual(evidence.map(\.indexed), [1, 2])
+        XCTAssertEqual(evidence.map(\.eligible), [1, 2])
+        XCTAssertNil(reopened.messages.last?.passages)
+    }
+
+    func testComparisonExplainsPartialCoverageAndSkipsProviderWithoutTwoMatchesOrSharing() async throws {
+        let (data, _, open) = try await app()
+        let library = data.library, root = try XCTUnwrap(data.library.disk).root
+        let read = try XCTUnwrap(library.books.first { $0.fingerprint == "fp-read" })
+        let movedBack = try XCTUnwrap(library.books.first { $0.fingerprint == "fp-moved" })
+        let directory = root.appendingPathComponent("ChatIndex/\(read.fingerprint)/v1")
+        try FileManager.default.removeItem(at: directory.appendingPathComponent("1.json"))
+        let missing = try XCTUnwrap(LibraryBookComparison.Question(first: read, second: movedBack, topic: "白虎"))
+        let noMatch = try XCTUnwrap(LibraryBookComparison.Question(first: open, second: read, topic: "开着的书"))
+        let provider = ComparisonProvider()
+        let settings = AISettingsStore(defaults: defaults(), credentials: credentials(), providerOverride: provider)
+        let session = ReaderChatSession(directory: root, conversation: "coverage")
+        session.comparisonLibrary = library
+        session.send(settings: settings, comparison: missing) { nil }
+        await waitUntil { !session.isSending }
+        let evidence = try XCTUnwrap(session.messages.last?.comparisonEvidence)
+        XCTAssertEqual(evidence.first?.indexed, 1)
+        XCTAssertEqual(evidence.first?.eligible, 2)
+        XCTAssertTrue(evidence.first?.coverage.contains("Partial coverage") == true)
+        XCTAssertNotNil(evidence.first?.excerpt)
+        XCTAssertNil(evidence.last?.percent, "A saved cache past the current position is unavailable")
+        XCTAssertTrue(session.messages.last?.text.contains("needs a relevant excerpt from each book") == true)
+
+        session.send(settings: settings, comparison: noMatch) { nil }
+        await waitUntil { !session.isSending }
+        XCTAssertEqual(session.messages.last?.comparisonEvidence?.last?.indexed, 1)
+        XCTAssertNil(session.messages.last?.comparisonEvidence?.last?.excerpt)
+        XCTAssertTrue(provider.requests.isEmpty)
+
+        var privateConfiguration = settings.configuration
+        privateConfiguration.sharePage = false
+        try settings.save(privateConfiguration, replacementKey: nil)
+        session.send(settings: settings, comparison: noMatch) { nil }
+        await waitUntil { !session.isSending }
+        XCTAssertTrue(provider.requests.isEmpty)
+        XCTAssertEqual(session.messages.last?.text, LibraryBookComparison.sharingOff)
+        XCTAssertEqual(session.messages.last?.comparisonEvidence, [])
+        XCTAssertEqual(LibraryBookComparison.search(missing, library: library, sharePassages: false), [])
     }
 
     func testLibraryAndSavedPlacesAreListedAndPassagesFollowSharing() async throws {

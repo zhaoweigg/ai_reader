@@ -29,6 +29,7 @@ final class ReaderChatSession: ObservableObject {
     private var imageRefusal: String?
     /// The rest of the app, which every chat's agent can read.
     private var app: ChatAppData?
+    weak var comparisonLibrary: LibraryStore?
     private var agentBook: (@MainActor (ReadingChatContext) async throws -> ReadingAgentBook?)?
     /// The app screen this chat was opened from, which the agent reads with view tools.
     private var screen: ChatScreen?
@@ -317,18 +318,20 @@ final class ReaderChatSession: ObservableObject {
         flush()
     }
 
-    func send(settings: AISettingsStore, missingContextNotice: String? = "No readable page text was found. This question is sent without a passage; you can paste one yourself.", app: ChatAppData? = nil, agentBook: (@MainActor (ReadingChatContext) async throws -> ReadingAgentBook?)? = nil, screen: ChatScreen? = nil, traces: AgentTraceStore? = nil, context: @escaping @MainActor () async throws -> ReadingChatContext?) {
-        let question = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    func send(settings: AISettingsStore, missingContextNotice: String? = "No readable page text was found. This question is sent without a passage; you can paste one yourself.", app: ChatAppData? = nil, agentBook: (@MainActor (ReadingChatContext) async throws -> ReadingAgentBook?)? = nil, screen: ChatScreen? = nil, traces: AgentTraceStore? = nil, comparison: LibraryBookComparison.Question? = nil, context: @escaping @MainActor () async throws -> ReadingChatContext?) {
+        let question = comparison?.text ?? draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isSending, !question.isEmpty else { return }
         guard flush() else { return }
         guard question.count <= 4000 else { error = "Keep your question under 4,000 characters."; return }
-        let provider: any ChatProvider
-        do { provider = try settings.provider() }
+        let provider: (any ChatProvider)?
+        do { provider = comparison == nil ? try settings.provider() : nil }
         catch { self.error = error.localizedDescription; return }
         let sharePage = settings.configuration.sharePage
         replySettings = settings
         // Retries reuse the book access of the reader that sent the question.
-        self.app = app; self.agentBook = agentBook; self.screen = screen; traceStore = traces
+        if comparison == nil {
+            self.app = app; self.agentBook = agentBook; self.screen = screen; traceStore = traces
+        }
         adopt(settings.configuration)
         let selected = selectedContext
         if hasNewerMessages { loadLatest(); guard historyError == nil else { return } }
@@ -337,8 +340,9 @@ final class ReaderChatSession: ObservableObject {
             // The question and a reply placeholder show at once. Reading the page and
             // looking through the book can take seconds; they attach to the question
             // before the request leaves, and the placeholder names what is happening.
-            let message = ReaderChatMessage(isUser: true, text: question)
-            let nextDraft = self.draft.trimmingCharacters(in: .whitespacesAndNewlines) == question ? "" : self.draft
+            var message = ReaderChatMessage(isUser: true, text: question)
+            message.comparison = comparison
+            let nextDraft = comparison == nil && self.draft.trimmingCharacters(in: .whitespacesAndNewlines) == question ? "" : self.draft
             let priorDraft = self.draft
             self.messages.append(message)
             let replyID = self.appendReply()
@@ -346,7 +350,7 @@ final class ReaderChatSession: ObservableObject {
             self.setSavedDraft(nextDraft)
             do {
                 var snapshot: ReadingChatContext?
-                if sharePage {
+                if comparison == nil && sharePage {
                     if let selected { snapshot = selected }
                     else { self.activity = "Reading the page…"; snapshot = try await context()?.bounded() }
                 }
@@ -354,14 +358,16 @@ final class ReaderChatSession: ObservableObject {
                 guard self.generation == token, let index = self.messages.firstIndex(where: { $0.id == message.id }) else { return }
                 self.activity = nil
                 self.messages[index].context = snapshot
-                let nextSelection = self.selectedContext == selected ? nil : self.selectedContext
+                let nextSelection = comparison == nil && self.selectedContext == selected ? nil : self.selectedContext
                 guard self.save([self.messages[index]], draft: nextDraft, selection: .set(nextSelection)) else {
                     self.withdrawPending(); self.isSending = false; self.task = nil; return
                 }
                 self.pendingQuestion = nil
                 self.selectedContext = nextSelection; self.selectionDirty = false
-                if !sharePage && selected != nil { self.notice = "Selected text was not sent because passage sharing is off." }
-                if sharePage && (snapshot?.isEmpty ?? true) { self.notice = missingContextNotice }
+                if comparison == nil {
+                    if !sharePage && selected != nil { self.notice = "Selected text was not sent because passage sharing is off." }
+                    if sharePage && (snapshot?.isEmpty ?? true) { self.notice = missingContextNotice }
+                }
                 await self.respond(provider: provider, token: token, sharePage: sharePage, replyID: replyID)
             } catch {
                 guard self.generation == token else { return }
@@ -388,7 +394,8 @@ final class ReaderChatSession: ObservableObject {
     func retry(settings: AISettingsStore) {
         guard canRetry, flush() else { return }
         do {
-            let provider = try settings.provider()
+            let isComparison = messages.last(where: \.isUser)?.comparison != nil
+            let provider = isComparison ? nil : try settings.provider()
             replySettings = settings
             if let id = messages.last?.id { try history?.remove(id) }
             messages.removeLast() // Retain the original question and passage snapshot.
@@ -471,14 +478,17 @@ final class ReaderChatSession: ObservableObject {
         let token = UUID(); generation = token
         task = Task { await operation(token) }
     }
-    private func respond(provider: any ChatProvider, token: UUID, sharePage: Bool, replyID: UUID? = nil) async {
+    private func respond(provider: (any ChatProvider)?, token: UUID, sharePage: Bool, replyID: UUID? = nil) async {
         let id = replyID ?? UUID()
         // The request is built from the latest messages, however far back the reader
         // had scrolled and loaded before asking.
         let loaded = messages.filter { $0.id != id }
         var history = Array(loaded.suffix(Self.pageSize + 2))
         let older = Array(loaded.dropLast(history.count))
-        if !sharePage { for index in history.indices { history[index].context = nil } }
+        if !sharePage {
+            history.removeAll { $0.comparisonEvidence != nil }
+            for index in history.indices { history[index].context = nil }
+        }
         if replyID == nil { messages.append(ReaderChatMessage(id: id, isUser: false, text: "", state: .streaming)) }
         changed(messages.last!)
         guard flush() else {
@@ -493,7 +503,7 @@ final class ReaderChatSession: ObservableObject {
         imageRefusal = nil
         let asked = history.last(where: \.isUser)
         let tools = provider as? any ToolChatProvider
-        let recorder: AgentTraceRecorder? = recordTraces && traceStore != nil ? AgentTraceRecorder(trace: AgentTrace(
+        let recorder: AgentTraceRecorder? = asked?.comparison == nil && recordTraces && traceStore != nil ? AgentTraceRecorder(trace: AgentTrace(
             provider: traceSource.provider, model: traceSource.model, bookTitle: asked?.context?.title ?? "",
             chapter: asked?.context?.chapter ?? "", question: asked?.text ?? "",
             selection: asked?.context?.source == "selection" ? asked?.context?.text : nil, limits: tools == nil ? nil : agentLimits)) : nil
@@ -501,14 +511,18 @@ final class ReaderChatSession: ObservableObject {
         let recovery = ChatRetryBudget(policy: retryPolicy)
         do {
             let truncated: Bool
-            if let tools {
+            if let comparison = asked?.comparison {
+                truncated = try await compare(comparison, settings: replySettings, id: id, token: token, recovery: recovery)
+            } else if let tools {
                 // Book text leaves the device only through tool results, which passage sharing governs.
                 // Catalog and library listings are not book text; passages and notes follow the same switch.
                 var book: ReadingAgentBook?
                 if sharePage, let context = asked?.context, let agentBook { book = try? await agentBook(context) }
                 try Task.checkCancellation()
                 let app = self.app
-                let toolbox = ReadingAgentToolbox(book: book, screen: book == nil ? screen : nil, app: app) { [weak self] terms in self?.conversationMatches(terms) ?? "{\"matches\":[]}" }
+                let toolbox = ReadingAgentToolbox(book: book, screen: book == nil ? screen : nil, app: app) { [weak self] terms in
+                    self?.conversationMatches(terms, sharePage: sharePage) ?? "{\"matches\":[]}"
+                }
                 toolbox.limits = agentLimits; toolbox.sharePassages = sharePage; toolbox.webSearch = true
                 toolbox.activity = { [weak self] text in if self?.generation == token { self?.activity = text } }
                 do {
@@ -541,17 +555,19 @@ final class ReaderChatSession: ObservableObject {
                 } catch ReadingAgentError.toolsUnsupported {
                     // The model or provider refused tools: answer once without them.
                     trace.steps = []; trace.fellBack = true; recorder?.withoutTools()
-                    truncated = try await streamWithoutTools(provider: provider, history: history, older: older, id: id, token: token, trace: &trace,
+                    truncated = try await streamWithoutTools(provider: tools, history: history, older: older, id: id, token: token, trace: &trace,
                                                              recorder: recorder, recovery: recovery, sharePage: sharePage)
                 }
-            } else {
+            } else if let provider {
                 trace.fellBack = true; recorder?.withoutTools()
                 truncated = try await streamWithoutTools(provider: provider, history: history, older: older, id: id, token: token, trace: &trace,
                                                          recorder: recorder, recovery: recovery, sharePage: sharePage)
+            } else {
+                throw ChatError.interrupted
             }
             flushPendingText()
             guard generation == token, let index = messages.firstIndex(where: { $0.id == id }) else { return }
-            messages[index].trace = trace
+            if asked?.comparison == nil { messages[index].trace = trace }
             if let recorder { traceStore?.add(recorder.finish(outcome: truncated ? .truncated : .complete)) }
             if truncated {
                 messages[index].state = .stopped
@@ -567,7 +583,9 @@ final class ReaderChatSession: ObservableObject {
             guard generation == token else { return }
             flushPendingText()
             if let index = messages.firstIndex(where: { $0.id == id }) {
-                messages[index].state = .failed; messages[index].trace = trace; changed(messages[index])
+                messages[index].state = .failed
+                if asked?.comparison == nil { messages[index].trace = trace }
+                changed(messages[index])
             }
             if backgroundedDuringReply, ChatRetryBudget.backgroundInterruption(error) {
                 // Not the reader's or the provider's fault: continue on return instead of showing an error.
@@ -592,6 +610,26 @@ final class ReaderChatSession: ObservableObject {
             }
         }
         if generation == token { activeRecorder = nil; activity = nil; isSending = false; task = nil; flush(); refreshLatest() }
+    }
+
+    private func compare(_ question: LibraryBookComparison.Question, settings: AISettingsStore?, id: UUID, token: UUID, recovery: ChatRetryBudget) async throws -> Bool {
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return false }
+        messages[index].comparisonEvidence = []
+        guard let settings, settings.configuration.sharePage else {
+            append(LibraryBookComparison.sharingOff, to: id, token: token)
+            return false
+        }
+        guard let comparisonLibrary else {
+            append("Open Ask Leaf in Library to compare these books.", to: id, token: token)
+            return false
+        }
+        let evidence = LibraryBookComparison.search(question, library: comparisonLibrary, sharePassages: true)
+        messages[index].comparisonEvidence = evidence
+        guard let request = LibraryBookComparison.request(question, evidence: evidence) else {
+            append("A comparison needs a relevant excerpt from each book. See what was available below.", to: id, token: token)
+            return false
+        }
+        return try await stream(request, provider: settings.provider(), into: id, token: token, recovery: recovery)
     }
     /// Reuse the frozen request and reply ID. Never re-capture the book or append
     /// a second question when replacing an interrupted attempt.
@@ -706,7 +744,10 @@ final class ReaderChatSession: ObservableObject {
             do { earlier = try storage.page(before: oldest, after: nil, limit: 48 - earlier.count).messages + earlier }
             catch { notice = "Earlier discussion could not be loaded; this reply uses recent messages." }
         }
-        if !sharePage { for index in earlier.indices { earlier[index].context = nil } }
+        if !sharePage {
+            earlier.removeAll { $0.comparisonEvidence != nil }
+            for index in earlier.indices { earlier[index].context = nil }
+        }
         return earlier
     }
     /// A reply from a provider or model without tool support: the question, its
@@ -776,12 +817,13 @@ final class ReaderChatSession: ObservableObject {
         messages[index].text = ""; changed(messages[index])
     }
     /// Earlier exchanges in this book's conversation that mention any term, for the agent.
-    private func conversationMatches(_ terms: [String]) -> String {
+    private func conversationMatches(_ terms: [String], sharePage: Bool) -> String {
         let all = ((try? history?.page(before: nil, after: nil, limit: 200).messages) ?? nil) ?? messages
         let needles = terms.map { $0.lowercased() }
         var matches: [[String: String]] = []
         for (index, message) in all.enumerated() where message.isUser && message.state == .complete {
-            let answer = all.indices.contains(index + 1) && !all[index + 1].isUser ? all[index + 1].text : ""
+            let next = all.indices.contains(index + 1) ? all[index + 1] : nil
+            let answer = next.flatMap { !$0.isUser && (sharePage || $0.comparisonEvidence == nil) ? $0.text : nil } ?? ""
             let haystack = (message.text + " " + answer).lowercased()
             guard needles.contains(where: { haystack.contains($0) }) else { continue }
             var match = ["reader_question": String(message.text.prefix(400)), "assistant_answer": String(answer.prefix(900))]
