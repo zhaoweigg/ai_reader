@@ -597,11 +597,13 @@ private final class CatalogLoopbackServer: @unchecked Sendable {
             XCTAssertTrue(error.diagnostic.contains("not sent"), error.diagnostic)
         }
         XCTAssertEqual(server.requests.count, asked, "The second request does not run the whole check again")
-        // The reader visits the website and it opens: the next request may try again.
+        // The reader opens the website (the page the request loaded is kept) and reloads it:
+        // it opens, so the next request may try again.
         browser.presentWebsite()
-        try await eventually(timeout: 8, interval: 0.025) { browser.webView.url?.path == "/" && !browser.webView.isLoading }
+        var states: States = []
+        browser.stateChanged = { states.append(($0, $1)) }
         browser.reloadPresentedWebsite()
-        try await eventually(timeout: 8, interval: 0.025) { self.websiteLoads(server) == 3 && !browser.webView.isLoading }
+        try await eventually(timeout: 8, interval: 0.025) { self.websiteLoads(server) == 2 && states.last?.ready == true }
         browser.dismissWebsite()
         do { _ = try await send(request(server), through: browser); XCTFail("The access check must surface") }
         catch let error as ZLibraryRequestFailure { XCTAssertFalse(error.diagnostic.contains("not sent"), error.diagnostic) }

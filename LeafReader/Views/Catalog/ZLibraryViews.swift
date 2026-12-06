@@ -453,7 +453,7 @@ struct ZLibraryWebsiteSignIn: View {
                 } } label: { HStack { if checking { ProgressView() }; Text("Check connection") }.frame(maxWidth:.infinity) }
                     // The theme's own text colour suits the filled button only. Disabled, the fill
                     // turns grey, and in a dark theme that colour is as dark as the grey.
-                    .buttonStyle(.borderedProminent).foregroundStyle(checking || !browserReady ? Color.primary.opacity(0.55) : theme.onAccent)
+                    .buttonStyle(.borderedProminent).foregroundStyle(checking || !browserReady ? Color.primary.opacity(0.8) : theme.onAccent)
                     .controlSize(.large).disabled(checking || !browserReady).padding()
                 #if DEBUG
                 if UITesting.flag(.zlibWebsiteProcessEnd) {
