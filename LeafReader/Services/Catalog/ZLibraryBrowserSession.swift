@@ -37,6 +37,9 @@ import WebKit
     static let loadLimit = 12
     let log: ZLibraryWebsiteLog
     private var lastFailure: Int?
+    /// The address the page was last asked for, to say where a redirect led.
+    private var asked: URL?
+    private var redirectedFrom: URL?
     // Leaf's own requests must not make things worse. A website that limits requests
     // (HTTP 429) refuses every further one and may count them: nothing is sent until the
     // pause is over. A failed access check is not repeated for every waiting request either.
@@ -115,8 +118,25 @@ import WebKit
         let kept = !neutralDocument && webView.url != nil && (ready || webView.isLoading)
         log.note("sheet opened · \(kept ? (ready ? "page kept" : "page still loading") : "website to be loaded")")
         stateChanged?(kept && ready, nil)
+        noteBrowser()
         if !kept { loadWebsite(websitePage) } else if !ready { startWait() }
         return presentation
+    }
+
+    /// What Leaf's browser is and what it holds for the website: the name it gives, the kind
+    /// of connection, and its cookies by name. A limit or a refusal is tied to one of these.
+    private func noteBrowser() {
+        let network = log.network
+        Task { [weak self] in
+            guard let self else { return }
+            let name = await ZLibraryWebsiteLog.browserName()
+            self.log.note("browser · \(name.isEmpty ? "name not known" : ZLibraryWebsiteLog.plain(name, limit: 200)) · connection \(network)")
+            self.log.note("cookies held for the website: \(Self.cookieSummary(await self.websiteCookies()))")
+        }
+    }
+    func websiteCookies() async -> [HTTPCookie] {
+        let host = origin.host ?? ""
+        return await webView.configuration.websiteDataStore.httpCookieStore.allCookies().filter { $0.hostDomain == host || host.hasSuffix("." + $0.hostDomain) }
     }
 
     /// The sheet's Reload: start the website again, whatever state its page is in.
@@ -257,6 +277,13 @@ import WebKit
         if retries > 0 || attempts > 1 || kind != "response" {
             log.note("request \(path) · \(kind)\((result["status"] as? Int).map { " \($0)" } ?? "") · retries \(retries) · attempts \(attempts) · website reload \(reload)")
         }
+        if kind == "response", let status = result["status"] as? Int, status >= 400 {
+            // Who refused, and for a limit also what it said: that is all there is to tell a
+            // limit of the website's front server from one of the catalog itself.
+            let text = result["text"] as? String ?? ""
+            let said = status == 429 ? " · text (\(text.utf8.count) bytes): “\(ZLibraryWebsiteLog.words(text))”" : ""
+            log.note("request \(path) · answer \(status) · \(ZLibraryWebsiteLog.answer(type: result["contentType"] as? String, length: nil, headers: result["headers"] as? [String: String] ?? [:])) · connection \(log.network)\(said)")
+        }
         if kind == "redirect" {
             checkFailedAt = .now
             throw ZLibraryRequestFailure(issue: .accessCheck, diagnostic: "\(request.httpMethod ?? "GET") \(path) · browser redirect · retries: \(retries)/\(Self.challengeRetries) · website reload: \(reload) · website verification required")
@@ -271,7 +298,7 @@ import WebKit
             let asked = (result["retryAfter"] as? String).flatMap { TimeInterval($0.trimmingCharacters(in: .whitespaces)) } ?? 0
             let pause = min(max(asked, Self.limitPause.lowerBound), Self.limitPause.upperBound)
             limitedAt = now(); limitedUntil = now().addingTimeInterval(pause)
-            log.note("requests paused for \(Int(pause)) s after HTTP 429")
+            log.note("requests paused for \(Int(pause)) s after HTTP 429 · the answer asked for \(asked > 0 ? "\(Int(asked)) s" : "no particular wait")")
             throw Self.limited(attempt, until: limitedUntil!, since: limitedAt!, now: now(), sent: true)
         }
         guard kind == "response", let status = result["status"] as? Int,
@@ -376,6 +403,7 @@ import WebKit
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if held, action.targetFrame?.isMainFrame != false { decisionHandler(.cancel); return }
         if url.absoluteString == "about:blank" || contains(url) || (action.targetFrame?.isMainFrame == false && url.scheme == "https" && url.user == nil && url.password == nil) {
+            if action.targetFrame?.isMainFrame != false { redirectedFrom = asked; asked = url }
             decisionHandler(.allow)
         } else {
             let host = url.host ?? "another website"
@@ -390,11 +418,13 @@ import WebKit
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         if response.isForMainFrame {
             mainFrameStatus = (response.response as? HTTPURLResponse)?.statusCode
-            if !neutralDocument { log.note("answer \(mainFrameStatus.map(String.init) ?? "without a status")\(response.canShowMIMEType ? "" : " · a kind of file the page cannot show")") }
+            if !neutralDocument { log.note("answer \(mainFrameStatus.map(String.init) ?? "without a status")\(response.canShowMIMEType ? "" : " · a kind of file the page cannot show") · \(ZLibraryWebsiteLog.answer(response.response))") }
         }
         if response.isForMainFrame, !response.canShowMIMEType, !neutralDocument {
             // WebKit reports the refusal as a cancelled load, which says nothing by itself.
-            notice = "The website answered with a file instead of a page\(mainFrameStatus.map { " (HTTP \($0))" } ?? ""). Tap Reload to try again."
+            // A limit of the website's front server comes as a bare answer, not as a page.
+            notice = mainFrameStatus == 429 ? Self.limitNotice
+                : "The website answered with a file instead of a page\(mainFrameStatus.map { " (HTTP \($0))" } ?? ""). Tap Reload to try again."
             stateChanged?(false, notice)
         }
         // What WebKit decides when it is not asked.
@@ -417,8 +447,12 @@ import WebKit
         }
         stateChanged?(false, notice)
     }
+    static let limitNotice = "Z-Library is limiting requests from Leaf’s browser (HTTP 429). Website log has a test that shows what the limit is tied to."
     func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
-        if presented { log.note("redirected") }
+        guard presented else { return }
+        // Never the address itself: its path or query may name the reader.
+        let same = redirectedFrom.map { $0.absoluteString == asked?.absoluteString } ?? false
+        log.note("redirected · \(same ? "to the same address" : "to another address on the website")")
     }
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         committed = true
@@ -437,7 +471,7 @@ import WebKit
         notice = switch neutralDocument ? nil : mainFrameStatus {
         // The provider's access check answers a refused connection with this status and a page saying so.
         case 517: "The website’s access check refused this connection. Switch between Wi-Fi and mobile data, or turn off a VPN, then tap Reload."
-        case 429: "Z-Library is limiting requests from this account or connection (HTTP 429). Wait a few minutes before trying again: reloading sooner keeps the limit in place."
+        case 429: Self.limitNotice
         case let status? where status >= 500: "The website answered with an error (HTTP \(status)). Tap Reload to try again."
         default: nil
         }
@@ -615,8 +649,11 @@ import WebKit
             }
             text += decoder.decode();
         }
+        // `headers` is the request's: the answer's need a name of their own.
+        const answered = {};
+        if (response.status >= 400) for (const [name, value] of response.headers) answered[name] = String(value).slice(0, 80);
         return {kind: 'response', status: response.status, contentType: response.headers.get('Content-Type') || '',
-            retryAfter: response.headers.get('Retry-After') || '', text};
+            retryAfter: response.headers.get('Retry-After') || '', headers: answered, text};
     } catch (error) {
         return controller.signal.aborted ? {kind: 'timeout'} : {kind: 'network', error: String(error?.name || 'Error').slice(0, 40), online: navigator.onLine};
     }

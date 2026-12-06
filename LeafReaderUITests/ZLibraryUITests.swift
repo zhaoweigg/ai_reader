@@ -1105,6 +1105,13 @@ final class ZLibraryUITests: XCTestCase {
         XCTAssertTrue(log.waitForExistence(timeout: 5))
         for line in ["Z-Library website log", "sheet opened", "load asked", "waited too long"] { XCTAssertTrue(log.label.contains(line), "\(line): \(log.label)") }
         XCTAssertFalse(log.label.contains("refreshed-preview"), "No cookie value is in the log")
+        XCTAssertTrue(log.label.contains("browser · Mozilla"), "The log says what Leaf’s browser calls itself: \(log.label)")
+        // The connection test: here a fixture, which loads nothing.
+        app.buttons["zlibraryWebsiteTest"].tap()
+        let reading = app.staticTexts["zlibraryWebsiteTestReading"]
+        XCTAssertTrue(reading.waitForExistence(timeout: 5))
+        XCTAssertTrue(reading.label.contains("fixture"), reading.label)
+        XCTAssertTrue(log.label.contains("test finished"), log.label)
         let copy = app.buttons["zlibraryWebsiteLogCopy"]
         copy.tap()
         expectation(for: NSPredicate(format: "label == 'Copied'"), evaluatedWith: copy); waitForExpectations(timeout: 5)
