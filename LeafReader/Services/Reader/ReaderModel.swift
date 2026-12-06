@@ -39,6 +39,15 @@ final class ReaderModel: NSObject, ObservableObject {
     }
     @Published private(set) var returnPoint: ReturnPoint?
     private var returning = false
+    /// Set when the book reopened at its last reading stop long enough after it: the
+    /// stop a recap is offered for. Reading on, or dismissing the offer, clears it.
+    @Published var recapInvitation: ReadingMarker?
+    /// The text of the screen the reader is on, kept while Ask Leaf shows a recap.
+    @Published var readingPage: BookTextSpan?
+    /// The place `readingPage` was resolved for; it says nothing about another page.
+    var readingPageLocator = ""
+    /// A reading stop old enough for an offer, until the open book confirms it reopened there.
+    var recapCandidate: ReadingMarker?
     private var selectedWebText = ""
     private var selectedWebLocator: String?
     private var selectedWebChapter: String?
@@ -84,6 +93,9 @@ final class ReaderModel: NSObject, ObservableObject {
         super.init()
         locator = initialLocator ?? library.book(bookID)?.locator ?? ""
         fraction = library.book(bookID)?.progress ?? 0
+        // Read before opening moves the saved place: a relocation on the way in is not reading.
+        // Opening at a bookmark or a search result is a jump, not a return to the stop.
+        if initialLocator == nil, let book = library.book(bookID), RecapPolicy.offers(book.readingMarker, book: book) { recapCandidate = book.readingMarker }
         memoryWarningObserver = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -325,14 +337,14 @@ final class ReaderModel: NSObject, ObservableObject {
     /// Goes back to where reading was before the jumps.
     func returnToReadingPoint() {
         guard let point = returnPoint else { return }
-        returnPoint = nil
+        returnPoint = nil; endJump()
         if let pdfView = pdfView as? ReaderPDFView, let position = point.pdfPosition {
             hideControls(); pdfView.restoreEarlierMentionsPosition(position); return
         }
         if point.isEarlierMentions { navigateEarlierMention(to: point.locator); return }
         returning = true; send("navigate", value: point.locator); returning = false
     }
-    func dismissReturnPoint() { returnPoint = nil }
+    func dismissReturnPoint() { returnPoint = nil; keepPlaceAsReadingStop() }
     /// Leaves the note sheet for the note's own place, remembering the line the reader was on.
     func showFootnoteInBook() {
         guard let note = footnote else { return }
@@ -341,7 +353,7 @@ final class ReaderModel: NSObject, ObservableObject {
     }
     func visitEarlierMention(_ mention: ReaderEarlierMention, from request: ReaderEarlierMentionsRequest) {
         guard request.id == earlierMentionsRequest?.id, isReady else { return }
-        returnPoint = request.origin
+        returnPoint = request.origin; markJumpPending()
         clearNativeSelection()
         navigateEarlierMention(to: mention.locator)
     }
@@ -353,6 +365,7 @@ final class ReaderModel: NSObject, ObservableObject {
     private func rememberReturnPoint() {
         guard returnPoint == nil, isReady, !returning else { return }
         returnPoint = ReturnPoint(locator: locator, fraction: fraction, label: positionLabel)
+        markJumpPending()
     }
     /// Arriving back at the spot by any route takes the return point down, once
     /// the reader has actually left it.
@@ -360,7 +373,7 @@ final class ReaderModel: NSObject, ObservableObject {
         guard let point = returnPoint, !point.isEarlierMentions else { return }
         let atSpot = point.locator == locator || abs(fraction - point.fraction) < 0.0025
         if !point.left { if !atSpot { returnPoint?.left = true } }
-        else if atSpot { returnPoint = nil }
+        else if atSpot { returnPoint = nil; endJump() }
     }
     func send(_ action: String, value: Any? = nil) {
         if ["seek", "navigate"].contains(action) { rememberReturnPoint() }
@@ -416,9 +429,11 @@ final class ReaderModel: NSObject, ObservableObject {
             #endif
             updateLiveSelection()
         case "toggleControls": ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); toggleControls()
-        case "readingActivity": ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
+        case "readingActivity":
+            ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
+            if let stop = message["locator"] as? String { noteReadingStop(at: stop) }
         case "bridgeReady": openWebBook()
-        case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance()
+        case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer()
         case "footnote": if let note = ReaderFootnote(message: message) { footnote = note }
         case "annotationSelected": if let value = message["id"] as? String, let id = UUID(uuidString: value) { editAnnotation(id) }
         case "error": error = message["message"] as? String ?? "This book could not be opened. Try importing a fresh copy."; isSearching = false

@@ -328,6 +328,7 @@ final class ReaderChatSession: ObservableObject {
         catch { self.error = error.localizedDescription; return }
         let sharePage = settings.configuration.sharePage
         replySettings = settings
+        recap = nil; recapInput = nil
         // Retries reuse the book access of the reader that sent the question.
         if comparison == nil {
             self.app = app; self.agentBook = agentBook; self.screen = screen; traceStore = traces
@@ -412,6 +413,8 @@ final class ReaderChatSession: ObservableObject {
         guard isSending else { return }
         flushPendingText()
         generation = UUID(); task?.cancel(); task = nil; isSending = false
+        // A recap has nothing in the conversation until it is complete: stopping one leaves no trace.
+        if recapIsRunning { recap = nil; recapInput = nil; activity = nil; flush(); return }
         if let recorder = activeRecorder {
             recorder.failed("Response stopped.", outcome: .stopped)
             traceStore?.add(recorder.finish(outcome: .stopped)); activeRecorder = nil
@@ -423,6 +426,114 @@ final class ReaderChatSession: ObservableObject {
     }
     /// Dismissal saves the view's draft and passage; only Stop/Clear cancels a reply.
     func close() { flush() }
+
+    // MARK: Recap of the last scene
+
+    /// What the recap card above the composer shows. A recap enters the conversation
+    /// only when it is complete and every point is tied to text that was sent.
+    enum RecapState: Equatable {
+        /// Cannot be asked for yet, with why; `settings` when AI settings can fix it.
+        case unavailable(String, settings: Bool)
+        /// Being written, from text that ends before `coverage`.
+        case running(coverage: String)
+        /// Did not complete. `retry` when the same bounded text can be sent again.
+        case failed(String, retry: Bool)
+    }
+    @Published private(set) var recap: RecapState?
+    /// The bounded text of the recap being made; a retry sends exactly this again.
+    private var recapInput: RecapSource?
+    static let recapQuestion = "Recap the last scene"
+    var recapIsRunning: Bool { if case .running = recap { return true } else { return false } }
+
+    /// Says why a recap the reader asked for cannot be made.
+    func declineRecap(_ reason: String, settings: Bool = false) {
+        guard !isSending else { return }
+        recap = .unavailable(reason, settings: settings); recapInput = nil
+    }
+    /// Takes the card down; a recap in flight is cancelled and leaves nothing behind.
+    func dismissRecap() {
+        if recapIsRunning { stop() } else { recap = nil; recapInput = nil }
+    }
+    /// The book, the reader's stop or the permission to share changed: a recap in flight
+    /// is cancelled, and a failed one can no longer be sent again.
+    func invalidateRecap(because reason: String? = nil) {
+        guard recap != nil else { return }
+        let running = recapIsRunning
+        dismissRecap()
+        if running, let reason { notice = reason }
+    }
+    /// Asks the provider for a recap of the text `source` returns, which must end before
+    /// the reader's stop named by `coverage`. `source` receives the most characters it may return.
+    func startRecap(settings: AISettingsStore, coverage: String, source: @escaping @MainActor (Int) async throws -> RecapSource) {
+        runRecap(settings: settings, coverage: coverage, input: nil, source: source)
+    }
+    /// Sends the same bounded text again after a failure.
+    func retryRecap(settings: AISettingsStore) {
+        guard case .failed(_, true) = recap, let input = recapInput else { return }
+        runRecap(settings: settings, coverage: input.stop.label, input: input, source: nil)
+    }
+    private func runRecap(settings: AISettingsStore, coverage: String, input: RecapSource?, source: (@MainActor (Int) async throws -> RecapSource)?) {
+        guard !isSending, flush() else { return }
+        error = nil; notice = nil
+        let provider: any ChatProvider
+        do { provider = try settings.provider() }
+        catch { recap = .unavailable(error.localizedDescription, settings: true); return }
+        guard settings.configuration.sharePage else { recap = .unavailable(RecapError.sharingOff.localizedDescription, settings: true); return }
+        adopt(settings.configuration)
+        if hasNewerMessages { loadLatest(); guard historyError == nil else { return } }
+        let limit = min(RecapPolicy.windowCharacters, contextLimits.characters)
+        // Shown at once, before any text has been read from the book.
+        recap = .running(coverage: coverage); recapInput = input
+        start { [weak self] token in
+            guard let self else { return }
+            do {
+                let bounded: RecapSource
+                if let input { bounded = input } else if let source { bounded = try await source(limit) } else { throw RecapError.noStop }
+                try Task.checkCancellation()
+                guard self.generation == token else { return }
+                self.recapInput = bounded
+                let request = RecapBuilder.request(bounded)
+                // A fresh request without tools, history or the page: only the bounded text.
+                let answer = try await ChatRetryBudget(policy: self.retryPolicy).run(round: 1, onRetry: {}) { attempt in
+                    // The sharing switch is read again for every request that leaves.
+                    guard settings.configuration.sharePage else { throw RecapError.sharingOff }
+                    var text = ""
+                    for try await event in provider.stream(request) {
+                        try Task.checkCancellation()
+                        attempt.received = true
+                        guard self.generation == token else { throw CancellationError() }
+                        switch event {
+                        case .text(let part):
+                            text += part
+                            guard text.count <= 20_000 else { throw ChatError.tooLarge }
+                        case .finished: return text
+                        case .imageStarted, .image, .imageToolRefused: break
+                        }
+                    }
+                    throw ChatError.interrupted
+                }
+                guard self.generation == token else { return }
+                // Points that name no block that was sent are dropped before anything shows.
+                guard let checked = RecapBuilder.recap(from: answer, source: bounded) else { throw RecapError.unsupportedAnswer }
+                let question = ReaderChatMessage(isUser: true, text: Self.recapQuestion)
+                var reply = ReaderChatMessage(isUser: false, text: RecapBuilder.text(checked.recap))
+                reply.recap = checked.recap; reply.passages = checked.passages
+                self.messages.append(contentsOf: [question, reply])
+                self.changed(question); self.changed(reply)
+                self.recap = nil; self.recapInput = nil
+            } catch {
+                guard self.generation == token else { return }
+                let reason = (error as? RecapError) ?? (ChatRetryBudget.cancelled(error) ? .cancelled : nil)
+                switch reason {
+                case .cancelled: self.recap = nil; self.recapInput = nil
+                case .sharingOff: self.recap = .unavailable(RecapError.sharingOff.localizedDescription, settings: true); self.recapInput = nil
+                case .some(let reason) where reason != .unsupportedAnswer: self.recap = .failed(reason.localizedDescription, retry: false); self.recapInput = nil
+                default: self.recap = .failed(reason?.localizedDescription ?? self.errorMessage(error), retry: self.recapInput != nil)
+                }
+            }
+            if self.generation == token { self.activity = nil; self.isSending = false; self.task = nil; self.flush(); self.refreshLatest() }
+        }
+    }
 
     func appDidEnterBackground() {
         if isSending { backgroundedDuringReply = true }
@@ -464,6 +575,7 @@ final class ReaderChatSession: ObservableObject {
             ChatImageStore.remove(pictures, in: imageDirectory)
             pendingMessageIDs = []; setSavedDraft(""); selectedContext = nil; selectionDirty = false
             messages = []; error = nil; notice = nil; historyReadable = true; historyError = nil
+            recap = nil; recapInput = nil
             oldest = nil; newest = nil; sequences = [:]; hasEarlierMessages = false; hasNewerMessages = false
         } catch { historyError = "The saved conversation could not be cleared. Your history has been kept. Try again." }
     }

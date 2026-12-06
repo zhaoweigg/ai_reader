@@ -188,6 +188,7 @@ struct ReaderContent: View {
                 .transition(.opacity)
                 .environment(\.leafTheme, theme)
             }
+            recapOffer
         }
         .background {
             GeometryReader { geometry in
@@ -210,7 +211,7 @@ struct ReaderContent: View {
                     panel = .aiSettings
                 }, onButtonSettings: {
                     panel = .buttonAppearance
-                }, onSend: sendChat)
+                }, onSend: sendChat, recap: recapAccess)
                 // Dock the chat into the bottom container inset while still
                 // following the keyboard. This overlay never resizes the book.
                 .ignoresSafeArea(.container, edges: .bottom)
@@ -233,6 +234,8 @@ struct ReaderContent: View {
             // Closing the chat or the book cancels preparation; saved sections are kept.
             if chatIsPresented && model.isReady && aiSettings.configuration.sharePage { await model.warmBookText() }
         }
+        .modifier(RecapUpkeep(model: model, chat: chat, stop: library.book(book.id)?.readingMarker?.locator,
+                              shares: aiSettings.configuration.sharePage, chatIsPresented: chatIsPresented))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: showsControls)
         .background(theme.background.ignoresSafeArea()).foregroundStyle(theme.foreground).tint(theme.accent)
         .preferredColorScheme(theme.colorScheme)
@@ -253,7 +256,7 @@ struct ReaderContent: View {
             audio.book = ReadAloudBookInfo(title: book.title, author: book.author, coverURL: library.coverURL(book))
             library.open(book.id)
         }
-        .onDisappear { audio.stop(); chat.close(); library.flush() }
+        .onDisappear { audio.stop(); chat.invalidateRecap(); chat.close(); library.flush() }
         .onChange(of: library.book(book.id)?.annotations ?? []) { _, _ in model.synchronizeAnnotations() }
         .onChange(of: model.annotationDraft) { _, draft in if draft != nil { panel = .annotation } }
         .onChange(of: library.book(book.id)?.isFinished == true) { _, finished in if finished { reachedEnd = true } }
@@ -270,7 +273,7 @@ struct ReaderContent: View {
             audio.start(at: request.locator)
             model.clearNativeSelection(); model.hideControls(); panel = nil
         }
-        .onChange(of: model.reloadID) { _, _ in audio.stop() }
+        .onChange(of: model.reloadID) { _, _ in audio.stop(); chat.invalidateRecap() }
         .onChange(of: model.selectionRequest) { _, request in
             guard let request else { return }
             chatButtonIsMoving = false
@@ -369,6 +372,47 @@ struct ReaderContent: View {
             try await model.readingAgentBook(for: context)
         }, traces: agentTraces) { try await model.readingChatContext() }
     }
+    /// The offer is made only when a tap could actually send: a provider is set up and passages may be shared.
+    private var recapCanBeSent: Bool {
+        aiSettings.configuration.sharePage && (try? aiSettings.provider()) != nil
+    }
+    private var recapAccess: ChatRecapAccess? {
+        guard RecapPolicy.formats.contains(book.format) else { return nil }
+        return ChatRecapAccess(place: model.readingPageLocator == model.locator ? model.readingPage : nil,
+                               progress: model.fraction, request: requestRecap)
+    }
+    /// Back after days away, at the page where reading stopped: the offer sits where the way back would be.
+    @ViewBuilder private var recapOffer: some View {
+        // The next volume's card has this corner while it shows; the offer waits behind it.
+        if let stop = model.recapInvitation, model.returnPoint == nil, model.isReady, model.error == nil, !model.isLocked,
+           panel == nil, !chatIsPresented, !chatButtonIsMoving, recapCanBeSent, nextVolume == nil || nextVolumeDismissed || onOpenBook == nil {
+            VStack {
+                Spacer(minLength: 0)
+                HStack {
+                    ReaderRecapPill(coverage: stop.label, onRecap: {
+                        model.hideControls(); chatIsPresented = true; requestRecap()
+                    }, onDismiss: { model.recapInvitation = nil })
+                    Spacer(minLength: 0)
+                }
+            }
+            // At large text sizes the offer wraps instead of reaching under the Ask Leaf button's corner.
+            .padding(.leading, 16).padding(.trailing, 96)
+            .padding(.bottom, (showsControls ? ReaderChatPlacement.bottom : 20) + (audio.isPresented ? 84 : 0))
+            .transition(.opacity)
+            .environment(\.leafTheme, theme)
+        }
+    }
+    /// The reader asked for a recap of the last scene, from the offer or from Ask Leaf.
+    private func requestRecap() {
+        model.recapInvitation = nil
+        guard let current = library.book(book.id), let stop = RecapPolicy.stop(for: current) else {
+            chat.declineRecap(RecapError.noStop.localizedDescription); return
+        }
+        chat.startRecap(settings: aiSettings, coverage: stop.label) { [weak model] limit in
+            guard let model else { throw RecapError.cancelled }
+            return try await model.recapSource(limit: limit)
+        }
+    }
     private func handleBookTap() -> Bool {
         guard chatIsPresented else { return false }
         model.toggleControls()
@@ -439,6 +483,27 @@ struct ReaderContent: View {
 }
 
 /// Offers the way back after a jump; stays until tapped, dismissed, or reached.
+/// Keeps Recap honest while the book is open: a recap rests on one reading stop and on the
+/// permission to share, so it is abandoned when either changes; and a saved recap is compared
+/// with the first text of the page now shown.
+private struct RecapUpkeep: ViewModifier {
+    @ObservedObject var model: ReaderModel
+    @ObservedObject var chat: ReaderChatSession
+    let stop: String?
+    let shares: Bool
+    let chatIsPresented: Bool
+    private struct Place: Equatable { let locator: String; let needed: Bool }
+    private var needsPlace: Bool { chatIsPresented && model.isReady && chat.messages.contains { $0.recap != nil } }
+    func body(content: Content) -> some View {
+        content
+            .task(id: Place(locator: model.locator, needed: needsPlace)) { if needsPlace { await model.refreshReadingPage() } }
+            .onChange(of: stop) { _, _ in chat.invalidateRecap(because: "Recap stopped because your reading place changed.") }
+            .onChange(of: shares) { _, shares in
+                if !shares { chat.invalidateRecap(because: RecapError.sharingOff.localizedDescription) }
+            }
+    }
+}
+
 struct ReaderReturnPill: View {
     @Environment(\.leafTheme) private var theme
     let label: String

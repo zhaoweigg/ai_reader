@@ -274,6 +274,33 @@ flowchart LR
 
 PDF, text and FB2 replies do not keep passages yet.
 
+### Recap the last scene
+
+Back in a book after days away, Leaf offers **Recap the last scene** beside the page. One tap sends a short stretch of the book, ending where you stopped, and shows up to three points with the book text under each. The same action is in Ask Leaf's menu and in an empty conversation at any time.
+
+```mermaid
+flowchart TD
+    Turn["page turn or scroll"] --> Stop["reading stop on the book:<br/>place, chapter, time"]
+    Jump["Contents, search, bookmark,<br/>progress bar, link"] -.->|"stop kept until you return<br/>or dismiss the way back"| Stop
+    Stop --> Open{"book reopens at the stop<br/>72 hours later or more?"}
+    Open -->|yes| Offer["offer on the page<br/>(nothing sent yet)"]
+    Offer --> Tap["tap"]
+    Menu["Recap the last scene<br/>in Ask Leaf"] --> Tap
+    Tap --> Window["text before the first line of that page:<br/>6,000 characters at most, this section<br/>and the one before it"]
+    Window --> Request["fresh request: instruction,<br/>section names, numbered blocks"]
+    Request --> Check{"does each point cite<br/>a block that was sent?"}
+    Check -->|"yes"| Save["one reply: points plus<br/>their blocks as saved passages"]
+    Check -->|"no point does"| Fail["nothing shown;<br/>Try again sends the same text"]
+```
+
+- **The reading stop.** `ReadingMarker` on the book records the page you last reached by turning pages or scrolling. Opening the book, a reflow, listening and jumps do not move it; a jump keeps it until you come back or dismiss **Back to …**. It is kept on this device only.
+- **When Leaf offers.** The screen the book reopens on shows the first text of that stop (compared by text position, so another font or rotation does not matter) at least 72 hours after it (`RecapPolicy.offerAfter`), a provider is set up and passage sharing is on. Reading on, or the ✕, takes the offer away. Showing it sends nothing.
+- **What is sent.** `ReaderModel.recapSource` resolves the first text of the saved page and takes at most `RecapPolicy.windowCharacters` (6,000, or your passage limit if lower) immediately before it, from that section and one preceding section. `RecapBuilder` cuts it into numbered blocks of whole characters. The request has the instruction, the section names and the blocks: no title, no location, no earlier messages, no notes, no tools.
+- **What is shown.** Each line of the answer must end with a block number that was sent; other lines are dropped, and an answer with none is not shown at all. The cited blocks are saved with the reply in the same format as [Passages Leaf read](#passages-leaf-read), and each point opens its block. The label says how far the recap reaches. Opened again from a screen that ends before the recap does, or outside the book, the points wait behind that label.
+- **When it cannot.** No stop yet, a stop from another copy of the file, or too little text before it: the card says so and offers **Keep reading**. Cancel, a page turn or switching sharing off abandons a recap in progress and nothing is saved. A failure stays in the card and never becomes an ordinary chat answer.
+
+Recap covers EPUB and Kindle (MOBI, AZW) files. It does not use the listening position.
+
 ### What happens to one request
 
 ```mermaid

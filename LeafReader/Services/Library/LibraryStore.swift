@@ -171,6 +171,11 @@ final class LibraryStore: ObservableObject {
             book.positionUpdatedAt = Date()
         }
     }
+    /// Records, or with nil forgets, the book's last ordinary reading stop.
+    func setReadingMarker(_ id: UUID, _ marker: ReadingMarker?) {
+        guard book(id)?.readingMarker != marker else { return }
+        update(id) { $0.readingMarker = marker }
+    }
     func setMetadata(_ id: UUID, title: String?, author: String?, cover: Data?) {
         update(id) { book in
             if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { book.title = title }

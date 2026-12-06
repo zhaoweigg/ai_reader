@@ -1483,6 +1483,8 @@ export class Paginator extends HTMLElement {
             }
             const beforeRender = this.#beforeRender.bind(this)
             await view.load(src, afterLoad, beforeRender)
+            // A newer navigation replaced this page while it was loading.
+            if (this.#view !== view) return
             this.dispatchEvent(new CustomEvent('create-overlayer', {
                 detail: {
                     doc: view.document, index,
@@ -1703,7 +1705,8 @@ export class Paginator extends HTMLElement {
 
     }
     focusView() {
-        this.#view.document.defaultView.focus()
+        // A navigation overtaken by a newer one has no page left to focus.
+        this.#view?.document?.defaultView?.focus()
     }
     destroy() {
         this.#observer.disconnect()

@@ -19,6 +19,7 @@ let earlierMentionsNavigation = Promise.resolve();
 let preferences;
 let fixedIndex = 0;
 let lastLinkActivation = 0;
+let pageTurns = 0;
 const observedDocuments = new WeakSet();
 // Remember the current selection owner without retaining an evicted chapter.
 // An empty current selection must never resurrect an older iframe range.
@@ -392,12 +393,23 @@ async function open(config) {
             const language = languageText(book.metadata?.language) || doc.documentElement.lang;
             return /^(?:zh|zho|chi|chinese)(?:[-_ ]|$)/i.test(language.trim()) ? '下一章' : 'Next Chapter';
         });
-        let viewportStart;
+        // A reading stop is where the reader is after turning a page or scrolling, never
+        // where opening the book, a reflow or a jump put them.
+        let viewportStart, edgeTurn = null;
         view.renderer.addEventListener('relocate', ({ detail }) => {
+            if (view.isFixedLayout) return;
+            // In Pages a turn past a chapter's last page lands on the blank page beyond it,
+            // and the next chapter then opens as a navigation: that is still the same turn.
+            const continued = edgeTurn !== null && detail.reason === 'navigation' && detail.index !== edgeTurn;
+            const reading = pageTurns > 0 || continued || ['snap', 'page', 'scroll'].includes(detail.reason);
+            edgeTurn = null;
+            // Scroll's own page step reports no reason; the scroll that follows it does.
+            if (!reading && !['navigation', 'anchor', 'selection'].includes(detail.reason)) return;
+            if (reading && !view.renderer.scrolled && (detail.fraction < 0 || detail.fraction >= 1)) { edgeTurn = detail.index; return; }
             const next = { index:detail.index, node:detail.range?.startContainer, offset:detail.range?.startOffset };
             const changed = viewportStart && (next.index !== viewportStart.index || next.node !== viewportStart.node || next.offset !== viewportStart.offset);
             viewportStart = next;
-            if (changed && ['snap', 'page', 'scroll'].includes(detail.reason)) post('readingActivity');
+            if (reading && changed) post('readingActivity', {locator:view.lastLocation?.cfi ?? ''});
         });
         applyPreferences(config.preferences);
         post('toc', { items:flattenTOC(book.toc) });
@@ -443,8 +455,11 @@ function readableError(error) {
 async function command({action, value}) {
     try {
         if (!view) return;
-        if (action === 'next') await view.goRight();
-        if (action === 'previous') await view.goLeft();
+        if (action === 'next' || action === 'previous') {
+            // Where a page command ends is a reading stop, whatever the engine calls the move.
+            pageTurns++;
+            try { await (action === 'next' ? view.goRight() : view.goLeft()); } finally { pageTurns--; }
+        }
         if (action === 'navigate') {
             if (value.startsWith('section:')) await view.goTo(Number(value.slice(8)));
             else await view.goTo(value);
@@ -504,6 +519,7 @@ window.Leaf = { open, close, command, applyPreferences, search, tap, allowsReade
     },
     cancelEarlierMentions: ({id}) => { if (earlierMentionsID === id) earlierMentionsID = null; },
     navigateEarlierMention,
+    textStart: ({locator}) => textBoundary(view, locator, sanitize, true),
     setSpokenRange: config => {
         const bottomClearance = Math.max(readingClearance, config.bottomClearance || 0);
         // The final chapter needs enough native scroll range to lift its last
