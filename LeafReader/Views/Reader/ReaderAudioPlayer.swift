@@ -1,10 +1,18 @@
 import SwiftUI
 import AVFoundation
+import UIKit
 
 struct ReaderAudioPlayer: View {
     @Environment(\.leafTheme) private var theme
     @ObservedObject var session: ReadAloudSession
+    let onMark: (ReadAloudSpokenPosition) async throws -> Void
     let onSettings: () -> Void
+    private struct MarkFeedback {
+        let id = UUID()
+        let title: String
+        let saved: Bool
+    }
+    @State private var markFeedback: MarkFeedback?
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
@@ -34,6 +42,13 @@ struct ReaderAudioPlayer: View {
                 Button { session.next() } label: { Image(systemName: "forward.end.fill").frame(width: 36, height: 44) }
                     .disabled(session.passage == nil || session.state == .finished || session.state == .loading)
                     .accessibilityLabel("Next passage").accessibilityIdentifier("audioNext")
+                Button(action: mark) {
+                    Image(systemName: "highlighter").frame(width: 44, height: 44)
+                }
+                .disabled(session.markPosition == nil)
+                .accessibilityLabel("Mark this sentence")
+                .accessibilityHint("Saves a highlight in Bookmarks.")
+                .accessibilityIdentifier("markSpokenSentence")
                 Button { session.stop() } label: { Image(systemName: "xmark").frame(width: 32, height: 44) }
                     .accessibilityLabel("Stop listening").accessibilityIdentifier("stopListening")
             }
@@ -45,6 +60,12 @@ struct ReaderAudioPlayer: View {
             }
             #endif
             if let error = session.error { Text(error).font(.caption).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading) }
+            else if let feedback = markFeedback {
+                Label(feedback.title, systemImage: feedback.saved ? "checkmark" : "exclamationmark.circle")
+                    .font(.caption).foregroundStyle(feedback.saved ? theme.accent : theme.foreground)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("spokenMarkFeedback")
+            }
             else if let passage = session.passage {
                 Text(passage.text).font(.caption).lineLimit(1).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("spokenPassage")
                 #if DEBUG
@@ -62,6 +83,25 @@ struct ReaderAudioPlayer: View {
         // The container's value mirrors the visible status ("Listening", "Paused", …)
         // so automation can wait for audible playback without changing the button labels.
         .accessibilityValue(status)
+        .task(id: markFeedback?.id) {
+            guard markFeedback != nil else { return }
+            do { try await Task.sleep(for: .seconds(2.5)) } catch { return }
+            markFeedback = nil
+        }
+    }
+    private func mark() {
+        guard let position = session.markPosition else { return }
+        Task {
+            let feedback: MarkFeedback
+            do {
+                try await onMark(position)
+                feedback = MarkFeedback(title: "Highlight saved", saved: true)
+            } catch {
+                feedback = MarkFeedback(title: "Couldn’t save this sentence", saved: false)
+            }
+            markFeedback = feedback
+            UIAccessibility.post(notification: .announcement, argument: feedback.title)
+        }
     }
     private var status: String {
         switch session.state {
@@ -120,7 +160,7 @@ struct ReaderAudioSettings: View {
                 Text("Only downloaded Enhanced and Premium Apple voices are used. Automatic prefers Premium for the text’s language. Add voices in iPhone Accessibility settings. Listening continues in the background, with play, pause and passage controls on the Lock Screen and in Control Center, which also show the chapter and an estimated time through it; your listening position is saved.")
             }.listRowBackground(theme.surface)
             Section {
-                Text("Select any text and choose Listen from here to begin at that word and continue through the book. Listening does not change your highlights or conversation history.").font(.footnote).foregroundStyle(.secondary)
+                Text("Select any text and choose Listen from here to begin at that word. Tap Mark this sentence in the player to save a spoken sentence in Bookmarks.").font(.footnote).foregroundStyle(.secondary)
             }.listRowBackground(theme.surface)
         }.leafFormStyle().navigationTitle("Listen")
             .accessibilityIdentifier("listeningForm")

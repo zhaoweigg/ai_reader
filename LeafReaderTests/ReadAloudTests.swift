@@ -256,6 +256,26 @@ import UIKit
         XCTAssertEqual(session.bookmark?.offset, 14)
         speaker.progressed?(NSRange(location: 0, length: 5)); XCTAssertNil(highlighted)
     }
+    func testMarkUsesTheLastAudibleRangeWhilePausedAndWaitsForTheNextChapter() async throws {
+        let (session, speaker, _, _) = setup()
+        let first = passage(0, text: "First sentence. Another one.")
+        let second = passage(1, text: "Next chapter starts here.")
+        session.source = { locator in locator == nil ? first : locator == first.nextLocator ? second : nil }
+        session.followsText = false
+        session.start(); try await eventually(timeout: 5) { session.state == .playing }
+        XCTAssertNil(session.markPosition, "Playback preparation hasn't spoken anything")
+        speaker.progressed?(NSRange(location: 16, length: 7))
+        XCTAssertEqual(session.markPosition, ReadAloudSpokenPosition(passage: first, offset: 16))
+        session.pause()
+        XCTAssertEqual(session.markPosition, ReadAloudSpokenPosition(passage: first, offset: 16))
+        session.resume(); speaker.finished?()
+        try await eventually(timeout: 5) { session.passage == second && session.state == .playing }
+        XCTAssertNil(session.markPosition, "Wait for the new chapter's first audible range")
+        speaker.progressed?(NSRange(location: 0, length: 4))
+        XCTAssertEqual(session.markPosition, ReadAloudSpokenPosition(passage: second, offset: 0))
+        session.stop()
+        XCTAssertNil(session.markPosition)
+    }
     func testReplacingStartIgnoresCancelledLateSourceCompletion() async throws {
         let (session, speaker, _, _) = setup()
         session.source = { [self] locator in

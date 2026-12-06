@@ -72,6 +72,11 @@ struct ReadAloudBookmark: Codable, Equatable {
     let offset: Int
 }
 
+struct ReadAloudSpokenPosition: Equatable {
+    let passage: ReadAloudPassage
+    let offset: Int
+}
+
 enum ReadAloudError: LocalizedError {
     case unavailable, noText, noVoice
     var errorDescription: String? {
@@ -341,6 +346,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     private var offset = 0
     private var utteranceOffset = 0
     private var spokenRange: NSRange?
+    private var lastSpokenPosition: ReadAloudSpokenPosition?
     private var history: [String] = []
     private var isLoading = false
     private var isForeground = true
@@ -357,6 +363,11 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     #endif
     var canGoBack: Bool { !history.isEmpty }
     var isPlaying: Bool { state == .playing || state == .loading }
+    var markPosition: ReadAloudSpokenPosition? {
+        guard isPresented, let lastSpokenPosition,
+              state == .paused || (state == .playing && lastSpokenPosition.passage == passage) else { return nil }
+        return lastSpokenPosition
+    }
     var speedLabel: String { String(format: "%g×", speed) }
 
     private static func savedSpeed(defaults: UserDefaults) -> Double {
@@ -410,6 +421,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             self.offset = min(count, self.utteranceOffset + range.location)
             let spoken = NSRange(location: self.offset, length: min(range.length, count - self.offset))
             self.spokenRange = spoken
+            if spoken.length > 0 { self.lastSpokenPosition = ReadAloudSpokenPosition(passage: passage, offset: spoken.location) }
             self.spokenText = (passage.text as NSString).substring(with: spoken)
             #if DEBUG
             if !self.isForeground, UITesting.flag(.backgroundAudio), self.firstBackgroundProgress == nil {
@@ -483,7 +495,11 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             if speaker.resume() { stretch = (offset, clock(), speed) } else { speakCurrent() }
         }
     }
-    func next() { guard passage != nil, !isLoading else { return }; advance() }
+    func next() {
+        guard passage != nil, !isLoading else { return }
+        lastSpokenPosition = nil
+        advance()
+    }
     func previous() {
         guard let target = history.popLast() else { return }
         let paused = state == .paused
@@ -529,6 +545,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     }
     private func cancelWork() {
         learnPace()
+        lastSpokenPosition = nil
         clearHighlight()
         generation = UUID(); loadTask?.cancel(); loadTask = nil
         isLoading = false

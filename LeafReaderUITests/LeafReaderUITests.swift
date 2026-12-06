@@ -2666,6 +2666,81 @@ final class LeafReaderUITests: XCTestCase {
     @MainActor func testListeningHighlightInScroll() { verifySpeechProgress(flow: "Scroll") }
     @MainActor func testListeningHighlightInPDF() { verifySpeechProgress(flow: "PDF") }
 
+    @MainActor func testMarkSpokenSentenceInPages() { verifySpokenMark(flow: "Pages") }
+    @MainActor func testMarkSpokenSentenceInScrollLandscape() { verifySpokenMark(flow: "Scroll") }
+
+    @MainActor private func verifySpokenMark(flow: String) {
+        continueAfterFailure = false
+        let isScroll = flow == "Scroll"
+        let app = launchApp(appleSpeech: true, contentsFixture: true, contentsBook: "ListeningMarks",
+            contentsLocator: "section:0", largeType: isScroll,
+            extraArguments: ["-reader.scrolling", isScroll ? "YES" : "NO", "-reader.theme", isScroll ? "night" : "paper"])
+        defer { orient(.portrait) }
+        let card = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["book-Contents Location", "book-Listening Marks"])).firstMatch
+        tapVisibleLibraryCard(card, app: app)
+        waitForBook(app)
+        app.buttons["openReaderChat"].tap()
+        let input = app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]
+        input.tap(); input.typeText("Keep this listening draft")
+        app.buttons["closeReaderChat"].tap()
+        let surface = readingSurface(app)
+        let line = surface.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "The lantern stayed lit")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 6))
+        let original = line.frame
+
+        showReaderControls(app)
+        app.buttons["Listen"].tap()
+        let fromPage = app.buttons["listenFromPage"]
+        XCTAssertTrue(fromPage.waitForExistence(timeout: 6))
+        let follow = app.switches["followSpokenText"]
+        let speed = app.sliders["listeningSpeedSlider"]
+        for _ in 0..<4 where !follow.isHittable || !speed.isHittable { app.swipeUp() }
+        XCTAssertTrue(follow.isHittable && speed.isHittable)
+        if follow.value as? String == "1" { follow.tap() }
+        XCTAssertEqual(follow.value as? String, "0")
+        speed.adjust(toNormalizedSliderPosition: 0)
+        for _ in 0..<4 where !fromPage.isHittable { app.swipeDown() }
+        fromPage.tap()
+        let mark = app.buttons["markSpokenSentence"], pause = app.buttons["audioPlayPause"]
+        let audible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in mark.exists && mark.isEnabled }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [audible], timeout: 30), .completed)
+        XCTAssertEqual(mark.label, "Mark this sentence")
+        let spoken = app.staticTexts["spokenPassage"].label
+        XCTAssertTrue(spoken.hasPrefix("The lantern stayed lit"), spoken)
+        XCTAssertEqual(pause.label, "Pause listening")
+        mark.tap()
+        let feedback = app.staticTexts["spokenMarkFeedback"]
+        XCTAssertTrue(feedback.waitForExistence(timeout: 6))
+        XCTAssertEqual(feedback.label, "Highlight saved")
+        XCTAssertEqual(pause.label, "Pause listening", "Marking never pauses the voice")
+        XCTAssertEqual(line.frame, original, "Marking with text following off preserves the page")
+        capture(flow + " saved spoken sentence while playing")
+        pause.tap()
+        XCTAssertEqual(pause.label, "Resume listening")
+        if isScroll { orient(.landscapeLeft) }
+        mark.tap(); mark.tap()
+        XCTAssertEqual(pause.label, "Resume listening", "Marking while paused never resumes the voice")
+        XCTAssertTrue(feedback.waitForExistence(timeout: 6))
+        XCTAssertEqual(feedback.label, "Highlight saved")
+        capture(flow + " saved paused sentence")
+        app.buttons["stopListening"].tap()
+        if isScroll { orient(.portrait) }
+
+        showReaderControls(app)
+        app.buttons["Saved"].tap()
+        let highlights = app.segmentedControls["savedPassageFilter"].buttons["Highlights & notes"]
+        XCTAssertTrue(highlights.waitForExistence(timeout: 6))
+        if !highlights.isSelected { highlights.tap() }
+        let marks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "savedAnnotation-"))
+        XCTAssertTrue(marks.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(marks.count, 1, "Repeated taps save a single highlight")
+        XCTAssertTrue(marks.firstMatch.label.contains(spoken), marks.firstMatch.label)
+        capture(flow + " spoken highlight in Saved places")
+        app.navigationBars["Saved places"].buttons["Done"].tap()
+        app.buttons["openReaderChat"].tap()
+        XCTAssertEqual(input.value as? String, "Keep this listening draft")
+    }
+
     @MainActor private func verifySpeechProgress(flow: String) {
         continueAfterFailure = false
         orient(.portrait)

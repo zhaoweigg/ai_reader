@@ -1088,6 +1088,102 @@ final class ReaderEngineTests: XCTestCase {
             attachment.name = "Read aloud lazy traversal scrolling=\(scrolling)"; attachment.lifetime = .keepAlways; add(attachment)
         }
     }
+    func testListeningMarksKeepExactSentencesAcrossUtterancesAndChapters() async throws {
+        let (book, url) = try prepare("ListeningMarks.epub", format: .epub, fixtures: true)
+        for scrolling in [false, true] {
+            var prefs = preferences; prefs.scrolling = scrolling
+            let model = try show(book, url: url, locator: "section:0", readerPreferences: prefs)
+            try await assertOpened(model, contains: "The lantern stayed lit")
+            let web = try XCTUnwrap(model.webView)
+            let original = model.locator
+            let expected = try await web.callAsyncJavaScript("""
+                const view = document.querySelector('foliate-view');
+                const harbor = view.renderer.getContents().find(c => c.index === 0).doc;
+                const station = await view.book.sections[1].createDocument();
+                return [harbor.querySelector('#first').textContent, harbor.querySelector('#long').textContent,
+                        station.querySelector('#station').textContent];
+                """, arguments: [:], in: nil, contentWorld: .page) as? [String]
+            let quotes = try XCTUnwrap(expected)
+            let speaker = RecordingSpeaker()
+            let name = "ListeningMarkTests.\(UUID())"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+            defer { defaults.removePersistentDomain(forName: name) }
+            let session = ReadAloudSession(defaults: defaults, speaker: speaker, nowPlaying: RecordingNowPlaying())
+            session.source = { try await model.readAloudPassage(at: $0) }
+            session.highlight = { model.highlightReadAloud($0, range: $1, follow: $2) }
+            session.followsText = false
+            session.start(at: "section:0")
+            try await waitUntil { session.state == .playing }
+            let parts = ReadAloudSentenceSplitter.split(try XCTUnwrap(speaker.spoken.last))
+            XCTAssertGreaterThan(parts.count, 1)
+            for part in parts {
+                speaker.progressed?(NSRange(location: part.range.location, length: 1))
+                try await model.markSpokenSentence(try XCTUnwrap(session.markPosition))
+            }
+            XCTAssertFalse(speaker.paused)
+            XCTAssertEqual(speaker.spoken.count, 1, "Marking does not start another utterance")
+            session.pause()
+            try await model.markSpokenSentence(try XCTUnwrap(session.markPosition))
+            XCTAssertTrue(speaker.paused)
+            session.resume()
+
+            for _ in 0..<4 where session.passage?.label != "Station" {
+                let previous = session.passage?.locator
+                speaker.finished?()
+                try await waitUntil { session.state == .playing && session.passage?.locator != previous }
+                speaker.progressed?(NSRange(location: 0, length: 1))
+                try await model.markSpokenSentence(try XCTUnwrap(session.markPosition))
+            }
+            XCTAssertEqual(session.passage?.label, "Station")
+            XCTAssertGreaterThan(speaker.spoken.count, 3, "The long sentence crosses the bounded audio passage limit")
+            let words: (String) -> [Substring] = { $0.split(whereSeparator: \.isWhitespace) }
+            XCTAssertEqual(words(speaker.spoken.joined(separator: " ")), words(quotes.joined(separator: " ")))
+            let savedBook = try XCTUnwrap(model.book)
+            XCTAssertEqual(Set(savedBook.annotations.map(\.text)), Set(quotes))
+            XCTAssertEqual(savedBook.annotations.count, 3, "Repeated marks keep one highlight per sentence")
+            for mark in savedBook.annotations {
+                let mapped = try await web.callAsyncJavaScript("""
+                    const view = document.querySelector('foliate-view');
+                    const target = view.resolveCFI(locator);
+                    return target.anchor(await view.book.sections[target.index].createDocument()).toString();
+                    """, arguments: ["locator": mark.locator], in: nil, contentWorld: .page) as? String
+                XCTAssertEqual(mapped, mark.text, "The stored CFI spans the spoken sentence")
+            }
+            XCTAssertEqual(savedBook.annotations.first(where: { $0.text == quotes.last })?.chapter, "Station")
+            let found = SavedPassageSearch("missing parcel")?.groups(in: [savedBook]).first?.hits
+            XCTAssertEqual(found?.count, 1)
+            XCTAssertEqual(Set(AnnotationExportReview(book: savedBook).passages.map(\.text)), Set(quotes))
+            XCTAssertEqual(model.locator, original, "Marking with text following off leaves the viewport alone")
+            session.stop()
+        }
+    }
+
+    func testPDFListeningMarkUsesTheSpokenPageRange() async throws {
+        let (book, url) = try prepare("Notes from the Coast.pdf", format: .pdf)
+        let model = ReaderModel(bookID: book.id, library: try XCTUnwrap(store), initialLocator: "pdf:0")
+        let view = PDFView()
+        model.configurePDF(view, url: url)
+        let source = try await model.readAloudPassage(at: "pdf:1:0")
+        let passage = try XCTUnwrap(source)
+        let text = passage.text as NSString
+        let punctuation = text.range(of: ".")
+        XCTAssertNotEqual(punctuation.location, NSNotFound)
+        let offset = max(0, punctuation.location - 2)
+        let spoken = ReadAloudSpokenPosition(passage: passage, offset: offset)
+        try await model.markSpokenSentence(spoken)
+        try await model.markSpokenSentence(spoken)
+        let saved = try XCTUnwrap(model.book?.annotations)
+        XCTAssertEqual(saved.count, 1)
+        let item = try XCTUnwrap(saved.first)
+        let range = try XCTUnwrap(item.pdfRanges.first)
+        XCTAssertEqual(range.page, 1)
+        XCTAssertEqual(item.locator, "pdf:1")
+        let page = try XCTUnwrap(view.document?.page(at: range.page)?.string) as NSString
+        XCTAssertEqual(item.text, page.substring(with: NSRange(location: range.location, length: range.length)))
+        XCTAssertTrue(NSLocationInRange(offset, NSRange(location: range.location, length: range.length)))
+        XCTAssertEqual(model.locator, "pdf:0")
+    }
+
     func testPDFPassagesCarryTheirPageExtentForTheLockScreenTimeBar() async throws {
         let (_, url) = try prepare("Notes from the Coast.pdf", format: .pdf)
         let document = try XCTUnwrap(PDFDocument(url: url))

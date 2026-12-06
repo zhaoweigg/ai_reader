@@ -29,7 +29,17 @@ enum ReadAloudSentenceSplitter {
         return abbreviations.contains(word)
     }
 
-    static func split(_ text: String) -> [ReadAloudSentence] {
+    static func split(_ text: String) -> [ReadAloudSentence] { split(text, limitsUtteranceLength: true) }
+
+    /// Marks follow the complete sentence even if speech splits it for timing.
+    static func sentence(in text: String, at offset: Int, clippedStart: Bool = false, clippedEnd: Bool = false) -> ReadAloudSentence? {
+        let sentences = split(text, limitsUtteranceLength: false)
+        guard let index = sentences.firstIndex(where: { NSLocationInRange(offset, $0.range) }),
+              !clippedStart || index > 0, !clippedEnd || index < sentences.count - 1 else { return nil }
+        return sentences[index]
+    }
+
+    private static func split(_ text: String, limitsUtteranceLength: Bool) -> [ReadAloudSentence] {
         let units = Array(text.utf16)
         var sentences: [ReadAloudSentence] = []
         var start = 0
@@ -53,14 +63,14 @@ enum ReadAloudSentenceSplitter {
             if (0x4E00...0x9FFF).contains(unit) || (0x3400...0x4DBF).contains(unit) { han += 1 }
             let length = index - start + 1
             let limit = han * 3 > length ? chineseLimit : englishLimit
-            if terminators.contains(unit) {
+            if terminators.contains(unit), limitsUtteranceLength || (unit != 0x3B && unit != 0xFF1B) {
                 var end = index + 1
                 while end < units.count, closers.contains(units[end]) { end += 1 }
                 // Keep decimals, abbreviations and ellipses together.
                 let continues = unit == 0x2E && end < units.count
                     && ((!isSpace(units[end]) && units[end] != 0x0A) || endsAbbreviation(units, before: index, start: start))
                 if !continues, length >= 2 || unit == 0x0A { flush(end); index = end; continue }
-            } else if length >= limit {
+            } else if limitsUtteranceLength && length >= limit {
                 // Prefer the last comma-like break in the latter two thirds of the
                 // window, then the last space, then a hard cut.
                 let floor = start + limit / 3
