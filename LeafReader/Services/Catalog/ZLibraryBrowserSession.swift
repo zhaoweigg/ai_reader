@@ -18,6 +18,7 @@ import WebKit
     private var committed = false
     private var mainFrameStatus: Int?
     private var lastProcessEnd: ContinuousClock.Instant?
+    private var navigationStarted: ContinuousClock.Instant?
     private var reloadWhenActive = false
     private var stallWatch: Task<Void, Never>?
     /// How long a page may load before the sheet says so.
@@ -307,6 +308,7 @@ import WebKit
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         ready = false; navigationFailed = false; committed = false; mainFrameStatus = nil
+        navigationStarted = .now
         stateChanged?(false, nil)
         watchStall()
     }
@@ -341,7 +343,26 @@ import WebKit
     // iOS ends the page's process when it wants its memory back, usually while Leaf is in the
     // background, and WebKit can end it too. WebKit then leaves the view blank: it loads
     // nothing again by itself once an app handles this call.
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { pageProcessEnded(reason: nil) }
+    // WebKit's own, unpublished form of the call above. When a delegate has it, WebKit calls
+    // it instead and says why the process ended, which is the only clue there is on a phone.
+    @objc(_webView:webContentProcessDidTerminateWithReason:)
+    func webView(_ webView: WKWebView, pageProcessEndedWith reason: Int) { pageProcessEnded(reason: reason) }
+    /// Fixed words and numbers only: nothing from the website or the account.
+    private func processEndDetails(_ reason: Int?) -> String {
+        let cause = switch reason {
+        case 0: "page used too much memory"
+        case 1: "page used too much processor time"
+        case 2: "page closed on request"
+        case 3: "page ended by iOS or crashed"
+        default: "cause not reported"
+        }
+        let after = navigationStarted.map { " · \(Int((ContinuousClock.now - $0) / .seconds(1))) s after its load started" } ?? ""
+        let front = UIApplication.shared.applicationState == .background ? "Leaf in the background" : "Leaf in front"
+        return "Details: \(cause)\(after) · \(committed ? "page shown" : "page not shown yet") · \(front)."
+    }
+    private func pageProcessEnded(reason: Int?) {
+        let details = processEndDetails(reason)
         stallWatch?.cancel()
         ready = false; navigationFailed = true; committed = false
         // Nothing is left of the page: a hidden request loads its own again, the sheet the website.
@@ -353,9 +374,9 @@ import WebKit
         if again {
             // Not a third time by itself: a page that ends its process on every load would loop.
             websitePage = nil
-            stateChanged?(false, "The website closed twice in a row. Tap Reload to start it again.")
+            stateChanged?(false, "The website closed twice in a row. Tap Reload to start it again. \(details)")
         } else {
-            stateChanged?(false, "The website closed unexpectedly. Loading it again…")
+            stateChanged?(false, "The website closed unexpectedly. Loading it again… \(details)")
             if UIApplication.shared.applicationState == .background { reloadWhenActive = true } else { loadWebsite(websitePage) }
         }
     }

@@ -306,6 +306,8 @@ private final class CatalogLoopbackServer: @unchecked Sendable {
         try await eventually(timeout: 8, interval: 0.025) { self.websiteLoads(server) == 2 && states.last?.ready == true }
         browser.endPageProcessForTesting()
         try await eventually(timeout: 8, interval: 0.025) { states.last?.message?.contains("twice in a row") == true }
+        XCTAssertTrue(states.last?.message?.contains("Details: page ended by iOS or crashed") == true, states.last?.message ?? "nil")
+        XCTAssertTrue(states.last?.message?.contains("page shown · Leaf in front.") == true, states.last?.message ?? "nil")
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(websiteLoads(server), 2, "A page that ends on every load is not loaded for ever")
         XCTAssertEqual(states.last?.ready, false)
@@ -385,7 +387,8 @@ private final class CatalogLoopbackServer: @unchecked Sendable {
         XCTAssertTrue(states.last?.message?.contains("Reload") == true)
 
         let moved = try await self.server { request in
-            request.path == "/" ? .init(status: 302, headers: ["Location": "http://localhost:9/"], body: "") : .init()
+            // The same server under another name is another address to Leaf.
+            request.path == "/" ? .init(status: 302, headers: ["Location": "http://" + (request.headers["host"] ?? "").replacingOccurrences(of: "127.0.0.1", with: "localhost") + "/moved"], body: "") : .init()
         }
         let other = self.browser(moved)
         var otherStates: [(ready: Bool, message: String?)] = []
