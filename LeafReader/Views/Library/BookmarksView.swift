@@ -5,6 +5,8 @@ struct BookmarksView: View {
     @EnvironmentObject private var library: LibraryStore
     let onOpen: (UUID, String) -> Void
     @State private var highlights = false
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
     @State private var editing: SavedAnnotationReference?
     @State private var exporting: Book?
     @State private var error: String?
@@ -18,20 +20,24 @@ struct BookmarksView: View {
     var body: some View {
         NavigationStack {
             VStack {
-                Picker("Saved passages", selection: $highlights) {
-                    Text("Bookmarks").tag(false)
-                    Text("Highlights & notes").tag(true)
-                }.pickerStyle(.segmented).padding(.horizontal).accessibilityIdentifier("librarySavedPassageFilter")
-                if books.isEmpty {
+                let search = SavedPassageSearch(query)
+                searchField
+                if search == nil {
+                    Picker("Saved passages", selection: $highlights) {
+                        Text("Bookmarks").tag(false)
+                        Text("Highlights & notes").tag(true)
+                    }.pickerStyle(.segmented).padding(.horizontal).accessibilityIdentifier("librarySavedPassageFilter")
+                }
+                if let search {
+                    SavedPassageSearchResults(search: search, onOpen: open, onExport: export)
+                } else if books.isEmpty {
                     ContentUnavailableView(highlights ? "Highlights and notes" : "Keep a place worth returning to", systemImage: highlights ? "highlighter" : "bookmark", description: Text(highlights ? "Select a passage while reading, then choose Highlight or Add Note." : "Tap the bookmark while reading. Your saved places will appear here."))
                 } else {
                     List {
                         ForEach(books) { book in
                             Section(book.title) {
                                 if highlights {
-                                    Button { exporting = book } label: { Label("Export", systemImage: "square.and.arrow.up") }
-                                        .accessibilityLabel("Export highlights and notes for \(book.title)")
-                                        .accessibilityIdentifier("libraryExportAnnotations-\(book.title)")
+                                    BookmarkExportButton(book: book, onExport: export)
                                     ForEach(book.annotations.sorted { $0.createdAt > $1.createdAt }) { annotation in
                                         AnnotationRow(annotation: annotation, onNavigate: { open(book.id, annotation.locator) },
                                             onEdit: { editing = SavedAnnotationReference(bookID: book.id, annotation: annotation) })
@@ -78,6 +84,28 @@ struct BookmarksView: View {
         .modifier(TabChatHost(chat: chat, finishMovingIdentifier: "finishMovingBookmarksChatButton",
                               screen: { ChatScreen.bookmarks(library, highlights: { highlights }) }))
     }
+    private var searchField: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Search saved passages", text: $query)
+                .focused($searchFocused)
+                .submitLabel(.search)
+                .onSubmit { searchFocused = false }
+                .accessibilityLabel("Search saved passages")
+                .accessibilityIdentifier("savedPassageSearch")
+            if !query.isEmpty {
+                Button { query = ""; searchFocused = false } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                }.accessibilityLabel("Clear search").accessibilityIdentifier("clearSavedPassageSearch")
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.leading, 13)
+        .padding(.trailing, query.isEmpty ? 13 : 0)
+        .background(theme.surface, in: .rect(cornerRadius: 12))
+        .padding(.horizontal)
+    }
+    private func export(_ book: Book) { searchFocused = false; exporting = book }
     /// A book's chat opens in the reader, so this tab's session closes first.
-    private func open(_ id: UUID, _ locator: String) { chat.close(); onOpen(id, locator) }
+    private func open(_ id: UUID, _ locator: String) { searchFocused = false; chat.close(); onOpen(id, locator) }
 }

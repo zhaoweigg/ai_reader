@@ -105,6 +105,125 @@ final class AnnotationUITests: XCTestCase {
     @MainActor func testHighlightsAndNotesInScroll() { verify(flow: "Scroll") }
     @MainActor func testHighlightsAndNotesInPDF() { verify(flow: "PDF") }
 
+    @MainActor func testFindSavedPassagesInPages() { verifySavedSearch(scrolling: false) }
+    @MainActor func testFindSavedPassagesInLandscapeScroll() { verifySavedSearch(scrolling: true) }
+
+    @MainActor private func verifySavedSearch(scrolling: Bool) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_SYNC_FIXTURE": "1",
+                                 "LEAF_UI_SAVED_SEARCH_FIXTURE": "1", "LEAF_UI_ZLIB_MOCK": "1", "LEAF_UI_CHAT_MOCK": "1"]
+        if scrolling { app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1" }
+        orient(.portrait)
+        app.launch(); geometryApp = app; orient(.portrait)
+        addTeardownBlock { @MainActor in
+            if app.state == .runningForeground { self.setReaderOrientation(.portrait, app: app) }
+            app.terminate()
+        }
+
+        if scrolling {
+            openFeatured(app)
+            appearance(app, theme: "Night", flow: "Scroll")
+            controls(app); app.buttons["closeBook"].tap()
+        }
+        app.selectTab("Bookmarks")
+        if scrolling { orient(.landscapeLeft) }
+
+        let local = app.buttons["savedSearchResult-The Art of Noticing"]
+        let cloud = app.buttons["savedSearchResult-Harbour Almanac"]
+        let noResults = app.descendants(matching: .any)["savedSearchNoResults"].firstMatch
+        searchSaved(app, for: "words not present")
+        XCTAssertTrue(noResults.waitForExistence(timeout: 5))
+        capture(scrolling ? "Landscape search with no results" : "Saved passage search with no results")
+
+        searchSaved(app, for: "quiet observation")
+        XCTAssertTrue(local.waitForExistence(timeout: 12))
+        XCTAssertTrue(local.label.contains("quiet observation"))
+        XCTAssertTrue(local.label.contains("Written note"))
+        XCTAssertTrue(local.label.contains("The ordinary world"))
+        capture(scrolling ? "Landscape Scroll written note match" : "Written note match with its chapter")
+
+        if !scrolling {
+            searchSaved(app, for: "familiar street")
+            XCTAssertTrue(local.waitForExistence(timeout: 5))
+            XCTAssertTrue(cloud.waitForExistence(timeout: 5))
+            XCTAssertFalse(noResults.exists)
+            XCTAssertEqual(cloud.value as? String, "Book needs downloading")
+            XCTAssertTrue(app.descendants(matching: .any)["savedSearchNeedsDownload-Harbour Almanac"].firstMatch.exists)
+            capture("Saved phrase grouped by book with download status")
+
+            let export = app.buttons["libraryExportAnnotations-The Art of Noticing"]
+            tapVisibleCentre(of: export, in: app)
+            XCTAssertTrue(app.navigationBars["Review export"].waitForExistence(timeout: 5))
+            app.navigationBars["Review export"].buttons["Cancel"].tap()
+            XCTAssertTrue(local.waitForExistence(timeout: 5))
+        }
+
+        let launcher = app.buttons["openLibraryChat"]
+        XCTAssertTrue(launcher.waitForExistence(timeout: 5))
+        launcher.tap()
+        let draft = chatInput(app)
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.tap(); draft.typeText("Keep this search draft")
+        app.otherElements["readerChatHeader"].buttons["Hide keyboard"].tap()
+        app.buttons["closeReaderChat"].tap()
+
+        tapVisibleCentre(of: local, in: app)
+        let street = app.webViews["bookWebView"].staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "A familiar street contains more than memory allows")).firstMatch
+        XCTAssertTrue(street.waitForExistence(timeout: 15), "Search opens the saved line in the second EPUB chapter")
+        controls(app); app.buttons["closeBook"].tap()
+        XCTAssertTrue(local.waitForExistence(timeout: 5), "Closing the book returns to the same search")
+        launcher.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, "Keep this search draft")
+        app.buttons["closeReaderChat"].tap()
+
+        if !scrolling {
+            searchSaved(app, for: "quiet harbour")
+            XCTAssertTrue(cloud.waitForExistence(timeout: 5))
+            XCTAssertEqual(cloud.value as? String, "Book needs downloading")
+            tapVisibleCentre(of: cloud, in: app)
+            let dock = app.webViews["bookWebView"].staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "quiet harbour")).firstMatch
+            XCTAssertTrue(dock.waitForExistence(timeout: 15), "Tapping an offloaded book downloads it and opens its saved place")
+            controls(app); app.buttons["closeBook"].tap()
+            XCTAssertTrue(cloud.waitForExistence(timeout: 5))
+            XCTAssertNotEqual(cloud.value as? String, "Book needs downloading")
+
+            searchSaved(app, for: "Before the town")
+            let pdf = app.buttons["savedSearchResult-Notes from the Coast"]
+            XCTAssertTrue(pdf.waitForExistence(timeout: 5))
+            XCTAssertTrue(pdf.label.contains("Page 2"))
+            tapVisibleCentre(of: pdf, in: app)
+            let town = surface(app).staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Before the town")).firstMatch
+            XCTAssertTrue(town.waitForExistence(timeout: 15), "Search opens the saved PDF page")
+            controls(app); app.buttons["closeBook"].tap()
+
+            app.terminate()
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            app.launch()
+            app.selectTab("Bookmarks")
+            searchSaved(app, for: "Noticing")
+            XCTAssertTrue(local.waitForExistence(timeout: 5))
+            let field = app.textFields["savedPassageSearch"]
+            XCTAssertEqual(field.label, "Search saved passages")
+            XCTAssertTrue(local.label.contains("The ordinary world"))
+            capture("Title match at the largest Dynamic Type size")
+            app.buttons["clearSavedPassageSearch"].tap()
+            app.segmentedControls["librarySavedPassageFilter"].buttons["Highlights & notes"].tap()
+            XCTAssertTrue(app.buttons["libraryExportAnnotations-The Art of Noticing"].waitForExistence(timeout: 5))
+        }
+    }
+
+    @MainActor private func searchSaved(_ app: XCUIApplication, for phrase: String) {
+        let clear = app.buttons["clearSavedPassageSearch"]
+        if clear.exists { clear.tap() }
+        let field = app.textFields["savedPassageSearch"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(phrase + "\n")
+    }
+
     @MainActor func testExportHighlightsInPages() { verifyExport(flow: "Pages") }
     @MainActor func testExportHighlightsInScrollLandscape() { verifyExport(flow: "Scroll") }
     @MainActor func testExportHighlightsInPDF() { verifyExport(flow: "PDF") }

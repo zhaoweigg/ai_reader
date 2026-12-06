@@ -64,6 +64,7 @@ enum UITestFlag: String, CaseIterable {
     case nowPlaying = "LEAF_UI_NOW_PLAYING"
     // Saved
     case savedFixture = "LEAF_UI_SAVED_FIXTURE"
+    case savedSearchFixture = "LEAF_UI_SAVED_SEARCH_FIXTURE"
     // Scene geometry
     case sceneGeometryFixture = "LEAF_UI_SCENE_GEOMETRY_FIXTURE"
     // Scroll

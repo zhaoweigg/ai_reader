@@ -18,9 +18,48 @@ enum UITestSyncFixture {
             let destination = folder.books.appendingPathComponent(fingerprint + ".txt")
             if !FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.copyItem(at: source, to: destination) }
             try JSONEncoder().encode(SyncedBook(book)).write(to: folder.library.appendingPathComponent(fingerprint + ".json"))
+            if UITesting.flag(.savedSearchFixture) { try seedSavedSearch(in: folder) }
             if UITesting.flag(.syncOtherDevice) { imitateOtherDevice(in: folder) }
             return folder.root
         } catch { return nil }
+    }
+
+    private static func seedSavedSearch(in folder: SyncFolder) throws {
+        guard let epub = Bundle.main.url(forResource: "The Art of Noticing", withExtension: "epub", subdirectory: "Samples"),
+              let pdf = Bundle.main.url(forResource: "Notes from the Coast", withExtension: "pdf", subdirectory: "Samples") else { return }
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        // Keep IDs stable when the test relaunches and switches Dynamic Type.
+        let epubNote = BookAnnotation(id: UUID(uuidString: "B6E67B66-18F1-4389-944A-D96FA8566651")!,
+                                      text: "A familiar street contains more than memory allows.", locator: "epubcfi(/6/4!/4/4/1:0)",
+                                      chapter: "The ordinary world", fraction: 0.25,
+                                      note: "A quiet observation to revisit. 海洋", createdAt: old)
+        let pdfNote = BookAnnotation(id: UUID(uuidString: "44384042-C834-4CE5-863F-8C0729CB3B9A")!,
+                                     text: "Before the town", locator: "pdf:1", chapter: "", fraction: 0.25,
+                                     pdfRanges: [.init(page: 1, location: 0, length: 15)], createdAt: old)
+        let source = folder.root.appendingPathComponent("saved-search-book.txt")
+        try Data("Harbour Almanac\n\nA familiar street ends at a quiet harbour.\n".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let cloudNote = BookAnnotation(id: UUID(uuidString: "DA6A8BED-5989-4CE0-A663-A761ABB7DC8C")!,
+                                       text: "A familiar street ends at a quiet harbour.", locator: "epubcfi(/6/2!/4/4/1:0)",
+                                       chapter: "Harbour Almanac", fraction: 0, createdAt: old)
+        let cloudFingerprint = try LibraryDisk.fingerprint(source)
+        let cloudFile = folder.books.appendingPathComponent(cloudFingerprint + ".txt")
+        if !FileManager.default.fileExists(atPath: cloudFile.path) { try FileManager.default.copyItem(at: source, to: cloudFile) }
+
+        let books = [
+            Book(id: UUID(), title: "The Art of Noticing", author: "Leaf Editions", fileName: "", format: .epub,
+                 fingerprint: try LibraryDisk.fingerprint(epub), annotations: [epubNote]),
+            Book(id: UUID(), title: "Notes from the Coast", author: "Rowan Hale", fileName: "", format: .pdf,
+                 fingerprint: try LibraryDisk.fingerprint(pdf), annotations: [pdfNote]),
+            Book(id: UUID(), title: "Harbour Almanac", author: "Leaf Editions", fileName: "", format: .txt,
+                 fingerprint: cloudFingerprint, annotations: [cloudNote]),
+        ]
+        for book in books {
+            try JSONEncoder().encode(SyncedBook(book)).write(to: folder.library.appendingPathComponent(book.fingerprint + ".json"))
+        }
+        var configuration = ChatConfiguration()
+        configuration.sharePage = false
+        UITesting.defaults.set(try JSONEncoder().encode(configuration), forKey: "ai.configuration")
     }
 
     /// Each time the app leaves the foreground, another device changes shared
