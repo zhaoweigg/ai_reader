@@ -386,6 +386,21 @@ final class ReaderEngineTests: XCTestCase {
                 range.selectNodeContents(doc.querySelector('#selected').firstChild);
                 return view.getCFI(2, range);
                 """, arguments: [:], in: nil, contentWorld: .page) as? String
+            func selectedLineTop() async throws -> Double? {
+                try await web.callAsyncJavaScript("""
+                    const view = document.querySelector('foliate-view');
+                    const doc = view.renderer.getContents().find(c => c.index === 2)?.doc;
+                    const line = doc?.querySelector('#selected')?.getBoundingClientRect();
+                    if (!line || !line.width || !line.height) return null;
+                    const frame = doc.defaultView.frameElement.getBoundingClientRect();
+                    const screen = view.getBoundingClientRect();
+                    const top = frame.top + line.top, left = frame.left + line.left;
+                    if (left < screen.left || left + line.width > screen.right || top < screen.top || top + line.height > screen.bottom) return null;
+                    return top;
+                    """, arguments: [:], in: nil, contentWorld: .page) as? Double
+            }
+            let initialTop = try await selectedLineTop()
+            let expectedTop = try XCTUnwrap(initialTop, "Start with the selected line on screen (scrolling=\(scrolling))")
             let origin = model.locator
             model.openEarlierMentions(term: "林舟", location: try XCTUnwrap(selected))
             let request = try XCTUnwrap(model.earlierMentionsRequest)
@@ -413,10 +428,15 @@ final class ReaderEngineTests: XCTestCase {
                 XCTAssertEqual(id, expected, "Each result opens its exact occurrence (scrolling=\(scrolling))")
                 XCTAssertTrue(model.returnPoint?.isEarlierMentions == true)
                 model.returnToReadingPoint()
-                try await waitUntil { model.chapterTitle == "Arrival" }
-                let returned = try await web.callAsyncJavaScript("return window.Leaf.isLocationVisible(location);",
-                    arguments: ["location": origin], in: nil, contentWorld: .page) as? Bool
-                XCTAssertEqual(returned, true)
+                let restoreDeadline = Date.now.addingTimeInterval(6)
+                var restoredTop: Double?
+                repeat {
+                    restoredTop = try await selectedLineTop()
+                    if let restoredTop, abs(restoredTop - expectedTop) <= 4 { break }
+                    try await Task.sleep(for: .milliseconds(50))
+                } while Date.now < restoreDeadline
+                XCTAssertEqual(restoredTop ?? -1, expectedTop, accuracy: 4,
+                               "Return from \(expected) to \(origin); now at \(model.locator) (scrolling=\(scrolling))")
             }
 
             _ = try await web.callAsyncJavaScript("""

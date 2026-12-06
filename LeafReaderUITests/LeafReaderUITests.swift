@@ -1908,13 +1908,14 @@ final class LeafReaderUITests: XCTestCase {
             context.beginPage()
             ("林舟 carried the lantern." as NSString).draw(at: CGPoint(x: 80, y: 200), withAttributes: attributes)
             context.beginPage()
+            context.beginPage()
             ("林舟 signed the guest book." as NSString).draw(at: CGPoint(x: 80, y: 148), withAttributes: attributes)
             (term as NSString).draw(at: CGPoint(x: 80, y: 207), withAttributes: attributes)
             ("PLANTED FUTURE: 林舟 sailed away." as NSString).draw(at: CGPoint(x: 80, y: 270), withAttributes: attributes)
         } : nil
         let isScroll = flow == "Scroll"
         let app = launchApp(mockChat: false, contentsFixture: !isPDF, contentsBook: "EarlierMentions",
-                            contentsLocator: isPDF ? "pdf:1" : "section:2", contentsPDF: pdf, largeType: isScroll,
+                            contentsLocator: isPDF ? "pdf:2" : "section:2", contentsPDF: pdf, largeType: isScroll,
                             extraArguments: ["-reader.scrolling", isScroll ? "YES" : "NO",
                                              "-reader.theme", isScroll ? "night" : "paper"])
         defer { orient(.portrait) }
@@ -1930,10 +1931,23 @@ final class LeafReaderUITests: XCTestCase {
         let surface = readingSurface(app)
         let word = surface.staticTexts.matching(NSPredicate(format: "label == %@", term)).firstMatch
         let earlier = app.buttons["selection-earlier-mentions"]
+        let chat = app.otherElements["readerChatPanel"]
+        if isPDF {
+            XCTAssertTrue(word.waitForExistence(timeout: 8))
+            for _ in 0..<3 where word.frame.maxY > chat.frame.minY - 20 {
+                let safe = CGRect(x: surface.frame.minX, y: surface.frame.minY, width: surface.frame.width,
+                                  height: chat.frame.minY - surface.frame.minY)
+                let top = app.coordinate(withNormalizedOffset: .zero)
+                let start = top.withOffset(CGVector(dx: safe.midX - app.frame.minX, dy: safe.maxY - app.frame.minY - 45))
+                let end = top.withOffset(CGVector(dx: safe.midX - app.frame.minX, dy: safe.minY - app.frame.minY + 95))
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+            }
+        }
         func selectWord() {
             XCTAssertTrue(word.waitForExistence(timeout: 10))
             let frame = word.frame
-            XCTAssertTrue(surface.frame.contains(CGPoint(x: frame.midX, y: frame.midY)))
+            let point = CGPoint(x: frame.midX - 2, y: frame.midY)
+            XCTAssertTrue(surface.frame.contains(point) && !chat.frame.contains(point), "Select the visible term at \(point)")
             app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: frame.midX - app.frame.minX - 2, dy: frame.midY - app.frame.minY))
                 .press(forDuration: 1.2)
@@ -1957,7 +1971,8 @@ final class LeafReaderUITests: XCTestCase {
         earlier.tap()
         XCTAssertTrue(result.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(result.count, isPDF ? 2 : 3)
-        XCTAssertTrue(result.firstMatch.label.contains(isPDF ? "Page 2" : "Arrival"))
+        XCTAssertTrue(result.firstMatch.label.contains(isPDF ? "Page 3" : "Arrival"))
+        if isPDF { XCTAssertTrue(app.staticTexts["earlierMentionsIncomplete"].exists, "The image-only page is outside coverage") }
         XCTAssertFalse(result.allElementsBoundByIndex.contains { $0.label.contains("PLANTED") || $0.label.contains("FUTURE") })
         capture("\(flow) earlier results")
         let oldest = result.element(boundBy: isPDF ? 1 : 2)
@@ -1974,9 +1989,11 @@ final class LeafReaderUITests: XCTestCase {
         capture("\(flow) earlier jump with way back")
         returnButton.tap()
         XCTAssertTrue(returnButton.waitForNonExistence(timeout: 6))
-        XCTAssertTrue(word.waitForExistence(timeout: 8))
-        XCTAssertTrue(word.isHittable)
-        if !originalLine.isEmpty { XCTAssertEqual(word.frame.midY, originalLine.midY, accuracy: 8) }
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            word.exists && abs(word.frame.midY - originalLine.midY) <= 8 && !chat.frame.contains(CGPoint(x: word.frame.midX, y: word.frame.midY))
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 8), .completed,
+                       "Return to the visible line at \(originalLine); got \(word.frame)")
         XCTAssertEqual(input.value as? String, "Keep the draft")
         capture("\(flow) resumed with draft")
     }
