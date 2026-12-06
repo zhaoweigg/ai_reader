@@ -40,6 +40,17 @@ struct BookVerdict: Codable, Equatable {
     var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && passageID == nil }
 }
 
+/// A book's place in a series the reader grouped by hand: which series, its name and the
+/// volume's place in the reading order.
+struct BookSeries: Codable, Equatable {
+    /// The longest series name kept, in characters.
+    static let nameLimit = 120
+    var id: UUID
+    var name: String
+    /// The volume's place in the order, from 1. Gaps left by a removed book are skipped.
+    var position: Int
+}
+
 struct Book: Identifiable, Codable, Equatable {
     var id: UUID
     var title: String
@@ -62,6 +73,9 @@ struct Book: Identifiable, Codable, Equatable {
     var positionUpdatedAt: Date?
     var favoriteUpdatedAt: Date?
     var verdict: BookVerdict?
+    var series: BookSeries?
+    /// When the series membership last changed, so iCloud sync keeps the newer one, a removal included.
+    var seriesUpdatedAt: Date?
     var isFinished: Bool { progress >= 0.995 }
     var progressLabel: String { isFinished ? "Finished" : "\(Int(progress * 100))% read" }
     var paletteIndex: Int { Int(fingerprint.prefix(4), radix: 16).map { $0 % 5 } ?? 0 }
@@ -72,7 +86,7 @@ extension Book {
     private enum CodingKeys: String, CodingKey {
         case id, title, author, fileName, format, fingerprint, importedAt, lastOpenedAt
         case progress, locator, coverFileName, metadataVersion, catalogSource, isFavorite, bookmarks, annotations
-        case positionUpdatedAt, favoriteUpdatedAt, verdict
+        case positionUpdatedAt, favoriteUpdatedAt, verdict, series, seriesUpdatedAt
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -95,6 +109,8 @@ extension Book {
         positionUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .positionUpdatedAt)
         favoriteUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .favoriteUpdatedAt)
         verdict = try values.decodeIfPresent(BookVerdict.self, forKey: .verdict)
+        series = try values.decodeIfPresent(BookSeries.self, forKey: .series)
+        seriesUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .seriesUpdatedAt)
     }
 }
 

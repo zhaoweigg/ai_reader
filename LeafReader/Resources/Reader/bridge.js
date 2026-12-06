@@ -79,6 +79,23 @@ function pageLiftLimit(height) {
     }
     return Math.min(height, Math.max(0, bottom - (readingViewport.clientHeight - height)));
 }
+/// In Scroll, whether the last section is read to its end: its bottom is on screen, or its
+/// last line of text is, with only the section's bottom margin still below the screen.
+function scrolledToBookEnd(renderer, index) {
+    const end = renderer.end;
+    if (end >= renderer.viewSize - 2) return true;
+    if (end < renderer.viewSize - renderer.size) return false;
+    const doc = renderer.getContents().find(item => item.index === index)?.doc;
+    if (!doc?.body) return false;
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    let last = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.textContent.trim()) last = node;
+    if (!last) return false;
+    const range = doc.createRange();
+    range.selectNodeContents(last);
+    const rects = range.getClientRects();
+    return rects.length > 0 && rects[rects.length - 1].bottom <= end + 1;
+}
 function setReadingClearance({ height }) {
     const next = Math.min(Math.max(0, innerHeight - 44), Math.max(0, Number(height) || 0));
     const oldLimit = parseFloat(readingTail?.style.height) || 0;
@@ -359,7 +376,12 @@ async function open(config) {
             setReadingClearance({ height: readingClearance });
             fixedIndex = detail.index ?? fixedIndex;
             const count = view.book.sections.length;
-            const fraction = Number.isFinite(detail.fraction) ? detail.fraction : count > 1 ? fixedIndex / (count - 1) : 0;
+            let fraction = Number.isFinite(detail.fraction) ? detail.fraction : count > 1 ? fixedIndex / (count - 1) : 0;
+            // Scroll reports the top of the screen; at the bottom of the last section the book is
+            // read to its end, as the last page is in Pages, where the fraction is the page's end.
+            // The view's relocate carries the section as section.current/total, not index.
+            const renderer = view.renderer, section = detail.section;
+            if (renderer?.scrolled && section && section.current === section.total - 1 && scrolledToBookEnd(renderer, section.current)) fraction = 1;
             post('relocate', { locator:detail.cfi || `section:${fixedIndex}`, fraction,
                 chapterID:detail.tocItem?.id != null ? String(detail.tocItem.id) : null,
                 label:languageText(detail.tocItem?.label) || (view.isFixedLayout ? `Page ${fixedIndex + 1} of ${count}` : '') });

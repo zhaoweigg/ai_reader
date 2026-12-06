@@ -76,6 +76,13 @@ struct LeafReaderApp: App {
         if UITesting.flag(.savedFixture), let book = libraryStore.books.first(where: { $0.format != .pdf }), book.bookmarks.isEmpty {
             libraryStore.toggleBookmark(book.id, locator: "leaf-ui-saved-fixture", fraction: 0.42, label: "Fixture bookmark")
         }
+        // A series of three owned volumes: the contents fixture book, The Art of Noticing, A Short History of Stars.
+        if UITesting.flag(.seriesFixture), !libraryStore.books.contains(where: { $0.series != nil }),
+           let first = libraryStore.books.first(where: { $0.title == "Contents Location" }) {
+            let titles = ["The Art of Noticing", "A Short History of Stars"]
+            let rest = titles.compactMap { title in libraryStore.books.first { $0.title == title }?.id }
+            libraryStore.setSeries(UUID(), name: "Harbour Tales", members: [first.id] + rest)
+        }
         // The contents fixture book, finished, with two saved passages to choose a favorite from.
         if UITesting.flag(.aboutFinished), let book = libraryStore.books.first(where: { $0.title == "Contents Location" }), book.annotations.isEmpty {
             libraryStore.update(book.id, { book in
@@ -193,7 +200,7 @@ struct AppView: View {
             await library.refreshMissingMetadata(); sync.schedule(after: 0)
         }
         .fullScreenCover(item: $destination, onDismiss: { library.flush() }) { target in
-            ReaderView(bookID: target.id, initialLocator: target.locator).environmentObject(library).environment(\.leafTheme, theme)
+            ReaderView(bookID: target.id, initialLocator: target.locator, onOpenBook: { open($0) }).environmentObject(library).environment(\.leafTheme, theme)
         }
         .alert(item: $library.notice) { Alert(title: Text($0.title), message: Text($0.message), dismissButton: .default(Text("OK"))) }
         .onChange(of: scenePhase) { _, phase in

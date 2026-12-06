@@ -17,6 +17,8 @@ struct SyncedBook: Codable, Equatable {
     var isFavorite: Bool
     var favoriteUpdatedAt: Date?
     var verdict: BookVerdict?
+    var series: BookSeries?
+    var seriesUpdatedAt: Date?
     var bookmarks: [BookBookmark]
     var annotations: [BookAnnotation]
     var deletedBookmarks: [UUID: Date] = [:]
@@ -31,6 +33,7 @@ struct SyncedBook: Codable, Equatable {
         importedAt = book.importedAt; catalogSource = book.catalogSource; lastOpenedAt = book.lastOpenedAt
         progress = book.progress; locator = book.locator; positionUpdatedAt = book.positionUpdatedAt
         isFavorite = book.isFavorite; favoriteUpdatedAt = book.favoriteUpdatedAt; verdict = book.verdict
+        series = book.series; seriesUpdatedAt = book.seriesUpdatedAt
         bookmarks = book.bookmarks; annotations = book.annotations
     }
 
@@ -47,6 +50,9 @@ struct SyncedBook: Codable, Equatable {
             result.isFavorite = other.isFavorite; result.favoriteUpdatedAt = other.favoriteUpdatedAt
         }
         if (other.verdict?.updatedAt ?? .distantPast) > (verdict?.updatedAt ?? .distantPast) { result.verdict = other.verdict }
+        if (other.seriesUpdatedAt ?? .distantPast) > (seriesUpdatedAt ?? .distantPast) {
+            result.series = other.series; result.seriesUpdatedAt = other.seriesUpdatedAt
+        }
         result.lastOpenedAt = [lastOpenedAt, other.lastOpenedAt].compactMap { $0 }.max()
         result.importedAt = max(importedAt, other.importedAt)
         if title.isEmpty || title == "Unknown title" { result.title = other.title }
@@ -81,6 +87,7 @@ struct SyncedBook: Codable, Equatable {
         book.lastOpenedAt = lastOpenedAt; book.progress = progress; book.locator = locator
         book.positionUpdatedAt = positionUpdatedAt; book.isFavorite = isFavorite; book.favoriteUpdatedAt = favoriteUpdatedAt
         book.verdict = verdict
+        book.series = series; book.seriesUpdatedAt = seriesUpdatedAt
         book.bookmarks = bookmarks; book.annotations = annotations
     }
 }
