@@ -182,8 +182,8 @@ struct ReaderChatPanel: View {
             content(compact: geometry.size.height < 200)
         }
     }
-    private func content(compact: Bool) -> some View {
-        VStack(spacing: compact ? 2 : 8) {
+    private func chatBody(compact: Bool, spacing: CGFloat) -> some View {
+        VStack(spacing: spacing) {
             VStack(spacing: 0) {
                 Capsule().fill(.secondary.opacity(0.35)).frame(width: 36, height: 4)
                     .frame(maxWidth: .infinity).frame(height: 12)
@@ -428,17 +428,20 @@ struct ReaderChatPanel: View {
                             Button("Try saving again") { session.flush() }.font(.caption.bold())
                         }
                     }
+                    .frame(maxWidth: .infinity).background(composerFocusArea)
                 }
                 if let error = session.error {
                     HStack(spacing: 8) {
                         Text(error).font(.caption).foregroundStyle(.red).lineLimit(3).accessibilityIdentifier("readerChatError")
                         if session.canRetry { Button("Retry") { session.retry(settings: settings) }.font(.caption.bold()) }
                     }
+                    .frame(maxWidth: .infinity).background(composerFocusArea)
                 } else if let notice = session.notice {
                     HStack(spacing: 8) {
                         Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         if session.canRetry { Button("Retry") { session.retry(settings: settings) }.font(.caption.bold()) }
                     }
+                    .frame(maxWidth: .infinity).background(composerFocusArea)
                 }
             }
 
@@ -461,6 +464,15 @@ struct ReaderChatPanel: View {
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 8)
                 }
             }
+        }
+    }
+
+    private func content(compact: Bool) -> some View {
+        let spacing: CGFloat = compact ? 2 : 8
+        return VStack(spacing: 0) {
+            chatBody(compact: compact, spacing: spacing)
+            // A real view owns the gap below the history or the selection actions.
+            composerFocusArea.frame(height: spacing)
 
             HStack(alignment: .bottom, spacing: 8) {
                 TextField(session.selectedContext != nil ? "Ask about the selected text…" : context == .general ? "Ask Leaf…" : context == .libraryBook ? "Ask about this book…" : "Ask about this page…", text: $session.draft, axis: .vertical)
@@ -492,8 +504,14 @@ struct ReaderChatPanel: View {
                 .accessibilityLabel(session.isSending ? "Stop response" : "Send message").accessibilityIdentifier("sendReaderChat")
             }
             .padding(compact ? 0 : 4)
-            .background(.background.opacity(0.45), in: RoundedRectangle(cornerRadius: 28))
-            .overlay(RoundedRectangle(cornerRadius: 28).stroke(.secondary.opacity(0.3), lineWidth: 0.75))
+            .background {
+                RoundedRectangle(cornerRadius: 28).fill(.background.opacity(0.45))
+                    .onTapGesture(perform: focusComposer).accessibilityHidden(true)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 28).stroke(.secondary.opacity(0.3), lineWidth: 0.75)
+                    .allowsHitTesting(false)
+            }
         }
         .padding(.horizontal, 16).padding(.top, compact ? 0 : 4).padding(.bottom, compact ? 2 : 8)
         .foregroundStyle(.primary).tint(accent)
@@ -524,6 +542,16 @@ struct ReaderChatPanel: View {
             NavigationStack { QuickPromptsEditor(closes: true) }
                 .environment(\.leafTheme, theme).tint(theme.accent)
         }
+    }
+
+    private var composerFocusArea: some View {
+        Color.clear.contentShape(Rectangle())
+            .onTapGesture(perform: focusComposer).accessibilityHidden(true)
+    }
+
+    private func focusComposer() {
+        guard !dictation.isActive else { return }
+        inputFocused = true
     }
 
     private var dictationLanguagePicker: some View {
