@@ -2814,6 +2814,86 @@ final class LeafReaderUITests: XCTestCase {
     @MainActor func testChatEdgeResizesInScroll() { verifyChatResize(flow: "Scroll") }
     @MainActor func testChatEdgeResizesInPDF() { verifyChatResize(flow: "PDF") }
 
+    @MainActor func testTapsAroundChatComposerShowKeyboardInPages() { verifyComposerTapTargets(flow: "Pages") }
+    @MainActor func testTapsAroundChatComposerShowKeyboardInScroll() { verifyComposerTapTargets(flow: "Scroll", stoppedReply: true) }
+    @MainActor func testTapsAroundChatComposerShowKeyboardInPDF() { verifyComposerTapTargets(flow: "PDF") }
+
+    @MainActor private func verifyComposerTapTargets(flow: String, stoppedReply: Bool = false) {
+        let app = launchApp(mockChat: stoppedReply, slowChat: stoppedReply)
+        openSelectionFixture(flow, app: app); waitForBook(app)
+        app.buttons["openReaderChat"].tap()
+        selectFixturePassage(flow, app: app)
+        let ask = app.buttons["selection-ask"]
+        guard ask.waitForExistence(timeout: 5) else { return XCTFail("Expected a real selection in the open reader") }
+        ask.tap()
+        let quote = app.staticTexts["chatSelectedPassage"]
+        guard quote.waitForExistence(timeout: 5) else { return XCTFail("Expected the selected passage in Ask Leaf") }
+        let passage = quote.label
+        let input = app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]
+        let send = app.buttons["sendReaderChat"]
+        let keyboard = app.keyboards.firstMatch
+        let hide = app.buttons["Hide keyboard"]
+        let panel = app.otherElements["readerChatPanel"]
+        let draft = "Explain this passage"
+        input.tap(); input.typeText(draft)
+        XCTAssertTrue(hide.waitForExistence(timeout: 5), "Direct input should show the keyboard")
+        send.tap()
+        if stoppedReply {
+            let reply = app.textViews.matching(identifier: "chatReply").matching(NSPredicate(format: "label BEGINSWITH %@", "Test reply")).firstMatch
+            guard reply.waitForExistence(timeout: 10) else { return XCTFail("Expected a reply to stop") }
+            send.tap()
+        }
+        let status = app.staticTexts[stoppedReply ? "Response stopped." : "readerChatError"]
+        guard status.waitForExistence(timeout: 5) else { return XCTFail("Expected the chat status row") }
+        if stoppedReply {
+            selectFixturePassage(flow, app: app)
+            guard ask.waitForExistence(timeout: 5) else { return XCTFail("Expected to add the passage again") }
+            ask.tap()
+            XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        }
+
+        func checkFocus(_ target: String, orientation: String, tap: () -> Void) {
+            XCTAssertTrue(hide.waitForNonExistence(timeout: 5), "Start with the keyboard hidden")
+            let draftBeforeTap = input.value as? String
+            tap()
+            let focused = hide.waitForExistence(timeout: 3)
+            XCTAssertTrue(focused, "\(flow) \(orientation): tapping \(target) should focus the composer")
+            capture("\(flow) \(orientation) \(target) \(focused ? "focused" : "unfocused")")
+            if focused {
+                XCTAssertTrue(keyboard.waitForExistence(timeout: 3))
+                XCTAssertEqual(input.value as? String, draftBeforeTap)
+                XCTAssertEqual(quote.label, passage)
+                hide.tap()
+            }
+        }
+
+        for (orientation, name) in [(UIDeviceOrientation.portrait, "portrait"), (.landscapeLeft, "landscape")] {
+            orient(orientation)
+            XCTAssertTrue(status.isHittable)
+            let mic = app.buttons["dictateChatQuestion"]
+            let compact = panel.frame.height < 200
+            let buttonFrame = mic.frame
+            let x = (buttonFrame.maxX + send.frame.minX) / 2
+            let top = buttonFrame.minY - (compact ? 0 : 4)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            checkFocus("pill padding", orientation: name) {
+                origin.withOffset(CGVector(dx: x - app.frame.minX, dy: buttonFrame.midY - app.frame.minY)).tap()
+            }
+            checkFocus("gap above composer", orientation: name) {
+                origin.withOffset(CGVector(dx: x - app.frame.minX, dy: top - (compact ? 1 : 4) - app.frame.minY)).tap()
+            }
+            checkFocus("status text", orientation: name) { status.tap() }
+        }
+        if stoppedReply {
+            app.buttons["Retry"].tap()
+            XCTAssertEqual(send.label, "Stop response")
+            XCTAssertFalse(hide.exists, "Retry keeps its own action")
+            XCTAssertEqual(app.textViews.matching(identifier: "chatQuestion").count, 1)
+        }
+        app.buttons["closeReaderChat"].tap()
+        XCTAssertTrue(app.buttons["openReaderChat"].waitForExistence(timeout: 5))
+    }
+
     @MainActor func testDictationAddsAnEditableDraftInPages() { verifyDictation(flow: "Pages") }
     @MainActor func testDictationAddsAnEditableDraftInScroll() { verifyDictation(flow: "Scroll") }
     @MainActor func testDictationAddsAnEditableDraftInPDF() { verifyDictation(flow: "PDF") }
