@@ -155,7 +155,7 @@ final class AnnotationUITests: XCTestCase {
             let input = chatInput(app)
             XCTAssertTrue(input.waitForExistence(timeout: 5))
             input.tap(); input.typeText("Keep this draft")
-            app.buttons["Hide keyboard"].tap()
+            app.otherElements["readerChatHeader"].buttons["Hide keyboard"].tap()
             // Closing Ask Leaf exposes the reader's Saved button. The draft must survive both sheets.
             app.buttons["closeReaderChat"].tap()
         }
@@ -176,8 +176,10 @@ final class AnnotationUITests: XCTestCase {
         XCTAssertEqual(includesNotes.value as? String, "0")
         let preview = app.buttons["exportPreview"]
         XCTAssertTrue(preview.isEnabled)
-        let privateNote = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "A private note")).firstMatch
-        let markdown = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "> " + selectedText)).firstMatch
+        // The saved passage list under the modal still exposes the original note to XCTest.
+        let markdownBlocks = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "exportMarkdownBlock-"))
+        let privateNote = markdownBlocks.matching(NSPredicate(format: "label CONTAINS %@", "A private note")).firstMatch
+        let markdown = markdownBlocks.matching(NSPredicate(format: "label CONTAINS %@", "> " + selectedText)).firstMatch
         if flow != "Pages" {
             capture(flow + " review export with notes off")
             preview.tap()
@@ -201,6 +203,7 @@ final class AnnotationUITests: XCTestCase {
         capture(flow + " review export with notes off")
         preview.tap()
         XCTAssertTrue(markdown.waitForExistence(timeout: 5))
+        capture(flow + " Markdown preview with notes off")
         XCTAssertFalse(privateNote.exists)
         app.navigationBars["Markdown preview"].buttons.firstMatch.tap()
         XCTAssertTrue(includesNotes.waitForExistence(timeout: 5))
