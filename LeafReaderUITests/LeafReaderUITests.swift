@@ -7,10 +7,10 @@ final class LeafReaderUITests: XCTestCase {
         if let app = geometryApp, app.state == .runningForeground { setReaderOrientation(direction, app: app) }
         else { XCUIDevice.shared.orientation = direction }
     }
-    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil) -> XCUIApplication {
+    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, extraArguments: [String] = []) -> XCUIApplication {
 
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
+        app.launchArguments = ["--ui-testing"] + extraArguments
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         if contentsFixture {
             let fixture = Bundle(for: LeafReaderUITests.self).url(forResource: contentsBook, withExtension: "epub")!
@@ -745,6 +745,113 @@ final class LeafReaderUITests: XCTestCase {
         app.buttons["closeBook"].tap(); app.buttons["book-Contents Location"].tap()
         showReaderControls(app); XCTAssertEqual(app.staticTexts["readerChapterTitle"].label, chapter)
         visibleText(); capture(flow + " saved passage after fast swipes and reopening")
+    }
+
+    @MainActor func testFootnotePeekKeepsThePlaceInPages() { verifyFootnotePeek(flow: "Pages", theme: "Night") }
+    @MainActor func testFootnotePeekKeepsThePlaceInScroll() {
+        verifyFootnotePeek(flow: "Scroll", theme: "Paper", largeText: true)
+    }
+
+    /// Tapping a marked note opens its text in a themed sheet; closing it leaves every line
+    /// where it was, upright and on its side, with Ask Leaf open and a draft kept. "Show in
+    /// book" is a jump with the way back, and an ordinary link still goes to its chapter.
+    @MainActor private func verifyFootnotePeek(flow: String, theme: String, largeText: Bool = false) {
+        continueAfterFailure = false
+        let app = launchApp(contentsFixture: true, contentsBook: "Footnotes", contentsLocator: "section:0",
+                            // At large text the flow and theme come from launch defaults: Appearance's own
+                            // controls are covered by testLibraryReaderBookmarksAndAppearance.
+                            extraArguments: largeText ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+                                                         "-reader.scrolling", flow == "Scroll" ? "YES" : "NO", "-reader.theme", theme.lowercased()] : [])
+        defer { orient(.portrait) }
+        let card = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["book-Footnotes", "book-Contents Location"])).firstMatch
+        XCTAssertTrue(app.textFields["librarySearch"].waitForExistence(timeout: 10))
+        tapVisibleLibraryCard(card, app: app)
+        if !largeText {
+            openAppearance(app)
+            app.segmentedControls["appearanceTabs"].buttons["Layout"].tap()
+            // Large text pushes Reading flow below the sheet's first screen.
+            let flowButton = app.segmentedControls["readingFlow"].buttons[flow]
+            revealAppearanceControl(app, flowButton); flowButton.tap()
+            app.segmentedControls["appearanceTabs"].buttons["Themes"].tap()
+            let themeButton = app.buttons[theme + " theme"]
+            revealAppearanceControl(app, themeButton); themeButton.tap()
+            // Revealing rows can raise the sheet to full height; each drag lowers it one detent.
+            for _ in 0..<3 where app.segmentedControls["appearanceTabs"].exists {
+                app.navigationBars["Appearance"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+                _ = app.segmentedControls["appearanceTabs"].waitForNonExistence(timeout: 3)
+            }
+            XCTAssertFalse(app.segmentedControls["appearanceTabs"].exists, "Appearance closes before the notes are read")
+        } else { waitForBook(app) }
+        let surface = readingSurface(app)
+        XCTAssertTrue(surface.links["1"].waitForExistence(timeout: 10))
+        /// Where each line of the chapter's opening is drawn, read from one snapshot.
+        func place() -> [String] {
+            Thread.sleep(forTimeInterval: 0.6)
+            guard let root = try? surface.snapshot() else { return [] }
+            var lines: [String] = []
+            func walk(_ node: XCUIElementSnapshot) {
+                if node.label.contains("harbour line") || node.label.contains("Ordinary links line") {
+                    lines.append("\(node.label.prefix(26)) @\(Int(node.frame.minX.rounded())),\(Int(node.frame.minY.rounded()))")
+                }
+                node.children.forEach(walk)
+            }
+            root.children.forEach(walk)
+            return lines.sorted()
+        }
+        func peek(_ link: String, title: String, says text: String, screenshot: String? = nil) {
+            let before = place()
+            XCTAssertFalse(before.isEmpty, "The chapter opening must be on screen before tapping \(link)")
+            let reference = surface.links[link]
+            XCTAssertTrue(reference.waitForExistence(timeout: 5), "Reference \(link)")
+            reference.tap()
+            let body = app.staticTexts["footnoteText"]
+            XCTAssertTrue(body.waitForExistence(timeout: 5), "Tapping \(link) opens its note")
+            XCTAssertTrue(body.label.contains(text), "Note \(link): \(body.label)")
+            XCTAssertTrue(app.navigationBars[title].exists, "The sheet is titled \(title)")
+            XCTAssertTrue(app.buttons["showFootnoteInBook"].exists)
+            if let screenshot { capture(screenshot) }
+            app.buttons["Done"].tap()
+            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: body)
+            waitForExpectations(timeout: 5)
+            let after = place()
+            XCTAssertEqual(after, before, "Closing note \(link) must leave every line where it was (\(flow))")
+        }
+        peek("1", title: "Note 1", says: "Aside footnote second paragraph", screenshot: "\(flow) \(theme) aside footnote")
+        peek("[4]", title: "Note 4", says: "Plain anchor note text")
+        peek("*", title: "Note *", says: "Star note text")
+        // With Ask Leaf open and a question being written.
+        app.buttons["openReaderChat"].tap()
+        let input = app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap(); input.typeText("What was the pier for")
+        if app.buttons["Hide keyboard"].exists { app.buttons["Hide keyboard"].tap() }
+        peek("3", title: "Note 3", says: "Role endnote text", screenshot: "\(flow) note over Ask Leaf")
+        XCTAssertTrue(app.otherElements["readerChatPanel"].exists, "Ask Leaf stays open through a note")
+        XCTAssertEqual(input.value as? String, "What was the pier for")
+        app.buttons["closeReaderChat"].tap()
+        XCTAssertTrue(app.buttons["openReaderChat"].waitForExistence(timeout: 5))
+        // On its side.
+        orient(.landscapeLeft)
+        XCTAssertTrue(surface.links["2"].waitForExistence(timeout: 10))
+        peek("2", title: "Note 2", says: "Endnote list text", screenshot: "\(flow) note in landscape")
+        orient(.portrait)
+        XCTAssertTrue(surface.links["2"].waitForExistence(timeout: 10))
+        // Show in book goes to the note and offers the way back to the same opening.
+        let before = place()
+        surface.links["2"].tap()
+        XCTAssertTrue(app.buttons["showFootnoteInBook"].waitForExistence(timeout: 5))
+        app.buttons["showFootnoteInBook"].tap()
+        XCTAssertTrue(surface.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Endnote list text")).firstMatch.waitForExistence(timeout: 10))
+        let back = app.buttons["returnToReading"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5)); back.tap()
+        XCTAssertTrue(surface.links["1"].waitForExistence(timeout: 10))
+        XCTAssertEqual(place(), before, "The way back returns to the same lines (\(flow))")
+        // An ordinary link keeps its jump.
+        surface.links["Chapter Two"].tap()
+        XCTAssertTrue(surface.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Second chapter paragraph 1")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["footnoteText"].exists, "An ordinary link does not open a note")
+        capture("\(flow) ordinary link followed")
     }
 
     @MainActor func testShortChaptersAfterACoverReadThroughInScroll() { verifyShortChapters(flow: "Scroll") }

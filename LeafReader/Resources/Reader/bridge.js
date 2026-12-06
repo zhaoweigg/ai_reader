@@ -6,6 +6,7 @@ import { languageText, contributor } from './metadata-text.js';
 import { nearbyChatText } from './chat-context.js';
 import { sectionText, textBoundary } from './book-text.js';
 import { applyChapterContrast } from './reader-colors.js';
+import { noteReference, peekNote } from './footnote-peek.js';
 
 const post = (type, detail = {}) => window.webkit?.messageHandlers?.leaf?.postMessage({ type, ...detail });
 const preferredColorScheme = value => value.colorScheme ?? (value.background === '#17232E' ? 'dark' : 'light');
@@ -335,7 +336,19 @@ async function open(config) {
                 applyChapterContrast(detail.doc, { ...preferences, colorScheme:preferredColorScheme(preferences) });
             if (!detail.preload) requestAnimationFrame(() => { if (preferences) applyPreferences(preferences); });
         });
-        view.addEventListener('link', () => { lastLinkActivation = Date.now(); });
+        view.addEventListener('link', event => {
+            lastLinkActivation = Date.now();
+            // A note opens in a sheet over the page; every other link keeps foliate's own jump.
+            const { a, href } = event.detail;
+            if (!noteReference(a, href)) return;
+            event.preventDefault();
+            const current = view;
+            peekNote(current, a, href, sanitize).catch(() => null).then(note => {
+                if (current !== view) return;
+                if (note) post('footnote', note);
+                else return current.goTo(href);
+            }).catch(error => console.error(error));
+        });
         view.addEventListener('external-link', event => { lastLinkActivation = Date.now(); event.preventDefault(); });
         view.addEventListener('relocate', ({detail}) => {
             const page = `${detail.index}:${view.renderer?.start}`;
