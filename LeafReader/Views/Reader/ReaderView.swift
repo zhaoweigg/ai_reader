@@ -9,6 +9,7 @@ struct ReaderView: View {
     var body: some View {
         if let book = library.book(bookID), let url = library.fileURL(book) {
             ReaderContent(book: book, url: url, library: library, initialLocator: initialLocator, onOpenBook: onOpenBook)
+                .id(book.id) // Another book is a new reader, never this one's state.
         } else { ContentUnavailableView("Book unavailable", systemImage: "book.closed", description: Text("Import this book again from Files.")) }
     }
 }

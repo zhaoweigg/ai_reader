@@ -189,7 +189,7 @@ final class NextVolumeUITests: XCTestCase {
         name.tap()
         name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 24)); name.typeText("Leaf Samples")
         XCTAssertEqual(name.value as? String, "Leaf Samples")
-        if app.buttons["Hide keyboard"].exists { app.buttons["Hide keyboard"].tap() }
+        name.typeText("\n") // Done on the keyboard ends editing the name.
         app.buttons["addToSeries-A Short History of Stars"].tap()
         app.buttons["addToSeries-A Field Guide to Slow Days"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["seriesVolume-3"].waitForExistence(timeout: 3))
@@ -197,7 +197,6 @@ final class NextVolumeUITests: XCTestCase {
         capture("Series editor with three volumes")
 
         // Reorder: drag volume 3 above volume 2 with its reorder control ("Reorder Volume 3, …").
-        if app.keyboards.firstMatch.exists { app.navigationBars.firstMatch.tap() }
         _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
         let handle = app.buttons["Reorder Volume 3, A Field Guide to Slow Days"]
         XCTAssertTrue(handle.waitForExistence(timeout: 5), "Rows show their reorder control")

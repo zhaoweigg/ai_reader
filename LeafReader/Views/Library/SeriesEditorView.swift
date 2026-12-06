@@ -12,9 +12,10 @@ struct SeriesEditorView: View {
     @State private var name = ""
     @State private var members: [UUID] = []
     @State private var loaded = false
+    /// Always editing: every row, including ones added here, shows its remove and reorder controls.
+    @State private var editMode = EditMode.active
 
     private var book: Book? { library.book(bookID) }
-    private var memberBooks: [Book] { members.compactMap { library.book($0) } }
     private var suggestions: [Book] { book.map { library.seriesSuggestions(for: $0, excluding: Set(members)) } ?? [] }
     /// Everything else in the library, the same author first.
     private var others: [Book] {
@@ -33,21 +34,23 @@ struct SeriesEditorView: View {
             Section {
                 TextField("Series name", text: $name)
                     .onChange(of: name) { _, text in if text.count > BookSeries.nameLimit { name = String(text.prefix(BookSeries.nameLimit)) } }
+                    .submitLabel(.done)
                     .accessibilityIdentifier("seriesName")
             } header: { Text("Series") }
             Section {
-                ForEach(Array(memberBooks.enumerated()), id: \.element.id) { index, volume in
+                ForEach(members, id: \.self) { id in
+                    let volume = library.book(id), place = (members.firstIndex(of: id) ?? 0) + 1
                     HStack(spacing: 12) {
-                        Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(theme.accent).frame(minWidth: 22)
+                        Text("\(place)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(theme.accent).frame(minWidth: 22)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(volume.title).font(.subheadline).lineLimit(2)
-                            Text(volume.isFinished ? "Finished" : volume.lastOpenedAt == nil ? volume.author : volume.progressLabel)
+                            Text(volume?.title ?? "Removed book").font(.subheadline).lineLimit(2)
+                            Text(volume.map { $0.isFinished ? "Finished" : $0.lastOpenedAt == nil ? $0.author : $0.progressLabel } ?? "")
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Volume \(index + 1), \(volume.title)")
-                    .accessibilityIdentifier("seriesVolume-\(index + 1)")
+                    .accessibilityLabel("Volume \(place), \(volume?.title ?? "Removed book")")
+                    .accessibilityIdentifier("seriesVolume-\(place)")
                 }
                 .onMove { from, to in members.move(fromOffsets: from, toOffset: to) }
                 .onDelete { offsets in members.remove(atOffsets: offsets) }
@@ -78,7 +81,7 @@ struct SeriesEditorView: View {
                 } footer: { Text("The books stay in your library.") }
             }
         }
-        .environment(\.editMode, .constant(.active))
+        .environment(\.editMode, $editMode)
         .scrollContentBackground(.hidden)
         .background(theme.canvas.ignoresSafeArea())
         .navigationTitle(book?.series == nil ? "New series" : "Series")
