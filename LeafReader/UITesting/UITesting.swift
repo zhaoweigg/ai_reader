@@ -46,6 +46,7 @@ enum UITestFlag: String, CaseIterable {
     case chatgptConnected = "LEAF_UI_CHATGPT_CONNECTED"
     // Chat
     case chatAgent = "LEAF_UI_CHAT_AGENT"
+    case chatComparison = "LEAF_UI_CHAT_COMPARISON"
     case chatContextProbe = "LEAF_UI_CHAT_CONTEXT_PROBE"
     case chatFollow = "LEAF_UI_CHAT_FOLLOW"
     case chatImage = "LEAF_UI_CHAT_IMAGE"

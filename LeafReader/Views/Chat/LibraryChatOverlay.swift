@@ -31,6 +31,7 @@ struct TabChatHost: ViewModifier {
     let finishMovingIdentifier: String
     let screen: @MainActor () -> ChatScreen
     var onOpen: () -> Void = {}
+    var allowsBookComparison = false
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewportHeight: CGFloat = 0
@@ -48,7 +49,8 @@ struct TabChatHost: ViewModifier {
             .overlay {
                 if let session = chat.session {
                     LibraryChatOverlay(session: session, book: chat.book, fullHeight: viewportHeight, screen: screen,
-                        onClose: chat.close, onChoose: { chat.choosingConversation = true })
+                        onClose: chat.close, onChoose: { chat.choosingConversation = true },
+                        allowsBookComparison: allowsBookComparison && chat.book == nil)
                 } else {
                     if chat.isMoving {
                         Color.clear.contentShape(Rectangle())
@@ -85,6 +87,7 @@ struct LibraryChatOverlay: View {
     var screen: (@MainActor () -> ChatScreen)?
     let onClose: () -> Void
     let onChoose: () -> Void
+    var allowsBookComparison = false
     @Environment(\.leafTheme) private var theme
     @EnvironmentObject private var settings: AISettingsStore
     @EnvironmentObject private var library: LibraryStore
@@ -92,11 +95,12 @@ struct LibraryChatOverlay: View {
     @EnvironmentObject private var bestsellers: BestsellerStore
     @EnvironmentObject private var webNovels: WebNovelStore
     @State private var panel: Panel?
-    private enum Panel: String, Identifiable { case settings, button; var id: String { rawValue } }
+    private enum Panel: String, Identifiable { case settings, button, compare; var id: String { rawValue } }
 
     var body: some View {
         ResizableChatPanel(session: session, location: .library, fullHeight: fullHeight, bookTitle: book?.title ?? "",
             context: book == nil ? .general : .libraryBook, onChooseConversation: onChoose,
+            onCompareBooks: allowsBookComparison ? { panel = .compare } : nil,
             onClose: onClose, onSettings: { session.stop(); panel = .settings }, onButtonSettings: { panel = .button },
             onSend: {
                 session.send(settings: settings, missingContextNotice: nil, app: ChatAppData(catalog: catalog, bestsellers: bestsellers, webNovels: webNovels, library: library), screen: screen?()) {
@@ -105,17 +109,26 @@ struct LibraryChatOverlay: View {
                     book.map { ReadingChatContext(title: $0.title, author: $0.author, chapter: "", text: "", source: "library_metadata", locator: "") }
                 }
             })
+        .onAppear {
+            if allowsBookComparison { session.comparisonLibrary = library }
+        }
         .sheet(item: $panel) { value in
-            NavigationStack {
-                Group {
-                    switch value {
-                    case .settings: AISettingsView()
-                    case .button: ReaderChatButtonSettings()
-                    }
-                }.toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Close") { panel = nil } }
+            if value == .compare {
+                CompareBooksView(books: library.books, canShare: settings.configuration.sharePage, isSending: session.isSending) { question in
+                    panel = nil
+                    session.comparisonLibrary = library
+                    session.send(settings: settings, comparison: question) { nil }
                 }
-            }.environment(\.leafTheme, theme).tint(theme.accent)
+            } else {
+                NavigationStack {
+                    Group {
+                        if value == .settings { AISettingsView() }
+                        else { ReaderChatButtonSettings() }
+                    }.toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Close") { panel = nil } }
+                    }
+                }.environment(\.leafTheme, theme).tint(theme.accent)
+            }
         }
     }
 }

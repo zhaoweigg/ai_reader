@@ -291,18 +291,17 @@ extension AgentTool {
             .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
         var hits: [(book: Book, hit: BookTextIndex.Hit)] = [], searched: [[String: Any]] = [], unavailable: [String] = []
         for book in candidates {
-            let directory = root.appendingPathComponent("ChatIndex/\(book.fingerprint)/v1", isDirectory: true)
-            guard let position = BookTextIndex.savedPosition(in: directory), position.covers(locator: book.locator, progress: book.progress) else {
+            guard let prepared = Self.preparedText(for: book, root: root) else {
                 unavailable.append(book.title); continue
             }
             guard searched.count < Self.bookSearchLimit else { continue }
-            let index = indexes[book.fingerprint] ?? BookTextIndex(savedIn: directory)
+            let index = indexes[book.fingerprint] ?? BookTextIndex(savedIn: prepared.directory)
             indexes[book.fingerprint] = index
-            let coverage = index.loadSaved(through: position.boundary)
-            let found = index.search(terms, within: position.boundary, limit: min(limit, 4)).hits
+            let coverage = index.loadSaved(through: prepared.position.boundary)
+            let found = index.search(terms, within: prepared.position.boundary, limit: min(limit, 4)).hits
             hits += found.map { (book, $0) }
             searched.append(["book": book.title, "author": book.author, "matches": found.count,
-                             "searched_to_percent": Int((position.progress * 100).rounded(.down)), "complete": coverage.complete])
+                             "searched_to_percent": Int((prepared.position.progress * 100).rounded(.down)), "complete": coverage.complete])
         }
         hits.sort { $0.hit.terms > $1.hit.terms }
         var body: [String: Any] = [
@@ -321,6 +320,15 @@ extension AgentTool {
     }
 
     // MARK: Helpers
+
+    /// Both the library tool and the built-in comparison use only this edition's
+    /// prepared text, and reject a cache made beyond the reader's current place.
+    static func preparedText(for book: Book, root: URL) -> (directory: URL, position: BookTextIndex.SavedPosition)? {
+        let directory = root.appendingPathComponent("ChatIndex/\(book.fingerprint)/v1", isDirectory: true)
+        guard !book.locator.isEmpty, let position = BookTextIndex.savedPosition(in: directory),
+              position.covers(locator: book.locator, progress: book.progress) else { return nil }
+        return (directory, position)
+    }
 
     private func rethrowCancellation(_ error: Error) throws {
         if ZLibraryStore.isCancellation(error) || Task.isCancelled { throw CancellationError() }

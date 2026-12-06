@@ -238,7 +238,7 @@ struct LibraryView: View {
                 [filter.rawValue, format?.label, query.isEmpty ? nil : "matching “\(query)”", "sorted by \(sort.rawValue.lowercased())"]
                     .compactMap { $0 }.joined(separator: " · ")
             })
-        }, onOpen: { searchFocused = false }))
+        }, onOpen: { searchFocused = false }, allowsBookComparison: true))
     }
     private func openBook(_ id: UUID) { chat.close(); onOpen(id) }
     private var cloudOnly: Int { library.books.filter { !library.isDownloaded($0) }.count }
