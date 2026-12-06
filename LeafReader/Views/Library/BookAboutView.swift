@@ -70,11 +70,11 @@ struct BookAboutView: View {
                 Text(book.author).font(.subheadline).foregroundStyle(.secondary)
                 Text(book.lastOpenedAt == nil && !book.isFinished ? "Not started" : book.progressLabel)
                     .font(.caption.weight(.semibold)).foregroundStyle(book.isFinished ? theme.accent : .secondary)
-                    .accessibilityIdentifier("aboutProgress")
             }
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("aboutHeader")
     }
 
     // MARK: Description

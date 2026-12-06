@@ -71,7 +71,7 @@ final class BookAboutUITests: XCTestCase {
         app.buttons["closeReaderChat"].tap()
 
         openAbout("The Keeper's Log", app: app)
-        XCTAssertEqual(app.staticTexts["aboutProgress"].label, "Finished")
+        XCTAssertEqual(app.descendants(matching: .any)["aboutHeader"].label, "The Keeper's Log, Leaf Fixtures, Finished")
         let description = app.staticTexts["aboutDescription"]
         XCTAssertTrue(description.waitForExistence(timeout: 10))
         XCTAssertTrue(description.label.hasPrefix("A lighthouse keeper’s daughter"), description.label)
