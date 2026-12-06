@@ -977,6 +977,64 @@ final class ZLibraryUITests: XCTestCase {
         app.buttons["Close connection"].tap()
         XCTAssertTrue(app.buttons["catalogBook-sample"].waitForExistence(timeout: 10))
     }
+    /// Opens the offline website sheet of a verified preview account.
+    @MainActor private func openWebsiteFixture(processEnd: Bool) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_ZLIB_MOCK": "1", "LEAF_UI_ZLIB_WEBSITE_FIXTURE": "1"]
+        if processEnd { app.launchEnvironment["LEAF_UI_ZLIB_WEBSITE_PROCESS_END"] = "1" }
+        // Strict portrait workflow: do not change device orientation while another slot rotates.
+        app.launch()
+        openDiscover(app)
+        XCTAssertTrue(app.buttons["Z-Library connection"].waitForExistence(timeout: 10))
+        app.buttons["Z-Library connection"].tap(); app.buttons["zlibraryPreviewConnect"].tap()
+        XCTAssertTrue(app.buttons["zlibraryCheckWebsite"].waitForExistence(timeout: 10))
+        app.buttons["zlibraryCheckWebsite"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["Offline connection fixture"].waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["Check connection"]); waitForExpectations(timeout: 10)
+        return app
+    }
+    // The phone showed a blank sheet, "The website stopped responding" and a disabled Check
+    // connection: the page's process had ended and nothing loaded the website again.
+    @MainActor func testWebsiteSheetLoadsAgainAfterItsPageStopsAndReloadStartsOver() {
+        continueAfterFailure = false
+        let app = openWebsiteFixture(processEnd: true)
+        let heading = app.webViews.staticTexts["Offline connection fixture"], check = app.buttons["Check connection"]
+        let end = app.buttons["zlibraryWebsiteEndProcess"], enabled = NSPredicate(format: "enabled == true")
+        XCTAssertTrue(app.buttons["zlibraryWebsiteReload"].exists, "Reload is offered before anything goes wrong")
+        // Each load of the fixture page writes its own time, so a new page is told from the old one.
+        let load = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Fixture load'")).firstMatch
+        XCTAssertTrue(load.waitForExistence(timeout: 5))
+        let first = load.label
+        capture("Website sheet before its page stops")
+        end.tap()
+        // Once is recovered without the reader doing anything.
+        expectation(for: NSPredicate(format: "exists == true AND label != %@", first), evaluatedWith: load); waitForExpectations(timeout: 15)
+        XCTAssertTrue(heading.exists, "The website is loaded again")
+        expectation(for: enabled, evaluatedWith: check); waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.staticTexts["zlibraryWebsiteMessage"].exists)
+        assertWebsiteFixtureHasVisibleText(app)
+        let second = load.label
+        capture("Website sheet loaded again by itself")
+        // Twice in a row is not repeated for ever: the sheet says so and Reload starts over.
+        end.tap()
+        let message = app.staticTexts["zlibraryWebsiteMessage"]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertTrue(message.label.contains("Reload"), message.label)
+        XCTAssertFalse(check.isEnabled)
+        XCTAssertFalse(heading.exists)
+        capture("Website sheet after its page stopped twice")
+        app.buttons["zlibraryWebsiteReload"].tap()
+        expectation(for: NSPredicate(format: "exists == true AND label != %@", second), evaluatedWith: load); waitForExpectations(timeout: 15)
+        XCTAssertTrue(heading.exists)
+        expectation(for: enabled, evaluatedWith: check); waitForExpectations(timeout: 10)
+        XCTAssertFalse(message.exists)
+        assertWebsiteFixtureHasVisibleText(app)
+        capture("Website sheet after Reload")
+        // The reader can finish connecting.
+        check.tap()
+        XCTAssertTrue(app.buttons["catalogBook-sample"].waitForExistence(timeout: 10))
+    }
     @MainActor func testRepeatedSearchPopularNavigationReusesResultsAndRefreshShowsAccessCheck() {
         continueAfterFailure = false
         let app = XCUIApplication()

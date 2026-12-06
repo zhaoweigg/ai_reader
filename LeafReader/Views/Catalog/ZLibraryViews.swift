@@ -426,7 +426,16 @@ struct ZLibraryWebsiteSignIn: View {
         NavigationStack {
             VStack(spacing:0) {
                 ZLibrarySignInWebView(store:catalog,message:$message,ready:$browserReady)
-                if let message { Text(message).font(.footnote).foregroundStyle(.secondary).padding() }
+                    .overlay(alignment:.top) {
+                        // A page that is loading is otherwise a blank sheet with a disabled button.
+                        if !browserReady && message == nil {
+                            HStack(spacing:8) { ProgressView(); Text("Loading…") }
+                                .font(.footnote).padding(.horizontal,14).padding(.vertical,8)
+                                .background(.regularMaterial,in:.capsule).padding(.top,12)
+                                .accessibilityElement(children:.combine).accessibilityIdentifier("zlibraryWebsiteLoading")
+                        }
+                    }
+                if let message { Text(message).font(.footnote).foregroundStyle(.secondary).padding().accessibilityIdentifier("zlibraryWebsiteMessage") }
                 if let error = catalog.connectionError { Text(error).font(.footnote).foregroundStyle(.red).padding() }
                 Button { checking = true; checkTask = Task {
                     let cookies = await catalog.websiteData.httpCookieStore.allCookies()
@@ -436,9 +445,21 @@ struct ZLibraryWebsiteSignIn: View {
                     checking = false
                 } } label: { HStack { if checking { ProgressView() }; Text("Check connection") }.frame(maxWidth:.infinity) }
                     .buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent).controlSize(.large).disabled(checking || !browserReady).padding()
+                #if DEBUG
+                if UITesting.flag(.zlibWebsiteProcessEnd) {
+                    Button("End page process") { catalog.websiteBrowser.endPageProcessForTesting() }
+                        .font(.caption2).accessibilityIdentifier("zlibraryWebsiteEndProcess")
+                }
+                #endif
             }
             .navigationTitle(catalog.origin.url.host ?? "Z-Library").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement:.topBarLeading) { Button("Cancel") { checkTask?.cancel();dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement:.topBarLeading) { Button("Cancel") { checkTask?.cancel();dismiss() } }
+                ToolbarItem(placement:.topBarTrailing) {
+                    Button("Reload") { message = nil; catalog.websiteBrowser.reloadPresentedWebsite() }
+                        .accessibilityIdentifier("zlibraryWebsiteReload")
+                }
+            }
             .onDisappear {
                 checkTask?.cancel()
                 Task { try? await catalog.saveWebsiteContext() }
