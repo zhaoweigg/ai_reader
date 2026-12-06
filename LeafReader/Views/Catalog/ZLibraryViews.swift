@@ -436,6 +436,12 @@ struct ZLibraryWebsiteSignIn: View {
                     checking = false
                 } } label: { HStack { if checking { ProgressView() }; Text("Check connection") }.frame(maxWidth:.infinity) }
                     .buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent).controlSize(.large).disabled(checking || !browserReady).padding()
+                #if DEBUG
+                if UITesting.flag(.zlibWebsiteProcessEnd) {
+                    Button("End page process") { catalog.websiteBrowser.endPageProcessForTesting() }
+                        .font(.caption2).accessibilityIdentifier("zlibraryWebsiteEndProcess")
+                }
+                #endif
             }
             .navigationTitle(catalog.origin.url.host ?? "Z-Library").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.topBarLeading) { Button("Cancel") { checkTask?.cancel();dismiss() } } }

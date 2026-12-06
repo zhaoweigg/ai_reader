@@ -37,6 +37,14 @@ import WebKit
     }
     #endif
 
+    #if DEBUG
+    /// Ends the page's process without warning, as iOS and WebKit can. Tests only.
+    func endPageProcessForTesting() {
+        guard let process = webView.value(forKey: "_webProcessIdentifier") as? Int32, process > 0 else { return }
+        kill(process, SIGKILL)
+    }
+    #endif
+
     private func contains(_ url: URL) -> Bool {
         url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port
             && url.user == nil && url.password == nil

@@ -252,6 +252,66 @@ private final class CatalogLoopbackServer: @unchecked Sendable {
         XCTAssertEqual(server.requests.filter { $0.path == "/" }.count, 1, "The presented document is left alone")
     }
 
+    private func websiteServer() async throws -> CatalogLoopbackServer {
+        try await server { request in
+            request.path == "/" ? .init(headers: ["Content-Type": "text/html"], body: "<html><body>Signing in</body></html>") : .init()
+        }
+    }
+    private func websiteLoads(_ server: CatalogLoopbackServer) -> Int { server.requests.filter { $0.path == "/" }.count }
+
+    // The phone showed a blank sheet with "The website stopped responding": the page's
+    // process had ended and nothing loaded the website again.
+    func testPresentedWebsiteLoadsAgainAfterItsPageProcessEnds() async throws {
+        let server = try await websiteServer(), browser = browser(server)
+        var states: [(ready: Bool, message: String?)] = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.ready == true }
+        browser.endPageProcessForTesting()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.ready == false }
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.ready == true }
+        XCTAssertNil(states.last?.message)
+        XCTAssertEqual(websiteLoads(server), 2)
+        let text = try await browser.webView.callAsyncJavaScript("return document.body.innerText;", arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(text as? String, "Signing in")
+    }
+
+    func testWebsiteThatFailedToLoadIsLoadedAgainWhenReopened() async throws {
+        nonisolated(unsafe) var refuse = true
+        let server = try await server { request in
+            if request.path == "/" { return refuse ? .init(drop: true) : .init(headers: ["Content-Type": "text/html"], body: "<html><body>Signing in</body></html>") }
+            return .init()
+        }
+        let browser = browser(server)
+        var states: [(ready: Bool, message: String?)] = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.message?.contains("could not be loaded") == true }
+        browser.dismissWebsite()
+        refuse = false; states = []
+        browser.stateChanged = { states.append(($0, $1)) }
+        browser.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { states.last?.ready == true }
+        XCTAssertEqual(browser.webView.url?.path, "/")
+    }
+
+    // RED ONLY, removed with the fix: what WebKit on iOS reports once the page's process ended.
+    func testObservePageProcessEnd() async throws {
+        let server = try await websiteServer(), browser = browser(server)
+        var states: [String] = []
+        browser.stateChanged = { states.append("\($0) \($1 ?? "nil")") }
+        browser.presentWebsite()
+        try await eventually(timeout: 8, interval: 0.025) { browser.webView.url?.path == "/" && !browser.webView.isLoading }
+        browser.endPageProcessForTesting()
+        try await Task.sleep(for: .seconds(3))
+        let after = "url=\(browser.webView.url?.absoluteString ?? "nil") loading=\(browser.webView.isLoading) states=\(states)"
+        browser.dismissWebsite(); states = []
+        browser.stateChanged = { states.append("\($0) \($1 ?? "nil")") }
+        browser.presentWebsite()
+        try await Task.sleep(for: .seconds(3))
+        print("RED-OBSERVATION after end: \(after) || reopened: url=\(browser.webView.url?.absoluteString ?? "nil") loads=\(websiteLoads(server)) states=\(states)")
+    }
+
     func testForeignOriginAndNonCatalogRequestsNeverReachTheNetwork() async throws {
         let server = try await server { _ in .init() }, browser = browser(server)
         for text in ["http://127.0.0.1:1/eapi/book/search", server.origin.absoluteString + "/account", "https://untrusted.example/eapi/book/search"] {
