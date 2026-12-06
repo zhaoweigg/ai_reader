@@ -329,6 +329,7 @@ final class ReaderModel: NSObject, ObservableObject {
         if let pdfView, let destination = point.pdfDestination {
             hideControls(); pdfView.go(to: destination); return
         }
+        if point.isEarlierMentions { navigateEarlierMention(to: point.locator); return }
         returning = true; send("navigate", value: point.locator); returning = false
     }
     func dismissReturnPoint() { returnPoint = nil }
@@ -342,7 +343,12 @@ final class ReaderModel: NSObject, ObservableObject {
         guard request.id == earlierMentionsRequest?.id, isReady else { return }
         returnPoint = request.origin
         clearNativeSelection()
-        send("navigate", value: mention.locator)
+        navigateEarlierMention(to: mention.locator)
+    }
+    private func navigateEarlierMention(to target: String) {
+        hideControls()
+        if pdfView != nil { navigatePDF(target) }
+        else { evaluate("navigateEarlierMention", ["locator": target]) }
     }
     private func rememberReturnPoint() {
         guard returnPoint == nil, isReady, !returning else { return }

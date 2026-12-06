@@ -1963,6 +1963,7 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 8))
         let result = app.buttons.matching(identifier: "earlierMentionResult")
         XCTAssertTrue(result.firstMatch.waitForExistence(timeout: 10))
+        if isPDF { XCTAssertTrue(app.staticTexts["earlierMentionsIncomplete"].exists, "The image-only page is outside coverage") }
         sheet.buttons["Done"].tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 6))
         XCTAssertTrue(word.waitForExistence(timeout: 6))
@@ -1972,7 +1973,6 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertTrue(result.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(result.count, isPDF ? 2 : 3)
         XCTAssertTrue(result.firstMatch.label.contains(isPDF ? "Page 3" : "Arrival"))
-        if isPDF { XCTAssertTrue(app.staticTexts["earlierMentionsIncomplete"].exists, "The image-only page is outside coverage") }
         XCTAssertFalse(result.allElementsBoundByIndex.contains { $0.label.contains("PLANTED") || $0.label.contains("FUTURE") })
         capture("\(flow) earlier results")
         let oldest = result.element(boundBy: isPDF ? 1 : 2)

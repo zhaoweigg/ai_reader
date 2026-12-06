@@ -68,6 +68,8 @@ extension ReaderModel {
     func dismissEarlierMentions() {
         guard let request = earlierMentionsRequest else { return }
         earlierMentionsRequest = nil
+        // A fresh PDF long press must create a fresh range after cancelling the sheet.
+        pdfView?.clearSelection()
         webView?.evaluateJavaScript("window.Leaf?.cancelEarlierMentions?.({id: '\(request.id.uuidString)'})")
     }
 
