@@ -10,7 +10,8 @@ struct ContinueReadingShelf: View {
 
     @Environment(\.leafTheme) private var theme
     @EnvironmentObject private var library: LibraryStore
-    /// The row scrolls under the trailing safe area in landscape; the peek is measured from the screen edge.
+    /// In landscape the row's scroll view reaches under the trailing safe area to the window's edge,
+    /// so the peek is measured from that edge: this is the distance from the row's laid-out end to it.
     @State private var trailingInset: CGFloat = 0
     let books: [Book]
     /// All books in progress, of which `books` are the first.
@@ -41,7 +42,10 @@ struct ContinueReadingShelf: View {
             .scrollTargetBehavior(.viewAligned)
             .contentMargins(.horizontal, 24, for: .scrollContent)
             .padding(.horizontal, -24)
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { trailingInset = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { end in
+                let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+                trailingInset = max(0, (window?.bounds.width ?? end) - end)
+            }
             .accessibilityIdentifier("continueReadingShelf")
         }
     }

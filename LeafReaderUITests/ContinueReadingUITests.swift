@@ -39,6 +39,13 @@ final class ContinueReadingUITests: XCTestCase {
         let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", label), object: element)
         return XCTWaiter.wait(for: [match], timeout: 5) == .completed
     }
+    /// Swipes the row until `element` is fully in view.
+    @MainActor private func reveal(_ element: XCUIElement, _ app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        for _ in 0..<5 where visibleFrame(of: element, in: app).width < element.frame.width - 1 {
+            swipeShelf(app, left: element.frame.midX > app.frame.midX)
+        }
+    }
     /// The row keeps one height: every card as tall as the tallest, the next card's edge in view.
     @MainActor private func assertRow(_ titles: [String], _ app: XCUIApplication, _ note: String) {
         let frames = titles.map { card($0, app).frame }
@@ -115,14 +122,16 @@ final class ContinueReadingUITests: XCTestCase {
         app.buttons["undoContinueReading"].leafTapVisible(in: app)
         XCTAssertTrue(waitFor(featured, label: "The Art of Noticing"), "Undo puts it back: \(featured.label)")
 
+        reveal(app.buttons["markFinished-A Short History of Stars"], app)
         app.buttons["markFinished-A Short History of Stars"].leafTapVisible(in: app)
         XCTAssertTrue(undoBar.waitForExistence(timeout: 5))
         XCTAssertTrue(undoBar.staticTexts.element(boundBy: 0).label.contains("finished"))
-        XCTAssertFalse(app.buttons["continueReading-A Short History of Stars"].waitForExistence(timeout: 1), "A finished book leaves the shelf")
+        XCTAssertTrue(app.buttons["continueReading-A Short History of Stars"].waitForNonExistence(timeout: 3), "A finished book leaves the shelf")
         app.buttons["undoContinueReading"].leafTapVisible(in: app)
         XCTAssertTrue(app.buttons["continueReading-A Short History of Stars"].waitForExistence(timeout: 5), "Undo un-finishes it")
 
         // About this book marks it too, from the shelf card's menu.
+        reveal(app.buttons["continueReading-Notes from the Coast"], app)
         longPress(app.buttons["continueReading-Notes from the Coast"], app)
         app.buttons["About this book"].tap()
         let about = app.buttons["aboutFinished"]
@@ -132,7 +141,7 @@ final class ContinueReadingUITests: XCTestCase {
         XCTAssertTrue(waitFor(about, label: "Mark as unfinished"), about.label)
         capture("About this book, finished by hand")
         app.buttons["closeBookAbout"].tap()
-        XCTAssertFalse(app.buttons["continueReading-Notes from the Coast"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["continueReading-Notes from the Coast"].waitForNonExistence(timeout: 3), "Finished in About leaves the shelf")
     }
 
     @MainActor func testTheRowAtTheLargestTextInDayPaperNightAndInLandscape() {
