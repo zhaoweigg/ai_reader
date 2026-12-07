@@ -5850,13 +5850,18 @@ final class LeafReaderUITests: XCTestCase {
         minimal.tap()
         XCTAssertEqual(effort.value as? String, "Minimal")
 
-        let endpoint = app.descendants(matching: .any)["aiEndpoint"].firstMatch
+        let endpoint = app.textFields["aiEndpoint"]
+        let deepSeekEndpoint = "https://api.deepseek.com/chat/completions"
         revealSettingsRow(endpoint, app: app)
         endpoint.tap()
-        let count = "https://api.openai.com/v1/chat/completions".count
-        endpoint.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + "https://api.deepseek.com/chat/completions")
+        endpoint.typeKey("a", modifierFlags: .command)
+        endpoint.typeText(deepSeekEndpoint)
+        XCTAssertEqual(endpoint.value as? String, deepSeekEndpoint)
         revealSettingsRow(model, app: app)
-        model.tap(); model.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "deepseek-flash\n")
+        model.tap()
+        model.typeKey("a", modifierFlags: .command)
+        model.typeText("deepseek-flash\n")
+        XCTAssertEqual(model.value as? String, "deepseek-flash")
         revealSettingsRow(effort, app: app)
         XCTAssertEqual(effort.value as? String, "Default")
         effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
