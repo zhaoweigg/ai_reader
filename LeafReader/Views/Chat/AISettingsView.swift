@@ -136,9 +136,11 @@ private struct ModelResponseControls: View {
     var body: some View {
         let controls = ChatModelControls(provider: configuration.provider, profile: configuration.profile,
                                          subscriptionTiers: accounts.tiers(for: configuration.profile.model))
-        if !controls.availableEfforts.isEmpty || controls.fast != nil {
-            let credential = configuration.provider == .chatGPT ? accounts.selectedID : apiKey()
+        let canChooseFast = controls.fast != nil
+        if !controls.availableEfforts.isEmpty || canChooseFast {
+            let credential = canChooseFast ? (configuration.provider == .chatGPT ? accounts.selectedID : apiKey()) : nil
             let fastUnavailable = credential.flatMap { ChatFastRoute(controls, credential: $0) }?.isUnavailable == true
+            let prefersFast = !fastUnavailable && configuration.profile.prefersFastResponses == true
             Section {
                 if !controls.availableEfforts.isEmpty {
                     Picker("Reasoning effort", selection: Binding(
@@ -147,23 +149,28 @@ private struct ModelResponseControls: View {
                     )) {
                         Text("Default").tag(Optional<ChatReasoningEffort>.none)
                         ForEach(controls.availableEfforts) { effort in Text(effort.title).tag(Optional(effort)) }
-                    }.accessibilityIdentifier("aiReasoningEffort")
+                    }
+                    .accessibilityLabel("Reasoning effort")
+                    .accessibilityValue(controls.effort?.title ?? "Default")
+                    .accessibilityIdentifier("aiReasoningEffort")
                 }
-                if controls.fast != nil {
+                if canChooseFast {
                     Picker("Speed", selection: Binding(
-                        get: { !fastUnavailable && configuration.profile.prefersFastResponses == true },
+                        get: { prefersFast },
                         set: { configuration.profile.prefersFastResponses = $0 ? true : nil }
                     )) {
                         Text("Default").tag(false)
                         Text("Fast (costs more)").tag(true)
                     }
                     .disabled(fastUnavailable)
+                    .accessibilityLabel("Speed")
+                    .accessibilityValue(prefersFast ? "Fast (costs more)" : "Default")
                     .accessibilityIdentifier("aiResponseSpeed")
                 }
             } footer: {
                 if fastUnavailable {
                     Text("This connection declined Fast. Leaf is using the default speed.")
-                } else if controls.fast != nil {
+                } else if canChooseFast {
                     Text("Fast uses your provider’s faster tier and may use more credits or incur higher charges.")
                 } else {
                     Text("Higher effort can take longer and use more tokens.")

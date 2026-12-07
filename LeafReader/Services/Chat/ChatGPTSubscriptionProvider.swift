@@ -255,10 +255,12 @@ extension ChatGPTSubscriptionProvider: ToolChatProvider {
         items.flatMap { item -> [[String: Any]] in
             switch item {
             case .turn(let turn): return [["role": turn.role, "content": turn.content]]
-            case .providerContent(let data, _, let calls):
-                if let saved = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] { return saved }
-                return input([.toolCalls(text: "", calls: calls)])
-            case .toolCalls(_, let calls):
+            case .toolCalls(_, let calls), .providerContent(_, _, let calls):
+                if case .providerContent(let data, _, _) = item,
+                   let saved = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],
+                   saved.contains(where: { ($0["type"] as? String) == "reasoning" && $0["encrypted_content"] is String }) {
+                    return saved
+                }
                 return calls.map { ["type": "function_call", "call_id": $0.id, "name": $0.name, "arguments": $0.arguments] }
             case .toolResults(let results):
                 return results.map { ["type": "function_call_output", "call_id": $0.id, "output": $0.output] }
