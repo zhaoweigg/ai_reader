@@ -41,11 +41,12 @@ struct ContinueReadingShelf: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .contentMargins(.horizontal, 24, for: .scrollContent)
-            .padding(.horizontal, -24)
+            // Measured inside the negative padding: outside it, the frame is the page's content width.
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { end in
                 let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
                 trailingInset = max(0, (window?.bounds.width ?? end) - end)
             }
+            .padding(.horizontal, -24)
             .accessibilityIdentifier("continueReadingShelf")
         }
     }
