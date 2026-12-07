@@ -5790,8 +5790,11 @@ final class LeafReaderUITests: XCTestCase {
         capture("Opus with High effort and Fast selected")
 
         let save = app.buttons["saveAISettings"]
-        revealSettingsRow(save, app: app)
-        save.tap()
+        // The sheet scrolls over the tab bar from Library underneath it.
+        let form = app.collectionViews.firstMatch
+        for _ in 0..<8 where !save.isHittable { form.swipeUp() }
+        XCTAssertTrue(save.exists)
+        save.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.5)).tap()
         XCTAssertTrue(app.staticTexts["AI settings saved"].waitForExistence(timeout: 5))
         app.terminate(); app.launch()
         openSettings()
