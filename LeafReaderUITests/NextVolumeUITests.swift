@@ -49,17 +49,21 @@ final class NextVolumeUITests: XCTestCase {
         readingSurface(app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         _ = app.buttons["closeBook"].waitForNonExistence(timeout: 3)
     }
-    /// Moves to the end of the book: the progress slider reaches the last chapter, and in
-    /// Scroll the reader then scrolls to its bottom as a person would.
-    @MainActor private func goToEnd(_ app: XCUIApplication) {
+    /// Reads to the end of the book: the slider jumps near it (a jump finishes nothing), then the
+    /// reader turns pages in Pages or scrolls in Scroll, as a person would, until the offer shows.
+    @MainActor private func goToEnd(_ app: XCUIApplication, scroll: Bool = false) {
         showReaderControls(app)
-        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 1)
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.8)
         hideReaderControls(app)
         let card = app.descendants(matching: .any)["nextVolume"]
-        for _ in 0..<10 where !card.waitForExistence(timeout: 1.5) {
+        for _ in 0..<16 where !card.waitForExistence(timeout: 1.5) {
             let surface = readingSurface(app)
-            let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-            start.press(forDuration: 0, thenDragTo: surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .fast, thenHoldForDuration: 0)
+            if scroll {
+                let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                start.press(forDuration: 0, thenDragTo: surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .fast, thenHoldForDuration: 0)
+            } else {
+                surface.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            }
         }
     }
     @MainActor private func openLibraryBook(_ title: String, app: XCUIApplication) {
@@ -97,7 +101,7 @@ final class NextVolumeUITests: XCTestCase {
         let surface = readingSurface(app)
         let width = surface.frame.width
 
-        goToEnd(app)
+        goToEnd(app, scroll: flow == "Scroll")
         XCTAssertTrue(card.waitForExistence(timeout: 8), "The end of the volume offers the next")
         let title = app.descendants(matching: .any)["nextVolumeTitle"]
         XCTAssertTrue(title.label.contains("Next in Harbour Tales"), title.label)

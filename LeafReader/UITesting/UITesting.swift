@@ -115,6 +115,8 @@ enum UITestValue: String, CaseIterable {
     // Contents
     case contentsBook = "LEAF_UI_CONTENTS_BOOK"
     case contentsLocator = "LEAF_UI_CONTENTS_LOCATOR"
+    // Continue reading: how many books are in progress (1–9), the second almost done
+    case shelfBooks = "LEAF_UI_SHELF_BOOKS"
     // Dictation
     case dictationNativeAudio = "LEAF_UI_DICTATION_NATIVE_AUDIO"
     // Recap

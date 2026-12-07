@@ -36,6 +36,7 @@ struct BookAboutView: View {
             if let book {
                 VStack(alignment: .leading, spacing: 22) {
                     header(book)
+                    finishedButton(book)
                     descriptionSection
                     scoresSection(book)
                     if book.isFinished || !(book.verdict?.isEmpty ?? true) { verdictSection(book) }
@@ -75,6 +76,19 @@ struct BookAboutView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("aboutHeader")
+    }
+
+    /// Finished is set by hand here too, at any place in the book.
+    private func finishedButton(_ book: Book) -> some View {
+        Button {
+            if book.isFinished { library.markUnfinished(book.id) } else { library.markFinished(book.id) }
+        } label: {
+            Label(book.isFinished ? "Mark as unfinished" : "Mark as finished",
+                  systemImage: book.isFinished ? "arrow.uturn.backward.circle" : "checkmark.circle")
+                .font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("aboutFinished")
     }
 
     // MARK: Description

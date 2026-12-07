@@ -397,7 +397,11 @@ async function open(config) {
         // where opening the book, a reflow or a jump put them.
         let viewportStart, edgeTurn = null;
         view.renderer.addEventListener('relocate', ({ detail }) => {
-            if (view.isFixedLayout) return;
+            // A fixed-layout page turn is reading too (for Continue reading), though Recap ignores it.
+            if (view.isFixedLayout) {
+                if (pageTurns > 0 || ['snap', 'page'].includes(detail.reason)) post('readingActivity', {locator:view.lastLocation?.cfi ?? '', fixed:true});
+                return;
+            }
             // In Pages a turn past a chapter's last page lands on the blank page beyond it,
             // and the next chapter then opens as a navigation: that is still the same turn.
             const continued = edgeTurn !== null && detail.reason === 'navigation' && detail.index !== edgeTurn;

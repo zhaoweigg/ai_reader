@@ -361,4 +361,39 @@ final class RecapEngineTests: XCTestCase {
             XCTAssertFalse(reason.localizedDescription.contains("epubcfi"))
         }
     }
+
+    // MARK: Continue reading and Finished
+
+    /// Reading on to the end finishes a book; a slider jump to the end does not, and
+    /// opening it is not reading. The last-read time follows page turns and scrolling only.
+    func testReadingToTheEndFinishesTheBookButAJumpThereDoesNotInBothFlows() async throws {
+        for scrolling in [false, true] {
+            let (book, url) = try prepare("The Art of Noticing.epub"), context = "scrolling=\(scrolling)"
+            var prefs = preferences; prefs.scrolling = scrolling
+            let model = try await show(book, url: url, preferences: prefs)
+            XCTAssertNil(store?.book(book.id)?.lastReadAt, "Opening is not reading, \(context)")
+
+            model.send("seek", value: 1.0)
+            try await waitUntil("jump to the end") { model.fraction >= 0.9 }
+            try await settle(model)
+            XCTAssertFalse(store?.book(book.id)?.isFinished == true, "A jump to the end does not finish, \(context)")
+            XCTAssertNil(store?.book(book.id)?.lastReadAt, "A jump is not reading, \(context)")
+            XCTAssertNotEqual(model.positionLabel, "100%", context)
+
+            model.send("seek", value: 0.9)
+            try await waitUntil("back from the end") { model.fraction < 0.95 }
+            try await settle(model)
+            model.dismissReturnPoint()
+            for _ in 0..<40 where store?.book(book.id)?.isFinished != true {
+                let before = model.locator
+                _ = try await model.webView?.callAsyncJavaScript("await window.Leaf.command({action});",
+                                                                 arguments: ["action": "next"], in: nil, contentWorld: .page)
+                try await settle(model)
+                if model.locator == before && model.fraction >= 0.995 { try await Task.sleep(for: .milliseconds(400)) }
+            }
+            XCTAssertTrue(store?.book(book.id)?.isFinished == true, "Reading to the end finishes, \(context), at \(model.fraction)")
+            XCTAssertNotNil(store?.book(book.id)?.lastReadAt, context)
+            XCTAssertEqual(model.positionLabel, "100%", context)
+        }
+    }
 }

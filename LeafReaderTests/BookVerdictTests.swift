@@ -16,6 +16,7 @@ final class BookVerdictTests: XCTestCase {
         let disk = try LibraryDisk(root: root.appendingPathComponent("library"))
         var book = try disk.prepareImport(source, existing: [])
         book.progress = 1
+        book.finishedAt = Date(); book.finishedUpdatedAt = Date()
         book.annotations = [BookAnnotation(text: "The line I keep", locator: "epubcfi(/6/2!/4/2)", chapter: "One", fraction: 0.9)]
         try disk.save([book])
         return (LibraryStore(root: root.appendingPathComponent("library"), seedSamples: false), book)
