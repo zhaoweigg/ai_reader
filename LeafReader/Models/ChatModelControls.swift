@@ -1,10 +1,18 @@
 import Foundation
 
-enum ChatReasoningEffort: String, CaseIterable, Identifiable {
-    case low, medium, high
+struct ChatReasoningEffort: Hashable, Identifiable {
+    let rawValue: String
 
-    var id: Self { self }
-    var title: String { rawValue.capitalized }
+    static let none = Self(rawValue: "none")
+    static let minimal = Self(rawValue: "minimal")
+    static let low = Self(rawValue: "low")
+    static let medium = Self(rawValue: "medium")
+    static let high = Self(rawValue: "high")
+    static let xhigh = Self(rawValue: "xhigh")
+    static let max = Self(rawValue: "max")
+
+    var id: String { rawValue }
+    var title: String { self == .xhigh ? "XHigh" : rawValue.capitalized }
 }
 
 /// A chat-compatible URL alone does not identify a model's request contract.
@@ -17,6 +25,7 @@ struct ChatModelControls {
     let provider: ChatProviderKind
     let profile: ChatProfile
     var subscriptionTiers: [String] = []
+    var subscriptionEfforts: [String]?
 
     private var endpoint: URL? { try? profile.validatedURL() }
     private var model: String { profile.model.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -31,26 +40,30 @@ struct ChatModelControls {
     var availableEfforts: [ChatReasoningEffort] {
         switch provider {
         case .anthropic:
-            if modelMatches(["claude-opus-4-5"], datePattern: Self.claudeDate), profile.maxOutputTokens <= 1024 { return [] }
-            return claude && modelMatches(Self.claudeEffortModels, datePattern: Self.claudeDate) ? ChatReasoningEffort.allCases : []
-        case .chatCompletions, .chatGPT:
+            return claude ? claudeEfforts : []
+        case .chatCompletions:
+            // https://api-docs.deepseek.com/api/create-chat-completion/
             if deepSeek && ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"].contains(model) {
-                return [.low, .high]
+                return [.none, .low, .high, .max]
             }
-            return openAI && modelMatches(Self.openAIEffortModels, datePattern: Self.openAIDate)
-                ? ChatReasoningEffort.allCases : []
+            return openAI ? openAIEfforts : []
+        case .chatGPT:
+            if let subscriptionEfforts {
+                var seen = Set<String>()
+                return subscriptionEfforts.filter { !$0.isEmpty && seen.insert($0).inserted }.map(ChatReasoningEffort.init)
+            }
+            return openAIEfforts
         }
     }
 
     var effort: ChatReasoningEffort? {
-        guard let stored = profile.reasoningEffort, let value = ChatReasoningEffort(rawValue: stored),
-              availableEfforts.contains(value) else { return nil }
-        return value
+        availableEfforts.first { $0.rawValue == profile.reasoningEffort }
     }
 
     var anthropicThinking: [String: Any]? {
         guard provider == .anthropic, effort != nil else { return nil }
         if modelMatches(["claude-opus-4-5"], datePattern: Self.claudeDate) {
+            guard profile.maxOutputTokens > 1024 else { return nil }
             return ["type": "enabled", "budget_tokens": max(1024, profile.maxOutputTokens / 2)]
         }
         // These models default to off or Leaf overrides their default. Current
@@ -80,32 +93,59 @@ struct ChatModelControls {
     }
 
     private func modelMatches(_ models: Set<String>, datePattern: String) -> Bool {
-        models.contains(model.replacingOccurrences(of: datePattern, with: "", options: .regularExpression))
+        models.contains(modelID(without: datePattern))
+    }
+    private func modelID(without datePattern: String) -> String {
+        model.replacingOccurrences(of: datePattern, with: "", options: .regularExpression)
     }
     private static let claudeDate = #"-[0-9]{8}$"#
     private static let openAIDate = #"-[0-9]{4}-[0-9]{2}-[0-9]{2}$"#
 
     // https://platform.claude.com/docs/en/build-with-claude/effort
-    private static let claudeEffortModels: Set<String> = [
-        "claude-fable-5", "claude-fable-5-1", "claude-fable-5-2",
-        "claude-mythos-5", "claude-mythos-5-1", "claude-mythos-5-2", "claude-mythos-preview",
-        "claude-opus-4-5", "claude-opus-4-6", "claude-opus-4-7", "claude-opus-4-8",
-        "claude-opus-5", "claude-opus-5-5", "claude-sonnet-4-6", "claude-sonnet-5",
-        "claude-sonnet-5-5", "claude-haiku-5-5"
-    ]
+    private var claudeEfforts: [ChatReasoningEffort] {
+        switch modelID(without: Self.claudeDate) {
+        case "claude-fable-5", "claude-fable-5-1", "claude-fable-5-2",
+             "claude-mythos-5", "claude-mythos-5-1", "claude-mythos-5-2",
+             "claude-opus-4-7", "claude-opus-4-8", "claude-opus-5", "claude-opus-5-5",
+             "claude-sonnet-5", "claude-sonnet-5-5", "claude-haiku-5-5":
+            [.low, .medium, .high, .xhigh, .max]
+        case "claude-mythos-preview", "claude-opus-4-6", "claude-sonnet-4-6":
+            [.low, .medium, .high, .max]
+        case "claude-opus-4-5":
+            [.low, .medium, .high]
+        default:
+            []
+        }
+    }
     private static let claudeOptInThinking: Set<String> = [
         "claude-opus-4-6", "claude-opus-4-7", "claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-5-5"
     ]
     // https://platform.claude.com/docs/en/build-with-claude/fast-mode
     private static let claudeFastModels: Set<String> = ["claude-fable-5-2", "claude-mythos-5-2", "claude-opus-5-5"]
 
-    // https://developers.openai.com/api/docs/guides/reasoning
-    private static let openAIEffortModels: Set<String> = [
-        "o3", "o4-mini", "gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5.1", "gpt-5.2",
-        "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.5",
-        "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-6-astra", "gpt-6-sol",
-        "gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"
-    ]
+    // https://developers.openai.com/api/docs/models/all
+    private var openAIEfforts: [ChatReasoningEffort] {
+        switch modelID(without: Self.openAIDate) {
+        case "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6-astra":
+            [.low, .medium, .high, .xhigh, .max]
+        case "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna":
+            [.none, .low, .medium, .high, .xhigh, .max]
+        case "gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.2":
+            [.none, .low, .medium, .high, .xhigh]
+        case "gpt-5.1":
+            [.none, .low, .medium, .high]
+        case "gpt-5", "gpt-5-mini", "gpt-5-nano":
+            [.minimal, .low, .medium, .high]
+        case "o3", "o4-mini":
+            [.low, .medium, .high]
+        case "gpt-5.5-pro", "gpt-5.4-pro", "gpt-5.2-pro":
+            provider == .chatGPT ? [.medium, .high, .xhigh] : []
+        case "gpt-5-pro" where provider == .chatGPT:
+            [.high]
+        default:
+            []
+        }
+    }
     // https://developers.openai.com/api/docs/guides/fast-mode
     // https://developers.openai.com/api/docs/pricing
     private static let openAIFastModels: Set<String> = [

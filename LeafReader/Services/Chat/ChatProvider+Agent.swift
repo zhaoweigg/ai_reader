@@ -267,7 +267,7 @@ extension HTTPChatProvider: ToolChatProvider {
         if kind == .chatCompletions, (object["choices"] as? [[String: Any]])?.first?["finish_reason"] as? String == "tool_calls" {
             events += state.flush()
             let controls = ChatModelControls(provider: kind, profile: profile)
-            if controls.deepSeek, controls.effort != nil {
+            if controls.deepSeek, let effort = controls.effort, effort != .none {
                 events.append(.providerContent(try JSONEncoder().encode(state.completionReasoning), paused: false))
             }
         }

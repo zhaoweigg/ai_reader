@@ -135,7 +135,8 @@ private struct ModelResponseControls: View {
 
     var body: some View {
         let controls = ChatModelControls(provider: configuration.provider, profile: configuration.profile,
-                                         subscriptionTiers: accounts.tiers(for: configuration.profile.model))
+                                         subscriptionTiers: accounts.tiers(for: configuration.profile.model),
+                                         subscriptionEfforts: accounts.reasoningEfforts(for: configuration.profile.model))
         let canChooseFast = controls.fast != nil
         if !controls.availableEfforts.isEmpty || canChooseFast {
             let credential = canChooseFast ? (configuration.provider == .chatGPT ? accounts.selectedID : apiKey()) : nil

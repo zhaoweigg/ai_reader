@@ -10,9 +10,11 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
     var reasoningEffort: String?
     var prefersFastResponses: Bool?
 
-    private var effort: ChatReasoningEffort? {
+    @MainActor private var effort: ChatReasoningEffort? {
+        guard accounts.selectedID == accountID else { return nil }
         let profile = ChatProfile(endpoint: ChatGPTEndpoints.responses.absoluteString, model: model, reasoningEffort: reasoningEffort)
-        return ChatModelControls(provider: .chatGPT, profile: profile).effort
+        return ChatModelControls(provider: .chatGPT, profile: profile,
+                                 subscriptionEfforts: accounts.reasoningEfforts(for: model)).effort
     }
 
     /// Medium-quality JPEG keeps one picture to a few hundred kilobytes on the wire.
@@ -78,7 +80,7 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
         if let effort {
             body["reasoning"] = ["effort": effort.rawValue]
             // Return stateless reasoning items only when a later tool round can reuse them.
-            if extra["parallel_tool_calls"] != nil { body["include"] = ["reasoning.encrypted_content"] }
+            if effort != .none, extra["parallel_tool_calls"] != nil { body["include"] = ["reasoning.encrypted_content"] }
         }
         fastRoute?.apply(to: &body)
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
@@ -126,6 +128,7 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
                     try await accounts.validateModel(model, accountID: accountID)
                     let token = try await accounts.accessToken(accountID: accountID)
                     try Task.checkCancellation()
+                    let selectedEffort = effort
                     var allowed = HostedTools(images: imageGeneration && Self.imageToolRejected[imageKey] == nil,
                                               web: Self.webSearchRejected[imageKey] == nil)
                     if imageGeneration, let reason = Self.imageToolRejected[imageKey] { continuation.yield(.imageToolRefused(reason)) }
@@ -184,7 +187,7 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
                         guard mediaType == "text/event-stream" else { throw ChatGPTError.invalidResponse }
                     }
                     var decoder = ServerSentEventDecoder()
-                    var state = ResponseState(preserveReasoning: effort != nil)
+                    var state = ResponseState(preserveReasoning: selectedEffort != nil && selectedEffort != ChatReasoningEffort.none)
                     var textLength = 0, calls = 0, pictures = 0, searches = 0
                     for try await line in lines {
                         try Task.checkCancellation()

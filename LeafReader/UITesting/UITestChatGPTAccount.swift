@@ -5,7 +5,14 @@ import Foundation
 struct UITestChatGPTCatalog: ChatGPTHTTPClient {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard request.url == ChatGPTEndpoints.models else { throw ChatGPTError.network }
-        let data = Data(#"{"models":[{"slug":"ui-test-model","display_name":"Sample Reader","visibility":"list"}]}"#.utf8)
+        let data = Data(#"""
+        {"models":[
+          {"slug":"ui-test-model","display_name":"Sample Reader","visibility":"list",
+           "supported_reasoning_levels":[{"effort":"none"},{"effort":"xhigh"},{"effort":"max"}]},
+          {"slug":"ui-test-light","display_name":"Sample Light","visibility":"list",
+           "supported_reasoning_levels":[{"effort":"minimal"},{"effort":"low"}]}
+        ]}
+        """#.utf8)
         return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
 }
