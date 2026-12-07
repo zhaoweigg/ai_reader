@@ -243,7 +243,8 @@ struct LibraryView: View {
                 NavigationStack { SeriesEditorView(bookID: book.id, close: { seriesBook = nil }) }
                     .environment(\.leafTheme, theme).tint(theme.accent)
             }
-            .overlay(alignment: .bottom) { undoBar }
+            // At the top: the floating Ask Leaf button rests above the tab bar and would cover Undo.
+            .overlay(alignment: .top) { undoBar }
             .task(id: undo?.id) {
                 guard undo != nil else { return }
                 try? await Task.sleep(for: .seconds(ContinueReadingRules.undoSeconds))
@@ -400,8 +401,8 @@ struct LibraryView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .background(.regularMaterial, in: .rect(cornerRadius: 14))
-            .padding(.horizontal, 16).padding(.bottom, 12)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .padding(.horizontal, 16).padding(.top, 8)
+            .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityElement(children: .contain).accessibilityIdentifier("continueReadingUndo")
         }
     }

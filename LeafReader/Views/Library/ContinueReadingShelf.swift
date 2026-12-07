@@ -10,6 +10,8 @@ struct ContinueReadingShelf: View {
 
     @Environment(\.leafTheme) private var theme
     @EnvironmentObject private var library: LibraryStore
+    /// The row scrolls under the trailing safe area in landscape; the peek is measured from the screen edge.
+    @State private var trailingInset: CGFloat = 0
     let books: [Book]
     /// All books in progress, of which `books` are the first.
     let total: Int
@@ -27,9 +29,9 @@ struct ContinueReadingShelf: View {
                 HStack(alignment: .top, spacing: Self.spacing) {
                     ForEach(Array(books.enumerated()), id: \.element.id) { index, book in
                         card(book, first: index == 0)
-                            // The length excludes the 24 pt margins; after the card, the spacing and the
-                            // next card's peek fill what the trailing margin would take on screen.
-                            .containerRelativeFrame(.horizontal) { length, _ in length + 24 - Self.spacing - Self.peek }
+                            // The length excludes the 24 pt margins and the safe area; after the card, the
+                            // spacing and the next card's peek fill the trailing margin and safe area on screen.
+                            .containerRelativeFrame(.horizontal) { length, _ in length + 24 + trailingInset - Self.spacing - Self.peek }
                     }
                     if total > books.count { seeAll }
                 }
@@ -39,6 +41,7 @@ struct ContinueReadingShelf: View {
             .scrollTargetBehavior(.viewAligned)
             .contentMargins(.horizontal, 24, for: .scrollContent)
             .padding(.horizontal, -24)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { trailingInset = $0 }
             .accessibilityIdentifier("continueReadingShelf")
         }
     }
@@ -50,7 +53,7 @@ struct ContinueReadingShelf: View {
             Button { onOpen(book.id) } label: {
                 HStack(spacing: 22) {
                     VStack(alignment: .leading, spacing: 10) {
-                        caption(book, first: first).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                        caption(book, first: first).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.7))
                         Text(book.title).font(.system(size: 24, weight: .regular, design: .serif)).foregroundStyle(.white).lineLimit(3)
                         Text(book.author).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                         Spacer(minLength: 4)
