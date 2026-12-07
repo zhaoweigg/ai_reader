@@ -337,6 +337,32 @@ final class ICloudSyncTests: XCTestCase {
         XCTAssertEqual(onTablet.configuration, newer, "A value this version cannot read leaves the settings in use alone")
     }
 
+    func testSyncedEffortSettingsDecodeWithMissingOrNewerEffortValues() async throws {
+        let first = try device(), second = try device()
+        let source = AISettingsStore(defaults: first.defaults, credentials: NoCredentials())
+        let receiving = AISettingsStore(defaults: second.defaults, credentials: NoCredentials())
+        var configuration = source.configuration
+        configuration.profile.model = "claude-opus-5-5"
+        configuration.profile.prefersFastResponses = true
+
+        // An older payload did not contain a reasoningEffort field.
+        try source.save(configuration, replacementKey: nil)
+        await first.sync.syncNow(); await second.sync.syncNow()
+        XCTAssertEqual(receiving.configuration, configuration)
+        XCTAssertNil(ChatModelControls(provider: configuration.provider, profile: receiving.configuration.profile).effort)
+
+        for chosen in ["xhigh", "future-effort"] {
+            try await Task.sleep(for: .milliseconds(20))
+            configuration.profile.reasoningEffort = chosen
+            try source.save(configuration, replacementKey: nil)
+            await first.sync.syncNow(); await second.sync.syncNow()
+            XCTAssertEqual(receiving.configuration, configuration)
+            let received = ChatModelControls(provider: configuration.provider, profile: receiving.configuration.profile)
+            XCTAssertEqual(received.effort?.rawValue, chosen == "xhigh" ? chosen : nil)
+            XCTAssertEqual(received.fast?.value, "fast")
+        }
+    }
+
     func testQuickPromptsEditedOnOneDeviceAppearOnTheOtherAndAResetFollows() async throws {
         let phone = try device(), tablet = try device()
         let onPhone = AISettingsStore(defaults: phone.defaults, credentials: NoCredentials())

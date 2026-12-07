@@ -204,6 +204,54 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(try body(otherKey.makeRequest(conversation))["service_tier"] as? String, "fast")
     }
 
+    func testDocumentedEffortLevelsDrivePickerAndAPIRequests() throws {
+        let standard = ["low", "medium", "high"]
+        let extended = standard + ["xhigh", "max"]
+        let claude = "https://api.anthropic.com/v1/messages"
+        let openAI = "https://api.openai.com/v1/chat/completions"
+        let deepSeek = "https://api.deepseek.com/chat/completions"
+        let cases: [(ChatProviderKind, String, String, [String])] = [
+            (.anthropic, claude, "claude-opus-4-5-20251101", standard),
+            (.anthropic, claude, "claude-opus-4-6", standard + ["max"]),
+            (.anthropic, claude, "claude-mythos-preview", standard + ["max"]),
+            (.anthropic, claude, "claude-opus-5-5", extended),
+            (.anthropic, claude, "claude-haiku-5-5", extended),
+            (.anthropic, claude, "claude-fable-5-2", extended),
+            (.anthropic, claude, "claude-haiku-4-5-20251001", []),
+            (.chatCompletions, openAI, "gpt-5-mini", ["minimal"] + standard),
+            (.chatCompletions, openAI, "gpt-5.1", ["none"] + standard),
+            (.chatCompletions, openAI, "gpt-5.5-2026-04-23", ["none"] + standard + ["xhigh"]),
+            (.chatCompletions, openAI, "gpt-5.5-pro", []),
+            (.chatCompletions, openAI, "gpt-6.2-sol", extended),
+            (.chatCompletions, openAI, "gpt-6.1-terra", ["none"] + extended),
+            (.chatCompletions, openAI, "gpt-4o", []),
+            (.chatCompletions, deepSeek, "deepseek-flash", ["none", "low", "high", "max"]),
+            (.chatCompletions, deepSeek, "deepseek-v4-pro", ["none", "low", "high", "max"]),
+            (.chatCompletions, deepSeek, "deepseek-r1", [])
+        ]
+        let possible = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "future-effort"]
+        for (provider, endpoint, model, levels) in cases {
+            var profile = ChatProfile(endpoint: endpoint, model: model, maxOutputTokens: 1024)
+            let controls = ChatModelControls(provider: provider, profile: profile)
+            XCTAssertEqual(controls.availableEfforts.map(\.rawValue), levels, model)
+            XCTAssertNil(controls.effort, model)
+            for choice in [nil] + possible.map(Optional.some) {
+                profile.reasoningEffort = choice
+                let client = HTTPChatProvider(kind: provider, profile: profile, apiKey: "fixture")
+                let payload = try body(client.makeRequest(conversation))
+                let agentPayload = try body(client.makeAgentRequest(system: "Read", items: conversation.turns.map(AgentItem.turn),
+                                                                   tools: AgentTool.all, allowTools: true))
+                let expected = choice.flatMap { levels.contains($0) ? $0 : nil }
+                for request in [payload, agentPayload] {
+                    let sent = provider == .anthropic ? (request["output_config"] as? [String: String])?["effort"]
+                                                     : request["reasoning_effort"] as? String
+                    XCTAssertEqual(sent, expected, "\(model): \(choice ?? "Default")")
+                    if model == "claude-opus-4-5-20251101" { XCTAssertNil(request["thinking"]) }
+                }
+            }
+        }
+    }
+
     func testExplicitClaudeThinkingStaysInTheToolContinuation() throws {
         let profile = ChatProfile(endpoint: "https://api.anthropic.com/v1/messages", model: "claude-haiku-5-5", reasoningEffort: "low")
         let client = HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture")

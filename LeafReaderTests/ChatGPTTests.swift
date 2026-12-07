@@ -454,6 +454,55 @@ final class ChatGPTTests: XCTestCase {
         XCTAssertNil(standardBody["service_tier"], "The selected model did not advertise a Fast tier")
         XCTAssertEqual((standardBody["reasoning"] as? [String: String])?["effort"], "medium")
     }
+
+    func testSignedInModelEffortsOverrideFallbackAndKeepCatalogOrder() async throws {
+        let http = ChatGPTTestHTTP()
+        let (store, _) = store(http: http)
+        let account = account()
+        try store.accept(account)
+        http.handler = { _ in
+            (200, Data(#"""
+            {"models":[
+              {"slug":"gpt-6.2-sol","display_name":"Sol","visibility":"list",
+               "supported_reasoning_levels":[{"effort":"medium"},{"effort":"max"},{"effort":"medium"},null,{}]},
+              {"slug":"plan-model","display_name":"Plan model","visibility":"list",
+               "supported_reasoning_efforts":[{"effort":"none"},{"effort":"ultra"},"persistent"]},
+              {"slug":"gpt-5.5","display_name":"No overrides","visibility":"list","supported_reasoning_levels":[]},
+              {"slug":"gpt-5.2","display_name":"Fallback","visibility":"list"}
+            ]}
+            """#.utf8))
+        }
+        await store.loadModels()
+        let items = [AgentItem.turn(ChatTurn(role: "user", content: "Explain this."))]
+        func controls(_ model: String) -> ChatModelControls {
+            ChatModelControls(provider: .chatGPT, profile: ChatProfile(endpoint: "", model: model),
+                              subscriptionEfforts: store.reasoningEfforts(for: model))
+        }
+        func request(_ model: String, _ effort: String?) throws -> [String: Any] {
+            let provider = ChatGPTSubscriptionProvider(accounts: store, accountID: account.id, model: model,
+                                                       imageGeneration: false, reasoningEffort: effort)
+            let request = try provider.makeAgentRequest(system: "Read", items: items, tools: AgentTool.all,
+                                                        allowTools: true, accessToken: "fixture")
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        }
+        XCTAssertEqual(controls("gpt-6.2-sol").availableEfforts.map(\.rawValue), ["medium", "max"])
+        XCTAssertEqual(controls("plan-model").availableEfforts.map(\.rawValue), ["none", "ultra", "persistent"])
+        XCTAssertTrue(controls("gpt-5.5").availableEfforts.isEmpty)
+        XCTAssertEqual(controls("gpt-5.2").availableEfforts.map(\.rawValue), ["none", "low", "medium", "high", "xhigh"])
+        XCTAssertNil(try request("gpt-6.2-sol", "low")["reasoning"])
+        XCTAssertNil(try request("gpt-5.5", "high")["reasoning"])
+        XCTAssertNil(try request("plan-model", "unadvertised")["reasoning"])
+        XCTAssertNil(try request("plan-model", nil)["reasoning"])
+        for (model, choice) in [("gpt-6.2-sol", "max"), ("plan-model", "ultra"), ("plan-model", "persistent"), ("gpt-5.2", "xhigh")] {
+            let payload = try request(model, choice)
+            XCTAssertEqual((payload["reasoning"] as? [String: String])?["effort"], choice)
+            XCTAssertEqual(payload["include"] as? [String], ["reasoning.encrypted_content"])
+        }
+        let none = try request("plan-model", "none")
+        XCTAssertEqual((none["reasoning"] as? [String: String])?["effort"], "none")
+        XCTAssertNil(none["include"])
+    }
+
     func testResponsesEventsRequireCompletionAndTranslateSubscriptionFailures() throws {
         XCTAssertEqual(try ChatGPTSubscriptionProvider.decode(#"{"type":"response.output_text.delta","delta":"中文"}"#), [.text("中文")])
         XCTAssertEqual(try ChatGPTSubscriptionProvider.decode(#"{"type":"response.reasoning_text.delta","delta":"private"}"#), [])

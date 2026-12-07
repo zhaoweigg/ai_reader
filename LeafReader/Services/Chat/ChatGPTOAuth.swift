@@ -129,15 +129,35 @@ struct ChatGPTAccount: Codable, Identifiable {
     var label: String { (email.isEmpty ? "ChatGPT account" : email) + " · " + String(clientID.suffix(6)) }
     var canUsePlan: Bool { tokens?.scopes.contains("chatgpt.tokens.use.direct") == true }
 }
-struct ChatGPTModel: Codable, Identifiable, Equatable {
+struct ChatGPTModel: Decodable, Identifiable, Equatable {
     let slug: String
     let displayName: String
     let visibility: String
     private(set) var serviceTiers: [ServiceTier]?
+    private(set) var reasoningEfforts: [String]?
     struct ServiceTier: Codable, Equatable { let id: String }
 
     var id: String { slug }
-    enum CodingKeys: String, CodingKey { case slug, displayName = "display_name", visibility, serviceTiers = "service_tiers" }
+    enum CodingKeys: String, CodingKey {
+        case slug, displayName = "display_name", visibility, serviceTiers = "service_tiers"
+        case reasoningLevels = "supported_reasoning_levels", reasoningEfforts = "supported_reasoning_efforts"
+    }
+
+    // OpenAI's ModelInfo and ModelPreset both advertise ordered effort presets.
+    // https://github.com/openai/codex/blob/main/codex-rs/protocol/src/openai_models.rs
+    private struct ReasoningPreset: Decodable {
+        let effort: String?
+
+        private enum CodingKeys: String, CodingKey { case effort }
+
+        init(from decoder: Decoder) throws {
+            if let fields = try? decoder.container(keyedBy: CodingKeys.self) {
+                effort = try? fields.decode(String.self, forKey: .effort)
+            } else {
+                effort = try? decoder.singleValueContainer().decode(String.self)
+            }
+        }
+    }
 
     init(slug: String, displayName: String, visibility: String) {
         self.slug = slug; self.displayName = displayName; self.visibility = visibility
@@ -148,6 +168,12 @@ struct ChatGPTModel: Codable, Identifiable, Equatable {
         displayName = try values.decode(String.self, forKey: .displayName)
         visibility = try values.decode(String.self, forKey: .visibility)
         serviceTiers = try? values.decodeIfPresent([ServiceTier].self, forKey: .serviceTiers)
+        // An advertised empty list rules out effort overrides for this model.
+        for key in [CodingKeys.reasoningLevels, .reasoningEfforts] where values.contains(key) {
+            if try values.decodeNil(forKey: key) { continue }
+            reasoningEfforts = (try? values.decode([ReasoningPreset].self, forKey: key))?.compactMap(\.effort) ?? []
+            break
+        }
     }
 }
 

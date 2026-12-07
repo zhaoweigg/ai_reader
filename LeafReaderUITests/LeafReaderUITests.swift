@@ -5777,7 +5777,10 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertEqual(model.value as? String, "claude-opus-5-5")
         revealSettingsRow(effort, app: app)
         effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        app.buttons["High"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["High"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Max"].firstMatch.exists)
+        capture("Opus 5.5 effort levels")
+        app.buttons["XHigh"].firstMatch.tap()
         revealSettingsRow(speed, app: app)
         XCTAssertEqual(speed.value as? String, "Default")
         speed.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
@@ -5785,9 +5788,9 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertTrue(paid.waitForExistence(timeout: 5))
         capture("Speed menu labels the paid opt-in")
         paid.tap()
-        XCTAssertEqual(effort.value as? String, "High")
+        XCTAssertEqual(effort.value as? String, "XHigh")
         XCTAssertEqual(speed.value as? String, "Fast (costs more)")
-        capture("Opus with High effort and Fast selected")
+        capture("Opus with XHigh effort and Fast selected")
 
         let save = app.buttons["saveAISettings"]
         // The sheet scrolls over the tab bar from Library underneath it.
@@ -5799,8 +5802,19 @@ final class LeafReaderUITests: XCTestCase {
         app.terminate(); app.launch()
         openSettings()
         revealSettingsRow(effort, app: app)
-        XCTAssertEqual(effort.value as? String, "High")
+        XCTAssertEqual(effort.value as? String, "XHigh")
         XCTAssertEqual(speed.value as? String, "Fast (costs more)")
+        revealSettingsRow(model, app: app)
+        model.tap()
+        model.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "claude-opus-5-5".count) + "claude-opus-4-6\n")
+        revealSettingsRow(effort, app: app)
+        XCTAssertEqual(effort.value as? String, "Default")
+        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let max = app.buttons["Max"].firstMatch
+        XCTAssertTrue(max.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["XHigh"].firstMatch.exists)
+        capture("Opus 4.6 effort levels after switching models")
+        max.tap()
         let presets = app.buttons["Choose a Haiku model"]
         revealSettingsRow(presets, app: app)
         tapVisibleCentre(of: presets, in: app)
@@ -5809,6 +5823,90 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertFalse(effort.exists)
         XCTAssertFalse(speed.exists)
         capture("Unsupported model hides both settings")
+    }
+
+    @MainActor func testCompatibleEffortPickerShowsOpenAIAndDeepSeekLevels() {
+        continueAfterFailure = false
+        let app = launchApp()
+        app.buttons["openLibraryChat"].tap()
+        app.buttons["chatOptions"].tap()
+        app.buttons["AI settings"].firstMatch.tap()
+        let provider = app.descendants(matching: .any)["aiProvider"].firstMatch
+        revealSettingsRow(provider, app: app)
+        provider.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        app.buttons["Chat Completions compatible"].firstMatch.tap()
+        let model = app.textFields["aiModel"]
+        let effort = app.descendants(matching: .any)["aiReasoningEffort"].firstMatch
+
+        revealSettingsRow(model, app: app)
+        model.tap(); model.typeText("gpt-5\n")
+        revealSettingsRow(effort, app: app)
+        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let minimal = app.buttons["Minimal"].firstMatch
+        XCTAssertTrue(minimal.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["None"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Max"].firstMatch.exists)
+        capture("GPT-5 effort menu includes Minimal")
+        minimal.tap()
+        XCTAssertEqual(effort.value as? String, "Minimal")
+
+        let endpoint = app.textFields["aiEndpoint"]
+        let deepSeekEndpoint = "https://api.deepseek.com/chat/completions"
+        revealSettingsRow(endpoint, app: app)
+        endpoint.tap()
+        endpoint.typeKey("a", modifierFlags: .command)
+        endpoint.typeText(deepSeekEndpoint)
+        XCTAssertEqual(endpoint.value as? String, deepSeekEndpoint)
+        revealSettingsRow(model, app: app)
+        model.tap()
+        model.typeKey("a", modifierFlags: .command)
+        model.typeText("deepseek-flash\n")
+        XCTAssertEqual(model.value as? String, "deepseek-flash")
+        revealSettingsRow(effort, app: app)
+        XCTAssertEqual(effort.value as? String, "Default")
+        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let none = app.buttons["None"].firstMatch
+        XCTAssertTrue(none.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Max"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Minimal"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Medium"].firstMatch.exists)
+        capture("DeepSeek effort menu includes None and Max")
+        none.tap()
+        XCTAssertEqual(effort.value as? String, "None")
+    }
+
+    @MainActor func testChatGPTUsesEffortLevelsAdvertisedByEachModel() {
+        continueAfterFailure = false
+        let app = launchApp(mockChat: false, chatGPTConnected: true)
+        app.selectTab("Settings")
+        revealSettingsRow(app.buttons["openAISettings"], app: app)
+        app.buttons["openAISettings"].tap()
+        let effort = app.descendants(matching: .any)["aiReasoningEffort"].firstMatch
+        revealSettingsRow(effort, app: app)
+        XCTAssertEqual(effort.value as? String, "Default")
+        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let max = app.buttons["Max"].firstMatch
+        XCTAssertTrue(max.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["None"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["XHigh"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Medium"].firstMatch.exists)
+        capture("ChatGPT plan effort menu uses the catalog")
+        max.tap()
+
+        let model = app.buttons["chatGPTModelPicker"]
+        revealSettingsRow(model, app: app)
+        model.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        app.buttons["Sample Light"].firstMatch.tap()
+        revealSettingsRow(effort, app: app)
+        XCTAssertEqual(effort.value as? String, "Default")
+        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let minimal = app.buttons["Minimal"].firstMatch
+        XCTAssertTrue(minimal.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Low"].firstMatch.exists)
+        XCTAssertFalse(max.exists)
+        capture("Second ChatGPT model advertises different efforts")
+        minimal.tap()
+        XCTAssertEqual(effort.value as? String, "Minimal")
     }
 
     @MainActor func testAISettingsPersistAndMissingKeyKeepsQuestion() {
