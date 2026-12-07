@@ -119,7 +119,9 @@ final class AISettingsStore: ObservableObject {
             guard let account = chatGPT.selected, account.tokens != nil else { throw ChatGPTError.signInRequired }
             guard account.canUsePlan else { throw ChatGPTError.permissionMissing }
             guard !configuration.profile.model.isEmpty else { throw ChatGPTError.missingModel }
-            return ChatGPTSubscriptionProvider(accounts: chatGPT, accountID: account.id, model: configuration.profile.model)
+            return ChatGPTSubscriptionProvider(accounts: chatGPT, accountID: account.id, model: configuration.profile.model,
+                                              reasoningEffort: configuration.profile.reasoningEffort,
+                                              prefersFastResponses: configuration.profile.prefersFastResponses)
         }
         _ = try configuration.profile.validatedURL()
         guard let key = try key(for: configuration), !key.isEmpty else { throw ChatError.missingKey }

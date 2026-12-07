@@ -14,12 +14,21 @@ extension HTTPChatProvider: ToolChatProvider {
         items.flatMap { item -> [[String: Any]] in
             switch item {
             case .turn(let turn): return [["role": turn.role, "content": turn.content]]
-            case .toolCalls(let text, let calls), .providerContent(_, let text, let calls):
-                return [["role": "assistant", "content": text.isEmpty ? NSNull() : text as Any,
-                         "tool_calls": calls.map { ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]] }]]
+            case .toolCalls(let text, let calls):
+                return [completionToolMessage(text, calls: calls)]
+            case .providerContent(let data, let text, let calls):
+                var message = completionToolMessage(text, calls: calls)
+                if let reasoning = try? JSONDecoder().decode(String.self, from: data) {
+                    message["reasoning_content"] = reasoning
+                }
+                return [message]
             case .toolResults(let results): return results.map { ["role": "tool", "tool_call_id": $0.id, "content": $0.output] }
             }
         }
+    }
+    private static func completionToolMessage(_ text: String, calls: [AgentToolCall]) -> [String: Any] {
+        ["role": "assistant", "content": text.isEmpty ? NSNull() : text as Any,
+         "tool_calls": calls.map { ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]] }]
     }
     static func anthropicMessages(_ items: [AgentItem]) -> [[String: Any]] {
         items.map { item -> [String: Any] in
@@ -55,7 +64,7 @@ extension HTTPChatProvider: ToolChatProvider {
                         webSearch = false
                         continuation.yield(.webSearchRefused(reason))
                     }
-                    var (response, lines) = try await transport.open(
+                    var (response, lines) = try await send(
                         try makeAgentRequest(system: system, items: items, tools: tools, allowTools: allowTools, webSearch: webSearch))
                     if webSearch, [400, 422].contains(response.statusCode) {
                         var body = Data()
@@ -65,7 +74,7 @@ extension HTTPChatProvider: ToolChatProvider {
                         }
                         let reason = ChatGPTSubscriptionProvider.refusalReason(body, status: response.statusCode)
                         webSearch = false
-                        (response, lines) = try await transport.open(
+                        (response, lines) = try await send(
                             try makeAgentRequest(system: system, items: items, tools: tools, allowTools: allowTools, webSearch: false))
                         if (200..<300).contains(response.statusCode) {
                             Self.webSearchRefusals[refusalKey] = reason
@@ -119,16 +128,20 @@ extension HTTPChatProvider: ToolChatProvider {
         var calls = 0
         var usage = TokenUsage()
         /// Claude's content blocks as they stream, by index, to send back unchanged
-        /// when the reply searched the web; tool inputs arrive as JSON fragments.
+        /// when the reply searched the web or reasoned before invoking a tool.
         var blocks: [Int: [String: Any]] = [:]
         var inputs: [Int: String] = [:]
         var searched = false
         var paused = false
         var answer = ""
         var sources: [WebSource] = []
-        var content: Data? {
-            guard searched else { return nil }
+        var completionReasoning = ""
+        func content(preserveThinking: Bool) -> Data? {
             let list = blocks.keys.sorted().compactMap { blocks[$0] }
+            guard searched || (preserveThinking && list.contains {
+                let type = $0["type"] as? String
+                return type == "thinking" || type == "redacted_thinking"
+            }) else { return nil }
             return try? JSONSerialization.data(withJSONObject: list, options: [.sortedKeys])
         }
         // Tool calls arrive in fragments, keyed by index, until they are complete.
@@ -222,12 +235,20 @@ extension HTTPChatProvider: ToolChatProvider {
                 var events = state.flush()
                 // Web results always show where they came from.
                 if let footnote = WebSource.footnote(state.sources, after: state.answer) { events.append(.text(footnote)) }
-                if let content = state.content { events.append(.providerContent(content, paused: state.paused)) }
+                let explicitEffort = ChatModelControls(provider: kind, profile: profile).effort != nil
+                if let content = state.content(preserveThinking: explicitEffort) {
+                    events.append(.providerContent(content, paused: state.paused))
+                }
                 return events + (state.usage.isEmpty ? [] : [.usage(state.usage)]) + [.finished(truncated: state.truncated)]
             default: break
             }
         } else if let choice = (object["choices"] as? [[String: Any]])?.first {
-            for fragment in (choice["delta"] as? [String: Any])?["tool_calls"] as? [[String: Any]] ?? [] {
+            let delta = choice["delta"] as? [String: Any]
+            if let reasoning = delta?["reasoning_content"] as? String,
+               ChatModelControls(provider: kind, profile: profile).deepSeek {
+                state.completionReasoning += reasoning
+            }
+            for fragment in delta?["tool_calls"] as? [[String: Any]] ?? [] {
                 let index = (fragment["index"] as? NSNumber)?.intValue ?? 0
                 var call = state.pending[index] ?? ("", "", "")
                 if let id = fragment["id"] as? String { call.id = id }
@@ -245,6 +266,10 @@ extension HTTPChatProvider: ToolChatProvider {
         // Completions end tool calls with a finish reason before [DONE].
         if kind == .chatCompletions, (object["choices"] as? [[String: Any]])?.first?["finish_reason"] as? String == "tool_calls" {
             events += state.flush()
+            let controls = ChatModelControls(provider: kind, profile: profile)
+            if controls.deepSeek, controls.effort != nil {
+                events.append(.providerContent(try JSONEncoder().encode(state.completionReasoning), paused: false))
+            }
         }
         // Token usage: Anthropic reports output in message_delta; Completions in a final usage chunk.
         if kind == .anthropic, object["type"] as? String == "message_delta", let usage = object["usage"] as? [String: Any] {
