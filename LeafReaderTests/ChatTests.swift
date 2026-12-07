@@ -24,6 +24,20 @@ private struct FixtureChatTransport: ChatTransport {
     }
 }
 
+private final class FastRefusalTransport: ChatTransport {
+    var bodies: [[String: Any]] = []
+
+    func open(_ request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<String, Error>) {
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        bodies.append(body)
+        if body["service_tier"] != nil {
+            return try await FixtureChatTransport(status: 400, lines: [#"{"error":{"param":"service_tier","message":"Tier not allowed."}}"#]).open(request)
+        }
+        let data = #"data: {"choices":[{"delta":{"content":"An answer."},"finish_reason":"stop"}]}"#
+        return try await FixtureChatTransport(lines: [data, "", "data: [DONE]", ""]).open(request)
+    }
+}
+
 private final class ControlledChatProvider: ChatProvider {
     var requests: [ChatRequest] = []
     var continuations: [AsyncThrowingStream<ChatEvent, Error>.Continuation] = []
@@ -69,6 +83,9 @@ final class ChatTests: XCTestCase {
         return events
     }
     private func sse(_ json: String) -> [String] { ["data: \(json)", ""] }
+    private func body(_ request: URLRequest) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+    }
     private func settings(_ override: (any ChatProvider)? = nil) -> (AISettingsStore, MemoryChatCredentials, UserDefaults) {
         let name = "LeafChatTests.\(UUID())"
         let defaults = UserDefaults(suiteName: name)!
@@ -112,6 +129,101 @@ final class ChatTests: XCTestCase {
         let legacy = try HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "own-key").makeRequest(conversation)
         let legacyBody = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(legacy.httpBody)) as? [String: Any])
         XCTAssertEqual(legacyBody["max_tokens"] as? Int, 2048)
+    }
+
+    func testAnthropicEffortAndFastAreExplicitAndReachEveryRound() throws {
+        var profile = ChatProviderKind.anthropic.defaultProfile
+        let standard = try body(HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture").makeRequest(conversation))
+        XCTAssertEqual((standard["thinking"] as? [String: String])?["type"], "disabled")
+        XCTAssertNil(standard["output_config"])
+        XCTAssertNil(standard["speed"])
+
+        profile.reasoningEffort = "low"; profile.prefersFastResponses = true
+        let haiku = try body(HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture").makeRequest(conversation))
+        XCTAssertEqual((haiku["thinking"] as? [String: String])?["type"], "adaptive")
+        XCTAssertEqual((haiku["output_config"] as? [String: String])?["effort"], "low")
+        XCTAssertNil(haiku["speed"])
+
+        profile.model = "claude-opus-5-5"
+        let opus = HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture")
+        let turns = conversation.turns.map(AgentItem.turn)
+        let tools = AgentTool.all
+        for request in [try opus.makeRequest(conversation),
+                        try opus.makeAgentRequest(system: "Read", items: turns, tools: tools, allowTools: true),
+                        try opus.makeAgentRequest(system: "Read", items: turns, tools: tools, allowTools: false)] {
+            let data = try body(request)
+            XCTAssertEqual((data["output_config"] as? [String: String])?["effort"], "low")
+            XCTAssertEqual(data["speed"] as? String, "fast")
+            XCTAssertNil(data["reasoning_effort"])
+        }
+
+        profile.model = "claude-haiku-4-5-20251001"
+        let older = try body(HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture").makeRequest(conversation))
+        XCTAssertNil(older["output_config"])
+        XCTAssertNil(older["speed"])
+    }
+
+    func testCompatibleEffortAndFastRequireTheDocumentedEndpointAndModel() throws {
+        var profile = ChatProfile(endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-6.2-sol",
+                                  reasoningEffort: "medium", prefersFastResponses: true)
+        func requestBody() throws -> [String: Any] {
+            try body(HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "fixture").makeRequest(conversation))
+        }
+        var result = try requestBody()
+        XCTAssertEqual(result["reasoning_effort"] as? String, "medium")
+        XCTAssertEqual(result["service_tier"] as? String, "fast")
+
+        profile.endpoint = "https://api.openai.com.example.org/v1/chat/completions"
+        result = try requestBody()
+        XCTAssertNil(result["reasoning_effort"])
+        XCTAssertNil(result["service_tier"])
+
+        profile.endpoint = "https://api.deepseek.com/chat/completions"
+        profile.model = "deepseek-v4-pro"
+        result = try requestBody()
+        XCTAssertNil(result["reasoning_effort"], "A synced Medium selection is not a supported effort here")
+        XCTAssertNil(result["service_tier"])
+        profile.reasoningEffort = "high"
+        result = try requestBody()
+        XCTAssertEqual(result["reasoning_effort"] as? String, "high")
+        XCTAssertEqual(result["max_tokens"] as? Int, 2048)
+        XCTAssertNil(result["max_completion_tokens"])
+    }
+
+    func testFastRefusalUsesDefaultWithTheSameEffortAndIsRememberedForTheKey() async throws {
+        let profile = ChatProfile(endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-6.2-sol",
+                                  reasoningEffort: "high", prefersFastResponses: true)
+        let transport = FastRefusalTransport()
+        let client = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: UUID().uuidString, transport: transport)
+        let answer = try await collect(client)
+        XCTAssertTrue(answer.contains(.text("An answer.")))
+        _ = try await collect(client)
+        XCTAssertEqual(transport.bodies.map { $0["service_tier"] as? String }, ["fast", nil, nil])
+        XCTAssertEqual(transport.bodies.map { $0["reasoning_effort"] as? String }, ["high", "high", "high"])
+        let otherKey = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: UUID().uuidString)
+        XCTAssertEqual(try body(otherKey.makeRequest(conversation))["service_tier"] as? String, "fast")
+    }
+
+    func testExplicitClaudeThinkingStaysInTheToolContinuation() throws {
+        let profile = ChatProfile(endpoint: "https://api.anthropic.com/v1/messages", model: "claude-haiku-5-5", reasoningEffort: "low")
+        let client = HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture")
+        var state = HTTPChatProvider.AgentStreamState()
+        let thinking = #"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}"#
+        let signature = #"{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"signed-thinking"}}"#
+        let call = #"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call-1","name":"search_book","input":{}}}"#
+        for part in [thinking, signature, call] { _ = try client.decodeAgent(part, state: &state) }
+        let finished = try client.decodeAgent(#"{"type":"message_stop"}"#, state: &state)
+        let content = try XCTUnwrap(finished.compactMap { event -> Data? in
+            if case .providerContent(let data, _) = event { return data }; return nil
+        }.first)
+        let reply = try body(client.makeAgentRequest(system: "Read", items: conversation.turns.map(AgentItem.turn) + [
+            .providerContent(content, text: "", calls: []),
+            .toolResults([AgentToolResult(id: "call-1", name: "search_book", output: "{}")])
+        ], tools: AgentTool.all, allowTools: false))
+        let messages = try XCTUnwrap(reply["messages"] as? [[String: Any]])
+        let blocks = try XCTUnwrap(messages[1]["content"] as? [[String: Any]])
+        XCTAssertEqual(blocks.first?["signature"] as? String, "signed-thinking")
+        XCTAssertEqual(blocks.last?["id"] as? String, "call-1")
     }
 
     func testRealURLSessionTransportDecodesChunkedUnicodeSSE() async throws {

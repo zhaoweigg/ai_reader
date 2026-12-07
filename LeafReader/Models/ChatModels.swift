@@ -21,6 +21,8 @@ struct ChatProfile: Codable, Equatable {
     var maxOutputTokens = 2048
     // Some compatible servers use the older max_tokens field.
     var legacyTokenLimit = false
+    var reasoningEffort: String?
+    var prefersFastResponses: Bool?
     func validatedURL() throws -> URL {
         guard let url = URL(string: endpoint.trimmingCharacters(in: .whitespacesAndNewlines)),
               url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,

@@ -56,6 +56,9 @@ struct AISettingsView: View {
                         }
                     } header: { Text("API key") } footer: { Text("Your own provider key is stored on this device. API usage is billed by your provider. No key is bundled with Leaf.") }
                 }
+                ModelResponseControls(configuration: $configuration, accounts: settings.chatGPT, apiKey: {
+                    try? settings.key(for: configuration)
+                })
                 AgentLimitsSection(configuration: $configuration)
                 Section("Reading context") {
                     Toggle("Include current passage", isOn: $configuration.sharePage).accessibilityIdentifier("aiSharePage")
@@ -122,5 +125,57 @@ struct AISettingsView: View {
             try settings.save(configuration, replacementKey: replacementKey.isEmpty ? nil : replacementKey)
             replacementKey = ""; error = nil; saved = true; refreshKey()
         } catch { self.error = error.localizedDescription; saved = false }
+    }
+}
+
+private struct ModelResponseControls: View {
+    @Binding var configuration: ChatConfiguration
+    @ObservedObject var accounts: ChatGPTAccountStore
+    let apiKey: () -> String?
+
+    var body: some View {
+        let controls = ChatModelControls(provider: configuration.provider, profile: configuration.profile,
+                                         subscriptionTiers: accounts.tiers(for: configuration.profile.model))
+        let canChooseFast = controls.fast != nil
+        if !controls.availableEfforts.isEmpty || canChooseFast {
+            let credential = canChooseFast ? (configuration.provider == .chatGPT ? accounts.selectedID : apiKey()) : nil
+            let fastUnavailable = credential.flatMap { ChatFastRoute(controls, credential: $0) }?.isUnavailable == true
+            let prefersFast = !fastUnavailable && configuration.profile.prefersFastResponses == true
+            Section {
+                if !controls.availableEfforts.isEmpty {
+                    Picker("Reasoning effort", selection: Binding(
+                        get: { controls.effort },
+                        set: { configuration.profile.reasoningEffort = $0?.rawValue }
+                    )) {
+                        Text("Default").tag(Optional<ChatReasoningEffort>.none)
+                        ForEach(controls.availableEfforts) { effort in Text(effort.title).tag(Optional(effort)) }
+                    }
+                    .accessibilityLabel("Reasoning effort")
+                    .accessibilityValue(controls.effort?.title ?? "Default")
+                    .accessibilityIdentifier("aiReasoningEffort")
+                }
+                if canChooseFast {
+                    Picker("Speed", selection: Binding(
+                        get: { prefersFast },
+                        set: { configuration.profile.prefersFastResponses = $0 ? true : nil }
+                    )) {
+                        Text("Default").tag(false)
+                        Text("Fast (costs more)").tag(true)
+                    }
+                    .disabled(fastUnavailable)
+                    .accessibilityLabel("Speed")
+                    .accessibilityValue(prefersFast ? "Fast (costs more)" : "Default")
+                    .accessibilityIdentifier("aiResponseSpeed")
+                }
+            } footer: {
+                if fastUnavailable {
+                    Text("This connection declined Fast. Leaf is using the default speed.")
+                } else if canChooseFast {
+                    Text("Fast uses your provider’s faster tier and may use more credits or incur higher charges.")
+                } else {
+                    Text("Higher effort can take longer and use more tokens.")
+                }
+            }
+        }
     }
 }

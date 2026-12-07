@@ -318,7 +318,8 @@ final class ICloudSyncTests: XCTestCase {
         let onPhone = AISettingsStore(defaults: phone.defaults, credentials: NoCredentials())
         let onTablet = AISettingsStore(defaults: tablet.defaults, credentials: NoCredentials())
         var changed = onPhone.configuration
-        changed.profile.model = "claude-haiku-4-5"; changed.sharePage = false
+        changed.profile.model = "claude-opus-5-5"; changed.sharePage = false
+        changed.profile.reasoningEffort = "low"; changed.profile.prefersFastResponses = true
         try onPhone.save(changed, replacementKey: nil)
         XCTAssertNotEqual(onTablet.configuration, changed)
         await phone.sync.syncNow(); await tablet.sync.syncNow()
@@ -327,6 +328,7 @@ final class ICloudSyncTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(20))
         var newer = changed
         newer.profile.maxOutputTokens = 4096; newer.sharePage = true
+        newer.profile.reasoningEffort = "high"; newer.profile.prefersFastResponses = nil
         try onTablet.save(newer, replacementKey: nil)
         await tablet.sync.syncNow(); await phone.sync.syncNow()
         XCTAssertEqual(onPhone.configuration, newer, "The newer change wins on the device that made the older one")

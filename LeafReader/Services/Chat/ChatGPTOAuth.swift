@@ -133,8 +133,22 @@ struct ChatGPTModel: Codable, Identifiable, Equatable {
     let slug: String
     let displayName: String
     let visibility: String
+    private(set) var serviceTiers: [ServiceTier]?
+    struct ServiceTier: Codable, Equatable { let id: String }
+
     var id: String { slug }
-    enum CodingKeys: String, CodingKey { case slug, displayName = "display_name", visibility }
+    enum CodingKeys: String, CodingKey { case slug, displayName = "display_name", visibility, serviceTiers = "service_tiers" }
+
+    init(slug: String, displayName: String, visibility: String) {
+        self.slug = slug; self.displayName = displayName; self.visibility = visibility
+    }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        slug = try values.decode(String.self, forKey: .slug)
+        displayName = try values.decode(String.self, forKey: .displayName)
+        visibility = try values.decode(String.self, forKey: .visibility)
+        serviceTiers = try? values.decodeIfPresent([ServiceTier].self, forKey: .serviceTiers)
+    }
 }
 
 protocol ChatGPTHTTPClient {

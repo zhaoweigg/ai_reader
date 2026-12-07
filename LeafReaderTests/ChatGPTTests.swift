@@ -406,6 +406,54 @@ final class ChatGPTTests: XCTestCase {
         XCTAssertTrue(input.last?["content"]?.contains("Lin arrived.") == true)
         XCTAssertFalse(input.last?["content"]?.contains("private-location") == true)
     }
+
+    func testReasoningAndAdvertisedFastReachSubscriptionAndToolContinuation() async throws {
+        let http = ChatGPTTestHTTP()
+        let (store, _) = store(http: http)
+        let account = account()
+        try store.accept(account)
+        http.handler = { _ in
+            (200, Data(#"{"models":[{"slug":"gpt-6.2-sol","display_name":"Sol","visibility":"list","service_tiers":[{"id":"priority"}]},{"slug":"gpt-5.5","display_name":"Other Model","visibility":"list"}]}"#.utf8))
+        }
+        await store.loadModels()
+        let question = ChatRequest(system: "Read", turns: [ChatTurn(role: "user", content: "Explain this.")])
+        let reasoning = #"{"type":"response.output_item.done","item":{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"encrypted"}}"#
+        let call = #"{"type":"response.output_item.done","item":{"type":"function_call","call_id":"call-1","name":"search_book","arguments":"{}"}}"#
+        let end = #"{"type":"response.completed"}"#
+        let transport = SequencedResponsesStream([(200, [reasoning, call, end].flatMap { ["data: " + $0, ""] })])
+        let client = ChatGPTSubscriptionProvider(accounts: store, accountID: account.id, model: "gpt-6.2-sol",
+                                                transport: transport, imageGeneration: false,
+                                                reasoningEffort: "high", prefersFastResponses: true)
+        let plain = try client.makeRequest(question, accessToken: "fixture")
+        let plainBody = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(plain.httpBody)) as? [String: Any])
+        XCTAssertEqual((plainBody["reasoning"] as? [String: String])?["effort"], "high")
+        XCTAssertEqual(plainBody["service_tier"] as? String, "priority")
+        XCTAssertNil(plainBody["include"])
+
+        let items = question.turns.map(AgentItem.turn)
+        var content: Data?
+        for try await event in client.streamAgent(system: "Read", items: items, tools: AgentTool.all, allowTools: true) {
+            if case .providerContent(let data, _) = event { content = data }
+            if case .text = event { XCTFail("Reasoning must stay out of the reply") }
+        }
+        XCTAssertEqual(transport.bodies.first?["include"] as? [String], ["reasoning.encrypted_content"])
+        let continuation = try client.makeAgentRequest(system: "Read", items: items + [
+            .providerContent(XCTUnwrap(content), text: "", calls: []),
+            .toolResults([AgentToolResult(id: "call-1", name: "search_book", output: "{}")])
+        ], tools: AgentTool.all, allowTools: false, accessToken: "fixture")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(continuation.httpBody)) as? [String: Any])
+        let input = try XCTUnwrap(body["input"] as? [[String: Any]])
+        XCTAssertEqual(input.dropFirst().compactMap { $0["type"] as? String }, ["reasoning", "function_call", "function_call_output"])
+        XCTAssertEqual(input[1]["encrypted_content"] as? String, "encrypted")
+        XCTAssertEqual((body["reasoning"] as? [String: String])?["effort"], "high")
+        XCTAssertEqual(body["service_tier"] as? String, "priority")
+
+        let standard = ChatGPTSubscriptionProvider(accounts: store, accountID: account.id, model: "gpt-5.5",
+                                                  reasoningEffort: "medium", prefersFastResponses: true)
+        let standardBody = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(standard.makeRequest(question, accessToken: "fixture").httpBody)) as? [String: Any])
+        XCTAssertNil(standardBody["service_tier"], "The selected model did not advertise a Fast tier")
+        XCTAssertEqual((standardBody["reasoning"] as? [String: String])?["effort"], "medium")
+    }
     func testResponsesEventsRequireCompletionAndTranslateSubscriptionFailures() throws {
         XCTAssertEqual(try ChatGPTSubscriptionProvider.decode(#"{"type":"response.output_text.delta","delta":"中文"}"#), [.text("中文")])
         XCTAssertEqual(try ChatGPTSubscriptionProvider.decode(#"{"type":"response.reasoning_text.delta","delta":"private"}"#), [])

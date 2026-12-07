@@ -26,6 +26,9 @@ final class ChatGPTAccountStore: ObservableObject {
     private var catalogTasks: [String: Task<[ChatGPTModel], Error>] = [:]
     private var signInTask: Task<Void, Never>?
     var selected: ChatGPTAccount? { accounts.first { $0.id == selectedID } }
+    func tiers(for model: String) -> [String] {
+        models.first { $0.slug == model }?.serviceTiers?.map(\.id) ?? []
+    }
     var hostID: String {
         if let id = defaults.string(forKey: "chatgpt.hostID") { return id }
         let id = "urn:uuid:\(UUID().uuidString.lowercased())"

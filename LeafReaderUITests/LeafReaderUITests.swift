@@ -5752,6 +5752,65 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["openReaderChat"].waitForExistence(timeout: 5))
     }
 
+    @MainActor func testAskLeafEffortAndFastSettingsFollowModelAndPersist() {
+        continueAfterFailure = false
+        let app = launchApp()
+        func openSettings() {
+            app.buttons["openLibraryChat"].tap()
+            app.buttons["chatOptions"].tap()
+            app.buttons["AI settings"].firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["AI settings"].waitForExistence(timeout: 5))
+        }
+        let model = app.textFields["aiModel"]
+        let effort = app.descendants(matching: .any)["aiReasoningEffort"].firstMatch
+        let speed = app.descendants(matching: .any)["aiResponseSpeed"].firstMatch
+        openSettings()
+        revealSettingsRow(effort, app: app)
+        XCTAssertEqual(effort.value as? String, "Default")
+        XCTAssertFalse(speed.exists, "Haiku 5.5 does not offer Fast")
+        capture("Haiku settings show effort only")
+
+        revealSettingsRow(model, app: app)
+        model.tap()
+        let current = model.value as? String ?? ""
+        model.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + "claude-opus-5-5\n")
+        XCTAssertEqual(model.value as? String, "claude-opus-5-5")
+        revealSettingsRow(effort, app: app)
+        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        app.buttons["High"].firstMatch.tap()
+        revealSettingsRow(speed, app: app)
+        XCTAssertEqual(speed.value as? String, "Default")
+        speed.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let paid = app.buttons["Fast (costs more)"].firstMatch
+        XCTAssertTrue(paid.waitForExistence(timeout: 5))
+        capture("Speed menu labels the paid opt-in")
+        paid.tap()
+        XCTAssertEqual(effort.value as? String, "High")
+        XCTAssertEqual(speed.value as? String, "Fast (costs more)")
+        capture("Opus with High effort and Fast selected")
+
+        let save = app.buttons["saveAISettings"]
+        // The sheet scrolls over the tab bar from Library underneath it.
+        let form = app.collectionViews.firstMatch
+        for _ in 0..<8 where !save.isHittable { form.swipeUp() }
+        XCTAssertTrue(save.exists)
+        save.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["AI settings saved"].waitForExistence(timeout: 5))
+        app.terminate(); app.launch()
+        openSettings()
+        revealSettingsRow(effort, app: app)
+        XCTAssertEqual(effort.value as? String, "High")
+        XCTAssertEqual(speed.value as? String, "Fast (costs more)")
+        let presets = app.buttons["Choose a Haiku model"]
+        revealSettingsRow(presets, app: app)
+        tapVisibleCentre(of: presets, in: app)
+        app.buttons["Haiku 4.5"].firstMatch.tap()
+        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        XCTAssertFalse(effort.exists)
+        XCTAssertFalse(speed.exists)
+        capture("Unsupported model hides both settings")
+    }
+
     @MainActor func testAISettingsPersistAndMissingKeyKeepsQuestion() {
         let app = launchApp(mockChat: false)
         app.selectTab("Settings")

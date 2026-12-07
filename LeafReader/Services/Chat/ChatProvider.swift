@@ -91,6 +91,15 @@ struct HTTPChatProvider: ChatProvider {
     let apiKey: String
     var transport: any ChatTransport = URLSessionChatTransport()
 
+    private var fastRoute: ChatFastRoute? {
+        guard profile.prefersFastResponses == true else { return nil }
+        return ChatFastRoute(ChatModelControls(provider: kind, profile: profile), credential: apiKey)
+    }
+    func send(_ request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<String, Error>) {
+        if let fastRoute { return try await fastRoute.open(request, transport: transport) }
+        return try await transport.open(request)
+    }
+
     func makeRequest(_ conversation: ChatRequest) throws -> URLRequest {
         try makeRequest(system: conversation.system, messages: conversation.turns.map { ["role": $0.role, "content": $0.content] })
     }
@@ -111,6 +120,9 @@ struct HTTPChatProvider: ChatProvider {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         var messages = input
         var body: [String: Any] = ["model": profile.model.trimmingCharacters(in: .whitespacesAndNewlines), "stream": true]
+        let controls = ChatModelControls(provider: kind, profile: profile)
+        let effort = controls.effort
+        fastRoute?.apply(to: &body)
         switch kind {
         case .anthropic:
             request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
@@ -135,11 +147,18 @@ struct HTTPChatProvider: ChatProvider {
             }
             // Haiku 5.5 defaults to adaptive thinking. Keep short reading answers
             // responsive; older Haiku models also support disabled thinking.
-            if profile.model.hasPrefix("claude-haiku-5") { body["thinking"] = ["type": "disabled"] }
+            if let effort {
+                body["output_config"] = ["effort": effort.rawValue]
+                body["thinking"] = controls.anthropicThinking
+            } else if profile.model.hasPrefix("claude-haiku-5") {
+                body["thinking"] = ["type": "disabled"]
+            }
         case .chatCompletions:
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
             messages.insert(["role": "system", "content": system], at: 0)
-            body[profile.legacyTokenLimit ? "max_tokens" : "max_completion_tokens"] = profile.maxOutputTokens
+            let usesLegacyLimit = profile.legacyTokenLimit || (controls.deepSeek && effort != nil)
+            body[usesLegacyLimit ? "max_tokens" : "max_completion_tokens"] = profile.maxOutputTokens
+            if let effort { body["reasoning_effort"] = effort.rawValue }
             // These servers have no hosted web search: offer only the app's own tools.
             if let functions = tools?.filter({ !$0.hosted }), !functions.isEmpty {
                 body["tools"] = functions.map { ["type": "function", "function": ["name": $0.name, "description": $0.description, "parameters": $0.parameters]] }
@@ -159,7 +178,7 @@ struct HTTPChatProvider: ChatProvider {
             let task = Task {
                 do {
                     let request = try makeRequest(conversation)
-                    let (response, lines) = try await transport.open(request)
+                    let (response, lines) = try await send(request)
                     guard (200..<300).contains(response.statusCode) else { throw ChatRequestFailure(ChatError.http(response.statusCode), response: response) }
                     guard response.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") == true else {
                         throw ChatError.invalidResponse

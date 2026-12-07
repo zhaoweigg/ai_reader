@@ -7,6 +7,13 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
     var transport: any ChatTransport = URLSessionChatTransport()
     /// Offer OpenAI's hosted image tool, so asking for a picture returns one.
     var imageGeneration = true
+    var reasoningEffort: String?
+    var prefersFastResponses: Bool?
+
+    private var effort: ChatReasoningEffort? {
+        let profile = ChatProfile(endpoint: ChatGPTEndpoints.responses.absoluteString, model: model, reasoningEffort: reasoningEffort)
+        return ChatModelControls(provider: .chatGPT, profile: profile).effort
+    }
 
     /// Medium-quality JPEG keeps one picture to a few hundred kilobytes on the wire.
     static let imageTool: [String: Any] = ["type": "image_generation", "quality": "medium", "output_format": "jpeg", "output_compression": 85]
@@ -24,6 +31,8 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
     struct ResponseState {
         var text = ""
         var sources: [WebSource] = []
+        var preserveReasoning = false
+        var reasoningAndCalls: [[String: Any]] = []
     }
     private var imageKey: String { accountID + "\n" + model }
     /// Added to the instructions whenever the image tool is offered: the reading
@@ -33,7 +42,7 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
         You can also draw: the image_generation tool is available. When the reader asks for a picture, image, illustration or drawing (for example 生成一张图片 or 画一张…), call image_generation with a detailed description, then reply with one or two sentences about the picture. Do not write a prompt for another tool instead. Earlier answers in this conversation that said you cannot draw are outdated.
         """
 
-    func makeRequest(_ conversation: ChatRequest, accessToken: String, images: Bool = false) throws -> URLRequest {
+    @MainActor func makeRequest(_ conversation: ChatRequest, accessToken: String, images: Bool = false) throws -> URLRequest {
         guard !model.isEmpty else { throw ChatGPTError.missingModel }
         guard !conversation.turns.isEmpty else { throw ChatError.configuration("Write a question first.") }
         return try makeRequest(instructions: images ? conversation.system + "\n\n" + Self.drawingInstruction : conversation.system,
@@ -54,7 +63,7 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
         }
         return parts.joined(separator: " · ")
     }
-    private func makeRequest(instructions: String, input: [[String: Any]], extra: [String: Any] = [:], accessToken: String) throws -> URLRequest {
+    @MainActor private func makeRequest(instructions: String, input: [[String: Any]], extra: [String: Any] = [:], accessToken: String) throws -> URLRequest {
         guard !model.isEmpty else { throw ChatGPTError.missingModel }
         guard !input.isEmpty else { throw ChatError.configuration("Write a question first.") }
         var request = URLRequest(url: ChatGPTEndpoints.responses)
@@ -66,6 +75,12 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
         // max_output_tokens, temperature, and persistent conversation IDs are omitted.
         var body: [String: Any] = ["model": model, "instructions": instructions, "store": false, "stream": true, "input": input]
         body.merge(extra) { _, new in new }
+        if let effort {
+            body["reasoning"] = ["effort": effort.rawValue]
+            // Return stateless reasoning items only when a later tool round can reuse them.
+            if extra["parallel_tool_calls"] != nil { body["include"] = ["reasoning.encrypted_content"] }
+        }
+        fastRoute?.apply(to: &body)
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         return request
     }
@@ -118,7 +133,7 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
                         continuation.yield(.webSearchRefused(reason))
                     }
                     var (request, offered) = try build(token, allowed)
-                    var (response, lines) = try await transport.open(request)
+                    var (response, lines) = try await send(request)
                     // A model, plan or workspace without a hosted tool rejects the whole
                     // request. Ask again without the tool, the picture tool first; only if a
                     // request is then accepted is the tool dropped last set aside for this
@@ -134,7 +149,7 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
                         let reason = Self.refusalReason(body, status: response.statusCode)
                         if offered.images { allowed.images = false; blamed = (false, reason) } else { allowed.web = false; blamed = (true, reason) }
                         (request, offered) = try build(token, allowed)
-                        (response, lines) = try await transport.open(request)
+                        (response, lines) = try await send(request)
                     }
                     if let blamed, (200..<300).contains(response.statusCode) {
                         if blamed.web {
@@ -169,7 +184,7 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
                         guard mediaType == "text/event-stream" else { throw ChatGPTError.invalidResponse }
                     }
                     var decoder = ServerSentEventDecoder()
-                    var state = ResponseState()
+                    var state = ResponseState(preserveReasoning: effort != nil)
                     var textLength = 0, calls = 0, pictures = 0, searches = 0
                     for try await line in lines {
                         try Task.checkCancellation()
@@ -198,6 +213,16 @@ struct ChatGPTSubscriptionProvider: ChatProvider {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+    @MainActor private var fastRoute: ChatFastRoute? {
+        guard prefersFastResponses == true, accounts.selectedID == accountID else { return nil }
+        let profile = ChatProfile(endpoint: ChatGPTEndpoints.responses.absoluteString, model: model)
+        let controls = ChatModelControls(provider: .chatGPT, profile: profile, subscriptionTiers: accounts.tiers(for: model))
+        return ChatFastRoute(controls, credential: accountID)
+    }
+    @MainActor private func send(_ request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<String, Error>) {
+        if let fastRoute { return try await fastRoute.open(request, transport: transport) }
+        return try await transport.open(request)
     }
     static func decode(_ data: String) throws -> [ChatEvent] {
         guard let object = (try? JSONSerialization.jsonObject(with: Data(data.utf8))) as? [String: Any] else { throw ChatGPTError.invalidResponse }
@@ -231,19 +256,24 @@ extension ChatGPTSubscriptionProvider: ToolChatProvider {
             switch item {
             case .turn(let turn): return [["role": turn.role, "content": turn.content]]
             case .toolCalls(_, let calls), .providerContent(_, _, let calls):
+                if case .providerContent(let data, _, _) = item,
+                   let saved = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],
+                   saved.contains(where: { ($0["type"] as? String) == "reasoning" && $0["encrypted_content"] is String }) {
+                    return saved
+                }
                 return calls.map { ["type": "function_call", "call_id": $0.id, "name": $0.name, "arguments": $0.arguments] }
             case .toolResults(let results):
                 return results.map { ["type": "function_call_output", "call_id": $0.id, "output": $0.output] }
             }
         }
     }
-    func makeAgentRequest(system: String, items: [AgentItem], tools: [AgentTool], allowTools: Bool, accessToken: String,
+    @MainActor func makeAgentRequest(system: String, items: [AgentItem], tools: [AgentTool], allowTools: Bool, accessToken: String,
                           images: Bool = false, webSearch: Bool = true) throws -> URLRequest {
         try makeAgentRequest(system: system, items: items, tools: tools, allowTools: allowTools, accessToken: accessToken,
                              allowed: HostedTools(images: images, web: webSearch)).0
     }
     /// The request, and which hosted tools it offers.
-    func makeAgentRequest(system: String, items: [AgentItem], tools: [AgentTool], allowTools: Bool, accessToken: String,
+    @MainActor func makeAgentRequest(system: String, items: [AgentItem], tools: [AgentTool], allowTools: Bool, accessToken: String,
                           allowed: HostedTools) throws -> (URLRequest, HostedTools) {
         let functions = tools.filter { !$0.hosted }
         var offered: [[String: Any]] = functions.map { ["type": "function", "name": $0.name, "description": $0.description, "parameters": $0.parameters] }
@@ -299,6 +329,10 @@ extension ChatGPTSubscriptionProvider: ToolChatProvider {
                                           reasoning: (usage["output_tokens_details"] as? [String: Any])?["reasoning_tokens"] as? Int)
                 if !reported.isEmpty { events.append(.usage(reported)) }
             }
+            if state.reasoningAndCalls.contains(where: { ($0["type"] as? String) == "reasoning" }),
+               let content = try? JSONSerialization.data(withJSONObject: state.reasoningAndCalls) {
+                events.append(.providerContent(content, paused: false))
+            }
             return events + [.finished(truncated: false)]
         case "response.output_item.added" where item?["type"] as? String == "web_search_call":
             return [.webSearch(nil)]
@@ -316,7 +350,16 @@ extension ChatGPTSubscriptionProvider: ToolChatProvider {
         case "response.output_item.done" where item?["type"] as? String == "function_call":
             guard let id = item?["call_id"] as? String, let name = item?["name"] as? String else { throw ChatGPTError.invalidResponse }
             let arguments = item?["arguments"] as? String ?? "{}"
-            return [.toolCall(AgentToolCall(id: id, name: name, arguments: arguments.isEmpty ? "{}" : arguments))]
+            let validArguments = arguments.isEmpty ? "{}" : arguments
+            if state.preserveReasoning {
+                state.reasoningAndCalls.append(["type": "function_call", "call_id": id, "name": name, "arguments": validArguments])
+            }
+            return [.toolCall(AgentToolCall(id: id, name: name, arguments: validArguments))]
+        case "response.output_item.done" where item?["type"] as? String == "reasoning":
+            if state.preserveReasoning, let item, let encrypted = item["encrypted_content"] as? String, !encrypted.isEmpty {
+                state.reasoningAndCalls.append(item)
+            }
+            return []
         case "response.output_item.done" where item?["type"] as? String == "message":
             for part in item?["content"] as? [[String: Any]] ?? [] {
                 for annotation in part["annotations"] as? [[String: Any]] ?? [] { state.cite(annotation) }
