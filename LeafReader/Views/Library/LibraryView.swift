@@ -51,10 +51,8 @@ struct LibraryView: View {
     private var shelf: [ZLibraryBook] {
         catalog.shelf.filter { book in !library.books.contains { $0.catalogSource == book.sourceID } }
     }
-    private var featured: Book? {
-        library.books.filter { !$0.isFinished && $0.lastOpenedAt != nil }.max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
-        ?? library.books.first
-    }
+    /// Changed by hand a moment ago, with the way back.
+    @State private var undo: ContinueReadingUndo?
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -64,8 +62,14 @@ struct LibraryView: View {
                         Text("A little room\nto read.").font(.system(size: 39, weight: .regular, design: .serif)).tracking(-1.3)
                         Text("Your books. Your pace.").font(.subheadline).foregroundStyle(.secondary)
                     }.padding(.top, 8)
-                    if let book = featured, query.isEmpty, filter == .all, format == nil {
-                        featuredBook(book)
+                    if query.isEmpty, filter == .all, format == nil {
+                        let reading = library.continueReading
+                        if !reading.isEmpty {
+                            continueReadingShelf(Array(reading.prefix(ContinueReadingRules.shelfLimit)), total: reading.count, proxy: proxy)
+                        } else if let book = library.books.first(where: { $0.lastOpenedAt == nil }) {
+                            // Nothing in progress: a good place to begin, as before.
+                            continueReadingShelf([book], total: 1, proxy: proxy)
+                        }
                     }
                     if (!shelf.isEmpty || catalog.shelfLoading || catalog.shelfError != nil || (catalog.connected || catalog.hasCurrentRecommendations) && catalog.shelf.isEmpty), query.isEmpty, filter == .all, format == nil {
                         discoverShelf
@@ -145,6 +149,12 @@ struct LibraryView: View {
                                 .contextMenu {
                                     Button("Read", systemImage: "book") { openBook(book.id) }
                                     Button("About this book", systemImage: "info.circle") { searchFocused = false; aboutBook = book }
+                                    if book.isFinished {
+                                        Button("Mark as unfinished", systemImage: "arrow.uturn.backward.circle") { library.markUnfinished(book.id) }
+                                        Button("Read again", systemImage: "arrow.counterclockwise") { library.readAgain(book.id) }
+                                    } else {
+                                        Button("Mark as finished", systemImage: "checkmark.circle") { markFinished(book) }
+                                    }
                                     Button(book.series == nil ? "Add to a series" : "Series", systemImage: "books.vertical") { searchFocused = false; seriesBook = book }
                                     Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
                                     ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
@@ -232,6 +242,12 @@ struct LibraryView: View {
             .sheet(item: $seriesBook) { book in
                 NavigationStack { SeriesEditorView(bookID: book.id, close: { seriesBook = nil }) }
                     .environment(\.leafTheme, theme).tint(theme.accent)
+            }
+            .overlay(alignment: .bottom) { undoBar }
+            .task(id: undo?.id) {
+                guard undo != nil else { return }
+                try? await Task.sleep(for: .seconds(ContinueReadingRules.undoSeconds))
+                if !Task.isCancelled { withAnimation { undo = nil } }
             }
             .safeAreaInset(edge: .bottom) {
                 if library.isImporting { HStack { ProgressView(); Text("Importing books… \(library.importCount) added").font(.subheadline) }.padding().frame(maxWidth: .infinity).background(.regularMaterial) }
@@ -367,20 +383,26 @@ struct LibraryView: View {
             }.padding(.horizontal, 24)
         }.padding(.horizontal, -24)
     }
-    private func featuredBook(_ book: Book) -> some View {
-        Button { openBook(book.id) } label: {
-            HStack(spacing: 22) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(book.lastOpenedAt == nil ? "A good place to begin" : "Continue reading").font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.7))
-                    Text(book.title).font(.system(size: 24, weight: .regular, design: .serif)).foregroundStyle(.white).lineLimit(3)
-                    Text(book.author).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-                    Spacer(minLength: 4)
-                    HStack(spacing: 6) { Text(book.lastOpenedAt == nil ? "Open book" : book.progressLabel); Image(systemName: "arrow.up.right") }
-                        .font(.caption.weight(.semibold)).foregroundStyle(Color(hex: "#B8DFD4"))
-                    if book.lastOpenedAt != nil { ProgressView(value: book.progress).tint(Color(hex: "#B8DFD4")) }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                BookCover(book: book, coverURL: library.coverURL(book)).frame(width: 105).rotationEffect(.degrees(5))
-            }.padding(24).frame(minHeight: 208).background(theme.featured, in: .rect(cornerRadius: 18))
-        }.buttonStyle(.plain).accessibilityIdentifier("featuredBook")
+    private func continueReadingShelf(_ books: [Book], total: Int, proxy: ScrollViewProxy) -> some View {
+        ContinueReadingShelf(books: books, total: total, onOpen: openBook, onMarkFinished: markFinished,
+                             onRemove: { book in withAnimation { undo = library.removeFromContinueReading(book.id) } },
+                             onAbout: { book in searchFocused = false; aboutBook = book },
+                             onSeeAll: { filter = .reading; withAnimation { proxy.scrollTo("libraryHeader", anchor: .top) } })
+    }
+    private func markFinished(_ book: Book) { withAnimation { undo = library.markFinished(book.id) } }
+    /// Right after a mark or removal by hand: what happened, and Undo.
+    @ViewBuilder private var undoBar: some View {
+        if let change = undo {
+            HStack(spacing: 12) {
+                Text(change.message).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                Button("Undo") { library.undo(change); withAnimation { undo = nil } }
+                    .font(.subheadline.weight(.semibold)).accessibilityIdentifier("undoContinueReading")
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(.regularMaterial, in: .rect(cornerRadius: 14))
+            .padding(.horizontal, 16).padding(.bottom, 12)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityElement(children: .contain).accessibilityIdentifier("continueReadingUndo")
+        }
     }
 }

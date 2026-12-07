@@ -24,10 +24,18 @@ final class LibraryStore: ObservableObject {
             if let existing = try storage.load() {
                 books = existing
                 canSave = true
+                // Once per library: Finished becomes a status and partly read books get a last-read time.
+                let marker = storage.root.appendingPathComponent(".continue-reading-v1")
+                if !FileManager.default.fileExists(atPath: marker.path) {
+                    let migrated = Self.migratedForContinueReading(existing)
+                    if migrated != existing, (try? storage.save(migrated)) != nil { books = migrated }
+                    try? Data().write(to: marker)
+                }
             } else {
                 canSave = true
                 if seedSamples { try installSamples(storage) }
                 try storage.save(books)
+                try? Data().write(to: storage.root.appendingPathComponent(".continue-reading-v1"))
             }
         } catch {
             notice = LibraryNotice(title: "Library could not be loaded", message: "Your existing files have been kept. \(error.localizedDescription)")
@@ -154,6 +162,9 @@ final class LibraryStore: ObservableObject {
             book.locator = start ?? (isPDF ? PDFLocator.page(0) : "section:23")
             book.progress = start == nil && !isPDF ? 0.65 : 0
             books.append(book)
+        }
+        if let count = UITesting.value(.shelfBooks).flatMap(Int.init) {
+            books = try UITestShelfFixture.books(books, count: count, disk: disk)
         }
         #endif
     }

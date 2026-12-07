@@ -78,6 +78,8 @@ final class ReaderModel: NSObject, ObservableObject {
         else if isReady { evaluate("setReadingClearance", ["height": readingClearance]) }
     }
     var spokenHighlightLocator: String?
+    /// Set before a PDF jump, so the page change it causes is not counted as reading.
+    var pdfJumpPending = false
     var spokenHighlightView: ObjectIdentifier?
     var spokenBottomClearance: CGFloat = 0
     private var searchGeneration = UUID().uuidString
@@ -111,7 +113,10 @@ final class ReaderModel: NSObject, ObservableObject {
     }
     var book: Book? { library.book(bookID) }
     var isBookmarked: Bool { book?.bookmarks.contains { $0.locator == locator } ?? false }
-    var positionLabel: String { "\(Int(fraction * 100))%" }
+    /// At most 99% until the book is finished.
+    var positionLabel: String { "\(ReadingStatus.percent(fraction, finished: library.book(bookID)?.isFinished == true))%" }
+    /// Listening moved on: the book was read now. The place itself follows the page as usual.
+    func noteListening() { library.noteReading(bookID, at: fraction, atEnd: false) }
     func reload() {
         library.flush()
         dismissEarlierMentions()
@@ -339,7 +344,7 @@ final class ReaderModel: NSObject, ObservableObject {
         guard let point = returnPoint else { return }
         returnPoint = nil; endJump()
         if let pdfView = pdfView as? ReaderPDFView, let position = point.pdfPosition {
-            hideControls(); pdfView.restoreEarlierMentionsPosition(position); return
+            hideControls(); if let page = position.destination.page { notePDFJump(to: page) }; pdfView.restoreEarlierMentionsPosition(position); return
         }
         if point.isEarlierMentions { navigateEarlierMention(to: point.locator); return }
         returning = true; send("navigate", value: point.locator); returning = false
@@ -385,7 +390,7 @@ final class ReaderModel: NSObject, ObservableObject {
             case "navigate": if let target = value as? String { navigatePDF(target) }
             case "seek":
                 if let percent = value as? Double, let doc = pdfView.document, doc.pageCount > 0,
-                   let page = doc.page(at: Int((min(1, max(0, percent)) * Double(doc.pageCount - 1)).rounded())) { pdfView.go(to: page) }
+                   let page = doc.page(at: Int((min(1, max(0, percent)) * Double(doc.pageCount - 1)).rounded())) { notePDFJump(to: page); pdfView.go(to: page) }
             default: break
             }
             return
@@ -431,7 +436,8 @@ final class ReaderModel: NSObject, ObservableObject {
         case "toggleControls": ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); toggleControls()
         case "readingActivity":
             ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
-            if let stop = message["locator"] as? String { noteReadingStop(at: stop) }
+            library.noteReading(bookID, at: fraction, atEnd: fraction >= ContinueReadingRules.end)
+            if message["fixed"] as? Bool != true, let stop = message["locator"] as? String { noteReadingStop(at: stop) }
         case "bridgeReady": openWebBook()
         case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer()
         case "footnote": if let note = ReaderFootnote(message: message) { footnote = note }
@@ -530,11 +536,17 @@ final class ReaderModel: NSObject, ObservableObject {
         guard view.currentPage === page else { return }
         initialPDFPage = nil
         (view as? ReaderPDFView)?.afterInitialLayout = nil
+        pdfJumpPending = true
         pdfPageChanged()
+    }
+    /// The page change a jump causes (the slider, Contents, search, a way back) is not reading.
+    func notePDFJump(to page: PDFPage) {
+        if pdfView?.currentPage !== page { pdfJumpPending = true }
     }
     private func navigatePDF(_ target: String) {
         guard let cursor = PDFLocator.cursor(target), let pdfView, let page = pdfView.document?.page(at: cursor.page) else { return }
         initialPDFPage = nil
+        notePDFJump(to: page)
         if target == PDFLocator.position(page: cursor.page, offset: cursor.offset), cursor.offset < page.numberOfCharacters {
             let bounds = page.characterBounds(at: cursor.offset)
             if !bounds.isEmpty, !bounds.isInfinite { pdfView.go(to: bounds, on: page); return }
@@ -552,6 +564,9 @@ final class ReaderModel: NSObject, ObservableObject {
         currentChapterID = PDFLocator.page(index)
         chapterTitle = "Page \(index + 1) of \(doc.pageCount)"
         library.setPosition(bookID, locator: locator, fraction: fraction)
+        // A swipe to another page is reading; reaching the last page that way finishes the book.
+        if pdfJumpPending { pdfJumpPending = false }
+        else { library.noteReading(bookID, at: fraction, atEnd: index == doc.pageCount - 1) }
         clearReturnPointIfReached()
         synchronizeAnnotations()
     }

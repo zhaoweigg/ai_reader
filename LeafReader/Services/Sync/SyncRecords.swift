@@ -19,6 +19,11 @@ struct SyncedBook: Codable, Equatable {
     var verdict: BookVerdict?
     var series: BookSeries?
     var seriesUpdatedAt: Date?
+    var lastReadAt: Date?
+    var finishedAt: Date?
+    var finishedUpdatedAt: Date?
+    var shelfRemovedAt: Date?
+    var shelfUpdatedAt: Date?
     var bookmarks: [BookBookmark]
     var annotations: [BookAnnotation]
     var deletedBookmarks: [UUID: Date] = [:]
@@ -34,6 +39,9 @@ struct SyncedBook: Codable, Equatable {
         progress = book.progress; locator = book.locator; positionUpdatedAt = book.positionUpdatedAt
         isFavorite = book.isFavorite; favoriteUpdatedAt = book.favoriteUpdatedAt; verdict = book.verdict
         series = book.series; seriesUpdatedAt = book.seriesUpdatedAt
+        lastReadAt = book.lastReadAt
+        finishedAt = book.finishedAt; finishedUpdatedAt = book.finishedUpdatedAt
+        shelfRemovedAt = book.shelfRemovedAt; shelfUpdatedAt = book.shelfUpdatedAt
         bookmarks = book.bookmarks; annotations = book.annotations
     }
 
@@ -53,6 +61,15 @@ struct SyncedBook: Codable, Equatable {
         if (other.seriesUpdatedAt ?? .distantPast) > (seriesUpdatedAt ?? .distantPast) {
             result.series = other.series; result.seriesUpdatedAt = other.seriesUpdatedAt
         }
+        // Finished and the shelf removal go to the newer change; progress never touches them,
+        // so an older device's place cannot un-finish a book.
+        if (other.finishedUpdatedAt ?? .distantPast) > (finishedUpdatedAt ?? .distantPast) {
+            result.finishedAt = other.finishedAt; result.finishedUpdatedAt = other.finishedUpdatedAt
+        }
+        if (other.shelfUpdatedAt ?? .distantPast) > (shelfUpdatedAt ?? .distantPast) {
+            result.shelfRemovedAt = other.shelfRemovedAt; result.shelfUpdatedAt = other.shelfUpdatedAt
+        }
+        result.lastReadAt = [lastReadAt, other.lastReadAt].compactMap { $0 }.max()
         result.lastOpenedAt = [lastOpenedAt, other.lastOpenedAt].compactMap { $0 }.max()
         result.importedAt = max(importedAt, other.importedAt)
         if title.isEmpty || title == "Unknown title" { result.title = other.title }
@@ -88,6 +105,9 @@ struct SyncedBook: Codable, Equatable {
         book.positionUpdatedAt = positionUpdatedAt; book.isFavorite = isFavorite; book.favoriteUpdatedAt = favoriteUpdatedAt
         book.verdict = verdict
         book.series = series; book.seriesUpdatedAt = seriesUpdatedAt
+        book.lastReadAt = lastReadAt
+        book.finishedAt = finishedAt; book.finishedUpdatedAt = finishedUpdatedAt
+        book.shelfRemovedAt = shelfRemovedAt; book.shelfUpdatedAt = shelfUpdatedAt
         book.bookmarks = bookmarks; book.annotations = annotations
     }
 }

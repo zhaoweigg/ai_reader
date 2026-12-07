@@ -78,8 +78,18 @@ struct Book: Identifiable, Codable, Equatable {
     var seriesUpdatedAt: Date?
     /// The last place reached by ordinary reading, for Recap. Kept on this device.
     var readingMarker: ReadingMarker?
-    var isFinished: Bool { progress >= 0.995 }
-    var progressLabel: String { isFinished ? "Finished" : "\(Int(progress * 100))% read" }
+    /// The last time the place moved by reading: a page turn, a scroll or listening, never a jump.
+    var lastReadAt: Date?
+    /// Finished is a status of its own, set by reading to the end or by hand; progress never sets or clears it.
+    var finishedAt: Date?
+    /// When Finished was last set or cleared, so iCloud sync keeps the newer change.
+    var finishedUpdatedAt: Date?
+    /// Taken off Continue reading by hand at this time; reading the book again brings it back.
+    var shelfRemovedAt: Date?
+    /// When the shelf removal was last set or undone, so iCloud sync keeps the newer change.
+    var shelfUpdatedAt: Date?
+    var isFinished: Bool { finishedAt != nil }
+    var progressLabel: String { ReadingStatus(self).label }
     var paletteIndex: Int { Int(fingerprint.prefix(4), radix: 16).map { $0 % 5 } ?? 0 }
 }
 
@@ -89,6 +99,7 @@ extension Book {
         case id, title, author, fileName, format, fingerprint, importedAt, lastOpenedAt
         case progress, locator, coverFileName, metadataVersion, catalogSource, isFavorite, bookmarks, annotations
         case positionUpdatedAt, favoriteUpdatedAt, verdict, series, seriesUpdatedAt, readingMarker
+        case lastReadAt, finishedAt, finishedUpdatedAt, shelfRemovedAt, shelfUpdatedAt
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -115,6 +126,11 @@ extension Book {
         seriesUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .seriesUpdatedAt)
         // A marker that cannot be read is no marker; the book itself still opens.
         readingMarker = (try? values.decodeIfPresent(ReadingMarker.self, forKey: .readingMarker)) ?? nil
+        lastReadAt = try values.decodeIfPresent(Date.self, forKey: .lastReadAt)
+        finishedAt = try values.decodeIfPresent(Date.self, forKey: .finishedAt)
+        finishedUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .finishedUpdatedAt)
+        shelfRemovedAt = try values.decodeIfPresent(Date.self, forKey: .shelfRemovedAt)
+        shelfUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .shelfUpdatedAt)
     }
 }
 

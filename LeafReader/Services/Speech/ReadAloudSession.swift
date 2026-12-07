@@ -336,6 +336,8 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     var reveal: ((String) async -> Void)?
     var clearSource: (() -> Void)?
     var highlight: ((ReadAloudPassage?, NSRange, Bool) -> Void)?
+    /// Each spoken stretch, in the foreground or not: the book was read now.
+    var onSpoken: (() -> Void)?
     private let speaker: any ReadAloudSpeaking
     private let defaults: UserDefaults
     private let bookmarkURL: URL?
@@ -421,7 +423,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             self.offset = min(count, self.utteranceOffset + range.location)
             let spoken = NSRange(location: self.offset, length: min(range.length, count - self.offset))
             self.spokenRange = spoken
-            if spoken.length > 0 { self.lastSpokenPosition = ReadAloudSpokenPosition(passage: passage, offset: spoken.location) }
+            if spoken.length > 0 { self.lastSpokenPosition = ReadAloudSpokenPosition(passage: passage, offset: spoken.location); self.onSpoken?() }
             self.spokenText = (passage.text as NSString).substring(with: spoken)
             #if DEBUG
             if !self.isForeground, UITesting.flag(.backgroundAudio), self.firstBackgroundProgress == nil {

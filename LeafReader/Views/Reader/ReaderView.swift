@@ -252,6 +252,7 @@ struct ReaderContent: View {
             }
             audio.reveal = { locator in await model?.revealReadAloud(at: locator) }
             audio.highlight = { passage, range, follow in model?.highlightReadAloud(passage, range: range, follow: follow) }
+            audio.onSpoken = { model?.noteListening() }
             audio.clearSource = { model?.webView?.evaluateJavaScript("window.Leaf?.clearReadAloud()", completionHandler: nil) }
             audio.book = ReadAloudBookInfo(title: book.title, author: book.author, coverURL: library.coverURL(book))
             library.open(book.id)
@@ -442,7 +443,7 @@ struct ReaderContent: View {
                         seeking = editing
                         if !editing { model.send("seek", value: seek) }
                     }.accessibilityIdentifier("readingProgress")
-                    Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33)
+                    Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33).accessibilityIdentifier("readerProgressLabel")
                     Button { model.send("next") } label: { Image(systemName: "chevron.right").frame(width: 44, height: 40) }.accessibilityLabel("Next page").accessibilityIdentifier("nextPage")
                 }
                 HStack {
@@ -462,7 +463,8 @@ struct ReaderContent: View {
     }
     /// The next owned volume, once this one is finished (the same threshold as Library's Finished).
     private var nextVolume: Book? {
-        reachedEnd || library.book(book.id)?.isFinished == true ? library.nextVolume(after: book.id) : nil
+        // Finished in this reading, or a finished book open at its end; not a finished book opened to look something up.
+        reachedEnd || library.book(book.id)?.isFinished == true && model.fraction >= ContinueReadingRules.end ? library.nextVolume(after: book.id) : nil
     }
     private func nextVolumeFile(_ next: Book) -> ReaderNextVolumeCard.FileState {
         if library.isDownloaded(next) { return .ready }
