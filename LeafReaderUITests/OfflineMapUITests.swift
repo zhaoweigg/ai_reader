@@ -1,18 +1,19 @@
 import XCTest
 
 final class OfflineMapUITests: XCTestCase {
-    @MainActor private func launch(language: String, locale: String) -> XCUIApplication {
+    @MainActor private func launch(language: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        app.launchArguments = ["--ui-testing"]
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_OFFLINE_MAP_FIXTURE"] = "1"
+        app.launchEnvironment["LEAF_UI_OFFLINE_MAP_LANGUAGE"] = language
         app.launch()
         return app
     }
 
     @MainActor func testOfflineMapWorldCountryCityAndList() {
         continueAfterFailure = false
-        let app = launch(language: "en", locale: "en_US")
+        let app = launch(language: "en-US")
         let scale = app.descendants(matching: .any)["offlineMapScale"].firstMatch
         XCTAssertTrue(scale.waitForExistence(timeout: 15))
         let map = app.descendants(matching: .any)["offlineReadingMap"].firstMatch
@@ -57,13 +58,13 @@ final class OfflineMapUITests: XCTestCase {
 
     @MainActor func testOfflineMapUsesChinesePlacesAndControls() {
         continueAfterFailure = false
-        let app = launch(language: "zh-Hans", locale: "zh_CN")
+        let app = launch(language: "zh-Hans")
         let scale = app.descendants(matching: .any)["offlineMapScale"].firstMatch
         XCTAssertTrue(scale.waitForExistence(timeout: 15))
         XCTAssertEqual(scale.label, "地图比例尺")
         XCTAssertEqual(app.buttons["offlineMapZoomIn"].label, "放大")
 
-        app.buttons["Country"].tap()
+        app.buttons["国家"].tap()
         let kyoto = app.buttons["offlineMapPin-京都"]
         XCTAssertTrue(kyoto.waitForExistence(timeout: 8))
         XCTAssertEqual(kyoto.label, "京都, 2 本书")

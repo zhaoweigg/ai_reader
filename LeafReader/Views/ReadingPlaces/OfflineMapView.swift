@@ -19,10 +19,10 @@ struct OfflineMapView: View {
     let pins: [OfflineMapPin]
     var selectedID: String? = nil
     var initialViewport: OfflineMapViewport = .pins
+    var language = OfflineMapLanguage.preferred
     let onSelect: (String) -> Void
 
     @Environment(\.leafTheme) private var theme
-    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var camera: OfflineMapCamera?
     @State private var dragOffset: CGSize = .zero
@@ -41,7 +41,7 @@ struct OfflineMapView: View {
             let markers = layoutPins(camera: camera, size: size)
             ZStack(alignment: .bottom) {
                 Canvas { context, size in
-                    OfflineMapBackdrop.draw(context: context, size: size, camera: camera, theme: theme, locale: locale,
+                    OfflineMapBackdrop.draw(context: context, size: size, camera: camera, theme: theme, locale: language.locale,
                                             avoiding: markers.flatMap { [$0.dot] + [$0.callout].compactMap { $0 } })
                     for marker in markers {
                         drawArea(marker, camera: camera, context: context)
@@ -75,7 +75,7 @@ struct OfflineMapView: View {
                     .buttonStyle(.plain)
                     .position(x: marker.dot.midX, y: marker.dot.midY)
                     .accessibilityLabel(Text(verbatim: [marker.pin.title, marker.pin.subtitle].compactMap { $0 }.joined(separator: ", ")))
-                    .accessibilityHint(Text(verbatim: text("Shows this reading place", "显示此阅读地点", "顯示此閱讀地點")))
+                    .accessibilityHint(Text(verbatim: language.text("Shows this reading place", "显示此阅读地点", "顯示此閱讀地點")))
                     .accessibilityAddTraits(marker.id == selectedID ? .isSelected : [])
                     .accessibilityIdentifier("offlineMapPin-\(marker.pin.title)")
                 }
@@ -96,7 +96,7 @@ struct OfflineMapView: View {
             .onChange(of: isMagnifying) { _, active in if !active { magnification = 1 } }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: text("Reading places map", "阅读地点地图", "閱讀地點地圖")))
+        .accessibilityLabel(Text(verbatim: language.text("Reading places map", "阅读地点地图", "閱讀地點地圖")))
         .accessibilityIdentifier("offlineReadingMap")
     }
 
@@ -138,15 +138,15 @@ struct OfflineMapView: View {
 
     private func mapControls(camera: OfflineMapCamera, size: CGSize) -> some View {
         HStack(spacing: 0) {
-            control("plus", title: text("Zoom in", "放大", "放大"), id: "offlineMapZoomIn") {
+            control("plus", title: language.text("Zoom in", "放大", "放大"), id: "offlineMapZoomIn") {
                 setCamera(camera.zoomed(by: 2, around: CGPoint(x: size.width / 2, y: size.height / 2), in: size))
             }
             .disabled(camera.scale >= OfflineMapCamera.maximumScale)
-            control("minus", title: text("Zoom out", "缩小", "縮小"), id: "offlineMapZoomOut") {
+            control("minus", title: language.text("Zoom out", "缩小", "縮小"), id: "offlineMapZoomOut") {
                 setCamera(camera.zoomed(by: 0.5, around: CGPoint(x: size.width / 2, y: size.height / 2), in: size))
             }
             .disabled(camera.scale <= OfflineMapCamera.world(size).scale)
-            control("arrow.up.left.and.arrow.down.right", title: text("Fit all places", "显示所有地点", "顯示所有地點"), id: "offlineMapFit") {
+            control("arrow.up.left.and.arrow.down.right", title: language.text("Fit all places", "显示所有地点", "顯示所有地點"), id: "offlineMapFit") {
                 setCamera(.fit(validPins, in: size))
             }
             .disabled(validPins.isEmpty)
@@ -174,8 +174,8 @@ struct OfflineMapView: View {
         let limit = camera.metresPerPoint * 79
         let exponent = pow(10, floor(log10(limit)))
         let metres = ([5.0, 2.0, 1.0].first { $0 * exponent <= limit } ?? 1) * exponent
-        let unit = metres >= 1_000 ? text("km", "公里", "公里") : text("m", "米", "公尺")
-        let value = Int(metres >= 1_000 ? metres / 1_000 : metres).formatted(.number.locale(locale))
+        let unit = metres >= 1_000 ? language.text("km", "公里", "公里") : language.text("m", "米", "公尺")
+        let value = Int(metres >= 1_000 ? metres / 1_000 : metres).formatted(.number.locale(language.locale))
         return VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: "\(value) \(unit)").font(.caption2.monospacedDigit().weight(.medium))
             Rectangle().frame(width: metres / camera.metresPerPoint, height: 2)
@@ -184,14 +184,9 @@ struct OfflineMapView: View {
         .background(theme.surface, in: RoundedRectangle(cornerRadius: 7))
         .foregroundStyle(theme.foreground)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: text("Map scale", "地图比例尺", "地圖比例尺")))
+        .accessibilityLabel(Text(verbatim: language.text("Map scale", "地图比例尺", "地圖比例尺")))
         .accessibilityValue(Text(verbatim: "\(value) \(unit)"))
         .accessibilityIdentifier("offlineMapScale")
-    }
-
-    private func text(_ english: String, _ simplified: String, _ traditional: String) -> String {
-        guard locale.language.languageCode?.identifier == "zh" else { return english }
-        return locale.language.script?.identifier == "Hant" ? traditional : simplified
     }
 
     private struct Marker: Identifiable {

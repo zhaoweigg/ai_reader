@@ -1,6 +1,20 @@
 import CoreLocation
 import Foundation
 
+/// Atlas labels follow the preferred language even when the app shell falls back to English.
+struct OfflineMapLanguage {
+    let locale: Locale
+
+    static var preferred: Self {
+        Self(locale: Locale.preferredLanguages.first.map { Locale(identifier: $0) } ?? .current)
+    }
+
+    func text(_ english: String, _ simplified: String, _ traditional: String) -> String {
+        guard locale.language.languageCode?.identifier == "zh" else { return english }
+        return locale.language.script?.identifier == "Hant" ? traditional : simplified
+    }
+}
+
 struct OfflineMapNames: Decodable {
     let english: String
     let simplifiedChinese: String
@@ -14,10 +28,9 @@ struct OfflineMapNames: Decodable {
     }
 
     func display(in locale: Locale) -> String {
-        guard locale.language.languageCode?.identifier == "zh" else { return english }
-        let usesTraditional = locale.language.script?.identifier == "Hant"
-        let translated = usesTraditional ? traditionalChinese : simplifiedChinese
-        return translated.isEmpty ? english : translated
+        OfflineMapLanguage(locale: locale).text(english,
+            simplifiedChinese.isEmpty ? english : simplifiedChinese,
+            traditionalChinese.isEmpty ? english : traditionalChinese)
     }
 }
 
@@ -116,7 +129,7 @@ struct OfflineMapAtlas: Decodable {
 /// Labels describe the observed area. The coordinate is used only to query the bundled atlas.
 enum OfflinePlaceNamer {
     static func label(for coordinate: CLLocationCoordinate2D, uncertainty: CLLocationAccuracy,
-                      locale: Locale = .current) -> AreaLabel? {
+                      locale: Locale = OfflineMapLanguage.preferred.locale) -> AreaLabel? {
         guard CLLocationCoordinate2DIsValid(coordinate), uncertainty.isFinite, uncertainty >= 0,
               let country = OfflineMapAtlas.bundled.countries.first(where: { country in
                   // Allow for the atlas's generalised coastline and country boundaries.
