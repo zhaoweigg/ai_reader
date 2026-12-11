@@ -251,6 +251,15 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(visitRow("Hotel", app).exists)
         XCTAssertTrue(header(app).contains("6 visits"), header(app))
         capture("Delete visit leaves the other Kyoto visit")
+
+        let bookActions = app.buttons["bookReadingPlacesActions"]
+        XCTAssertTrue(bookActions.waitForExistence(timeout: 5))
+        bookActions.tap()
+        app.buttons["Delete this book’s reading places"].tap()
+        app.buttons["Delete reading places"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["whereIReadEmpty"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["closeWhereIRead"].tap()
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 6))
     }
 
     /// About this book → Where I read for the PDF, also once it is finished: pages in bands, pp. 48–51.
