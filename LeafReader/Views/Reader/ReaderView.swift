@@ -15,7 +15,7 @@ struct ReaderView: View {
     }
 }
 
-private enum ReaderPanel: String, Identifiable { case contents, appearance, search, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote, earlierMentions; var id: String { rawValue } }
+private enum ReaderPanel: String, Identifiable { case contents, appearance, search, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote, earlierMentions, places; var id: String { rawValue } }
 
 struct ReaderContent: View {
     let book: Book
@@ -44,6 +44,10 @@ struct ReaderContent: View {
     @AppStorage("reader.verticalMargin") private var verticalMargin = 12.0
     @AppStorage("reader.paragraphSpacing") private var paragraphSpacing = 0.65
     @State private var panel: ReaderPanel?
+    /// Where I read is a look aside from the page: closing it leaves the controls as they were.
+    @State private var panelKeepsControls = false
+    @EnvironmentObject private var placeJournal: ReadingPlaceJournal
+    @EnvironmentObject private var placeCapture: ReadingPlaceCapture
     @State private var chatIsPresented = false
     @State private var chatButtonIsMoving = false
     @StateObject private var chat: ReaderChatSession
@@ -299,10 +303,12 @@ struct ReaderContent: View {
             if phase != .active { chatButtonIsMoving = false; chat.flush() }
             audio.setForeground(phase == .active)
         }
+        // Only Where I read keeps the controls; a panel that takes its place does not inherit that.
+        .onChange(of: panel) { _, new in if let new, new != .places { panelKeepsControls = false } }
         .sheet(item: $panel, onDismiss: {
             if panel != .footnote { model.footnote = nil }
             if panel != .earlierMentions { model.dismissEarlierMentions() }
-            model.hideControls()
+            if panelKeepsControls { panelKeepsControls = false } else { model.hideControls() }
         }) { panel in
             NavigationStack {
                 Group {
@@ -346,14 +352,22 @@ struct ReaderContent: View {
                                 self.panel = nil
                             }.id(request.id)
                         }
+                    case .places: WhereIReadView(edition: book.fingerprint)
                     }
                 }.navigationBarTitleDisplayMode(.inline).toolbar {
                     if panel != .appearance && panel != .annotation {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { self.panel = nil; model.hideControls() }
+                            Button("Done") { self.panel = nil; if panel != .places { model.hideControls() } }
+                                .accessibilityIdentifier("readerPanelDone")
                         }
                     }
                 }
+            }
+            // Read from here moves this open book, like a saved passage, and leaves the page to read.
+            .environment(\.readFromHere) { id, locator in
+                guard id == book.id else { return }
+                panelKeepsControls = false
+                model.send("navigate", value: locator); self.panel = nil
             }
             .environment(\.leafTheme, theme)
             .preferredColorScheme(theme.colorScheme)
@@ -453,15 +467,20 @@ struct ReaderContent: View {
                     Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33).accessibilityIdentifier("readerProgressLabel")
                     Button { model.send("next") } label: { Image(systemName: "chevron.right").frame(width: 44, height: 40) }.accessibilityLabel("Next page").accessibilityIdentifier("nextPage")
                 }
-                HStack {
+                // The gaps may close up: with Places, six items share a 390 pt screen.
+                HStack(spacing: 0) {
                     panelButton("Contents", "list.bullet", .contents)
-                    Spacer()
+                    Spacer(minLength: 0)
                     panelButton("Search", "magnifyingglass", .search)
-                    Spacer()
+                    Spacer(minLength: 0)
                     panelButton("Saved", "bookmark", .bookmarks)
-                    Spacer()
+                    Spacer(minLength: 0)
+                    if showsPlaces {
+                        panelButton("Places", "mappin.and.ellipse", .places, keepsControls: true).accessibilityIdentifier("readerPlaces")
+                        Spacer(minLength: 0)
+                    }
                     panelButton("Listen", "headphones", .audio)
-                    Spacer()
+                    Spacer(minLength: 0)
                     panelButton("Appearance", "textformat.size", .appearance)
                 }.padding(.horizontal, 16)
             }.padding(.horizontal, 12).padding(.bottom, 8).disabled(!model.isReady)
@@ -486,8 +505,17 @@ struct ReaderContent: View {
             do { try await sync.download(next) } catch { nextVolumeFailed = next.id }
         }
     }
-    private func panelButton(_ title: String, _ image: String, _ panel: ReaderPanel) -> some View {
-        Button { self.panel = panel } label: { VStack(spacing: 4) { Image(systemName: image).font(.system(size: 18)); Text(title).font(.system(size: 10)) }.frame(minWidth: 48, minHeight: 44) }.accessibilityLabel(title)
+    /// This book's Where I read page is offered while the feature is on and the book has
+    /// places to show. Otherwise the toolbar keeps its five items.
+    private var showsPlaces: Bool {
+        placeCapture.isEnabled && !placeJournal.visits(for: book.fingerprint).isEmpty
+    }
+    private func panelButton(_ title: String, _ image: String, _ panel: ReaderPanel, keepsControls: Bool = false) -> some View {
+        Button { panelKeepsControls = keepsControls; self.panel = panel } label: { VStack(spacing: 4) {
+            // One height for every symbol (the map pin is the tallest), so the labels share a line.
+            Image(systemName: image).font(.system(size: 18)).frame(height: 22)
+            Text(title).font(.system(size: 10))
+        }.frame(minWidth: 48, minHeight: 44) }.accessibilityLabel(title)
     }
 }
 
