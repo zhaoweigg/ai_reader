@@ -138,6 +138,51 @@ final class RecapUITests: XCTestCase {
     @MainActor func testOfferedRecapShowsCheckedPointsWithTheirExcerptsInPages() { verifyOfferedRecap(flow: "Pages") }
     @MainActor func testOfferedRecapShowsCheckedPointsWithTheirExcerptsInScrollLandscape() { verifyOfferedRecap(flow: "Scroll") }
 
+    @MainActor func testScrollNextPageSavesTheChapterOnScreen() {
+        continueAfterFailure = false
+        let app = launchApp()
+        openBook(app, flow: "Scroll")
+        let destination = "A practice of looking"
+        let surface = readingSurface(app)
+        let heading = surface.staticTexts[destination].firstMatch
+        let previousText = surface.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "A familiar street")
+        )
+        let chapter = app.staticTexts["readerChapterTitle"]
+
+        func startsInDestination() -> Bool {
+            let viewport = surface.frame.intersection(app.frame)
+            guard heading.exists, viewport.height > 0 else { return false }
+            let top = CGRect(x: viewport.minX, y: viewport.minY, width: viewport.width, height: viewport.height / 3)
+            return heading.frame.intersects(top) && !previousText.allElementsBoundByIndex.contains {
+                $0.frame.intersects(viewport)
+            }
+        }
+
+        // The number of screen steps to this boundary depends on the phone's viewport.
+        for _ in 0..<12 {
+            readOn(1, app)
+            showReaderControls(app)
+            if startsInDestination() { break }
+        }
+        XCTAssertTrue(startsInDestination(), "The new chapter should be at the top of the rendered book")
+        capture("Scroll after stepping into the next chapter")
+        XCTAssertEqual(chapter.label, destination, "The reported chapter must agree with the text already on screen")
+        closeBook(app)
+        app.buttons["featuredBook"].tap()
+        waitForBook(app)
+        showReaderControls(app)
+        XCTAssertEqual(chapter.label, destination)
+        let reopenedSurface = readingSurface(app)
+        let viewport = reopenedSurface.frame.intersection(app.frame)
+        let openingText = reopenedSurface.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Choose one thing and stay with it.")
+        )
+        XCTAssertTrue(openingText.allElementsBoundByIndex.contains { $0.frame.intersects(viewport) },
+                      "Reopening must restore the passage that was visible after the step")
+        capture("Scroll reopens the visible chapter")
+    }
+
     @MainActor private func verifyOfferedRecap(flow: String) {
         continueAfterFailure = false
         let app = launchApp()
