@@ -81,6 +81,7 @@ final class BookSeriesTests: XCTestCase {
         store.update(books[1].id) { book in
             book.locator = "epubcfi(/6/4!/4/2:12)"; book.progress = 0.42
             book.bookmarks = [.init(label: "Keep", locator: "section:2", fraction: 0.2)]
+            book.annotations = [.init(text: "Keep this note", locator: "section:2", chapter: "Two", fraction: 0.2)]
             book.finishedAt = Date(timeIntervalSince1970: 100)
         }
         let before = try XCTUnwrap(store.book(books[1].id))
@@ -96,6 +97,9 @@ final class BookSeriesTests: XCTestCase {
         XCTAssertEqual(after.finishedAt, before.finishedAt)
         let restored = LibraryStore(root: try XCTUnwrap(store.disk?.root), seedSamples: false)
         XCTAssertEqual(restored.volumes(inSeries: destination).map(\.id), preview.members)
+        let synced = SyncedBook(before).merged(with: SyncedBook(after))
+        XCTAssertEqual(synced.series?.id, destination)
+        XCTAssertEqual(synced.series?.name, "Destination")
     }
 
     func testMergeDeduplicatesBookIDsWithoutSortingOrDuplicatingPositions() throws {
@@ -181,6 +185,8 @@ final class BookSeriesTests: XCTestCase {
         XCTAssertEqual(review.moves.first?.oldGroupName, "Old group")
         XCTAssertEqual(review.moves.first?.endsOldGroup, false)
         XCTAssertEqual(store.books, before, "Review and cancel leave both groups alone")
+        store.setSeries(destination, name: "Old group", members: [books[2].id])
+        XCTAssertEqual(store.seriesEditReview(destination, members: [books[2].id, books[0].id]).moves.first?.oldGroupFirstTitle, "Move me")
         let all = [books[2].id, books[0].id, books[1].id]
         XCTAssertTrue(store.seriesEditReview(destination, members: all).moves.allSatisfy(\.endsOldGroup))
         store.setSeries(destination, name: store.seriesName(for: destination), members: all)

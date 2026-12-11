@@ -5,13 +5,15 @@ struct SeriesPickerView: View {
     let bookID: UUID
     let close: () -> Void
     @EnvironmentObject private var library: LibraryStore
+    @Environment(\.leafTheme) private var theme
     @State private var destination: UUID?
     @State private var moveReview: SeriesEditReview?
+    @State private var confirmsMove = false
 
     var body: some View {
         List {
             if let book = library.book(bookID), let old = book.series {
-                Section { Text("Currently in \(library.seriesName(for: old.id))") }
+                Section { Text("Currently in \(library.seriesChoiceLabel(old.id))") }
             }
             Section {
                 NavigationLink {
@@ -24,7 +26,8 @@ struct SeriesPickerView: View {
                     Button { choose(id) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(library.seriesName(for: id)).foregroundStyle(.primary)
-                            Text(library.volumes(inSeries: id).first?.title ?? "").font(.caption).foregroundStyle(.secondary)
+                            Text(library.volumes(inSeries: id).first?.title ?? "")
+                                .font(.caption).foregroundStyle(theme.foreground.opacity(0.72))
                             if library.book(bookID)?.series?.id == id { Text("Current series").font(.caption) }
                         }
                     }
@@ -37,11 +40,11 @@ struct SeriesPickerView: View {
         .navigationTitle("Add to a series")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close) } }
-        .alert("Move book?", isPresented: Binding(get: { moveReview != nil }, set: { if !$0 { moveReview = nil } })) {
+        .alert("Move book?", isPresented: $confirmsMove, presenting: moveReview) { review in
             Button("Cancel", role: .cancel) { destination = nil; moveReview = nil }
-            Button("Move") { if let destination { choose(destination, confirmed: moveReview) } }
-        } message: {
-            Text(moveReview.map { seriesReviewMessage($0, destination: destination.map { library.seriesName(for: $0) } ?? "Series") } ?? "")
+            Button("Move") { if let destination { choose(destination, confirmed: review) } }
+        } message: { review in
+            Text(seriesReviewMessage(review, destination: destination.map { library.seriesChoiceLabel($0) } ?? "Series"))
         }
     }
 
@@ -50,7 +53,7 @@ struct SeriesPickerView: View {
         let members = SeriesMergePreview.appendingUnique(library.volumes(inSeries: id).map(\.id), [bookID])
         let review = library.seriesEditReview(id, members: members)
         if review.requiresConfirmation && review != confirmed {
-            destination = id; moveReview = review
+            destination = id; moveReview = review; confirmsMove = true
         } else {
             library.setSeries(id, name: library.seriesName(for: id), members: members)
             moveReview = nil; close()
@@ -93,12 +96,12 @@ struct SeriesMergeView: View {
     var body: some View {
         List {
             Section {
-                Text("Keep the destination’s name and reading order, then append the books from \(library.seriesName(for: sourceID)).")
+                Text("Keep the destination’s name and reading order, then append the books from \(library.seriesChoiceLabel(sourceID)).")
                     .font(.subheadline)
                 Picker("Merge into", selection: $destinationID) {
                     Text("Choose a series").tag(UUID?.none)
                     ForEach(library.seriesGroupIDs.filter { $0 != sourceID }, id: \.self) { id in
-                        Text("\(library.seriesName(for: id)) · \(library.volumes(inSeries: id).first?.title ?? "")").tag(Optional(id))
+                        Text(library.seriesChoiceLabel(id)).tag(Optional(id))
                     }
                 }
                 .accessibilityIdentifier("mergeDestination")
@@ -151,7 +154,8 @@ struct SeriesMergeView: View {
 
 func seriesReviewMessage(_ review: SeriesEditReview, destination: String) -> String {
     var lines = review.moves.map { move in
-        "Move \(move.title) from \(move.oldGroupName) to \(destination)." + (move.endsOldGroup ? " This ends \(move.oldGroupName) because no books remain." : "")
+        let oldGroup = move.oldGroupFirstTitle.map { "\(move.oldGroupName) · \($0)" } ?? move.oldGroupName
+        return "Move \(move.title) from \(oldGroup) to \(destination)." + (move.endsOldGroup ? " This ends \(oldGroup) because no books remain." : "")
     }
     if review.endsSeries { lines.append("Removing the last member ends this series.") }
     lines.append("Books, notes and reading positions stay in your library.")

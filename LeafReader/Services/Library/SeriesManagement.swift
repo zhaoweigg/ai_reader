@@ -36,6 +36,7 @@ struct SeriesEditReview: Equatable {
         let title: String
         let oldGroupID: UUID
         let oldGroupName: String
+        let oldGroupFirstTitle: String?
         let endsOldGroup: Bool
     }
     let moves: [Move]
@@ -77,6 +78,12 @@ extension LibraryStore {
         seriesGroupIDs.filter { $0 != id && seriesName(for: $0).localizedCaseInsensitiveCompare(seriesName(for: id)) == .orderedSame }
     }
 
+    func seriesChoiceLabel(_ id: UUID) -> String {
+        let name = seriesName(for: id)
+        guard !matchingSeries(to: id).isEmpty, let first = volumes(inSeries: id).first else { return name }
+        return "\(name) · \(first.title)"
+    }
+
     func mergePreview(source: UUID, into destination: UUID) -> SeriesMergePreview? {
         guard source != destination else { return nil }
         func snapshot(_ id: UUID) -> [SeriesMergePreview.Member] {
@@ -102,8 +109,10 @@ extension LibraryStore {
         let selected = Set(members)
         let moves = members.compactMap { bookID -> SeriesEditReview.Move? in
             guard let book = book(bookID), let old = book.series, old.id != id else { return nil }
+            let volumes = volumes(inSeries: old.id)
             return .init(bookID: bookID, title: book.title, oldGroupID: old.id, oldGroupName: seriesName(for: old.id),
-                         endsOldGroup: volumes(inSeries: old.id).allSatisfy { selected.contains($0.id) })
+                         oldGroupFirstTitle: matchingSeries(to: old.id).isEmpty ? nil : volumes.first?.title,
+                         endsOldGroup: volumes.allSatisfy { selected.contains($0.id) })
         }
         return .init(moves: moves, endsSeries: members.isEmpty && !volumes(inSeries: id).isEmpty)
     }
@@ -111,7 +120,7 @@ extension LibraryStore {
     /// Suggestions never include grouped titles, unnumbered titles or ambiguous duplicate
     /// numbers. The editor still requires an explicit save.
     var ungroupedSeriesSuggestions: [SeriesSuggestion] {
-        let candidates = books.filter { $0.series == nil && SeriesTitle.volume($0.title) != nil }
+        let candidates = books.filter { $0.series == nil && (SeriesTitle.volume($0.title) ?? 0) > 0 }
         return Dictionary(grouping: candidates, by: { SeriesTitle.stem($0.title) }).compactMap { stem, books in
             let numbers = books.compactMap { SeriesTitle.volume($0.title) }
             guard !stem.isEmpty, books.count > 1, Set(numbers).count == books.count else { return nil }

@@ -43,7 +43,7 @@ final class SeriesManagementUITests: XCTestCase {
 
     // Entry points are supplied by PR 1; management itself stays in the shared editor.
     @MainActor private func openFirstSeriesEditor(_ app: XCUIApplication) {
-        app.buttons["librarySeries"].tap()
+        app.buttons["openSeries"].tap()
         app.buttons["series-\(source)"].tap()
         app.buttons["editSeries"].tap()
         XCTAssertTrue(app.textFields["seriesName"].waitForExistence(timeout: 5))
@@ -71,7 +71,7 @@ final class SeriesManagementUITests: XCTestCase {
 
     @MainActor func testEmptyStateCreatesSeriesOnlyAfterEditorSave() {
         let app = launch("ungrouped")
-        app.buttons["librarySeries"].tap()
+        app.buttons["openSeries"].tap()
         app.buttons["createSeries"].tap()
         let name = app.textFields["seriesName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -80,12 +80,13 @@ final class SeriesManagementUITests: XCTestCase {
         app.buttons["addToSeries-Harbour Vol. 1"].tap()
         capture("Create series draft from empty state")
         app.buttons["saveSeries"].tap()
-        XCTAssertTrue(app.staticTexts["My shelf"].waitForExistence(timeout: 5))
+        let created = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "series-", "My shelf")).firstMatch
+        XCTAssertTrue(created.waitForExistence(timeout: 5))
     }
 
     @MainActor func testGroupingSuggestionsRemainOptionalAndConfirmedInEditor() {
         let app = launch("ungrouped")
-        app.buttons["librarySeries"].tap()
+        app.buttons["openSeries"].tap()
         app.buttons["groupSeries-harbour"].tap()
         XCTAssertTrue(app.textFields["seriesName"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["seriesName"].value as? String, "Harbour")
@@ -96,7 +97,8 @@ final class SeriesManagementUITests: XCTestCase {
         XCTAssertTrue(app.buttons["createSeries"].waitForExistence(timeout: 5))
         app.buttons["groupSeries-harbour"].tap()
         app.buttons["saveSeries"].tap()
-        XCTAssertTrue(app.staticTexts["Harbour"].waitForExistence(timeout: 5))
+        let created = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "series-", "Harbour")).firstMatch
+        XCTAssertTrue(created.waitForExistence(timeout: 5))
         capture("Suggestion explicitly saved as a series")
     }
 }

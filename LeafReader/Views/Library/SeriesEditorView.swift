@@ -15,6 +15,7 @@ struct SeriesEditorView: View {
     @State private var members: [UUID] = []
     @State private var loaded = false
     @State private var pendingReview: SeriesEditReview?
+    @State private var confirmsSave = false
     @State private var confirmsEnd = false
     @State private var lastRemoval: IndexSet?
     @State private var confirmedLastRemoval = false
@@ -113,14 +114,15 @@ struct SeriesEditorView: View {
             }
         }
         .onAppear(perform: load)
-        .sheet(isPresented: $merging) {
+        .sheet(isPresented: $merging, onDismiss: {
+            if library.volumes(inSeries: seriesID).isEmpty { close() }
+        }) {
             NavigationStack { SeriesMergeView(sourceID: seriesID, close: { merging = false }) }
-                .onDisappear { if library.volumes(inSeries: seriesID).isEmpty { close() } }
         }
-        .alert("Save series changes?", isPresented: Binding(get: { pendingReview != nil }, set: { if !$0 { pendingReview = nil } })) {
+        .alert("Save series changes?", isPresented: $confirmsSave, presenting: pendingReview) { review in
             Button("Cancel", role: .cancel) { pendingReview = nil }
-            Button("Save") { save(confirmed: pendingReview) }
-        } message: { Text(pendingReview.map { seriesReviewMessage($0, destination: trimmedName) } ?? "") }
+            Button("Save") { save(confirmed: review) }
+        } message: { review in Text(seriesReviewMessage(review, destination: trimmedName)) }
         .alert("End series?", isPresented: $confirmsEnd) {
             Button("Cancel", role: .cancel) {}
             Button("End series", role: .destructive) { library.setSeries(seriesID, name: trimmedName, members: []); close() }
@@ -181,7 +183,11 @@ struct SeriesEditorView: View {
     private func save(confirmed: SeriesEditReview? = nil) {
         let review = library.seriesEditReview(seriesID, members: members)
         let needsReview = !review.moves.isEmpty || (review.endsSeries && !confirmedLastRemoval)
-        if needsReview && confirmed != review { pendingReview = review; return }
+        if needsReview && confirmed != review {
+            pendingReview = review
+            confirmsSave = true
+            return
+        }
         library.setSeries(seriesID, name: trimmedName, members: members)
         pendingReview = nil; close()
     }
