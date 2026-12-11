@@ -76,6 +76,7 @@ struct LeafReaderApp: App {
         #if DEBUG
         if let state = UITesting.value(.seriesBrowseFixture) { try? UITestShelfFixture.seedSeries(libraryStore, state: state) }
         if UITesting.flag(.chatComparison) { UITestComparisonFixture.seed(libraryStore) }
+        if let fixture = UITesting.value(.seriesManagement) { UITestSeriesManagement.seed(libraryStore, fixture: fixture) }
         // A saved place for the Bookmarks tab's chat, without opening a book first.
         if UITesting.flag(.savedFixture), let book = libraryStore.books.first(where: { $0.format != .pdf }), book.bookmarks.isEmpty {
             libraryStore.toggleBookmark(book.id, locator: "leaf-ui-saved-fixture", fraction: 0.42, label: "Fixture bookmark")

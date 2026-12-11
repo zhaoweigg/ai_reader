@@ -4,7 +4,9 @@ import SwiftUI
 /// Titles that read as other volumes of the same series are offered first, in volume order,
 /// with one button to add them all, so grouping takes less time than finding the next file.
 struct SeriesEditorView: View {
-    let bookID: UUID
+    let bookID: UUID?
+    var initialMembers: [UUID] = []
+    var startsNewSeries = false
     let close: () -> Void
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.leafTheme) private var theme
@@ -12,10 +14,16 @@ struct SeriesEditorView: View {
     @State private var name = ""
     @State private var members: [UUID] = []
     @State private var loaded = false
+    @State private var pendingReview: SeriesEditReview?
+    @State private var confirmsEnd = false
+    @State private var lastRemoval: IndexSet?
+    @State private var confirmedLastRemoval = false
+    @State private var merging = false
     /// Always editing: every row, including ones added here, shows its remove and reorder controls.
     @State private var editMode = EditMode.active
 
-    private var book: Book? { library.book(bookID) }
+    private var book: Book? { bookID.flatMap { library.book($0) } }
+    private var existingSeries: Bool { !library.volumes(inSeries: seriesID).isEmpty }
     private var suggestions: [Book] { book.map { library.seriesSuggestions(for: $0, excluding: Set(members)) } ?? [] }
     /// Everything else in the library, the same author first.
     private var others: [Book] {
@@ -53,7 +61,10 @@ struct SeriesEditorView: View {
                     .accessibilityIdentifier("seriesVolume-\(place)")
                 }
                 .onMove { from, to in members.move(fromOffsets: from, toOffset: to) }
-                .onDelete { offsets in members.remove(atOffsets: offsets) }
+                .onDelete { offsets in
+                    if existingSeries && members.count == offsets.count { lastRemoval = offsets }
+                    else { members.remove(atOffsets: offsets) }
+                }
             } header: {
                 Text("Reading order")
             } footer: {
@@ -74,28 +85,53 @@ struct SeriesEditorView: View {
             if !others.isEmpty {
                 Section { ForEach(others) { candidate in candidateRow(candidate) } } header: { Text("Your library") }
             }
-            if book?.series != nil {
+            if existingSeries {
                 Section {
-                    Button("End this series", role: .destructive) { library.setSeries(seriesID, name: trimmedName, members: []); close() }
+                    if library.seriesGroupIDs.count > 1 {
+                        Button("Merge series…") { merging = true }.accessibilityIdentifier("mergeSeries")
+                        if !library.matchingSeries(to: seriesID).isEmpty {
+                            Button("Merge same-name series…") { merging = true }.accessibilityIdentifier("mergeSameNameSeries")
+                        }
+                    }
+                    Button("End series", role: .destructive) { confirmsEnd = true }
                         .accessibilityIdentifier("endSeries")
-                } footer: { Text("The books stay in your library.") }
+                } footer: { Text("Books, notes and reading positions stay in your library.") }
             }
         }
         .environment(\.editMode, $editMode)
         .scrollContentBackground(.hidden)
         .background(theme.canvas.ignoresSafeArea())
-        .navigationTitle(book?.series == nil ? "New series" : "Series")
+        .navigationTitle(existingSeries ? "Series" : "New series")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close).accessibilityIdentifier("cancelSeries") }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { library.setSeries(seriesID, name: trimmedName, members: members); close() }
+                Button("Done") { save() }
                     .fontWeight(.semibold)
-                    .disabled(trimmedName.isEmpty || members.isEmpty)
+                    .disabled(trimmedName.isEmpty || (members.isEmpty && !existingSeries))
                     .accessibilityIdentifier("saveSeries")
             }
         }
         .onAppear(perform: load)
+        .sheet(isPresented: $merging) {
+            NavigationStack { SeriesMergeView(sourceID: seriesID, close: { merging = false }) }
+                .onDisappear { if library.volumes(inSeries: seriesID).isEmpty { close() } }
+        }
+        .alert("Save series changes?", isPresented: Binding(get: { pendingReview != nil }, set: { if !$0 { pendingReview = nil } })) {
+            Button("Cancel", role: .cancel) { pendingReview = nil }
+            Button("Save") { save(confirmed: pendingReview) }
+        } message: { Text(pendingReview.map { seriesReviewMessage($0, destination: trimmedName) } ?? "") }
+        .alert("End series?", isPresented: $confirmsEnd) {
+            Button("Cancel", role: .cancel) {}
+            Button("End series", role: .destructive) { library.setSeries(seriesID, name: trimmedName, members: []); close() }
+        } message: { Text("Books, notes and reading positions stay in your library.") }
+        .alert("Remove the last member?", isPresented: Binding(get: { lastRemoval != nil }, set: { if !$0 { lastRemoval = nil } })) {
+            Button("Cancel", role: .cancel) { lastRemoval = nil }
+            Button("Remove", role: .destructive) {
+                if let offsets = lastRemoval { members.remove(atOffsets: offsets) }
+                confirmedLastRemoval = true; lastRemoval = nil
+            }
+        } message: { Text("Saving will end this series. Books, notes and reading positions stay in your library.") }
     }
 
     private func candidateRow(_ candidate: Book) -> some View {
@@ -128,18 +164,25 @@ struct SeriesEditorView: View {
     }
 
     private func load() {
-        guard !loaded, let book else { return }
+        guard !loaded else { return }
         loaded = true
-        if let series = book.series {
-            seriesID = series.id
-            name = library.seriesGroup(series.id)?.name ?? series.name
+        if let series = book?.series, !startsNewSeries {
+            seriesID = series.id; name = library.seriesName(for: series.id)
             members = library.volumes(inSeries: series.id).map(\.id)
         } else {
             // A new series starts with this book, named after its title without the volume number.
-            members = [book.id]
-            let title = book.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            members = initialMembers.isEmpty ? book.map { [$0.id] } ?? [] : initialMembers
+            let title = (members.first.flatMap { library.book($0)?.title } ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let stem = SeriesTitle.volume(title) == nil ? title : SeriesTitle.displayStem(title)
             name = String(stem.prefix(BookSeries.nameLimit))
         }
+    }
+
+    private func save(confirmed: SeriesEditReview? = nil) {
+        let review = library.seriesEditReview(seriesID, members: members)
+        let needsReview = !review.moves.isEmpty || (review.endsSeries && !confirmedLastRemoval)
+        if needsReview && confirmed != review { pendingReview = review; return }
+        library.setSeries(seriesID, name: trimmedName, members: members)
+        pendingReview = nil; close()
     }
 }

@@ -281,7 +281,10 @@ struct LibraryView: View {
                 .environment(\.readFromHere) { id, locator in pendingRead = (id, locator); placesBook = nil }
             }
             .sheet(item: $seriesBook) { book in
-                NavigationStack { SeriesEditorView(bookID: book.id, close: { seriesBook = nil }) }
+                NavigationStack {
+                    if book.series == nil { SeriesPickerView(bookID: book.id, close: { seriesBook = nil }) }
+                    else { SeriesEditorView(bookID: book.id, close: { seriesBook = nil }) }
+                }
                     .environment(\.leafTheme, theme).tint(theme.accent)
             }
             // At the top: the floating Ask Leaf button rests above the tab bar and would cover Undo.
