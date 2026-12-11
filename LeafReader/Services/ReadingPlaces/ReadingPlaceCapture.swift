@@ -273,6 +273,12 @@ final class ReadingPlaceCapture: ObservableObject {
     /// Playback paused, the reader was closed, or another book or mode took over.
     func stop() { endSession() }
 
+    /// Settle the current visit before a history edit. A later fix must start a new visit.
+    func finishBeforeHistoryChange() {
+        endSession()
+        cancelRequest()
+    }
+
     /// The app came to the front, or the phone locked or the app left it. No fix is ever
     /// requested while it is not in front; speech that goes on is "Listened", with no place.
     func setActive(_ active: Bool) {

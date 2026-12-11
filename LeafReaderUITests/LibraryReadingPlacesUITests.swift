@@ -240,6 +240,66 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         capture("Missing-file preview keeps the recorded reading memory")
     }
 
+    @MainActor func testLibraryPlaceActionsRenameHideRevealAndDeleteAnArea() {
+        continueAfterFailure = false
+        let app = launch()
+        openPlaces(app)
+        app.buttons["Places list"].tap()
+        let cafe = app.buttons["readingPlacesRow-area:fixture-kyoto-cafe"]
+        let hotel = app.buttons["readingPlacesRow-area:fixture-kyoto-hotel"]
+        tapBelowFold(cafe, in: app)
+        let title = app.staticTexts["readingPlaceSheetTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let actions = app.buttons["readingPlaceActions"]
+        actions.tap()
+        app.buttons["Rename place"].tap()
+        let name = app.textFields["readingPlacePersonalName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 6))
+        XCTAssertEqual(name.value as? String, "Café by the river")
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Café by the river".count) + "Oak Bench")
+        app.buttons["saveReadingPlaceName"].tap()
+        XCTAssertTrue(app.staticTexts["Oak Bench"].waitForExistence(timeout: 6))
+        capture("Library place sheet after a personal rename")
+
+        actions.tap()
+        app.buttons["Hide place"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 6))
+        XCTAssertFalse(cafe.exists)
+        XCTAssertTrue(hotel.exists)
+        let search = app.textFields["readingPlacesSearch"]
+        tapBelowFold(search, in: app)
+        search.typeText("Oak Bench")
+        app.buttons["readingPlacesSearchDone"].tap()
+        XCTAssertTrue(app.staticTexts["No matching places"].waitForExistence(timeout: 6))
+        app.buttons["Clear filters"].tap()
+
+        app.buttons["openReadingPlacesSettings"].tap()
+        let hidden = app.descendants(matching: .any)["readingPlacesHidden"].firstMatch
+        for _ in 0..<3 where !hidden.exists || hidden.frame.maxY > app.frame.height * 0.87 { app.swipeUp() }
+        tapBelowFold(hidden, in: app)
+        let reveal = app.buttons["revealHiddenReadingPlace"]
+        XCTAssertTrue(reveal.waitForExistence(timeout: 6))
+        XCTAssertTrue(reveal.label.contains("Oak Bench") || (reveal.value as? String)?.contains("Oak Bench") == true)
+        capture("Hidden places offers to reveal the renamed area")
+        reveal.tap()
+        XCTAssertTrue(app.staticTexts["There are no hidden reading places."].waitForExistence(timeout: 6))
+        app.navigationBars["Hidden places"].buttons.firstMatch.tap()
+        app.navigationBars["Where I read"].buttons.firstMatch.tap()
+        XCTAssertTrue(cafe.waitForExistence(timeout: 6))
+        XCTAssertEqual(cafe.label, "Oak Bench")
+
+        tapBelowFold(cafe, in: app)
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        actions.tap()
+        app.buttons["Delete place"].tap()
+        app.buttons["Delete this place and its visits"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 6))
+        XCTAssertFalse(cafe.exists)
+        XCTAssertTrue(hotel.exists)
+        capture("Deleting the café leaves the neighboring Kyoto area")
+    }
+
     @MainActor private func tapBelowFold(_ element: XCUIElement, in app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 8))
         // The trailing margin is outside the book map, so this scrolls the page.

@@ -23,11 +23,12 @@ struct OfflineMapView: View {
     var language = OfflineMapLanguage.preferred
     /// Optionally change what is drawn at this scale. Camera fitting still uses the original areas.
     var pinsAtScale: ((Double) -> [OfflineMapPin])? = nil
+    var savedCamera: Binding<OfflineMapCamera?>? = nil
     let onSelect: (String) -> Void
 
     @Environment(\.leafTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var camera: OfflineMapCamera?
+    @State private var localCamera: OfflineMapCamera?
     @State private var dragOffset: CGSize = .zero
     @State private var magnification: CGFloat = 1
     @GestureState private var isDragging = false
@@ -41,11 +42,12 @@ struct OfflineMapView: View {
         CLLocationCoordinate2DIsValid(pin.coordinate) && pin.radius.isFinite
             && (0...OfflineMapCamera.circumference / 2).contains(pin.radius)
     }
+    private var cameraPosition: Binding<OfflineMapCamera?> { savedCamera ?? $localCamera }
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let camera = camera ?? startingCamera(in: size)
+            let camera = cameraPosition.wrappedValue ?? startingCamera(in: size)
             let visiblePins = pinsAtScale?(camera.metresPerPoint).filter(isValid) ?? validPins
             let markers = layoutPins(visiblePins, camera: camera, size: size)
             let outline = RoundedRectangle(cornerRadius: OfflineMapHitView.cornerRadius, style: .circular)
@@ -57,8 +59,8 @@ struct OfflineMapView: View {
                     .overlay { outline.strokeBorder(theme.foreground.opacity(0.15)).allowsHitTesting(false) }
             }
             .frame(width: size.width, height: size.height)
-            .onChange(of: validPins.map(\.id)) { _, _ in self.camera = startingCamera(in: size) }
-            .onChange(of: initialViewport) { _, _ in self.camera = startingCamera(in: size) }
+            .onChange(of: validPins.map(\.id)) { _, _ in cameraPosition.wrappedValue = startingCamera(in: size) }
+            .onChange(of: initialViewport) { _, _ in cameraPosition.wrappedValue = startingCamera(in: size) }
             .onChange(of: isDragging) { _, active in if !active { dragOffset = .zero } }
             .onChange(of: isMagnifying) { _, active in if !active { magnification = 1 } }
         }
@@ -141,7 +143,8 @@ struct OfflineMapView: View {
             .onChanged { value in
                 let delta = CGSize(width: value.translation.width - dragOffset.width,
                                    height: value.translation.height - dragOffset.height)
-                camera = (camera ?? startingCamera(in: size)).moved(delta)
+                let camera = cameraPosition.wrappedValue ?? startingCamera(in: size)
+                cameraPosition.wrappedValue = camera.moved(delta)
                 dragOffset = value.translation
             }
     }
@@ -151,7 +154,8 @@ struct OfflineMapView: View {
             .updating($isMagnifying) { _, active, _ in active = true }
             .onChanged { value in
                 let anchor = CGPoint(x: value.startAnchor.x * size.width, y: value.startAnchor.y * size.height)
-                camera = (camera ?? startingCamera(in: size)).zoomed(by: value.magnification / magnification, around: anchor, in: size)
+                let camera = cameraPosition.wrappedValue ?? startingCamera(in: size)
+                cameraPosition.wrappedValue = camera.zoomed(by: value.magnification / magnification, around: anchor, in: size)
                 magnification = value.magnification
             }
     }
@@ -187,7 +191,7 @@ struct OfflineMapView: View {
     }
 
     private func setCamera(_ next: OfflineMapCamera) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { camera = next }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { cameraPosition.wrappedValue = next }
     }
 
     private func scaleBar(_ camera: OfflineMapCamera) -> some View {
@@ -230,19 +234,28 @@ struct OfflineMapView: View {
         return ordered.map { pin, point in
             let width = max(60, min(140, CGFloat(max(pin.title.count, pin.subtitle?.count ?? 0)) * 9 + 16))
             let height: CGFloat = pin.subtitle == nil ? 32 : 42
-            let offsets = [
-                CGSize(width: 0, height: -height / 2 - 17), CGSize(width: 0, height: height / 2 + 17),
-                CGSize(width: width / 2 + 17, height: 0), CGSize(width: -width / 2 - 17, height: 0),
-            ]
-            let label = offsets.lazy.map { offset in
-                let x = min(max(point.x + offset.width, bounds.minX + width / 2), bounds.maxX - width / 2)
-                let y = min(max(point.y + offset.height, bounds.minY + height / 2), bounds.maxY - height / 2)
-                return centeredRect(at: CGPoint(x: x, y: y), width: width, height: height)
-            }.first { label in
-                bounds.contains(label) && !occupied.contains { $0.insetBy(dx: -3, dy: -3).intersects(label) }
-            }
+            let label = Self.calloutFrame(size: CGSize(width: width, height: height), near: point, in: bounds, avoiding: occupied)
             if let label { occupied.append(label) }
             return Marker(pin: pin, dot: centeredRect(at: point, width: 23, height: 23), callout: label)
+        }
+    }
+
+    static func calloutFrame(size: CGSize, near point: CGPoint, in bounds: CGRect, avoiding occupied: [CGRect]) -> CGRect? {
+        guard size.width <= bounds.width, size.height <= bounds.height else { return nil }
+        let gap: CGFloat = 17
+        let origins = [
+            CGPoint(x: point.x - size.width / 2, y: point.y - size.height - gap),
+            CGPoint(x: point.x - size.width / 2, y: point.y + gap),
+            CGPoint(x: point.x + gap, y: point.y - size.height / 2),
+            CGPoint(x: point.x - size.width - gap, y: point.y - size.height / 2),
+        ]
+        return origins.lazy.map { origin in
+            // Shift an edge callout inside the map, then apply the same pin and control clearance.
+            CGRect(x: min(max(origin.x, bounds.minX), bounds.maxX - size.width),
+                   y: min(max(origin.y, bounds.minY), bounds.maxY - size.height),
+                   width: size.width, height: size.height)
+        }.first { label in
+            !occupied.contains { $0.insetBy(dx: -3, dy: -3).intersects(label) }
         }
     }
 

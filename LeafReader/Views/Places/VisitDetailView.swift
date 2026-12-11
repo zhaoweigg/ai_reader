@@ -55,6 +55,7 @@ struct VisitDetailView: View {
             }
         }
         .background(theme.canvas.ignoresSafeArea())
+        .readingPlacesPrivacyShield()
         .fullScreenCover(item: $preview) { target in
             Group {
                 if let bookID {
@@ -138,6 +139,69 @@ struct VisitDetailView: View {
             .disabled(book == nil)
             .accessibilityIdentifier("visitReadFromHere")
         }
+    }
+}
+
+/// Resolve the visit again when its place name or the journal changes.
+struct BookPlaceVisitEditor: View {
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var journal: ReadingPlaceJournal
+    @EnvironmentObject private var capture: ReadingPlaceCapture
+    @Environment(\.dismiss) private var dismiss
+    let edition: String
+    let bookID: UUID?
+    let visitID: String
+    @State private var rename: ReadingArea?
+    @State private var asksToDelete = false
+    @State private var deleteFailed = false
+    private var language: OfflineMapLanguage { .preferred }
+    private var record: PlaceVisit? { journal.visits(for: edition).first { $0.id.uuidString == visitID } }
+
+    var body: some View {
+        Group {
+            if let places = BookPlaces.load(edition: edition, journal: journal, library: library),
+               let visit = places.visits.first(where: { $0.id == visitID }) {
+                VisitDetailView(bookID: bookID, places: places, visit: visit)
+                    .environment(\.placeVisitMenu, { _ in AnyView(actions) })
+            } else {
+                ContentUnavailableView("Visit unavailable", systemImage: "book.closed")
+            }
+        }
+        .sheet(item: $rename) { area in
+            ReadingPlaceRenameView(areaID: area.id, personalName: area.personalName)
+        }
+        .confirmationDialog(
+            language.text("Delete this visit?", "删除这次阅读记录？", "刪除這次閱讀記錄？"),
+            isPresented: $asksToDelete, titleVisibility: .visible
+        ) {
+            Button(role: .destructive, action: deleteVisit) {
+                Text(verbatim: language.text("Delete visit", "删除这次阅读记录", "刪除這次閱讀記錄"))
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: language.text("The book and its highlights stay in Leaf.", "书籍和高亮标记会保留在 Leaf 中。", "書籍和醒目提示會保留在 Leaf 中。"))
+        }
+        .alert("Could not delete this visit", isPresented: $deleteFailed) { Button("OK", role: .cancel) {} }
+    }
+
+    private var actions: some View {
+        Group {
+            if let area = record?.areaID.flatMap(journal.area) {
+                Button { rename = area } label: {
+                    Text(verbatim: language.text("Rename place", "重命名地点", "重新命名地點"))
+                }
+            }
+            Button(role: .destructive) { asksToDelete = true } label: {
+                Text(verbatim: language.text("Delete this visit", "删除这次阅读记录", "刪除這次閱讀記錄"))
+            }
+        }
+    }
+
+    private func deleteVisit() {
+        guard let id = record?.id else { dismiss(); return }
+        capture.finishBeforeHistoryChange()
+        guard journal.delete(visit: id) else { deleteFailed = true; return }
+        dismiss()
     }
 }
 

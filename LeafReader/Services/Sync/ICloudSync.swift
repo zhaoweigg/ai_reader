@@ -17,6 +17,8 @@ final class ICloudSync: ObservableObject {
     @Published var keepBooks: Bool { didSet { defaults.set(keepBooks, forKey: Keys.keepBooks); if keepBooks { schedule(after: 0) } } }
 
     var isConnected: Bool { folder != nil }
+    /// Only offered as a destination; reading places require their own consent and verification.
+    var readingPlacesRecoveryCandidate: URL? { folder?.root }
     private let library: LibraryStore
     private let defaults: UserDefaults
     private let stateDirectory: URL

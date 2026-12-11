@@ -1,3 +1,4 @@
+import Combine
 import CoreLocation
 import SwiftUI
 
@@ -6,12 +7,14 @@ struct LibraryReadingPlacesView: View {
     @Environment(\.leafTheme) private var theme
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.readFromHere) private var readFromHere
+    @Environment(\.readingPlacesPrivacy) private var privacy
     @EnvironmentObject private var journal: ReadingPlaceJournal
     @State private var query = ""
     @State private var year: Int?
     @State private var mode: Mode = .map
     @State private var selection: Selection?
     @State private var lastSelectedID: String?
+    @State private var mapCamera: OfflineMapCamera?
     @State private var pendingRead: (book: UUID, locator: String)?
     @FocusState private var searchFocused: Bool
     @AccessibilityFocusState private var focusedPlace: String?
@@ -81,6 +84,10 @@ struct LibraryReadingPlacesView: View {
                     .accessibilityIdentifier("readingPlacesSearchDone")
             }
         }
+        .readingPlacesPrivacyShield()
+        .onReceive(privacy?.$state.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) { state in
+            if state.visibility != .visible { searchFocused = false }
+        }
         .onChange(of: index.years) { _, years in
             if let year, !years.contains(year) { self.year = nil }
         }
@@ -128,7 +135,8 @@ struct LibraryReadingPlacesView: View {
         let cityPins = index.groups.compactMap(pin)
         return OfflineMapView(pins: areaPins, selectedID: lastSelectedID,
                               language: OfflineMapLanguage(locale: Locale(identifier: "en")),
-                              pinsAtScale: { $0 >= 50 ? cityPins : areaPins }, onSelect: show)
+                              pinsAtScale: { $0 >= 50 ? cityPins : areaPins },
+                              savedCamera: $mapCamera, onSelect: show)
             .frame(height: verticalSizeClass == .compact ? 240 : 336)
     }
 
@@ -234,13 +242,18 @@ private struct ReadingPlaceBooksSheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var journal: ReadingPlaceJournal
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var capture: ReadingPlaceCapture
     let placeID: String
     let year: Int?
     let query: String
     @State private var childID: String?
     @State private var path: [String] = []
     @State private var lastBookID: String?
+    @State private var rename: ReadingArea?
+    @State private var deleting: ReadingArea?
+    @State private var editFailed = false
     @AccessibilityFocusState private var focusedBook: String?
+    private var language: OfflineMapLanguage { .preferred }
 
     var body: some View {
         let index = ReadingPlacesIndex(journal: journal, year: year, query: query, locale: OfflineMapLanguage.preferred.locale)
@@ -250,16 +263,20 @@ private struct ReadingPlaceBooksSheet: View {
             ScrollView {
                 if let place, let shown {
                     VStack(alignment: .leading, spacing: 18) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(verbatim: place.title).font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                                .accessibilityIdentifier("readingPlaceSheetTitle")
-                            Text(verbatim: [
-                                ReadingPlacesText.count(shown.books.count, "book"),
-                                ReadingPlacesText.count(shown.visits.count, "visit"),
-                                ReadingPlacesText.dates(shown.visits),
-                            ].joined(separator: " · "))
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("readingPlaceSheetSummary")
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(verbatim: place.title).font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                                    .accessibilityIdentifier("readingPlaceSheetTitle")
+                                Text(verbatim: [
+                                    ReadingPlacesText.count(shown.books.count, "book"),
+                                    ReadingPlacesText.count(shown.visits.count, "visit"),
+                                    ReadingPlacesText.dates(shown.visits),
+                                ].joined(separator: " · "))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("readingPlaceSheetSummary")
+                            }
+                            Spacer(minLength: 0)
+                            if shown.areas.count == 1, let area = shown.areas.first { areaActions(area) }
                         }
                         if place.children.count > 1 {
                             Picker("Area", selection: $childID) {
@@ -268,6 +285,10 @@ private struct ReadingPlaceBooksSheet: View {
                             }
                             .pickerStyle(.menu)
                             .accessibilityIdentifier("readingPlaceSheetArea")
+                            .accessibilityHint(Text(verbatim: language.text(
+                                "Select an area to show its reading places actions.",
+                                "选择一个区域以显示阅读地点操作。", "選擇一個區域以顯示閱讀地點操作。"
+                            )))
                         }
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(shown.books) { book in
@@ -284,6 +305,7 @@ private struct ReadingPlaceBooksSheet: View {
                 }
             }
             .background(theme.canvas.ignoresSafeArea())
+            .readingPlacesPrivacyShield()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }
             .accessibilityAction(.escape) { dismiss() }
@@ -296,9 +318,52 @@ private struct ReadingPlaceBooksSheet: View {
                 }
             }
         }
+        .sheet(item: $rename) { area in
+            ReadingPlaceRenameView(areaID: area.id, personalName: area.personalName)
+        }
+        .confirmationDialog(
+            language.text("Delete this place?", "删除这个地点？", "刪除這個地點？"),
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible, presenting: deleting
+        ) { area in
+            Button(role: .destructive) { deletePlace(area) } label: {
+                Text(verbatim: language.text("Delete this place and its visits", "删除地点及其阅读记录", "刪除地點及其閱讀記錄"))
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(verbatim: language.text("Your books and highlights stay in Leaf.", "书籍和高亮标记会保留在 Leaf 中。", "書籍和醒目提示會保留在 Leaf 中。"))
+        }
+        .alert("Could not change this place", isPresented: $editFailed) { Button("OK", role: .cancel) {} }
         .onChange(of: path) { old, new in
             if !old.isEmpty, new.isEmpty { focusedBook = lastBookID }
         }
+    }
+
+    private func areaActions(_ area: ReadingArea) -> some View {
+        Menu {
+            Button { rename = area } label: {
+                Text(verbatim: language.text("Rename place", "重命名地点", "重新命名地點"))
+            }
+            Button {
+                if journal.setHidden(true, area: area.id) { dismiss() }
+                else { editFailed = true }
+            } label: {
+                Text(verbatim: language.text("Hide place", "隐藏地点", "隱藏地點"))
+            }
+            Button(role: .destructive) { deleting = area } label: {
+                Text(verbatim: language.text("Delete place", "删除地点", "刪除地點"))
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
+        }
+        .accessibilityLabel(Text(verbatim: language.text("Place actions", "地点操作", "地點操作")))
+        .accessibilityIdentifier("readingPlaceActions")
+    }
+
+    private func deletePlace(_ area: ReadingArea) {
+        capture.finishBeforeHistoryChange()
+        guard journal.delete(area: area.id) else { editFailed = true; return }
+        dismiss()
     }
 
     private func bookRow(_ record: AreaBook) -> some View {

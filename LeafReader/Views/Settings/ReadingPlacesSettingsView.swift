@@ -2,9 +2,6 @@ import SwiftUI
 
 /// Settings › Where I read: what it does, turning it on (the only thing that asks for
 /// location access), how precise a place is, and pausing on this device.
-///
-/// Each group is its own `Section`, so recovery, hidden places and deletion can be added
-/// as further sections.
 struct ReadingPlacesSettingsView: View {
     @EnvironmentObject private var places: ReadingPlaceCapture
     @Environment(\.leafTheme) private var theme
@@ -39,6 +36,7 @@ struct ReadingPlacesSettingsView: View {
                 } footer: {
                     Text("While paused, Leaf asks for no location and records nothing new. The places you already have stay.")
                 }
+                ReadingPlacesPrivacySettings(beforeHistoryChange: places.finishBeforeHistoryChange)
             }.listRowBackground(theme.surface)
         }
         .scrollContentBackground(.hidden).background(theme.background)
@@ -57,7 +55,7 @@ struct ReadingPlacesSettingsView: View {
                 .accessibilityHidden(true)
             Text("Remember where you read.").font(.system(.title2, design: .serif)).foregroundStyle(theme.foreground)
                 .accessibilityAddTraits(.isHeader)
-            Text("While you read or listen with Leaf open, it notes the rough area you’re in, never a route. Places stay on this device and out of Ask Leaf, sharing and exports.")
+            Text("While you read or listen with Leaf open, it notes the rough area you’re in. Your reading map stays out of Ask Leaf, sharing and exports. You can enable a private recovery copy.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.vertical, 6)

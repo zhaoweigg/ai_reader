@@ -82,6 +82,7 @@ private struct ReaderPreviewContent: View {
         }
         .background(theme.background.ignoresSafeArea())
         .foregroundStyle(theme.foreground)
+        .readingPlacesPrivacyShield()
         .accessibilityAction(.escape, close)
     }
 
