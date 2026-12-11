@@ -81,6 +81,13 @@ struct AcknowledgmentsView: View {
     ]
     var body: some View {
         List {
+            // Data first: the licence texts below are long.
+            Section("GeoNames") {
+                Link("Project website", destination: URL(string: "https://www.geonames.org/")!)
+                Text("Where I read names places on this device from GeoNames place names, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Leaf keeps towns of 500 people or more and their neighbourhoods, shortened and repacked. Chinese place names come from Wikidata (https://www.wikidata.org/), available under CC0.")
+                    .font(.caption).textSelection(.enabled)
+                    .accessibilityIdentifier("geonamesAttribution")
+            }.listRowBackground(theme.surface)
             ForEach(licenses, id: \.0) { name, path, source in
                 Section(name) {
                     Link("Project website", destination: URL(string: source)!)

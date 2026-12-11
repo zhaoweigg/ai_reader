@@ -108,6 +108,36 @@ enum UITestPlacesFixture {
         }
     }
 
+    // MARK: Seattle, as 1.61 named it
+
+    /// Writes a journal file as Leaf 1.61 left it: areas around Seattle named "United States
+    /// of America" and no place-name revision, so opening it renames them. Only when there
+    /// is no journal yet.
+    static func writeSeattle161(to directory: URL) {
+        let file = directory.appendingPathComponent("journal.json")
+        guard !FileManager.default.fileExists(atPath: file.path) else { return }
+        var contents = ReadingPlaceJournal.Contents()
+        contents.placeNames = nil
+        let edition = PlaceEdition(fingerprint: "fixture-harbour-lights", title: "Harbour Lights", author: "Mara Quill", format: .epub)
+        contents.editions[edition.fingerprint] = edition
+        let areas: [(String, Double, Double, ReadingArea.Precision)] = [
+            ("seattle-capitol-hill", 47.623, -122.319, .neighbourhood), ("seattle-greenwood", 47.690, -122.355, .neighbourhood),
+            ("seattle-redmond", 47.674, -122.121, .neighbourhood), ("seattle-redmond-spot", 47.668, -122.110, .spot),
+            ("seattle-bothell", 47.760, -122.205, .neighbourhood)]
+        for (index, (id, latitude, longitude, precision)) in areas.enumerated() {
+            contents.areas[id] = ReadingArea(id: id, latitude: latitude, longitude: longitude, radius: PlaceAreaGrid.radius(precision),
+                                             precision: precision, label: AreaLabel(country: "United States of America"))
+            let range = VisitRange(start: "epubcfi(/6/\(2 * index + 2))", end: "epubcfi(/6/\(2 * index + 4))",
+                                   startFraction: Double(index) / 10, endFraction: Double(index + 1) / 10,
+                                   chapterID: "c\(index)", endChapterID: "c\(index)", chapter: "Chapter \(index + 1)")
+            contents.visits.append(PlaceVisit(edition: edition.fingerprint, day: LocalDay(year: 2026, month: 12, day: index + 1),
+                                              order: index + 1, mode: .read, range: range, areaID: id))
+        }
+        contents.nextOrder = areas.count + 1
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(contents).write(to: file)
+    }
+
     // MARK: Night Ferry
 
     /// How long each of the twelve chapters is, in hundredths of the book: chapter 4 runs

@@ -108,7 +108,7 @@ LeafReader/
 │   ├── Reader/                ReaderModel, asset handler for leaf-reader://, scroll diagnostics
 │   ├── Chat/                  providers, ReaderChatSession, agent tools, history, retry, dictation
 │   ├── Catalog/               Z-Library client and browser session, bestseller and web-novel feeds
-│   ├── ReadingPlaces/         ReadingPlaceJournal (where each stretch was read), ReadingPlaceCapture (what earns a place), offline map atlas and place names
+│   ├── ReadingPlaces/         ReadingPlaceJournal (where each stretch was read), ReadingPlaceCapture (what earns a place), on-device place names (GeoNames towns and neighbourhoods)
 │   ├── Speech/                read-aloud session, Apple voice catalog, sentence splitter
 │   ├── Sync/                  ICloudSync, SyncFolder, synced record types
 │   └── VoiceNotes/            recorder and clip files
