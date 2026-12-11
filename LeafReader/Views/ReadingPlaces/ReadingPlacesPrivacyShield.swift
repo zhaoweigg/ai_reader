@@ -25,18 +25,28 @@ struct ReadingPlacesPrivacyState: Equatable {
         guard visibility == .sharing else { return }
         revealed = true
     }
+
+    mutating func revokeReveal() { revealed = false }
 }
 
 @MainActor
 final class ReadingPlacesPrivacySession: ObservableObject {
     @Published private(set) var state = ReadingPlacesPrivacyState()
     private var surfaces: Set<UUID> = []
+    let observesSystemScene: Bool
+
+    init(observesSystemScene: Bool = true) { self.observesSystemScene = observesSystemScene }
 
     var hasPrivateSurface: Bool { !surfaces.isEmpty }
 
     func setVisible(_ visible: Bool, surface id: UUID) {
         if visible { surfaces.insert(id) }
         else { surfaces.remove(id) }
+        if surfaces.isEmpty {
+            var next = state
+            next.revokeReveal()
+            if next != state { state = next }
+        }
     }
 
     func observe(sceneActive: Bool, captured: Bool?) {
@@ -98,37 +108,42 @@ private struct ReadingPlacesPrivacyShield: ViewModifier {
             ReadingPlacesShieldedContent(session: session, language: language) { content }
         } else {
             // A new entry point without an attached scope should never show a place.
-            content.hidden().accessibilityHidden(true)
-                .overlay { ReadingPlacesPrivacyCover(sharing: false, language: language, reveal: {}) }
+            ReadingPlacesPrivacyCover(sharing: false, language: language, reveal: {})
         }
     }
 }
 
 private struct ReadingPlacesShieldedContent<Content: View>: View {
     @ObservedObject var session: ReadingPlacesPrivacySession
+    @Environment(\.leafTheme) private var theme
     let language: OfflineMapLanguage
     @ViewBuilder let content: () -> Content
     @State private var surface = UUID()
 
     var body: some View {
         let visibility = session.state.visibility
-        let shown = visibility == .visible
-        content()
-            .privacySensitive()
-            .opacity(shown ? 1 : 0)
-            .allowsHitTesting(shown)
-            .accessibilityHidden(!shown)
-            .overlay {
-                if !shown {
-                    ReadingPlacesPrivacyCover(sharing: visibility == .sharing, language: language,
-                                              reveal: session.reveal)
-                }
+        ZStack {
+            if visibility == .visible {
+                content().privacySensitive()
+            } else {
+                ReadingPlacesPrivacyCover(sharing: visibility == .sharing, language: language,
+                                          reveal: session.reveal)
             }
-            .onAppear { session.setVisible(true, surface: surface) }
-            .onDisappear { session.setVisible(false, surface: surface) }
-            .transaction {
-                if !shown { $0.animation = nil; $0.disablesAnimations = true }
+        }
+        .background {
+            if session.observesSystemScene {
+                // A full-screen presentation can detach the app's root view.
+                ReadingPlacesCaptureMonitor(session: session, coverColor: UIColor(theme.canvas))
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
+        }
+        .onAppear { session.setVisible(true, surface: surface) }
+        .onDisappear { session.setVisible(false, surface: surface) }
+        .transaction {
+            if visibility != .visible { $0.animation = nil; $0.disablesAnimations = true }
+        }
     }
 }
 

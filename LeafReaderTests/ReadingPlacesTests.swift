@@ -256,7 +256,10 @@ final class ReadingPlacesTests: XCTestCase {
         XCTAssertNil(journal.edition("ferry"))
         journal.record(visit("garden", 0.1, 0.2, day: 5, area: "hotel"))
         journal.reset()
-        XCTAssertEqual(journal.contents, ReadingPlaceJournal.Contents())
+        let reset = journal.contents
+        XCTAssertTrue(reset.areas.isEmpty && reset.visits.isEmpty && reset.editions.isEmpty)
+        XCTAssertEqual(reset.nextOrder, 1)
+        XCTAssertEqual(journal.recoveryHistory.resetVersion, 1)
     }
 
     func testAVisitKeepsItsOrderWhenItGrowsAndDaysOrderBeforeSequence() {

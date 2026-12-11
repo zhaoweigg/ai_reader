@@ -68,10 +68,7 @@ struct ReadingPlacesCaptureMonitor: UIViewRepresentable {
         }
 
         private func report() {
-            guard let scene = window?.windowScene else {
-                session?.observe(sceneActive: false, captured: nil)
-                return
-            }
+            guard let scene = window?.windowScene else { return }
             let captured: Bool
             switch traitCollection.sceneCaptureState {
             case .active: captured = true

@@ -46,4 +46,32 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
         XCTAssertTrue(reveal.waitForExistence(timeout: 6))
         XCTAssertFalse(pin.exists)
     }
+
+    @MainActor func testBookRemovalOffersSelectedHistoryChoice() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = "1"
+        app.launch()
+        continueAfterFailure = false
+
+        let book = app.buttons["book-Night Ferry"]
+        for _ in 0..<4 where !book.isHittable { app.swipeUp() }
+        XCTAssertTrue(book.waitForExistence(timeout: 10))
+        XCTAssertTrue(book.isHittable)
+        book.press(forDuration: 1.0)
+        let remove = app.buttons["Remove book"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 6))
+        remove.tap()
+
+        let history = app.switches["removeBookReadingPlaces"]
+        XCTAssertTrue(history.waitForExistence(timeout: 6))
+        XCTAssertEqual(history.value as? String, "1")
+        capture("Book removal offers to erase reading history by default")
+        history.tap()
+        XCTAssertEqual(history.value as? String, "0")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(book.waitForExistence(timeout: 6))
+    }
+
 }

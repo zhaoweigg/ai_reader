@@ -3,7 +3,7 @@ import CoreLocation
 import SwiftUI
 
 struct UITestReadingPlacesPrivacy: View {
-    @StateObject private var privacy = ReadingPlacesPrivacySession()
+    @StateObject private var privacy = ReadingPlacesPrivacySession(observesSystemScene: false)
     @State private var selectedID: String?
     @State private var captured = false
     @State private var active = true
