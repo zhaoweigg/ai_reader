@@ -131,15 +131,25 @@ final class ReadingPlacesUITests: XCTestCase {
     @MainActor private func openSetup(_ app: XCUIApplication) {
         app.selectTab("Settings")
         if !app.switches["placesEnabled"].exists {
-            let row = app.buttons["openReadingPlaces"]
-            XCTAssertTrue(row.waitForExistence(timeout: 10))
-            row.tap()
+            // The row is below the theme and preset sections, and a Form makes its rows as they come near.
+            let row = app.descendants(matching: .any)["openReadingPlaces"].firstMatch
+            let top = app.frame.height * 0.15, bottom = app.frame.height * 0.82
+            for _ in 0..<14 {
+                if row.exists, row.frame.height > 0, row.frame.minY >= top, row.frame.maxY <= bottom { break }
+                let up = !row.exists || row.frame.maxY > bottom
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.62 : 0.4))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.4 : 0.62))
+                start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            }
+            XCTAssertTrue(row.exists, "Settings should have a Where I read row")
+            tapVisibleCentre(of: row, in: app)
         }
         XCTAssertTrue(app.switches["placesEnabled"].waitForExistence(timeout: 10))
     }
     @MainActor private func flip(_ toggle: XCUIElement, to value: String, app: XCUIApplication) {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        for _ in 0..<3 where !toggle.isHittable { app.swipeUp() }
+        // Geometry, not isHittable: iOS 27.2 reports visible Form rows as unhittable.
+        if toggle.frame.maxY > app.frame.height * 0.88 { app.swipeUp() }
         if toggle.value as? String != value { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: toggle)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, "\(toggle.identifier) should read \(value)")

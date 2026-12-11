@@ -245,8 +245,12 @@ async function simpleBook(file, format) {
     };
 }
 
+// A layout change (type, margins, flow, rotation) re-anchors the passage. What the renderer
+// reports while that settles is neither reading nor a jump.
+let layoutSettlesAt = 0;
 function applyPreferences(value) {
     preferences = value;
+    layoutSettlesAt = performance.now() + 1000;
     document.documentElement.style.background = value.background;
     document.body.style.background = value.background;
     if (!view?.renderer) return;
@@ -413,6 +417,7 @@ async function open(config) {
             const next = { index:detail.index, node:detail.range?.startContainer, offset:detail.range?.startOffset };
             const changed = viewportStart && (next.index !== viewportStart.index || next.node !== viewportStart.node || next.offset !== viewportStart.offset);
             viewportStart = next;
+            if (pageTurns === 0 && !continued && performance.now() < layoutSettlesAt) return;
             if (reading && changed) post('readingActivity', {locator:view.lastLocation?.cfi ?? ''});
             // A link, a contents or search jump: what is read next does not follow from what was read before.
             // A reflow (font, margins, rotation) re-anchors the same passage and is not a jump.
