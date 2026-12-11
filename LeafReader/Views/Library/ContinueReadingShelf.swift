@@ -23,6 +23,7 @@ struct ContinueReadingShelf: View {
     let onAbout: (Book) -> Void
     /// Where I read, for a book with places on this device.
     var onWhereIRead: ((Book) -> Void)? = nil
+    var onSeries: ((Book) -> Void)? = nil
     let onSeeAll: () -> Void
 
     var body: some View {
@@ -96,6 +97,9 @@ struct ContinueReadingShelf: View {
                 Button("Remove from Continue reading", systemImage: "minus.circle") { onRemove(book) }
             }
             Button("About this book", systemImage: "info.circle") { onAbout(book) }
+            if book.series != nil, let onSeries {
+                Button("View series", systemImage: "books.vertical") { onSeries(book) }
+            }
             if let onWhereIRead, journal.hasPlaces(book) {
                 Button("Where I read", systemImage: "map") { onWhereIRead(book) }
             }

@@ -16,6 +16,7 @@ struct BookAboutView: View {
     @EnvironmentObject private var reviews: BookReviewStore
     @EnvironmentObject private var sync: ICloudSync
     @Environment(\.leafTheme) private var theme
+    @Environment(\.readFromHere) private var readFromHere
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Details: Equatable {
@@ -38,6 +39,14 @@ struct BookAboutView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     header(book)
                     finishedButton(book)
+                    if let series = book.series {
+                        NavigationLink {
+                            SeriesPageView(seriesID: series.id, onOpen: { id in
+                                readFromHere(id, library.book(id)?.locator ?? "")
+                            })
+                        } label: { Label("View series", systemImage: "books.vertical").font(.body.weight(.semibold)) }
+                        .accessibilityIdentifier("aboutViewSeries")
+                    }
                     if journal.hasPlaces(book) { whereIReadLink(book) }
                     descriptionSection
                     scoresSection(book)

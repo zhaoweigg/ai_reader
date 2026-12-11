@@ -19,6 +19,8 @@ targets:
     sources:
       - path: LeafReader
         excludes: [Resources, Info.plist]
+      - path: LeafReader/Resources/SeriesLocalization
+        buildPhase: resources
       - path: LeafReader/Resources/Reader
         type: folder
         buildPhase: resources

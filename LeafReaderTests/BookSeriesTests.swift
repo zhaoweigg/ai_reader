@@ -102,4 +102,23 @@ final class BookSeriesTests: XCTestCase {
         row[0].removeValue(forKey: "series"); row[0].removeValue(forKey: "seriesUpdatedAt")
         XCTAssertNil(try JSONDecoder().decode([Book].self, from: JSONSerialization.data(withJSONObject: row)).first?.series)
     }
+    func testBrowseGroupsByUUIDCountsCloudBooksAndUsesOneCanonicalName() throws {
+        let (store, books) = try library(["Zed", "A One", "A Two", "B One"])
+        let first = UUID(), second = UUID(), last = UUID()
+        store.setSeries(first, name: "Same name", members: [books[1].id, books[2].id])
+        store.setSeries(second, name: "Same name", members: [books[3].id])
+        store.setSeries(last, name: "Zed", members: [books[0].id])
+        let original = try XCTUnwrap(store.book(books[1].id))
+        try FileManager.default.removeItem(at: XCTUnwrap(store.fileURL(original)))
+        XCTAssertFalse(store.isDownloaded(original))
+        XCTAssertEqual(store.seriesGroups.map(\.id), [first, second, last], "Same-name groups remain separate and use the first title")
+        XCTAssertEqual(store.seriesGroup(first)?.volumes.count, 2, "iCloud-only members count")
+        store.update(books[2].id, { $0.series?.name = "A renamed group"; $0.seriesUpdatedAt = Date().addingTimeInterval(5) }, immediately: true)
+        XCTAssertEqual(store.seriesGroups.first?.name, "A renamed group")
+        XCTAssertEqual(store.seriesGroup(first)?.name, "A renamed group")
+        store.setSeries(first, name: "A renamed group", members: [])
+        XCTAssertNil(store.seriesGroup(first), "The open group disappears after its last member leaves")
+        XCTAssertEqual(store.seriesGroups.count, 2)
+    }
+
 }

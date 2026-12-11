@@ -27,6 +27,7 @@ enum UITestFlag: String, CaseIterable {
     case aboutFinished = "LEAF_UI_ABOUT_FINISHED"
     // Series: the contents fixture book, then two samples, as three volumes
     case seriesFixture = "LEAF_UI_SERIES_FIXTURE"
+    case seriesDownloadRetry = "LEAF_UI_SERIES_DOWNLOAD_RETRY"
     // Speech
     case appleSpeech = "LEAF_UI_APPLE_SPEECH"
     // Audio
@@ -125,6 +126,7 @@ enum UITestValue: String, CaseIterable {
     // Contents
     case contentsBook = "LEAF_UI_CONTENTS_BOOK"
     case contentsLocator = "LEAF_UI_CONTENTS_LOCATOR"
+    case seriesBrowseFixture = "LEAF_UI_SERIES_BROWSE_FIXTURE"
     // Continue reading: how many books are in progress (1–9), the second almost done
     case shelfBooks = "LEAF_UI_SHELF_BOOKS"
     // Offline map

@@ -74,6 +74,7 @@ struct LeafReaderApp: App {
         let libraryStore = LibraryStore(root: root, seedSamples: seedSamples)
         _library = StateObject(wrappedValue: libraryStore)
         #if DEBUG
+        if let state = UITesting.value(.seriesBrowseFixture) { try? UITestShelfFixture.seedSeries(libraryStore, state: state) }
         if UITesting.flag(.chatComparison) { UITestComparisonFixture.seed(libraryStore) }
         // A saved place for the Bookmarks tab's chat, without opening a book first.
         if UITesting.flag(.savedFixture), let book = libraryStore.books.first(where: { $0.format != .pdf }), book.bookmarks.isEmpty {

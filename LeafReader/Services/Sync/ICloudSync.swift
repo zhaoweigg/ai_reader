@@ -326,9 +326,19 @@ final class ICloudSync: ObservableObject {
 
     // MARK: Book files
 
+    #if DEBUG
+    private var seriesDownloadAttempted = false
+    #endif
+
     /// Downloads a synced book's file before it is opened.
     func download(_ book: Book) async throws {
         guard !library.isDownloaded(book) else { return }
+        #if DEBUG
+        if UITesting.flag(.seriesDownloadRetry), !seriesDownloadAttempted {
+            seriesDownloadAttempted = true
+            throw LibraryError.unavailable
+        }
+        #endif
         guard let folder, let destination = library.fileURL(book) else { throw LibraryError.unavailable }
         let source = folder.books.appendingPathComponent(book.fingerprint + "." + book.format.rawValue)
         downloading.insert(book.id)
