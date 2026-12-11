@@ -65,6 +65,13 @@ struct LibraryReadingPlacesView: View {
         .background(theme.canvas.ignoresSafeArea())
         .navigationTitle("Reading places")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { searchFocused = false }
+                    .accessibilityIdentifier("readingPlacesSearchDone")
+            }
+        }
         .onChange(of: index.years) { _, years in
             if let year, !years.contains(year) { self.year = nil }
         }
@@ -77,8 +84,9 @@ struct LibraryReadingPlacesView: View {
     private var search: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Search places", text: $query).focused($searchFocused)
+            TextField("Search places", text: $query, axis: .vertical).focused($searchFocused)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .lineLimit(1...3).padding(.vertical, 10)
                 .accessibilityIdentifier("readingPlacesSearch")
             if !query.isEmpty {
                 Button { query = "" } label: {
@@ -99,7 +107,6 @@ struct LibraryReadingPlacesView: View {
             ForEach(years, id: \.self) { value in Text(verbatim: String(value)).tag(Optional(value)) }
         }
         .pickerStyle(.menu)
-        .accessibilityLabel("Year")
         .accessibilityValue(year.map(String.init) ?? "All time")
         .accessibilityIdentifier("readingPlacesYear")
     }

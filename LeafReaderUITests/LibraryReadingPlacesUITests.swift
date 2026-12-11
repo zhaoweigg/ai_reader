@@ -87,7 +87,8 @@ final class LibraryReadingPlacesUITests: XCTestCase {
 
         let search = app.textFields["readingPlacesSearch"]
         search.tap()
-        search.typeText("Kyoto\n")
+        search.typeText("Kyoto")
+        app.buttons["readingPlacesSearchDone"].tap()
         XCTAssertTrue(kyoto.waitForExistence(timeout: 6))
         app.buttons["offlineMapZoomIn"].tap()
         let cafePin = app.buttons["offlineMapPin-Café by the river"]
@@ -130,7 +131,8 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         chooseYear("2025", in: app)
         let search = app.textFields["readingPlacesSearch"]
         search.tap()
-        search.typeText("咖啡馆\n")
+        search.typeText("咖啡馆")
+        app.buttons["readingPlacesSearchDone"].tap()
         let row = app.buttons["readingPlacesRow-area:fixture-kyoto-cafe"]
         XCTAssertTrue(row.waitForExistence(timeout: 6))
         XCTAssertEqual(row.label, "河畔咖啡馆")
