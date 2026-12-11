@@ -83,6 +83,14 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(featured.waitForExistence(timeout: 10))
         let initialShelfLabel = featured.label
         openPlaces(app)
+        app.buttons["openReadingPlacesSettings"].tap()
+        let settings = app.navigationBars["Where I read"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 6))
+        let enabled = app.switches["placesEnabled"]
+        XCTAssertTrue(enabled.waitForExistence(timeout: 6))
+        XCTAssertEqual(enabled.value as? String, "0", "Viewing places and setup leaves capture off.")
+        settings.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Reading places"].waitForExistence(timeout: 6))
         chooseYear("2026", in: app)
 
         let kyoto = app.buttons["offlineMapPin-Kyoto"]

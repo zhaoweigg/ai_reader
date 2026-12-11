@@ -65,6 +65,14 @@ struct LibraryReadingPlacesView: View {
         .navigationTitle("Reading places")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    ReadingPlacesSettingsView()
+                } label: {
+                    Label("Reading places settings", systemImage: "gearshape").labelStyle(.iconOnly)
+                }
+                .accessibilityIdentifier("openReadingPlacesSettings")
+            }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Done") { searchFocused = false }
