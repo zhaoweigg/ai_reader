@@ -39,57 +39,15 @@ struct OfflineMapView: View {
             let size = geometry.size
             let camera = camera ?? startingCamera(in: size)
             let markers = layoutPins(camera: camera, size: size)
-            ZStack(alignment: .bottom) {
-                Canvas { context, size in
-                    OfflineMapBackdrop.draw(context: context, size: size, camera: camera, theme: theme, locale: language.locale,
-                                            avoiding: markers.flatMap { [$0.dot] + [$0.callout].compactMap { $0 } })
-                    for marker in markers {
-                        drawArea(marker, camera: camera, context: context)
-                    }
-                }
-                .accessibilityHidden(true)
-                .background(water)
-
-                ForEach(markers.reversed()) { marker in
-                    if let callout = marker.callout {
-                        Button { onSelect(marker.id) } label: { pinLabel(marker) }
-                            .buttonStyle(.plain)
-                            .frame(width: callout.width, height: callout.height)
-                            .position(x: callout.midX, y: callout.midY)
-                            .accessibilityHidden(true)
-                    }
-                    Button { onSelect(marker.id) } label: {
-                        Circle()
-                            .fill(theme.accent)
-                            .overlay { Circle().strokeBorder(theme.surface, lineWidth: 1.5) }
-                            .frame(width: 13, height: 13)
-                            .padding(5)
-                            .overlay {
-                                if marker.pin.emphasis || marker.id == selectedID {
-                                    Circle().strokeBorder(theme.accent, lineWidth: 2)
-                                }
-                            }
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .position(x: marker.dot.midX, y: marker.dot.midY)
-                    .accessibilityLabel(Text(verbatim: [marker.pin.title, marker.pin.subtitle].compactMap { $0 }.joined(separator: ", ")))
-                    .accessibilityHint(Text(verbatim: language.text("Shows this reading place", "显示此阅读地点", "顯示此閱讀地點")))
-                    .accessibilityAddTraits(marker.id == selectedID ? .isSelected : [])
-                    .accessibilityIdentifier("offlineMapPin-\(marker.pin.title)")
-                }
-
-                HStack(alignment: .bottom) {
-                    scaleBar(camera)
-                    Spacer(minLength: 6)
-                    mapControls(camera: camera, size: size)
-                }.padding(10)
+            let outline = RoundedRectangle(cornerRadius: OfflineMapHitView.cornerRadius, style: .circular)
+            OfflineMapTouchHost {
+                mapContent(markers: markers, camera: camera, size: size)
+                    .simultaneousGesture(pan(in: size))
+                    .simultaneousGesture(pinch(in: size))
+                    .clipShape(outline)
+                    .overlay { outline.strokeBorder(theme.foreground.opacity(0.15)).allowsHitTesting(false) }
             }
-            .simultaneousGesture(pan(in: size))
-            .simultaneousGesture(pinch(in: size))
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.foreground.opacity(0.15)).allowsHitTesting(false) }
+            .frame(width: size.width, height: size.height)
             .onChange(of: validPins.map(\.id)) { _, _ in self.camera = startingCamera(in: size) }
             .onChange(of: initialViewport) { _, _ in self.camera = startingCamera(in: size) }
             .onChange(of: isDragging) { _, active in if !active { dragOffset = .zero } }
@@ -98,6 +56,56 @@ struct OfflineMapView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: language.text("Reading places map", "阅读地点地图", "閱讀地點地圖")))
         .accessibilityIdentifier("offlineReadingMap")
+    }
+
+    private func mapContent(markers: [Marker], camera: OfflineMapCamera, size: CGSize) -> some View {
+        ZStack(alignment: .bottom) {
+            Canvas { context, size in
+                OfflineMapBackdrop.draw(context: context, size: size, camera: camera, theme: theme, locale: language.locale,
+                                        avoiding: markers.flatMap { [$0.dot] + [$0.callout].compactMap { $0 } })
+                for marker in markers {
+                    drawArea(marker, camera: camera, context: context)
+                }
+            }
+            .accessibilityHidden(true)
+            .background(water)
+
+            ForEach(markers.reversed()) { marker in
+                if let callout = marker.callout {
+                    Button { onSelect(marker.id) } label: { pinLabel(marker) }
+                        .buttonStyle(.plain)
+                        .frame(width: callout.width, height: callout.height)
+                        .position(x: callout.midX, y: callout.midY)
+                        .accessibilityHidden(true)
+                }
+                Button { onSelect(marker.id) } label: {
+                    Circle()
+                        .fill(theme.accent)
+                        .overlay { Circle().strokeBorder(theme.surface, lineWidth: 1.5) }
+                        .frame(width: 13, height: 13)
+                        .padding(5)
+                        .overlay {
+                            if marker.pin.emphasis || marker.id == selectedID {
+                                Circle().strokeBorder(theme.accent, lineWidth: 2)
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .position(x: marker.dot.midX, y: marker.dot.midY)
+                .accessibilityLabel(Text(verbatim: [marker.pin.title, marker.pin.subtitle].compactMap { $0 }.joined(separator: ", ")))
+                .accessibilityHint(Text(verbatim: language.text("Shows this reading place", "显示此阅读地点", "顯示此閱讀地點")))
+                .accessibilityAddTraits(marker.id == selectedID ? .isSelected : [])
+                .accessibilityIdentifier("offlineMapPin-\(marker.pin.title)")
+            }
+
+            HStack(alignment: .bottom) {
+                scaleBar(camera)
+                Spacer(minLength: 6)
+                mapControls(camera: camera, size: size)
+            }.padding(10)
+        }
     }
 
     private var water: Color {

@@ -1,12 +1,13 @@
 import XCTest
 
 final class OfflineMapUITests: XCTestCase {
-    @MainActor private func launch(language: String) -> XCUIApplication {
+    @MainActor private func launch(language: String, scrollFixture: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_OFFLINE_MAP_FIXTURE"] = "1"
         app.launchEnvironment["LEAF_UI_OFFLINE_MAP_LANGUAGE"] = language
+        if scrollFixture { app.launchEnvironment["LEAF_UI_OFFLINE_MAP_SCROLL_FIXTURE"] = "1" }
         app.launch()
         return app
     }
@@ -54,6 +55,27 @@ final class OfflineMapUITests: XCTestCase {
         app.buttons["Places list"].tap()
         app.buttons["offlineMapFixtureList-San Francisco"].tap()
         XCTAssertEqual(app.staticTexts["offlineMapFixtureSelection"].label, "San Francisco")
+    }
+
+    @MainActor func testDragStartingJustAboveMapScrollsPageWithoutPanningMap() {
+        continueAfterFailure = false
+        let app = launch(language: "en-US", scrollFixture: true)
+        let map = app.descendants(matching: .any)["offlineReadingMap"].firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 15))
+        let pin = app.buttons["offlineMapPin-San Francisco"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 6))
+
+        let originalMap = map.frame
+        let originalPin = CGPoint(x: pin.frame.midX - originalMap.minX, y: pin.frame.midY - originalMap.minY)
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: originalMap.midX - app.frame.minX, dy: originalMap.minY - app.frame.minY - 8))
+        start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)),
+                    withVelocity: .default, thenHoldForDuration: 0)
+
+        XCTAssertLessThan(map.frame.minY, originalMap.minY - 45, "The page scrolls from a drag above the map")
+        XCTAssertEqual(pin.frame.midX - map.frame.minX, originalPin.x, accuracy: 1, "The map does not pan horizontally")
+        XCTAssertEqual(pin.frame.midY - map.frame.minY, originalPin.y, accuracy: 1, "The map does not pan vertically")
+        capture("Dragging just above the map scrolls the surrounding page")
     }
 
     @MainActor func testOfflineMapUsesChinesePlacesAndControls() {

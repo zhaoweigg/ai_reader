@@ -1,4 +1,5 @@
 import CoreLocation
+import UIKit
 import XCTest
 @testable import LeafReader
 
@@ -48,6 +49,21 @@ final class OfflineMapTests: XCTestCase {
         XCTAssertEqual(zoomed.screen(projected, in: size).x, anchor.x, accuracy: 0.01)
         XCTAssertEqual(zoomed.screen(projected, in: size).y, anchor.y, accuracy: 0.01)
         XCTAssertEqual(zoomed.metresPerPoint, camera.metresPerPoint / 1.75, accuracy: 0.01)
+    }
+
+    @MainActor
+    func testMapHitViewRejectsTheExteriorDragAndRoundedCorners() {
+        let page = UIScrollView(frame: CGRect(x: 0, y: 0, width: 402, height: 820))
+        let map = OfflineMapHitView(frame: CGRect(x: 16, y: 326, width: 370, height: 410))
+        // A descendant with generous hit bounds still cannot take a hit outside the map.
+        let content = UIView(frame: map.bounds.insetBy(dx: -20, dy: -20))
+        map.addSubview(content)
+        page.addSubview(map)
+
+        XCTAssertIdentical(page.hitTest(CGPoint(x: 201, y: 318), with: nil), page)
+        XCTAssertIdentical(page.hitTest(CGPoint(x: 201, y: 738), with: nil), page)
+        XCTAssertIdentical(page.hitTest(CGPoint(x: 17, y: 327), with: nil), page)
+        XCTAssertIdentical(page.hitTest(CGPoint(x: 201, y: 327), with: nil), content)
     }
 
     func testCameraFitsRecordedUncertaintyAndPansByScreenPoints() {
