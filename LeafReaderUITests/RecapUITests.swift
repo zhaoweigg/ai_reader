@@ -252,15 +252,6 @@ final class RecapUITests: XCTestCase {
         reveal(firstSource, in: app)
         capture(flow + " recap excerpts open")
 
-        if flow == "Scroll" {
-            setReaderOrientation(.landscapeLeft, app: app)
-            XCTAssertTrue(coverage.waitForExistence(timeout: 5))
-            enlargeChat(app, by: 200)
-            reveal(point(0, app), in: app)
-            XCTAssertTrue(firstSource.exists, "Rotation keeps the excerpt open")
-            capture("Scroll recap in landscape")
-            setReaderOrientation(.portrait, app: app)
-        }
         tap(first, in: app)
         XCTAssertTrue(firstSource.waitForNonExistence(timeout: 5))
 
@@ -289,6 +280,20 @@ final class RecapUITests: XCTestCase {
         XCTAssertTrue(point(0, app).waitForExistence(timeout: 5))
         XCTAssertEqual(point(1, app).label, "This is where you stopped reading.")
         XCTAssertEqual(recaps(app), 1)
+
+        if flow == "Scroll" {
+            // Check rotation separately from the progress comparison, because reflow changes
+            // which line starts the viewport and can round the progress to another percent.
+            tap(first, in: app)
+            XCTAssertTrue(firstSource.waitForExistence(timeout: 5))
+            setReaderOrientation(.landscapeLeft, app: app)
+            XCTAssertTrue(coverage.waitForExistence(timeout: 5))
+            enlargeChat(app, by: 200)
+            reveal(point(0, app), in: app)
+            XCTAssertTrue(firstSource.exists, "Rotation keeps the excerpt open")
+            capture("Scroll recap in landscape")
+            setReaderOrientation(.portrait, app: app)
+        }
     }
 
     // MARK: The offer dismissed; asked for from Ask Leaf; cancelled, failed and tried again.
