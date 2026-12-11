@@ -26,6 +26,11 @@ struct LibraryView: View {
     @State private var bestsellerBook: BestsellerBook?
     @State private var catalogMatches: [ZLibraryBook] = []
     @State private var aboutBook: Book?
+    /// Where I read opened straight from the Continue reading menu.
+    @State private var placesBook: Book?
+    /// Read from here inside a sheet: the sheet closes first, then the reader opens.
+    @State private var pendingRead: (book: UUID, locator: String)?
+    @Environment(\.readFromHere) private var readFromHere
     @State private var seriesBook: Book?
 
     private var visible: [Book] {
@@ -229,7 +234,7 @@ struct LibraryView: View {
                         }
                 }.environment(\.leafTheme, theme).tint(theme.accent)
             }
-            .sheet(item: $aboutBook) { book in
+            .sheet(item: $aboutBook, onDismiss: readPending) { book in
                 NavigationStack {
                     BookAboutView(bookID: book.id)
                         .toolbar {
@@ -237,7 +242,21 @@ struct LibraryView: View {
                                 Button("Close", systemImage: "xmark") { aboutBook = nil }.labelStyle(.iconOnly).accessibilityIdentifier("closeBookAbout")
                             }
                         }
-                }.environment(\.leafTheme, theme).tint(theme.accent)
+                }
+                .environment(\.leafTheme, theme).tint(theme.accent)
+                .environment(\.readFromHere) { id, locator in pendingRead = (id, locator); aboutBook = nil }
+            }
+            .sheet(item: $placesBook, onDismiss: readPending) { book in
+                NavigationStack {
+                    WhereIReadView(edition: book.fingerprint)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Close", systemImage: "xmark") { placesBook = nil }.labelStyle(.iconOnly).accessibilityIdentifier("closeWhereIRead")
+                            }
+                        }
+                }
+                .environment(\.leafTheme, theme).tint(theme.accent)
+                .environment(\.readFromHere) { id, locator in pendingRead = (id, locator); placesBook = nil }
             }
             .sheet(item: $seriesBook) { book in
                 NavigationStack { SeriesEditorView(bookID: book.id, close: { seriesBook = nil }) }
@@ -388,7 +407,12 @@ struct LibraryView: View {
         ContinueReadingShelf(books: books, total: total, onOpen: openBook, onMarkFinished: markFinished,
                              onRemove: { book in withAnimation { undo = library.removeFromContinueReading(book.id) } },
                              onAbout: { book in searchFocused = false; aboutBook = book },
+                             onWhereIRead: { book in searchFocused = false; placesBook = book },
                              onSeeAll: { filter = .reading; withAnimation { proxy.scrollTo("libraryHeader", anchor: .top) } })
+    }
+    private func readPending() {
+        guard let read = pendingRead else { return }
+        pendingRead = nil; chat.close(); readFromHere(read.book, read.locator)
     }
     private func markFinished(_ book: Book) { withAnimation { undo = library.markFinished(book.id) } }
     /// Right after a mark or removal by hand: what happened, and Undo.

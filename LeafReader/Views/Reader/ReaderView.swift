@@ -4,11 +4,12 @@ struct ReaderView: View {
     @EnvironmentObject private var library: LibraryStore
     let bookID: UUID
     let initialLocator: String?
+    var returnsToSaved = false
     /// Opens another book in the reader's place, for the next volume of a series.
     var onOpenBook: ((UUID) -> Void)? = nil
     var body: some View {
         if let book = library.book(bookID), let url = library.fileURL(book) {
-            ReaderContent(book: book, url: url, library: library, initialLocator: initialLocator, onOpenBook: onOpenBook)
+            ReaderContent(book: book, url: url, library: library, initialLocator: initialLocator, returnsToSaved: returnsToSaved, onOpenBook: onOpenBook)
                 .id(book.id) // Another book is a new reader, never this one's state.
         } else { ContentUnavailableView("Book unavailable", systemImage: "book.closed", description: Text("Import this book again from Files.")) }
     }
@@ -68,9 +69,9 @@ struct ReaderContent: View {
                           horizontalMargin: horizontalMargin, verticalMargin: verticalMargin, paragraphSpacing: paragraphSpacing, boldText: boldText)
     }
 
-    init(book: Book, url: URL, library: LibraryStore, initialLocator: String?, onOpenBook: ((UUID) -> Void)? = nil) {
+    init(book: Book, url: URL, library: LibraryStore, initialLocator: String?, returnsToSaved: Bool = false, onOpenBook: ((UUID) -> Void)? = nil) {
         self.book = book; self.url = url; self.onOpenBook = onOpenBook
-        _model = StateObject(wrappedValue: ReaderModel(bookID: book.id, library: library, initialLocator: initialLocator))
+        _model = StateObject(wrappedValue: ReaderModel(bookID: book.id, library: library, initialLocator: initialLocator, returnsToSaved: returnsToSaved))
         #if DEBUG
         let defaults = UITesting.defaults
         #else

@@ -22,7 +22,7 @@ extension ReaderModel {
     /// The reader turned a page or scrolled to `stop`.
     func noteReadingStop(at stop: String) {
         // During a jump the last ordinary stop is kept; listening moves the page by itself.
-        guard returnPoint == nil, spokenHighlightLocator == nil, stop == locator, stop.contains("epubcfi("),
+        guard !isPreview, returnPoint == nil, spokenHighlightLocator == nil, stop == locator, stop.contains("epubcfi("),
               let book, RecapPolicy.formats.contains(book.format) else { return }
         recapInvitation = nil; recapCandidate = nil
         library.setReadingMarker(bookID, ReadingMarker(edition: book.fingerprint, locator: stop, progress: fraction, chapter: chapterTitle, readAt: Date()))
@@ -44,19 +44,19 @@ extension ReaderModel {
     /// The reader jumped away; the stop stays where it was until they return or keep the new place.
     func markJumpPending() {
         recapInvitation = nil; recapCandidate = nil
-        guard var marker = book?.readingMarker, !marker.jumpPending else { return }
+        guard !isPreview, var marker = book?.readingMarker, !marker.jumpPending else { return }
         marker.jumpPending = true
         library.setReadingMarker(bookID, marker)
     }
     /// The reader came back to where they were before the jump.
     func endJump() {
-        guard var marker = book?.readingMarker, marker.jumpPending else { return }
+        guard !isPreview, var marker = book?.readingMarker, marker.jumpPending else { return }
         marker.jumpPending = false
         library.setReadingMarker(bookID, marker)
     }
     /// The reader dismissed the way back: the place they jumped to is where they read now.
     func keepPlaceAsReadingStop() {
-        guard isReady, locator.contains("epubcfi("), let book, RecapPolicy.formats.contains(book.format) else { return }
+        guard !isPreview, isReady, locator.contains("epubcfi("), let book, RecapPolicy.formats.contains(book.format) else { return }
         library.setReadingMarker(bookID, ReadingMarker(edition: book.fingerprint, locator: locator, progress: fraction, chapter: chapterTitle, readAt: Date()))
     }
 

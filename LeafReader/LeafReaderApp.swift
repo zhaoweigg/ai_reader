@@ -176,6 +176,14 @@ struct LeafReaderApp: App {
 struct ReadingDestination: Identifiable {
     let id: UUID
     var locator: String? = nil
+    /// Opened from a remembered place: the reader offers the way back to the saved place.
+    var returnsToSaved = false
+}
+
+extension EnvironmentValues {
+    /// Opens the reader at a remembered place (Where I read's Read from here). A view that
+    /// presents Where I read in a sheet overrides it to close the sheet first.
+    @Entry var readFromHere: (_ book: UUID, _ locator: String) -> Void = { _, _ in }
 }
 
 enum AppTab: Hashable { case library, discover, bookmarks, settings }
@@ -230,7 +238,8 @@ struct AppView: View {
             await library.refreshMissingMetadata(); sync.schedule(after: 0)
         }
         .fullScreenCover(item: $destination, onDismiss: { library.flush() }) { target in
-            ReaderView(bookID: target.id, initialLocator: target.locator, onOpenBook: { open($0) }).environmentObject(library).environment(\.leafTheme, theme)
+            ReaderView(bookID: target.id, initialLocator: target.locator, returnsToSaved: target.returnsToSaved, onOpenBook: { open($0) })
+                .environmentObject(library).environment(\.leafTheme, theme)
         }
         .alert(item: $library.notice) { Alert(title: Text($0.title), message: Text($0.message), dismissButton: .default(Text("OK"))) }
         .onChange(of: scenePhase) { _, phase in
@@ -241,6 +250,7 @@ struct AppView: View {
         }
         .onChange(of: library.isImporting) { _, busy in if !busy { processQueue() } }
         .environment(\.leafTheme, theme)
+        .environment(\.readFromHere) { id, locator in open(id, locator: locator, returnsToSaved: true) }
         .preferredColorScheme(theme.colorScheme)
         .tint(theme.accent)
         .toolbarBackground(theme.canvas, for: .tabBar)
@@ -248,14 +258,14 @@ struct AppView: View {
     /// A book synced from iCloud may not be on this device yet; download it first.
     /// Leaving Library for the catalog or the bestseller lists takes Discover off the other lists.
     private func showCharts(bestsellers show: Bool) { bestsellers.showingBestsellers = show; webNovels.showing = false; bookLists.showing = false }
-    private func open(_ id: UUID, locator: String? = nil) {
+    private func open(_ id: UUID, locator: String? = nil, returnsToSaved: Bool = false) {
         guard let book = library.book(id), !library.isDownloaded(book), sync.isConnected else {
-            destination = ReadingDestination(id: id, locator: locator); return
+            destination = ReadingDestination(id: id, locator: locator, returnsToSaved: returnsToSaved); return
         }
         Task {
             do {
                 try await sync.download(book)
-                destination = ReadingDestination(id: id, locator: locator)
+                destination = ReadingDestination(id: id, locator: locator, returnsToSaved: returnsToSaved)
             } catch {
                 library.notice = LibraryNotice(title: "Could not download “\(book.title)”",
                     message: "Check that iCloud Drive is on and connected, then try again. \(error.localizedDescription)")

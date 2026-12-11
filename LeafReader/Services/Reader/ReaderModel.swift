@@ -62,6 +62,9 @@ final class ReaderModel: NSObject, ObservableObject {
     let bookID: UUID
     let library: LibraryStore
     let initialLocator: String?
+    /// A preview from Where I read: the book shows at a remembered place, and nothing about it
+    /// changes. No saved place, last-read time, Finished, Recap stop or listening is written.
+    let isPreview: Bool
     weak var webView: WKWebView?
     weak var pdfView: PDFView?
     var preferences: ReaderPreferences?
@@ -96,11 +99,18 @@ final class ReaderModel: NSObject, ObservableObject {
     private var memoryWarningCount = 0
     private static let logger = Logger(subsystem: "com.weizhao.leafreader", category: "ReaderLifecycle")
 
-    init(bookID: UUID, library: LibraryStore, initialLocator: String?) {
-        self.bookID = bookID; self.library = library; self.initialLocator = initialLocator
+    /// `returnsToSaved`: opened at a remembered place (Read from here), so the saved place
+    /// is offered as the way back, like any jump; Recap keeps its stop until the reader stays.
+    init(bookID: UUID, library: LibraryStore, initialLocator: String?, isPreview: Bool = false, returnsToSaved: Bool = false) {
+        self.bookID = bookID; self.library = library; self.initialLocator = initialLocator; self.isPreview = isPreview
         super.init()
         locator = initialLocator ?? library.book(bookID)?.locator ?? ""
         fraction = library.book(bookID)?.progress ?? 0
+        if returnsToSaved, !isPreview, let book = library.book(bookID), !book.locator.isEmpty, book.locator != initialLocator {
+            returnPoint = ReturnPoint(locator: book.locator, fraction: book.progress,
+                                      label: "\(ReadingStatus.percent(book.progress, finished: book.isFinished))%")
+            markJumpPending()
+        }
         // Read before opening moves the saved place: a relocation on the way in is not reading.
         // Opening at a bookmark or a search result is a jump, not a return to the stop.
         if initialLocator == nil, let book = library.book(bookID), RecapPolicy.offers(book.readingMarker, book: book) { recapCandidate = book.readingMarker }
@@ -122,7 +132,7 @@ final class ReaderModel: NSObject, ObservableObject {
     /// At most 99% until the book is finished.
     var positionLabel: String { "\(ReadingStatus.percent(fraction, finished: library.book(bookID)?.isFinished == true))%" }
     /// Listening moved on: the book was read now. The place itself follows the page as usual.
-    func noteListening() { library.noteReading(bookID, at: fraction, atEnd: false) }
+    func noteListening() { if !isPreview { library.noteReading(bookID, at: fraction, atEnd: false) } }
     func reload() {
         library.flush()
         dismissEarlierMentions()
@@ -133,7 +143,7 @@ final class ReaderModel: NSObject, ObservableObject {
         searchGeneration = UUID().uuidString
         searchResults = []; hasSearched = false
         placeSections = []; placeOutlineRequested = false
-        library.places?.stop()
+        if !isPreview { library.places?.stop() }
         reloadID = UUID()
     }
     func webProcessTerminated(_ view: WKWebView, now: Date = Date()) {
@@ -191,7 +201,7 @@ final class ReaderModel: NSObject, ObservableObject {
     /// this book from other chats without reading past it.
     func warmBookText() async {
         let position = locator, progress = fraction
-        guard isReady, !isLocked, error == nil, !position.isEmpty, let boundary = try? await bookBoundary(for: position) else { return }
+        guard !isPreview, isReady, !isLocked, error == nil, !position.isEmpty, let boundary = try? await bookBoundary(for: position) else { return }
         let coverage = try? await bookText.prepare(through: boundary, deadline: Date().addingTimeInterval(120))
         guard !Task.isCancelled, coverage != nil, locator == position else { return }
         bookText.savePosition(locator: position, progress: progress, boundary: boundary)
@@ -444,6 +454,7 @@ final class ReaderModel: NSObject, ObservableObject {
         case "toggleControls": ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); toggleControls()
         case "readingActivity":
             ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
+            guard !isPreview else { break }
             let atEnd = fraction >= ContinueReadingRules.end, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)
             if message["fixed"] as? Bool != true, let stop = message["locator"] as? String { noteReadingStop(at: stop) }
@@ -460,7 +471,7 @@ final class ReaderModel: NSObject, ObservableObject {
             fraction = min(1, max(0, message["fraction"] as? Double ?? fraction))
             chapterTitle = message["label"] as? String ?? ""
             currentChapterID = message["chapterID"] as? String
-            library.setPosition(bookID, locator: locator, fraction: fraction)
+            if !isPreview { library.setPosition(bookID, locator: locator, fraction: fraction) }
             clearReturnPointIfReached()
         case "metadata":
             let cover = (message["cover"] as? String).flatMap { Data(base64Encoded: $0) }
@@ -577,10 +588,10 @@ final class ReaderModel: NSObject, ObservableObject {
         locator = PDFLocator.page(index); fraction = doc.pageCount > 1 ? Double(index) / Double(doc.pageCount - 1) : 0
         currentChapterID = PDFLocator.page(index)
         chapterTitle = "Page \(index + 1) of \(doc.pageCount)"
-        library.setPosition(bookID, locator: locator, fraction: fraction)
+        if !isPreview { library.setPosition(bookID, locator: locator, fraction: fraction) }
         // A swipe to another page is reading; reaching the last page that way finishes the book.
         if pdfJumpPending { pdfJumpPending = false; notePlaceJump() }
-        else {
+        else if !isPreview {
             let atEnd = index == doc.pageCount - 1, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)
             if turned { notePlaceReading(finishing: finishing) }

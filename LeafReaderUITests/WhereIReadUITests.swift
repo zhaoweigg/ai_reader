@@ -1,0 +1,332 @@
+import XCTest
+
+/// Where I read for one book (mocks s1, s2), on `LEAF_UI_PLACES_FIXTURE` (see `UITestPlacesFixture`):
+/// Night Ferry read to 64 % in chapter 9 at Home, Tokyo and two Kyoto areas; Garden Notes, an
+/// 80-page PDF. A chapter lights its places, a place lights its chapters, a visit opens its detail,
+/// Preview passage shows the book without moving the saved place, and only Read from here opens it.
+final class WhereIReadUITests: XCTestCase {
+    @MainActor private func launch(chinese: Bool = false, largestText: Bool = false, theme: String? = nil) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
+        if largestText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        if let theme { app.launchArguments += ["-reader.theme", theme] }
+        app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
+        app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
+        app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
+        app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = "1"
+        if chinese { app.launchEnvironment["LEAF_UI_PLACES_LANGUAGE"] = "zh" }
+        app.launch()
+        setReaderOrientation(.portrait, app: app)
+        registerSceneGeometryCleanup(app: app)
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15))
+        return app
+    }
+
+    @MainActor private func shelfButton(_ title: String, _ app: XCUIApplication) -> XCUIElement {
+        title == "Night Ferry" ? app.buttons["featuredBook"] : app.buttons["continueReading-\(title)"]
+    }
+    @MainActor private func menu(_ title: String, _ app: XCUIApplication) {
+        let card = shelfButton(title, app)
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let shelf = app.scrollViews["continueReadingShelf"]
+        for _ in 0..<4 where visibleFrame(of: card, in: app).width < card.frame.width - 1 {
+            let from = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.3))
+            from.press(forDuration: 0, thenDragTo: shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3)))
+        }
+        pressVisibleCentre(of: card, in: app, duration: 1.2)
+    }
+    /// The shelf card's long-press menu → Where I read.
+    @MainActor private func openFromShelf(_ title: String, _ app: XCUIApplication) {
+        menu(title, app)
+        let action = app.buttons["Where I read"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5), "The shelf menu offers Where I read")
+        action.tap()
+        XCTAssertTrue(screen(app).waitForExistence(timeout: 10))
+    }
+    @MainActor private func screen(_ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)["whereIRead"].firstMatch }
+    @MainActor private func header(_ app: XCUIApplication) -> String { app.descendants(matching: .any)["whereIReadHeader"].firstMatch.label }
+    @MainActor private func visitRow(_ text: String, _ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'visitRow-' AND label CONTAINS %@", text)).firstMatch
+    }
+    @MainActor private func visitRows(_ app: XCUIApplication) -> [String] {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'visitRow-'")).allElementsBoundByIndex.map(\.label)
+    }
+    /// The part of `element` a reader sees on this sheet: below its bar (the Close button's bottom)
+    /// and above the home indicator. The shared `visibleFrame` also cuts at Library's tab bar,
+    /// which this sheet covers.
+    @MainActor private func shown(_ element: XCUIElement, _ app: XCUIApplication) -> CGRect {
+        guard element.exists else { return .zero }
+        let close = app.buttons["closeWhereIRead"]
+        let top = close.exists && close.frame.maxY < app.frame.midY ? close.frame.maxY + 4 : app.frame.minY
+        let visible = element.frame.intersection(CGRect(x: app.frame.minX, y: top, width: app.frame.width, height: app.frame.maxY - 16 - top))
+        return visible.isNull ? .zero : visible
+    }
+    @MainActor private func assertShown(_ element: XCUIElement, _ app: XCUIApplication, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+        let visible = shown(element, app), frame = element.frame
+        let note = XCTAttachment(string: "\(message)\nelement \(element.identifier): \(frame); shown: \(visible); app: \(app.frame)")
+        note.name = "Sheet geometry \(message)"; note.lifetime = .keepAlways; add(note)
+        XCTAssertEqual(visible.width, frame.width, accuracy: 1, "\(message) (clipped horizontally)", file: file, line: line)
+        XCTAssertEqual(visible.height, frame.height, accuracy: 1, "\(message) (clipped vertically)", file: file, line: line)
+    }
+    /// One page drag that starts and ends inside the window and starts off the map (a drag that
+    /// starts on the map pans it). With a visit open, the drag runs on its sheet.
+    @MainActor private func scrollPage(_ app: XCUIApplication, down: Bool, by distance: CGFloat = 200) {
+        let detail = app.descendants(matching: .any)["visitDetail"].firstMatch
+        let map = app.descendants(matching: .any)["whereIReadMap"].firstMatch
+        let area = detail.exists ? shown(detail, app) : shown(app.descendants(matching: .any)["whereIRead"].firstMatch, app)
+        let avoid = !detail.exists && map.exists ? map.frame.insetBy(dx: 0, dy: -6) : .null
+        let travel = min(distance, max(40, area.height - 40))
+        // Starts low for an upward drag and high for a downward one, so the end stays in view.
+        let starts = stride(from: 0.0, through: 1.0, by: 0.1).map { step -> CGFloat in
+            down ? area.maxY - 10 - (area.height - 20 - travel) * step : area.minY + 10 + (area.height - 20 - travel) * step
+        }
+        let y = starts.first { !avoid.contains(CGPoint(x: app.frame.midX, y: $0)) } ?? starts[0]
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: y))
+        // Zero-hold drags: a held press scrolls nothing on iOS 27.2 (memory xcuitest-form-scrolling).
+        start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: down ? -travel : travel)), withVelocity: .slow, thenHoldForDuration: 0)
+    }
+    /// Scrolls the screen until `element` is in view below the navigation bar.
+    @MainActor private func reveal(_ element: XCUIElement, _ app: XCUIApplication, down: Bool = true) {
+        XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing \(element.identifier)")
+        // All of it when it fits between the bars, else enough to tap; the way it lies decides the direction.
+        for _ in 0..<10 where shown(element, app).height < min(element.frame.height - 1, app.frame.height - 160) {
+            let below = element.frame.maxY > app.frame.maxY - 16, above = shown(element, app).minY > element.frame.minY
+            let goDown = below == above ? down : below
+            let hidden = goDown ? element.frame.maxY - (app.frame.maxY - 40) : app.frame.minY + 130 - element.frame.minY
+            scrollPage(app, down: goDown, by: min(300, max(60, hidden)))
+        }
+    }
+    /// Brings a timeline cell into view: down the screen, then along the row.
+    @MainActor private func cell(_ number: String, _ app: XCUIApplication) -> XCUIElement {
+        let cell = app.buttons["timelineCell-\(number)"]
+        let row = app.descendants(matching: .any)["whereIReadTimeline"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        // The whole row on screen first, so a sideways drag lands on it.
+        reveal(row, app, down: row.frame.midY > app.frame.midY)
+        for _ in 0..<6 where shown(cell, app).width < 40 {
+            let left = cell.frame.midX < app.frame.midX
+            let from = row.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.2 : 0.8, dy: 0.4))
+            from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: left ? 180 : -180, dy: 0)), withVelocity: .default, thenHoldForDuration: 0.1)
+        }
+        return cell
+    }
+    @MainActor private func wait(_ element: XCUIElement, label: String, timeout: TimeInterval = 5) -> Bool {
+        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", label), object: element)
+        return XCTWaiter.wait(for: [match], timeout: timeout) == .completed
+    }
+    @MainActor private func openVisit(_ text: String, _ app: XCUIApplication) {
+        let row = visitRow(text, app)
+        reveal(row, app)
+        row.leafTapVisible(in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["visitDetail"].firstMatch.waitForExistence(timeout: 5))
+    }
+    @MainActor private func closeVisit(_ app: XCUIApplication) {
+        let detail = app.descendants(matching: .any)["visitDetail"].firstMatch
+        let top = detail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
+        top.press(forDuration: 0, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
+    }
+    @MainActor private func preview(_ app: XCUIApplication, pdf: Bool = false) {
+        app.buttons["visitPreview"].leafTapVisible(in: app)
+        let book = app.descendants(matching: .any)["placePreviewBook"].firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 15), "The preview shows the book")
+        if !pdf {
+            XCTAssertTrue(app.staticTexts["Opening your book…"].waitForNonExistence(timeout: 60))
+            XCTAssertTrue(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 10), "The passage is on the page")
+        }
+        XCTAssertFalse(app.descendants(matching: .any)["placePreviewUnavailable"].exists)
+        XCTAssertTrue(app.buttons["placePreviewReadFromHere"].exists)
+        XCTAssertTrue(app.staticTexts["Previewing doesn't move your place."].exists)
+    }
+
+    @MainActor func testAChapterLightsItsPlacesAPlaceItsChaptersAndAPreviewChangesNothing() {
+        continueAfterFailure = false
+        let app = launch()
+        XCTAssertTrue(app.buttons["featuredBook"].label.contains("64% read"))
+        openFromShelf("Night Ferry", app)
+        XCTAssertTrue(header(app).contains("Night Ferry"), header(app))
+        XCTAssertTrue(header(app).contains("3 places · 7 visits"), header(app))
+        XCTAssertTrue(app.descendants(matching: .any)["offlineMapPin-Kyoto"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["offlineMapPin-Home"].firstMatch.exists)
+        XCTAssertEqual(visitRows(app).count, 7)
+        capture("Where I read, Night Ferry")
+        let current = cell("9", app)
+        XCTAssertTrue(current.label.contains("you are here"), current.label)
+        XCTAssertTrue(current.label.contains("mapped"), current.label)
+        XCTAssertTrue(cell("7", app).label.contains("no reading record"), cell("7", app).label)
+
+        // A chapter lights its places: chapter 4 was read in Kyoto, and on the train with no place.
+        let four = cell("4", app)
+        XCTAssertTrue(four.label.hasPrefix("Chapter 4, mapped"), four.label)
+        four.leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["Chapter 4 selected"].waitForExistence(timeout: 5))
+        XCTAssertTrue(four.isSelected)
+        XCTAssertTrue(visitRow("Café by the river", app).exists)
+        XCTAssertTrue(visitRow("Train to Osaka", app).exists)
+        XCTAssertTrue(visitRow("no place", app).exists, "The train ride says it has no place: \(visitRows(app))")
+        XCTAssertFalse(visitRow("Tokyo", app).exists, "Tokyo was chapter 3: \(visitRows(app))")
+        let cafe = visitRow("Café by the river", app).label
+        XCTAssertTrue(cafe.contains("Kyoto") && cafe.contains("Ch. 4, 31–35%") && cafe.contains("Read") && cafe.contains("2 highlights"), cafe)
+        capture("Where I read, chapter 4 selected")
+
+        // A place lights its chapters, chosen from the Places list (the map's VoiceOver alternative).
+        let list = app.descendants(matching: .any)["whereIReadPlacesList"].firstMatch
+        reveal(list, app, down: false)
+        list.buttons.firstMatch.leafTapVisible(in: app)
+        let kyotoRow = app.buttons["placeRow-Kyoto"]
+        XCTAssertTrue(kyotoRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(kyotoRow.label.contains("Ch. 4"), kyotoRow.label)
+        kyotoRow.leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["Kyoto selected"].waitForExistence(timeout: 5))
+        XCTAssertTrue(kyotoRow.isSelected)
+        XCTAssertTrue(cell("4", app).label.contains("read at the selected place"), cell("4", app).label)
+        XCTAssertFalse(cell("9", app).label.contains("read at the selected place"))
+        XCTAssertEqual(visitRows(app).count, 2, "The café and the hotel: \(visitRows(app))")
+        XCTAssertTrue(visitRow("Hotel", app).exists)
+        capture("Where I read, Kyoto selected")
+
+        // The visit, its preview, and back to the same selection.
+        openVisit("Café by the river", app)
+        XCTAssertTrue(app.staticTexts["Café by the river"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["visitTile-Highlights"].firstMatch.label.contains("2"))
+        XCTAssertEqual(app.buttons.matching(identifier: "visitHighlight").count, 2, "Both highlights made here")
+        XCTAssertFalse(app.buttons["visitActions"].exists, "Rename and Delete come with place editing")
+        capture("Visit detail, café")
+        preview(app)
+        capture("Preview passage, café")
+        app.buttons["closePlacePreview"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["visitDetail"].firstMatch.waitForExistence(timeout: 5), "Close returns to the visit")
+        closeVisit(app)
+        XCTAssertTrue(app.staticTexts["Kyoto selected"].exists, "The same selection after the preview")
+
+        // Exploring changed nothing: Continue reading is still at 64 % in chapter 9.
+        app.buttons["closeWhereIRead"].tap()
+        XCTAssertTrue(screen(app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["featuredBook"].label.contains("Night Ferry"), app.buttons["featuredBook"].label)
+        XCTAssertTrue(app.buttons["featuredBook"].label.contains("64% read"), app.buttons["featuredBook"].label)
+
+        // Read from here opens the book at the visit, with the way back to the saved place.
+        openFromShelf("Night Ferry", app)
+        openVisit("Café by the river", app)
+        app.buttons["visitReadFromHere"].leafTapVisible(in: app)
+        let surface = app.webViews["bookWebView"]
+        XCTAssertTrue(surface.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Opening your book…"].waitForNonExistence(timeout: 60))
+        let back = app.buttons["returnToReading"]
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "Read from here offers the way back")
+        XCTAssertTrue(back.label.contains("64%"), back.label)
+        if !app.buttons["closeBook"].exists { surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        XCTAssertTrue(app.staticTexts["readerChapterTitle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["readerChapterTitle"].label, "Chapter 4")
+        capture("Read from here, chapter 4 with Back")
+    }
+
+    /// About this book → Where I read for the PDF, also once it is finished: pages in bands, pp. 48–51.
+    @MainActor func testAFinishedPDFFromAboutShowsPagesAndPreviewsTheCafePages() {
+        continueAfterFailure = false
+        let app = launch()
+        menu("Garden Notes", app)
+        app.buttons["About this book"].tap()
+        let finished = app.buttons["aboutFinished"]
+        for _ in 0..<3 where !finished.waitForExistence(timeout: 3) { app.swipeUp() }
+        finished.leafTapVisible(in: app)
+        XCTAssertTrue(wait(finished, label: "Mark as unfinished"), finished.label)
+        let entry = app.buttons["aboutWhereIRead"]
+        reveal(entry, app)
+        entry.leafTapVisible(in: app)
+        XCTAssertTrue(screen(app).waitForExistence(timeout: 10))
+        XCTAssertTrue(header(app).contains("1 place · 2 visits"), header(app))
+        XCTAssertTrue(header(app).contains("Finished"), header(app))
+        let pin = app.descendants(matching: .any)["offlineMapPin-Kyoto"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        XCTAssertTrue(pin.label.contains("pp. 48–51, pp. 60–72 · 2 visits"), "The pin names the pages read there: \(pin.label)")
+        let cafe = visitRow("pp. 48–51", app)
+        XCTAssertTrue(cafe.waitForExistence(timeout: 5))
+        XCTAssertTrue(cafe.label.contains("Café by the river") && cafe.label.contains("1 highlight"), cafe.label)
+        XCTAssertTrue(visitRow("pp. 60–72", app).label.contains("Train"))
+        let band = cell("49", app)
+        XCTAssertTrue(band.label.hasPrefix("Pages 49 to 52, mapped"), band.label)
+        capture("Where I read, Garden Notes from About")
+        openVisit("pp. 48–51", app)
+        preview(app, pdf: true)
+        capture("Preview passage, Garden Notes pages 48 to 51")
+        app.buttons["closePlacePreview"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["visitDetail"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// The system language set to Chinese, with Chinese place names: locale dates, the map's own
+    /// Chinese, and the same selection by touch.
+    @MainActor func testChinesePlaceNamesAndDates() {
+        continueAfterFailure = false
+        let app = launch(chinese: true)
+        openFromShelf("Night Ferry", app)
+        XCTAssertTrue(header(app).contains("3 places · 7 visits"), header(app))
+        XCTAssertTrue(app.descendants(matching: .any)["offlineMapPin-京都"].firstMatch.waitForExistence(timeout: 5))
+        let cafe = visitRow("鸭川边的咖啡馆", app)
+        reveal(cafe, app)
+        XCTAssertTrue(cafe.label.contains("京都") && cafe.label.contains("11月12日"), cafe.label)
+        XCTAssertTrue(visitRow("去大阪的火车", app).exists)
+        capture("Where I read, Chinese")
+        cell("4", app).leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["Chapter 4 selected"].waitForExistence(timeout: 5))
+        XCTAssertFalse(visitRow("东京", app).exists)
+        openVisit("鸭川边的咖啡馆", app)
+        XCTAssertTrue(app.staticTexts["鸭川边的咖啡馆"].exists)
+        capture("Visit detail, Chinese")
+    }
+
+    /// The largest text in Day and Night, and landscape: nothing cut off, every control reachable.
+    @MainActor func testTheLargestTextInDayAndNightAndLandscape() {
+        for theme in ["day", "night"] {
+            let app = launch(largestText: true, theme: theme)
+            openFromShelf("Night Ferry", app)
+            XCTAssertTrue(header(app).contains("3 places · 7 visits"), header(app))
+            capture("Where I read, largest text, \(theme)")
+            // A page drag that starts just above the map scrolls the page; the map keeps its view.
+            let map = app.descendants(matching: .any)["whereIReadMap"].firstMatch
+            let scale = app.descendants(matching: .any)["offlineMapScale"].firstMatch
+            let header = app.descendants(matching: .any)["whereIReadHeader"].firstMatch
+            let home = app.descendants(matching: .any)["offlineMapPin-Home"].firstMatch
+            let pinInMap = { CGPoint(x: home.frame.midX - map.frame.minX, y: home.frame.midY - map.frame.minY) }
+            let (scaleBefore, headerBefore, pinBefore) = (scale.value as? String, header.frame.minY, pinInMap())
+            let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: map.frame.minY - 8))
+            edge.press(forDuration: 0, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: -150)), withVelocity: .default, thenHoldForDuration: 0)
+            XCTAssertLessThan(header.frame.minY, headerBefore - 50, "A drag just above the map scrolls the page, \(theme)")
+            XCTAssertEqual(scale.value as? String, scaleBefore, "The map did not zoom, \(theme)")
+            XCTAssertEqual(pinInMap().x, pinBefore.x, accuracy: 1, "The map did not pan, \(theme)")
+            XCTAssertEqual(pinInMap().y, pinBefore.y, accuracy: 1, "The map did not pan, \(theme)")
+            let four = cell("4", app)
+            assertShown(four, app, "Chapter 4 is reachable at the largest text, \(theme)")
+            four.leafTapVisible(in: app)
+            XCTAssertTrue(app.staticTexts["Chapter 4 selected"].waitForExistence(timeout: 5))
+            let row = visitRow("Café by the river", app)
+            reveal(row, app)
+            assertShown(row, app, "The café visit shows at the largest text, \(theme)")
+            capture("Where I read, largest text, chapter 4, \(theme)")
+            openVisit("Café by the river", app)
+            reveal(app.buttons["visitReadFromHere"], app)
+            // The visit sheet sits over the tab bar, so the window's edge is the limit here.
+            for id in ["visitPreview", "visitReadFromHere"] {
+                let frame = app.buttons[id].frame, sheet = app.descendants(matching: .any)["visitDetail"].firstMatch.frame
+                XCTAssertGreaterThanOrEqual(frame.minY, sheet.minY - 1, "\(id) is not under the sheet's top, \(theme)")
+                XCTAssertLessThanOrEqual(frame.maxY, app.frame.maxY - 16, "\(id) is above the home indicator, \(theme)")
+            }
+            capture("Visit detail, largest text, \(theme)")
+            if theme == "night" {
+                closeVisit(app)
+                setReaderOrientation(.landscapeLeft, app: app)
+                XCTAssertTrue(screen(app).waitForExistence(timeout: 5))
+                let map = app.descendants(matching: .any)["whereIReadMap"].firstMatch
+                reveal(map, app, down: false)
+                capture("Where I read, landscape, \(theme)")
+                let nine = cell("9", app)
+                assertShown(nine, app, "The timeline is reachable in landscape")
+                capture("Where I read, landscape timeline, \(theme)")
+                setReaderOrientation(.portrait, app: app)
+            }
+            app.terminate()
+        }
+    }
+}

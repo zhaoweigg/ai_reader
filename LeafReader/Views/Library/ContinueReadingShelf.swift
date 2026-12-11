@@ -10,6 +10,7 @@ struct ContinueReadingShelf: View {
 
     @Environment(\.leafTheme) private var theme
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var journal: ReadingPlaceJournal
     /// In landscape the row's scroll view reaches under the trailing safe area to the window's edge,
     /// so the peek is measured from that edge: this is the distance from the row's laid-out end to it.
     @State private var trailingInset: CGFloat = 0
@@ -20,6 +21,8 @@ struct ContinueReadingShelf: View {
     let onMarkFinished: (Book) -> Void
     let onRemove: (Book) -> Void
     let onAbout: (Book) -> Void
+    /// Where I read, for a book with places on this device.
+    var onWhereIRead: ((Book) -> Void)? = nil
     let onSeeAll: () -> Void
 
     var body: some View {
@@ -93,6 +96,9 @@ struct ContinueReadingShelf: View {
                 Button("Remove from Continue reading", systemImage: "minus.circle") { onRemove(book) }
             }
             Button("About this book", systemImage: "info.circle") { onAbout(book) }
+            if let onWhereIRead, journal.hasPlaces(book) {
+                Button("Where I read", systemImage: "map") { onWhereIRead(book) }
+            }
         }
     }
 

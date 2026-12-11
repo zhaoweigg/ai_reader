@@ -61,13 +61,19 @@ enum UITestPlacesFixture {
     static func seed(_ journal: ReadingPlaceJournal, books: [Book]) {
         guard journal.contents.visits.isEmpty,
               let ferry = books.first(where: { $0.title == nightFerry }), let garden = books.first(where: { $0.title == gardenNotes }) else { return }
-        let japan = AreaLabel(city: "Kyoto", region: "Kyoto", country: "Japan")
+        // `LEAF_UI_PLACES_LANGUAGE=zh`: the same places with Chinese names.
+        let zh = UITesting.value(.placesLanguage) == "zh"
+        func name(_ en: String, _ chinese: String) -> String { zh ? chinese : en }
+        let japan = AreaLabel(city: name("Kyoto", "京都"), region: name("Kyoto", "京都府"), country: name("Japan", "日本"))
         journal.save(ReadingArea(id: home, latitude: 45.523, longitude: -122.681, radius: 1000, precision: .neighbourhood,
-                                 label: AreaLabel(city: "Portland", region: "Oregon", country: "United States"), personalName: "Home"))
+                                 label: AreaLabel(city: name("Portland", "波特兰"), region: name("Oregon", "俄勒冈州"), country: name("United States", "美国")),
+                                 personalName: name("Home", "家")))
         journal.save(ReadingArea(id: tokyo, latitude: 35.681, longitude: 139.767, radius: 1000, precision: .neighbourhood,
-                                 label: AreaLabel(city: "Tokyo", region: "Tokyo", country: "Japan")))
-        journal.save(ReadingArea(id: kyotoCafe, latitude: 35.0052, longitude: 135.7716, radius: 150, precision: .spot, label: japan, personalName: "Café by the river"))
-        journal.save(ReadingArea(id: kyotoHotel, latitude: 34.987, longitude: 135.759, radius: 1000, precision: .neighbourhood, label: japan, personalName: "Hotel"))
+                                 label: AreaLabel(city: name("Tokyo", "东京"), region: name("Tokyo", "东京都"), country: name("Japan", "日本"))))
+        journal.save(ReadingArea(id: kyotoCafe, latitude: 35.0052, longitude: 135.7716, radius: 150, precision: .spot, label: japan,
+                                 personalName: name("Café by the river", "鸭川边的咖啡馆")))
+        journal.save(ReadingArea(id: kyotoHotel, latitude: 34.987, longitude: 135.759, radius: 1000, precision: .neighbourhood, label: japan,
+                                 personalName: name("Hotel", "酒店")))
         journal.save(PlaceEdition(fingerprint: ferry.fingerprint, title: ferry.title, author: ferry.author, format: .epub, chapters: outline))
         journal.save(PlaceEdition(fingerprint: garden.fingerprint, title: garden.title, author: garden.author, format: .pdf, pageCount: gardenPages))
 
@@ -87,8 +93,8 @@ enum UITestPlacesFixture {
         read(day(12), 0.31, 0.35, .read, area: kyotoCafe, highlights: ferry.annotations.map(\.id))
         pages(day(13), 48...51, area: kyotoCafe, highlights: garden.annotations.map(\.id))
         read(day(14), 0.35, 0.41, .listened, area: kyotoHotel)
-        read(day(15), 0.41, 0.44, .listened, area: nil, label: "Train to Osaka")
-        pages(day(15), 60...72, area: kyotoHotel, label: "Train")
+        read(day(15), 0.41, 0.44, .listened, area: nil, label: name("Train to Osaka", "去大阪的火车"))
+        pages(day(15), 60...72, area: kyotoHotel, label: name("Train", "火车"))
         read(day(20), 0.45, 0.52, .read, area: home)
         read(day(28), 0.60, 0.64, .read, area: home)
     }

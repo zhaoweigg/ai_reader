@@ -31,9 +31,10 @@ final class RecapEngineTests: XCTestCase {
         model?.webView?.stopLoading(); window?.isHidden = true; window = nil; model = nil
     }
     /// Opens the book as the reader screen does, at its saved place unless `locator` is given.
-    private func show(_ book: Book, url: URL, locator: String? = nil, preferences: ReaderPreferences, size: CGSize = CGSize(width: 390, height: 720)) async throws -> ReaderModel {
+    private func show(_ book: Book, url: URL, locator: String? = nil, preferences: ReaderPreferences, size: CGSize = CGSize(width: 390, height: 720),
+                      preview: Bool = false, returnsToSaved: Bool = false) async throws -> ReaderModel {
         close()
-        let model = ReaderModel(bookID: book.id, library: try XCTUnwrap(store), initialLocator: locator)
+        let model = ReaderModel(bookID: book.id, library: try XCTUnwrap(store), initialLocator: locator, isPreview: preview, returnsToSaved: returnsToSaved)
         self.model = model
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
@@ -395,5 +396,68 @@ final class RecapEngineTests: XCTestCase {
             XCTAssertNotNil(store?.book(book.id)?.lastReadAt, context)
             XCTAssertEqual(model.positionLabel, "100%", context)
         }
+    }
+
+    // MARK: Where I read
+
+    /// What a preview must leave alone: the saved place and everything that follows reading.
+    private struct ReadingState: Equatable {
+        let locator: String, progress: Double, lastOpenedAt: Date?, lastReadAt: Date?, positionUpdatedAt: Date?
+        let marker: ReadingMarker?, finishedAt: Date?
+        init?(_ book: Book?) {
+            guard let book else { return nil }
+            locator = book.locator; progress = book.progress; lastOpenedAt = book.lastOpenedAt; lastReadAt = book.lastReadAt
+            positionUpdatedAt = book.positionUpdatedAt; marker = book.readingMarker; finishedAt = book.finishedAt
+        }
+    }
+
+    func testAPreviewShowsTheBookAndTurningItsPagesChangesNothingInBothFlows() async throws {
+        for scrolling in [false, true] {
+            let (book, url) = try prepare("The Art of Noticing.epub"), context = "scrolling=\(scrolling)"
+            var prefs = preferences; prefs.scrolling = scrolling
+            // Read a little first, so there is a saved place, a last-read time and a Recap stop to keep.
+            let reader = try await show(book, url: url, preferences: prefs)
+            try await turn(reader, 2)
+            store?.flush()
+            let before = try XCTUnwrap(ReadingState(store?.book(book.id)), context)
+            XCTAssertNotNil(before.marker, context)
+
+            let preview = try await show(book, url: url, locator: before.locator, preferences: prefs, preview: true)
+            preview.send("seek", value: 0.5)
+            try await waitUntil("preview jump") { preview.fraction > 0.4 }
+            try await settle(preview)
+            for _ in 0..<3 {
+                let place = preview.locator
+                _ = try await preview.webView?.callAsyncJavaScript("await window.Leaf.command({action});", arguments: ["action": "next"], in: nil, contentWorld: .page)
+                try await waitUntil("preview page turn") { preview.locator != place }
+                try await settle(preview)
+            }
+            store?.flush()
+            XCTAssertEqual(ReadingState(store?.book(book.id)), before, "A preview changes nothing, \(context)")
+            XCTAssertNotEqual(preview.locator, before.locator, "The preview did move, \(context)")
+        }
+    }
+
+    func testReadFromHereOffersTheWayBackToTheSavedPlace() async throws {
+        let (book, url) = try prepare("The Art of Noticing.epub")
+        let reader = try await show(book, url: url, preferences: preferences)
+        try await turn(reader, 2)
+        store?.flush()
+        let saved = try XCTUnwrap(store?.book(book.id)?.locator)
+        // A passage further on, found the way the places preview finds it: without moving the saved place.
+        let preview = try await show(book, url: url, locator: saved, preferences: preferences, preview: true)
+        preview.send("seek", value: 0.6)
+        try await waitUntil("far place") { preview.fraction > 0.5 }
+        try await settle(preview)
+        let passage = preview.locator
+        XCTAssertEqual(store?.book(book.id)?.locator, saved)
+
+        let opened = try await show(book, url: url, locator: passage, preferences: preferences, returnsToSaved: true)
+        XCTAssertEqual(opened.returnPoint?.locator, saved, "Back to the place saved before Read from here")
+        XCTAssertGreaterThan(opened.fraction, 0.5)
+        // Reading on from here is ordinary reading: the saved place follows.
+        try await turn(opened, 1, duringJump: true)
+        store?.flush()
+        try await waitUntil("saved place follows") { self.store?.book(book.id)?.locator == opened.locator }
     }
 }
