@@ -33,3 +33,5 @@
 "Find a title, author or series" = "查找书名、作者或系列";
 "Reading places" = "阅读地点";
 "The file isn’t on this iPhone." = "此文件不在这部 iPhone 上。";
+"%lld of 1 book finished" = "已读完 %lld 本，共 1 本";
+"1 owned book · %lld finished" = "拥有 1 本 · 已读完 %lld 本";

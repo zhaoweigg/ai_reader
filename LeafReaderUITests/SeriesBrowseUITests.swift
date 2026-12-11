@@ -54,6 +54,18 @@ final class SeriesBrowseUITests: XCTestCase {
         capture("Series opened " + title)
     }
 
+    @MainActor func testRegularTextTilesShareARowAndReadingPlacesOpens() {
+        let app = launch("single")
+        let series = app.buttons["openSeries"], places = app.buttons["openReadingPlaces"]
+        XCTAssertTrue(places.waitForExistence(timeout: 5))
+        XCTAssertEqual(places.frame.midY, series.frame.midY, accuracy: 1)
+        XCTAssertLessThan(places.frame.maxX, series.frame.minX)
+        XCTAssertLessThan(series.frame.maxY, app.buttons["featuredBook"].frame.minY)
+        capture("Regular text Library tiles side by side")
+        tap(places, in: app)
+        XCTAssertTrue(app.navigationBars["Reading places"].waitForExistence(timeout: 8))
+    }
+
     @MainActor func testLargestDayTileListPageAndEveryStatus() {
         let app = launch(largest: true)
         let tile = app.buttons["openSeries"], places = app.buttons["openReadingPlaces"]
@@ -93,7 +105,14 @@ final class SeriesBrowseUITests: XCTestCase {
         XCTAssertEqual(app.textFields["seriesName"].value as? String, "港湾故事")
         capture("Series Edit reuses the editor")
         app.buttons["cancelSeries"].tap()
-        XCTAssertEqual(app.staticTexts["seriesPageName"].label, "港湾故事")
+        XCTAssertTrue(app.buttons["editSeries"].waitForExistence(timeout: 8))
+        // Cancellation preserves the scrolled position, so the top of the lazy page may be offscreen.
+        let name = app.staticTexts["seriesPageName"]
+        for _ in 0..<8 {
+            if name.exists { break }
+            app.scrollViews.firstMatch.swipeDown()
+        }
+        XCTAssertEqual(name.label, "港湾故事")
     }
 
     @MainActor func testFinishingThreeOffersFourWithOneUnreadInPages() { finishVolumeThree(scroll: false) }
@@ -111,7 +130,8 @@ final class SeriesBrowseUITests: XCTestCase {
         app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.85)
         if app.buttons["closeBook"].exists { web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         let card = app.descendants(matching: .any)["nextVolume"].firstMatch
-        for _ in 0..<14 where !card.waitForExistence(timeout: 1.5) {
+        for _ in 0..<14 {
+            if card.waitForExistence(timeout: 1.5) { break }
             if scroll {
                 let start = web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
                 start.press(forDuration: 0, thenDragTo: web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)),
@@ -135,6 +155,7 @@ final class SeriesBrowseUITests: XCTestCase {
         let gap = app.staticTexts["seriesGap-1-3"]
         reveal(gap, in: app)
         XCTAssertTrue(gap.label.contains("Vol. 1 to Vol. 3"))
+        XCTAssertTrue(app.buttons["seriesOpenRow-Harbour, Vol. 1"].label.contains("Unread"))
         capture("Title gap without invented volume totals")
         for _ in 0..<8 where visibleFrame(of: next, in: app).height < 30 { app.scrollViews.firstMatch.swipeDown() }
         tap(next, in: app)
@@ -203,6 +224,7 @@ final class SeriesBrowseUITests: XCTestCase {
         app.terminate()
         app = launch("single")
         openSeries(app)
+        XCTAssertEqual(app.staticTexts["seriesCounts"].label, "1 owned book · 0 finished")
         tap(app.buttons["seriesAddVolumes"], in: app)
         XCTAssertTrue(app.textFields["seriesName"].waitForExistence(timeout: 5))
         app.buttons["cancelSeries"].tap()

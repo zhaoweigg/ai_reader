@@ -70,7 +70,8 @@ struct SeriesListView: View {
                 }
                 Spacer(minLength: 0)
             }
-            Text("\(group.finishedCount) of \(group.volumes.count) books finished")
+            Text(group.volumes.count == 1 ? String(localized: "\(group.finishedCount) of 1 book finished")
+                 : String(localized: "\(group.finishedCount) of \(group.volumes.count) books finished"))
                 .font(.subheadline).foregroundStyle(.white.opacity(0.85))
             if let next = group.next {
                 Text(next.kind == .continue ? String(localized: "Continue \(next.book.title) · \(seriesStatus(next.book))")
@@ -108,7 +109,8 @@ struct SeriesPageView: View {
                     Text(group.name).font(.system(.largeTitle, design: .serif))
                         .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("seriesPageName")
-                    Text("\(group.volumes.count) owned books · \(group.finishedCount) finished")
+                    Text(group.volumes.count == 1 ? String(localized: "1 owned book · \(group.finishedCount) finished")
+                         : String(localized: "\(group.volumes.count) owned books · \(group.finishedCount) finished"))
                         .font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("seriesCounts")
                     if let next = group.next {
                         VStack(alignment: .leading, spacing: 10) {

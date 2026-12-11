@@ -32,3 +32,5 @@
 "Couldn’t download it. Check iCloud Drive and try again." = "Couldn’t download it. Check iCloud Drive and try again.";
 "Find a title, author or series" = "Find a title, author or series";
 "Reading places" = "Reading places";
+"%lld of 1 book finished" = "%lld of 1 book finished";
+"1 owned book · %lld finished" = "1 owned book · %lld finished";
