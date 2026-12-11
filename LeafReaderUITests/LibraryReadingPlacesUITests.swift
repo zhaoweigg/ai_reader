@@ -37,12 +37,14 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         let picker = app.descendants(matching: .any)["readingPlacesYear"].firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 6))
         XCTAssertEqual(picker.elementType, .button)
-        XCTAssertEqual(picker.label, "Year, All time")
+        // Chinese joins the parts of a label with "、" since the app has Chinese strings (#196).
+        func spoken(_ label: String) -> String { label.replacingOccurrences(of: "、", with: ", ") }
+        XCTAssertEqual(spoken(picker.label), "Year, All time")
         picker.tap()
         let option = app.buttons[year].firstMatch
         XCTAssertTrue(option.waitForExistence(timeout: 5))
         option.tap()
-        XCTAssertEqual(picker.label, "Year, \(year)")
+        XCTAssertEqual(spoken(picker.label), "Year, \(year)")
     }
 
     @MainActor private func audit(_ app: XCUIApplication) throws {
@@ -322,9 +324,9 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         for _ in 0..<8 where !(link.exists && link.frame.maxY < app.frame.maxY - 120) { app.swipeUp() }
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         link.leafTapVisible(in: app)
-        let credit = app.staticTexts["geonamesAttribution"]
-        for _ in 0..<12 where !(credit.exists && credit.frame.maxY < app.frame.maxY - 100) { app.swipeUp() }
-        XCTAssertTrue(credit.waitForExistence(timeout: 5))
+        // The first section, ahead of the long licence texts.
+        let credit = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Where I read names places")).firstMatch
+        XCTAssertTrue(credit.waitForExistence(timeout: 8))
         XCTAssertTrue(credit.label.contains("GeoNames") && credit.label.contains("Creative Commons Attribution 4.0"), credit.label)
         XCTAssertTrue(credit.label.contains("Wikidata"), credit.label)
         capture("Acknowledgments credit GeoNames and Wikidata")
