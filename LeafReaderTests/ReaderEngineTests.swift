@@ -207,6 +207,46 @@ final class ReaderEngineTests: XCTestCase {
             }
         }
     }
+    /// A PDF's last page keeps its own blank paper. When that is taller than the screen (the
+    /// reading area of a large iPhone in landscape), the very end of the document shows only
+    /// paper, with or without chat. Leaf adds no scroll range there, and the last line can
+    /// still be put in view above chat.
+    func testPDFEndingCanBePutAboveChatWhenItsBlankPaperIsTallerThanTheScreen() async throws {
+        let (book,url) = try prepare("Notes from the Coast.pdf", format: .pdf)
+        let model = ReaderModel(bookID: book.id, library: try XCTUnwrap(store), initialLocator: nil); self.model = model
+        let area = CGRect(x: 0, y: 0, width: 832, height: 420)
+        let pdf = ReaderPDFView(frame: area)
+        pdf.autoScales = true; pdf.displayMode = .singlePageContinuous; pdf.displayDirection = .vertical
+        model.configurePDF(pdf, url: url)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene); let controller = UIViewController(); window.rootViewController = controller
+        controller.view.addSubview(pdf); window.makeKeyAndVisible(); self.window = window
+        pdf.frame = area; pdf.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(300))
+        func scrollView(_ view: UIView) -> UIScrollView? {
+            for child in view.subviews { if let scroll = child as? UIScrollView { return scroll }; if let scroll = scrollView(child) { return scroll } }; return nil
+        }
+        let scroll = try XCTUnwrap(scrollView(pdf)), page = try XCTUnwrap(pdf.document?.page(at: 3))
+        pdf.go(to: page); try await Task.sleep(for: .milliseconds(150))
+        let original = scroll.contentInset.bottom
+        let ink = try XCTUnwrap(page.selection(for: NSRange(location: 0, length: (page.string ?? "").utf16.count))).bounds(for: page)
+        func lastLine() -> CGFloat { pdf.convert(ink, from: page).maxY }
+        let blank = pdf.convert(page.bounds(for: pdf.displayBox), from: page).maxY - lastLine()
+        XCTAssertGreaterThan(blank, area.height, "The last page should end in more blank paper than this screen shows (scale \(pdf.scaleFactor))")
+        // The reading chat, an enlarged one, and the most room chat may take from this screen.
+        for height: CGFloat in [176, 300, 376] {
+            model.setReadingClearance(height); pdf.layoutIfNeeded()
+            XCTAssertEqual(scroll.contentInset.bottom, original, accuracy: 1, "The paper already clears chat: no scroll range is added")
+            let maximum = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+            scroll.contentOffset.y = maximum
+            XCTAssertLessThan(lastLine(), 0, "At the very end only the page's own paper is in view")
+            let wanted = area.height - height - 8
+            scroll.contentOffset.y -= wanted - lastLine()
+            XCTAssertGreaterThan(scroll.contentOffset.y, -scroll.adjustedContentInset.top)
+            XCTAssertLessThan(scroll.contentOffset.y, maximum)
+            XCTAssertEqual(lastLine(), wanted, accuracy: 1, "The last line sits just above chat \(height)")
+        }
+    }
     func testSelectionRefreshSnapshotsTheCurrentRangeAndIgnoresCancellationInBothFlows() async throws {
         let (book, url) = try prepare("The Art of Noticing.epub", format: .epub)
         let selectWord = """
