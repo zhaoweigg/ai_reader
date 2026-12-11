@@ -66,6 +66,8 @@ enum UITestFlag: String, CaseIterable {
     case dictationMock = "LEAF_UI_DICTATION_MOCK"
     // Empty
     case emptyLibrary = "LEAF_UI_EMPTY_LIBRARY"
+    // Offline map
+    case offlineMapFixture = "LEAF_UI_OFFLINE_MAP_FIXTURE"
     // Now
     case nowPlaying = "LEAF_UI_NOW_PLAYING"
     // Recap
@@ -117,6 +119,8 @@ enum UITestValue: String, CaseIterable {
     case contentsLocator = "LEAF_UI_CONTENTS_LOCATOR"
     // Continue reading: how many books are in progress (1–9), the second almost done
     case shelfBooks = "LEAF_UI_SHELF_BOOKS"
+    // Offline map
+    case offlineMapLanguage = "LEAF_UI_OFFLINE_MAP_LANGUAGE"
     // Dictation
     case dictationNativeAudio = "LEAF_UI_DICTATION_NATIVE_AUDIO"
     // Recap

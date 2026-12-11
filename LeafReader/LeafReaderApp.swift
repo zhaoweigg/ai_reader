@@ -134,12 +134,24 @@ struct LeafReaderApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
-                #if DEBUG
-                .background(UITestSceneGeometryBridge())
-                .background(UITestScrollTouchProbe())
-                #endif
+            #if DEBUG
+            if UITesting.flag(.offlineMapFixture) {
+                UITestOfflineMapFixture()
+            } else {
+                libraryView
+            }
+            #else
+            libraryView
+            #endif
         }
+    }
+
+    private var libraryView: some View {
+        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+            #if DEBUG
+            .background(UITestSceneGeometryBridge())
+            .background(UITestScrollTouchProbe())
+            #endif
     }
 }
 

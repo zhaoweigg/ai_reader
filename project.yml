@@ -25,12 +25,15 @@ targets:
       - path: LeafReader/Resources/Samples
         type: folder
         buildPhase: resources
+      - path: LeafReader/Resources/OfflineMap
+        type: folder
+        buildPhase: resources
     info:
       path: LeafReader/Info.plist
       properties:
         CFBundleDisplayName: Leaf
-        CFBundleShortVersionString: "1.60.0"
-        CFBundleVersion: "192"
+        CFBundleShortVersionString: "1.61.0"
+        CFBundleVersion: "193"
         UIBackgroundModes: [audio]
         UIAppFonts:
           - Reader/fonts/LXGWWenKaiLite-Regular.ttf
