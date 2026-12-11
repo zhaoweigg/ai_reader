@@ -75,8 +75,19 @@ final class ReaderSeriesEntryUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 8))
         XCTAssertEqual(name.label, "Harbour")
         let current = app.buttons["seriesOpenRow-\(title)"]
-        for _ in 0..<5 where !current.isHittable { app.scrollViews.firstMatch.swipeUp() }
-        XCTAssertTrue(current.exists)
+        // Ask Leaf's history remains in the accessibility tree behind the sheet.
+        // Scroll the sheet itself, just below its navigation bar.
+        let window = app.frame
+        let top = app.navigationBars["Series"].frame.maxY
+        let height = window.maxY - top
+        XCTAssertGreaterThan(height, 70)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: window.width * 0.5, dy: top - window.minY + height * 0.8))
+        let end = origin.withOffset(CGVector(dx: window.width * 0.5, dy: top - window.minY + height * 0.25))
+        for _ in 0..<5 where !current.exists || !current.isHittable {
+            start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+        }
+        XCTAssertTrue(current.exists, "The current volume is visible after scrolling the Series sheet")
         XCTAssertTrue(current.label.contains("Current volume") || app.staticTexts["Current volume"].exists)
         capture("\(note) open series marks current volume")
         app.buttons["readerSeriesDone"].tap()
