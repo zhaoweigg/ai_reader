@@ -13,7 +13,7 @@ struct ReadingPlacesRecoveryHistory: Codable, Equatable {
 /// A private, per-source-device snapshot. This format is separate from book sync and exports.
 struct ReadingPlacesRecoveryCopy: Codable, Equatable, Sendable {
     enum Failure: Error, Equatable {
-        case invalid, stale, unavailable, downloadPending
+        case invalid, stale, unavailable, downloadPending, uploadPending
     }
 
     var formatVersion = 1

@@ -19,9 +19,9 @@ final class ReadingPlacesRecovery: ObservableObject {
     }
 
     private let journal: ReadingPlaceJournal
-    private let defaults: UserDefaults
-    private static let settingsKey = "readingPlaces.recoveryDevice"
-    @Published private var settings: Settings
+    private let settingsFile: URL
+    @Published private var settings = Settings()
+    @Published private(set) var settingsReadable = true
     @Published private(set) var issue: Issue?
     @Published private(set) var busy = false
     private var pending: Task<Void, Never>?
@@ -29,15 +29,13 @@ final class ReadingPlacesRecovery: ObservableObject {
     private var foreground = false
 
     enum Issue: Equatable {
-        case verifyFolder, sharedFolder, downloadPending, stale, unavailable
+        case verifyFolder, sharedFolder, downloadPending, uploadPending, stale, unavailable
     }
 
-    init(journal: ReadingPlaceJournal, defaults: UserDefaults) {
+    init(journal: ReadingPlaceJournal, directory: URL) {
         self.journal = journal
-        self.defaults = defaults
-        settings = defaults.data(forKey: Self.settingsKey)
-            .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
-        if defaults.data(forKey: Self.settingsKey) == nil { persist() }
+        settingsFile = directory.appendingPathComponent("recovery-settings.json")
+        loadSettings()
         observer = journal.$contents.dropFirst().sink { [weak self] _ in
             Task { @MainActor [weak self] in self?.schedule() }
         }
@@ -52,15 +50,17 @@ final class ReadingPlacesRecovery: ObservableObject {
 
     func setForeground(_ value: Bool) {
         foreground = value
-        if value { schedule() }
-        else {
+        if value {
+            if !settingsReadable { loadSettings() }
+            schedule()
+        } else {
             pending?.cancel()
             pending = nil
         }
     }
 
     func enable(in url: URL) async {
-        guard !busy, !settings.removeCopy, !settings.enabled else { return }
+        guard settingsReadable, !busy, !settings.removeCopy, !settings.enabled else { return }
         busy = true
         issue = nil
         defer { busy = false }
@@ -71,26 +71,30 @@ final class ReadingPlacesRecovery: ObservableObject {
                 let folder = try ReadingPlacesRecoveryFolder.verify(url)
                 return (try folder.bookmarkData(), FileManager.default.displayName(atPath: folder.path))
             }.value
-            settings.bookmark = bookmark
-            settings.folderName = name
-            settings.enabled = true
-            settings.savedRevision = -1
-            settings.lastSaved = nil
-            persist()
+            var next = settings
+            next.bookmark = bookmark
+            next.folderName = name
+            next.enabled = true
+            next.savedRevision = -1
+            next.lastSaved = nil
+            try persist(next)
             schedule()
         } catch { issue = Self.issue(for: error) }
     }
 
     func turnOff() {
-        guard !busy, settings.enabled else { return }
-        settings.enabled = false
-        settings.removeCopy = true
-        persist()
-        schedule()
+        guard settingsReadable, !busy, settings.enabled else { return }
+        var next = settings
+        next.enabled = false
+        next.removeCopy = true
+        do {
+            try persist(next)
+            schedule()
+        } catch { issue = Self.issue(for: error) }
     }
 
     func savePending() async {
-        guard foreground, !busy, settings.enabled || settings.removeCopy else { return }
+        guard settingsReadable, foreground, !busy, settings.enabled || settings.removeCopy else { return }
         let revision = journal.recoveryHistory.revision
         guard settings.removeCopy || revision > settings.savedRevision else { return }
         busy = true
@@ -100,19 +104,20 @@ final class ReadingPlacesRecovery: ObservableObject {
             let folder = try configuredFolder()
             let files = ReadingPlacesRecoveryFiles(folder: folder)
             let device = settings.device
+            var next = settings
             if settings.removeCopy {
                 try await Task.detached(priority: .utility) { try files.remove(device: device) }.value
-                settings.removeCopy = false
-                settings.bookmark = nil
-                settings.folderName = nil
-                settings.lastSaved = nil
-                settings.savedRevision = -1
+                next.removeCopy = false
+                next.bookmark = nil
+                next.folderName = nil
+                next.lastSaved = nil
+                next.savedRevision = -1
             } else {
                 let copy = try journal.recoveryCopy(device: device, now: Date())
-                settings.lastSaved = try await Task.detached(priority: .utility) { try files.write(copy) }.value
-                settings.savedRevision = copy.revision
+                next.lastSaved = try await Task.detached(priority: .utility) { try files.write(copy) }.value
+                next.savedRevision = copy.revision
             }
-            persist()
+            try persist(next)
             if settings.enabled && journal.recoveryHistory.revision > settings.savedRevision { schedule() }
         } catch { issue = Self.issue(for: error) }
     }
@@ -137,7 +142,7 @@ final class ReadingPlacesRecovery: ObservableObject {
     }
 
     func restore(device: UUID, in folder: URL, beforeReplace: () -> Void) async -> Bool {
-        guard !busy else { return false }
+        guard settingsReadable, !busy else { return false }
         busy = true
         issue = nil
         defer { busy = false }
@@ -172,14 +177,38 @@ final class ReadingPlacesRecovery: ObservableObject {
             let opened = url.startAccessingSecurityScopedResource()
             defer { if opened { url.stopAccessingSecurityScopedResource() } }
             let folder = try ReadingPlacesRecoveryFolder.verify(url)
-            settings.bookmark = try folder.bookmarkData()
-            persist()
+            var next = settings
+            next.bookmark = try folder.bookmarkData()
+            try persist(next)
         }
         return url
     }
 
-    private func persist() {
-        if let encoded = try? JSONEncoder().encode(settings) { defaults.set(encoded, forKey: Self.settingsKey) }
+    /// Recovery consent, device identity and the folder bookmark are device-local too.
+    private func loadSettings() {
+        guard FileManager.default.fileExists(atPath: settingsFile.path) else {
+            settingsReadable = true
+            issue = nil
+            return
+        }
+        do {
+            try ReadingPlacesBackupExclusion.excludeDirectory(settingsFile.deletingLastPathComponent())
+            settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: settingsFile))
+            settingsReadable = true
+            issue = nil
+        } catch {
+            settingsReadable = false
+            issue = .unavailable
+        }
+    }
+
+    private func persist(_ next: Settings) throws {
+        let directory = settingsFile.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUnlessOpen])
+        try ReadingPlacesBackupExclusion.excludeDirectory(directory)
+        try JSONEncoder().encode(next).write(to: settingsFile, options: [.atomic, .completeFileProtectionUnlessOpen])
+        settings = next
     }
 
     private static func issue(for error: Error) -> Issue {
@@ -187,6 +216,7 @@ final class ReadingPlacesRecovery: ObservableObject {
         case ReadingPlacesRecoveryFolder.Failure.shared: return .sharedFolder
         case is ReadingPlacesRecoveryFolder.Failure: return .verifyFolder
         case ReadingPlacesRecoveryCopy.Failure.downloadPending: return .downloadPending
+        case ReadingPlacesRecoveryCopy.Failure.uploadPending: return .uploadPending
         case ReadingPlacesRecoveryCopy.Failure.stale: return .stale
         default: return .unavailable
         }

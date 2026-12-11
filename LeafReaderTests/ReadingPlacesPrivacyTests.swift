@@ -78,6 +78,29 @@ final class ReadingPlacesPrivacyTests: XCTestCase {
     }
 
     @MainActor
+    func testRecoverySettingsStayLocalAndDoNotEnableOnLaunch() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = ReadingPlaceJournal(directory: directory)
+        let firstLaunch = ReadingPlacesRecovery(journal: journal, directory: directory)
+        firstLaunch.setForeground(true)
+        XCTAssertFalse(firstLaunch.isEnabled)
+        XCTAssertTrue(firstLaunch.settingsReadable)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path), "An opt-out launch should not create recovery settings")
+
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("recovery-settings.json")
+        let unreadable = Data("{ not recovery settings".utf8)
+        try unreadable.write(to: file)
+        let reopened = ReadingPlacesRecovery(journal: journal, directory: directory)
+        reopened.setForeground(true)
+        XCTAssertFalse(reopened.settingsReadable)
+        XCTAssertFalse(reopened.isEnabled)
+        XCTAssertEqual(try Data(contentsOf: file), unreadable)
+        XCTAssertEqual(try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
+
+    @MainActor
     func testPendingDeletionAndResetRejectOlderRecoveryCopies() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }

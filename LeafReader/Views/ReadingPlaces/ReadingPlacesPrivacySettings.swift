@@ -64,7 +64,7 @@ struct ReadingPlacesPrivacySettings: View {
             Toggle(isOn: Binding(get: { recovery.isEnabled }, set: recoveryToggle)) {
                 Text(verbatim: language.text("Keep a recovery copy", "保留恢复副本", "保留復原副本"))
             }
-            .disabled(recovery.busy || (!recovery.isEnabled && recovery.pendingDeletion))
+            .disabled(!recovery.settingsReadable || recovery.busy || (!recovery.isEnabled && recovery.pendingDeletion))
             .accessibilityIdentifier("readingPlacesRecoveryToggle")
             if let folder = recovery.folderName {
                 LabeledContent("iCloud Drive", value: folder)
@@ -166,6 +166,7 @@ struct ReadingPlacesPrivacySettings: View {
         case .verifyFolder: return language.text("Leaf couldn’t verify that this iCloud Drive folder is private. Reading places stay on this device.", "Leaf 无法确认这个 iCloud 云盘文件夹是私人的。阅读地点仍保存在本设备上。", "Leaf 無法確認這個 iCloud 雲碟檔案夾是私人的。閱讀地點仍保存在本裝置上。")
         case .sharedFolder: return language.text("This folder or recovery copy is shared. Reading places stay on this device.", "这个文件夹或恢复副本已共享。阅读地点仍保存在本设备上。", "這個檔案夾或復原副本已共享。閱讀地點仍保存在本裝置上。")
         case .downloadPending: return language.text("iCloud Drive is preparing the latest copy. Try again when it finishes.", "iCloud 云盘正在准备最新的副本，完成后请重试。", "iCloud 雲碟正在準備最新的副本，完成後請重試。")
+        case .uploadPending: return language.text("iCloud Drive hasn’t confirmed the update yet.", "iCloud 云盘尚未确认更新。", "iCloud 雲碟尚未確認更新。")
         case .stale: return language.text("This copy is older than the reading history Leaf has already verified.", "此副本早于 Leaf 已验证的阅读记录。", "此副本早於 Leaf 已驗證的閱讀記錄。")
         case .unavailable: return language.text("The recovery copy isn’t available right now.", "恢复副本暂时无法使用。", "復原副本暫時無法使用。")
         }

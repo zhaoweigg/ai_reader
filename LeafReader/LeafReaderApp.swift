@@ -113,7 +113,8 @@ struct LeafReaderApp: App {
         let capture = ReadingPlaceCapture(journal: journal, locator: SystemPlaceLocator(), defaults: defaults, schedule: placeSchedule)
         libraryStore.places = capture
         _placeCapture = StateObject(wrappedValue: capture)
-        _placesRecovery = StateObject(wrappedValue: ReadingPlacesRecovery(journal: journal, defaults: defaults))
+        _placesRecovery = StateObject(wrappedValue: ReadingPlacesRecovery(journal: journal,
+            directory: ReadingPlaceJournal.directory(in: root)))
         _agentTraces = StateObject(wrappedValue: AgentTraceStore(directory: libraryStore.disk?.root.appendingPathComponent("AgentTraces", isDirectory: true)))
         _aiSettings = StateObject(wrappedValue: AISettingsStore(defaults: defaults, credentials: chatCredentials, providerOverride: chatProvider, chatGPTOverride: chatGPT))
         var catalogCredentials = chatCredentials

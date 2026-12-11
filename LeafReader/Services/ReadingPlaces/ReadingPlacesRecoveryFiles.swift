@@ -32,7 +32,7 @@ struct ReadingPlacesRecoveryFiles: Sendable {
         return try withAccess {
             let folder = try ReadingPlacesRecoveryFolder.verify(folder)
             let file = Self.file(for: copy.device, in: folder)
-            return try coordinate(file, replacing: true) { url in
+            let savedAt = try coordinate(file, replacing: true) { url in
                 let folder = try ReadingPlacesRecoveryFolder.verify(folder)
                 guard url.standardizedFileURL == file else { throw ReadingPlacesRecoveryCopy.Failure.invalid }
                 let alreadyExists = try exists(copy.device, in: folder)
@@ -57,6 +57,15 @@ struct ReadingPlacesRecoveryFiles: Sendable {
                 if alreadyExists { try NSFileVersion.removeOtherVersionsOfItem(at: url) }
                 return copy.savedAt
             }
+            // iCloud cannot acknowledge the upload while the file is coordinated for writing.
+            // A replacement on local storage alone must not clear a pending deletion.
+            var uploaded = file
+            uploaded.removeAllCachedResourceValues()
+            let resource = try uploaded.resourceValues(forKeys: [.ubiquitousItemIsUploadedKey])
+            guard resource.ubiquitousItemIsUploaded == true else {
+                throw ReadingPlacesRecoveryCopy.Failure.uploadPending
+            }
+            return savedAt
         }
     }
 
