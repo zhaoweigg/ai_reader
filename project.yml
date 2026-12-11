@@ -27,7 +27,7 @@ targets:
       - path: LeafReader/Resources/Samples
         type: folder
         buildPhase: resources
-      - path: LeafReader/Resources/OfflineMap
+      - path: LeafReader/Resources/Places
         type: folder
         buildPhase: resources
     info:

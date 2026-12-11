@@ -79,6 +79,8 @@ enum UITestFlag: String, CaseIterable {
     // Add Chinese names and a journal-only edition from another year to that fixture.
     case placesLibraryFixture = "LEAF_UI_PLACES_LIBRARY_FIXTURE"
     case placesPrivacyFixture = "LEAF_UI_PLACES_PRIVACY_FIXTURE"
+    // A journal as Leaf 1.61 left it around Seattle: every area named by its country only.
+    case placesSeattle161 = "LEAF_UI_PLACES_SEATTLE_161"
     // Recap
     case recapUnsourcedFirst = "LEAF_UI_RECAP_UNSOURCED_FIRST"
     // Saved

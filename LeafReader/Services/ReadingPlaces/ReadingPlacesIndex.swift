@@ -20,40 +20,29 @@ struct ReadingPlacesIndex {
         let aliases: [String]
 
         init(_ area: ReadingArea, locale: Locale) {
-            let label = area.label
             let coordinate = CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude)
             let locales = [Locale(identifier: "en"), Locale(identifier: "zh-Hans"), Locale(identifier: "zh-Hant")]
-            let atlas = locales.map { OfflinePlaceNamer.label(for: coordinate, uncertainty: area.radius, locale: $0) }
-            let recordedNames = [label?.city, label?.region, label?.country].compactMap { $0 }
+            // Named again from the bundled data in each language, so search finds an area by its
+            // English or Chinese name whichever language it was recorded in.
+            let named = locales.map { OfflinePlaceNamer.label(for: coordinate, uncertainty: area.radius, locale: $0) }
+            let local = OfflinePlaceNamer.label(for: coordinate, uncertainty: area.radius, locale: locale)
+            let label = local ?? area.label
             let name = area.personalName?.trimmingCharacters(in: .whitespacesAndNewlines)
             let personal = name.flatMap { $0.isEmpty ? nil : $0 }
-            let matchesAtlasCity = label?.city.map { city in
-                atlas.contains { $0?.city?.caseInsensitiveCompare(city) == .orderedSame }
-            } ?? false
-            let local = OfflinePlaceNamer.label(for: coordinate, uncertainty: area.radius, locale: locale)
 
-            // A broader recorded area cannot be promoted to a city by a later lookup.
-            if let label, let city = label.city, let recordedKey = area.cityKey, area.precision != .region {
-                if matchesAtlasCity, let canonical = atlas[0], let city = canonical.city {
-                    cityKey = [city, canonical.region ?? label.region ?? "", canonical.country ?? label.country ?? ""].joined(separator: "|")
-                    cityTitle = local?.city ?? label.city
-                } else {
-                    cityKey = recordedKey
-                    cityTitle = city
-                }
+            if let label, let city = label.city {
+                // The key is the same in every language: areas in one town group together.
+                let english = named[0] ?? label
+                cityKey = [english.city ?? city, english.region ?? "", english.country ?? ""].joined(separator: "|")
+                cityTitle = city
             } else {
                 cityKey = nil
                 cityTitle = nil
             }
-            let geographic = cityTitle ?? (label?.city == nil && label?.region == nil && label?.country != nil ? local?.country : nil)
-                ?? label?.name
-            title = personal ?? geographic ?? "Unnamed area"
-            var localizedNames: [String] = []
-            for alias in atlas.compactMap({ $0 }) {
-                if cityKey != nil, matchesAtlasCity, let city = alias.city { localizedNames.append(city) }
-                if label?.country != nil, let country = alias.country { localizedNames.append(country) }
-            }
-            aliases = recordedNames + localizedNames + [title]
+            title = personal ?? label?.name ?? OfflineMapLanguage(locale: locale).text("Unnamed place", "未命名地点", "未命名地點")
+            let recorded = area.label.map { [$0.neighbourhood, $0.city, $0.region, $0.country].compactMap { $0 } } ?? []
+            let localized = (named + [local]).compactMap { $0 }.flatMap { [$0.neighbourhood, $0.city, $0.region, $0.country].compactMap { $0 } }
+            aliases = recorded + localized + [title]
         }
     }
 

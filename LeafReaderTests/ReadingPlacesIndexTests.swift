@@ -38,7 +38,7 @@ final class ReadingPlacesIndexTests: XCTestCase {
         let (journal, _) = try fixtures()
         let english = index(journal, query: " KYOTO ", language: "zh-Hans")
         let chinese = index(journal, query: "京", language: "en")
-        XCTAssertTrue(english.groups.contains { $0.title == "京都" && $0.books.count == 2 })
+        XCTAssertTrue(english.groups.contains { $0.title == "京都市" && $0.books.count == 2 })
         XCTAssertTrue(chinese.groups.contains { $0.title == "Kyoto" && $0.books.count == 2 })
         // The name of one visit in the same coarse area does not add another venue's books.
         XCTAssertEqual(index(journal, query: "Train").groups.first?.books.map(\.edition.title), ["Garden Notes"])
@@ -48,11 +48,12 @@ final class ReadingPlacesIndexTests: XCTestCase {
         XCTAssertEqual(index(journal, query: "Kyoto").groups.first?.visits.count, 2)
     }
 
-    func testNeitherBroadAreasNorUnmappedYearsBecomeCityGroups() throws {
+    func testABroadAreaIsNamedAfterALargeTownAndUnmappedYearsAreNoGroup() throws {
         let (journal, _) = try fixtures()
         let base = try XCTUnwrap(journal.visits(for: journal.editions[0].id).first)
         let unavailable = PlaceEdition(fingerprint: "missing", title: "渡河笔记", author: "林舟", format: .epub)
         journal.save(unavailable)
+        // As 1.61 recorded a region-sized area: its country only.
         journal.save(ReadingArea(id: "broad", latitude: 35.01, longitude: 135.77, radius: 12_000, precision: .region,
                                  label: AreaLabel(country: "Japan"), personalName: "近郊"))
         var mapped = base
@@ -65,9 +66,11 @@ final class ReadingPlacesIndexTests: XCTestCase {
 
         let wide = index(journal, year: 2025, query: "近郊", language: "zh-Hans")
         XCTAssertEqual(wide.years, [2026, 2025])
-        XCTAssertEqual(wide.groups.map(\.id), ["area:broad"])
+        XCTAssertEqual(wide.groups.map(\.title), ["京都市"], "Named after the town, never the country")
+        XCTAssertEqual(wide.groups.first?.children.map(\.title), ["近郊"])
         XCTAssertEqual(wide.groups.first?.books.first?.edition.title, "渡河笔记")
         XCTAssertEqual(wide.groups.first?.books.first?.days, [mapped.day])
-        XCTAssertTrue(index(journal, year: 2025, query: "京都", language: "zh-Hans").areas.isEmpty)
+        XCTAssertEqual(index(journal, year: 2025, query: "Kyoto").groups.map(\.title), ["Kyoto"])
+        XCTAssertTrue(index(journal, year: 2024).areas.isEmpty, "A year read with no place has no group")
     }
 }

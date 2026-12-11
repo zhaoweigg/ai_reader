@@ -391,7 +391,9 @@ final class ReadingPlacesUITests: XCTestCase {
         var state = expectProbe(app, "the first page reached is placed") { $0.visits.count == 1 && $0.located == 1 }
         // The fixture knows Kyoto only as a spot and as the hotel's neighbourhood further south.
         XCTAssertTrue(state.visits[0].hasPrefix("read|p. 73|n"), state.summary)
-        XCTAssertTrue(state.visits[0].contains("|Kyoto|"), "The new area is named from the bundled atlas: \(state.summary)")
+        // Named on the device after the town, with its neighbourhood when there is one ("Gion, Kyoto").
+        XCTAssertTrue(state.visits[0].contains("|Kyoto|") || state.visits[0].contains(", Kyoto|"),
+                      "The new area is named from the bundled place names: \(state.summary)")
         Thread.sleep(forTimeInterval: 4)
         turnPage(app)
         state = expectProbe(app, "the second checkpoint proves the pages") { $0.located == 2 && $0.visits.first?.hasPrefix("read|pp. 73–74|n") == true }

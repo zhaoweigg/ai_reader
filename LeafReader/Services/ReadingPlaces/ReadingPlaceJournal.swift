@@ -1,4 +1,5 @@
 import Combine
+import CoreLocation
 import Foundation
 import UIKit
 
@@ -20,7 +21,14 @@ final class ReadingPlaceJournal: ObservableObject {
         var areas: [String: ReadingArea] = [:]
         var visits: [PlaceVisit] = []
         var recovery: ReadingPlacesRecoveryHistory?
+        /// Which place-name data named the areas: nil for the atlas of Leaf 1.61, which
+        /// named most places by their country alone.
+        var placeNames: Int? = ReadingPlaceJournal.placeNamesRevision
     }
+
+    /// The place-name data now bundled. Areas named by older data are named again from
+    /// their saved centre and radius when the journal opens.
+    nonisolated static let placeNamesRevision = 1
 
     @Published private(set) var contents = Contents()
     var recoveryHistory: ReadingPlacesRecoveryHistory { contents.recovery ?? ReadingPlacesRecoveryHistory() }
@@ -58,6 +66,8 @@ final class ReadingPlaceJournal: ObservableObject {
             let data = try Data(contentsOf: file)
             if let stored = try? JSONDecoder().decode(Contents.self, from: data) {
                 contents = stored
+                isAvailable = true
+                if stored.placeNames != Self.placeNamesRevision { _ = change { $0.renamePlaces(namer: Self.namer) } }
             } else {
                 // Damaged: keep it beside the journal and start again, instead of losing it.
                 let aside = file.deletingLastPathComponent().appendingPathComponent("journal.unreadable.json")
@@ -126,7 +136,7 @@ final class ReadingPlaceJournal: ObservableObject {
         }
     }
 
-    /// The areas whose name, city, region or country, a visit's own name, or a book read
+    /// The areas whose name, neighbourhood, city, region or country, a visit's own name, or a book read
     /// there matches. An empty search is every area.
     func search(_ text: String, year: Int? = nil) -> [AreaSummary] {
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -137,7 +147,7 @@ final class ReadingPlaceJournal: ObservableObject {
         }
         return areas(year: year).filter { summary in
             let label = summary.area.label
-            var fields = [summary.area.personalName, label?.city, label?.region, label?.country].compactMap { $0 } + (visitNames[summary.id] ?? [])
+            var fields = [summary.area.personalName, label?.neighbourhood, label?.city, label?.region, label?.country].compactMap { $0 } + (visitNames[summary.id] ?? [])
             for fingerprint in summary.editions {
                 if let edition = edition(fingerprint) { fields += [edition.title, edition.author] }
             }
@@ -307,10 +317,14 @@ final class ReadingPlaceJournal: ObservableObject {
             next.areas = next.areas.filter { keptAreas.contains($0.key) }
             next.editions = next.editions.filter { keptEditions.contains($0.key) }
             next.recovery = ledger
+            if next.placeNames != Self.placeNamesRevision { next.renamePlaces(namer: Self.namer) }
         }) else { throw ReadingPlacesRecoveryCopy.Failure.unavailable }
     }
 
     // MARK: Storage
+
+    /// Names an area from its saved centre and radius; replaced in tests.
+    static var namer: (CLLocationCoordinate2D, Double) -> AreaLabel? = { OfflinePlaceNamer.label(for: $0, uncertainty: $1) }
 
     /// Visits outside hidden areas, in the order they happened.
     private var visibleVisits: [PlaceVisit] {
@@ -377,5 +391,18 @@ extension Collection where Element == AreaSummary {
     var distinctEditions: [String] {
         var seen = Set<String>()
         return flatMap(\.editions).filter { seen.insert($0).inserted }
+    }
+}
+
+extension ReadingPlaceJournal.Contents {
+    /// Names every area again with the bundled place names, from the centre and radius the
+    /// journal keeps. The reader's own names, hidden areas and visits are untouched; an
+    /// area the data cannot name keeps the label it had.
+    mutating func renamePlaces(namer: (CLLocationCoordinate2D, Double) -> AreaLabel?) {
+        for (id, area) in areas {
+            guard let label = namer(CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude), area.radius) else { continue }
+            areas[id]?.label = label
+        }
+        placeNames = ReadingPlaceJournal.placeNamesRevision
     }
 }

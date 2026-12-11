@@ -1,7 +1,7 @@
 import XCTest
 
 final class LibraryReadingPlacesUITests: XCTestCase {
-    @MainActor private func launch(chinese: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(chinese: Bool = false, seattle161: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
@@ -11,6 +11,10 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = "1"
         if chinese { app.launchEnvironment["LEAF_UI_PLACES_LIBRARY_FIXTURE"] = "1" }
+        if seattle161 {
+            app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = nil
+            app.launchEnvironment["LEAF_UI_PLACES_SEATTLE_161"] = "1"
+        }
         app.launch()
         setReaderOrientation(.portrait, app: app)
         registerSceneGeometryCleanup(app: app)
@@ -189,9 +193,9 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         continueAfterFailure = false
         let app = launch(chinese: true)
         openPlaces(app)
-        let pin = app.buttons["readingMapPin-京都"]
+        let pin = app.buttons["readingMapPin-京都市"]
         XCTAssertTrue(pin.waitForExistence(timeout: 8))
-        XCTAssertEqual(pin.label, "京都")
+        XCTAssertEqual(pin.label, "京都市")
         XCTAssertEqual(pin.value as? String, "3 books")
         XCTAssertFalse(pin.isSelected)
         try audit(app)
@@ -238,6 +242,83 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["placePreviewUnavailable"].firstMatch.waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["Book file needed"].exists)
         capture("Missing-file preview keeps the recorded reading memory")
+    }
+
+    /// Leaf 1.61 named every area around Seattle "United States of America". Opening the
+    /// journal names them by town and neighbourhood, in the list, the search and the map.
+    @MainActor func testSeattleAreasFrom161AreNamedByTownAndNeighbourhoodNotCountry() throws {
+        continueAfterFailure = false
+        let app = launch(seattle161: true)
+        openPlaces(app)
+        let list = app.buttons["Places list"]
+        list.tap()
+        func row(_ label: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch }
+        for town in ["Bothell", "Redmond", "Seattle"] { XCTAssertTrue(row(town).waitForExistence(timeout: 6), town) }
+        XCTAssertEqual(row("Redmond").value as? String, "1 book")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "United States")).firstMatch.exists)
+        capture("Seattle-area places named by town, from a 1.61 journal")
+
+        row("Seattle").tap()
+        let title = app.staticTexts["readingPlaceSheetTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 6))
+        XCTAssertEqual(title.label, "Seattle")
+        let area = app.buttons["readingPlaceSheetArea"]
+        XCTAssertTrue(area.waitForExistence(timeout: 5))
+        area.tap()
+        XCTAssertTrue(app.buttons["Capitol Hill, Seattle"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Greenwood, Seattle"].firstMatch.exists)
+        capture("Seattle sheet lists Capitol Hill and Greenwood")
+        app.buttons["Capitol Hill, Seattle"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["readingPlaceSheetSummary"].label.hasPrefix("1 book · 1 visit"), app.staticTexts["readingPlaceSheetSummary"].label)
+        app.buttons["Close"].firstMatch.tap()
+
+        let search = app.textFields["readingPlacesSearch"]
+        search.tap()
+        search.typeText("Capitol")
+        app.buttons["readingPlacesSearchDone"].tap()
+        XCTAssertTrue(row("Seattle").waitForExistence(timeout: 6))
+        XCTAssertFalse(row("Redmond").exists)
+
+        app.buttons["Map"].tap()
+        XCTAssertTrue(app.buttons["readingMapPin-Seattle"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "readingMapPin-United")).firstMatch.exists)
+        capture("Map at city zoom names Seattle, not the country")
+    }
+
+    @MainActor func testSeattleAreasFrom161InChinese() throws {
+        continueAfterFailure = false
+        let app = launch(chinese: true, seattle161: true)
+        openPlaces(app)
+        app.buttons["Places list"].tap()
+        func row(_ label: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch }
+        XCTAssertTrue(row("西雅图").waitForExistence(timeout: 6))
+        XCTAssertTrue(row("雷德蒙德").exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "美国")).firstMatch.exists)
+        let search = app.textFields["readingPlacesSearch"]
+        search.tap()
+        search.typeText("Redmond")
+        app.buttons["readingPlacesSearchDone"].tap()
+        XCTAssertTrue(row("雷德蒙德").waitForExistence(timeout: 6))
+        XCTAssertFalse(row("西雅图").exists)
+        capture("Seattle-area places in Chinese, found by their English name")
+    }
+
+    /// GeoNames' licence asks for credit where its names are used.
+    @MainActor func testAcknowledgmentsCreditGeoNamesForPlaceNames() {
+        continueAfterFailure = false
+        let app = launch()
+        app.selectTab("Settings")
+        let link = app.buttons["Open-source acknowledgments"]
+        // The last section of Settings: swiping to the end always brings it into view.
+        for _ in 0..<8 where !(link.exists && link.frame.maxY < app.frame.maxY - 120) { app.swipeUp() }
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.leafTapVisible(in: app)
+        let credit = app.staticTexts["geonamesAttribution"]
+        for _ in 0..<12 where !(credit.exists && credit.frame.maxY < app.frame.maxY - 100) { app.swipeUp() }
+        XCTAssertTrue(credit.waitForExistence(timeout: 5))
+        XCTAssertTrue(credit.label.contains("GeoNames") && credit.label.contains("Creative Commons Attribution 4.0"), credit.label)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Wikidata")).firstMatch.exists)
+        capture("Acknowledgments credit GeoNames and Wikidata")
     }
 
     @MainActor func testLibraryPlaceActionsRenameHideRevealAndDeleteAnArea() {

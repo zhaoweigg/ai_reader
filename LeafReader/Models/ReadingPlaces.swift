@@ -23,12 +23,22 @@ struct LocalDay: Codable, Hashable, Comparable {
 
 /// What an offline lookup can call an area. A missing part was too uncertain to name.
 struct AreaLabel: Codable, Hashable {
+    /// A part of the town, such as "Capitol Hill", when the area is small enough to sit in one.
+    var neighbourhood: String?
     var city: String?
     var region: String?
     var country: String?
-    init(city: String? = nil, region: String? = nil, country: String? = nil) { self.city = city; self.region = region; self.country = country }
-    /// The narrowest name there is.
-    var name: String? { city ?? region ?? country }
+    init(neighbourhood: String? = nil, city: String? = nil, region: String? = nil, country: String? = nil) {
+        self.neighbourhood = neighbourhood; self.city = city; self.region = region; self.country = country
+    }
+    /// The narrowest name there is: "Capitol Hill, Seattle", else the town. Never just the
+    /// country, which says too little to be a place; nil then.
+    var name: String? {
+        guard let city else { return neighbourhood }
+        guard let neighbourhood else { return city }
+        // Chinese puts the larger place first, with no separator.
+        return city.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } ? city + neighbourhood : "\(neighbourhood), \(city)"
+    }
 }
 
 /// A coarse area a reader read in: a rounded cell, never the exact fix behind it.

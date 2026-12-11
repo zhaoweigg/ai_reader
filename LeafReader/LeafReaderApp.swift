@@ -99,6 +99,9 @@ struct LeafReaderApp: App {
         }
         #endif
         // Where I read keeps its own journal: on this device only, outside the library and its sync.
+        #if DEBUG
+        if UITesting.flag(.placesSeattle161) { UITestPlacesFixture.writeSeattle161(to: ReadingPlaceJournal.directory(in: root)) }
+        #endif
         let journal = ReadingPlaceJournal(directory: ReadingPlaceJournal.directory(in: root))
         #if DEBUG
         if UITesting.flag(.placesFixture) { UITestPlacesFixture.seed(journal, books: libraryStore.books) }

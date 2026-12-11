@@ -6,31 +6,76 @@ import XCTest
 final class ReadingMapTests: XCTestCase {
     private let kyoto = CLLocationCoordinate2D(latitude: 35.032, longitude: 135.748)
 
-    func testBundledAtlasNamesKyotoInEnglishAndChinese() {
-        XCTAssertGreaterThan(OfflineMapAtlas.bundled.countries.count, 200)
-        XCTAssertGreaterThan(OfflineMapAtlas.bundled.cities.count, 1_200)
-        XCTAssertEqual(OfflinePlaceNamer.label(for: kyoto, uncertainty: 100, locale: Locale(identifier: "en"))?.city, "Kyoto")
-        let chinese = OfflinePlaceNamer.label(for: kyoto, uncertainty: 100, locale: Locale(identifier: "zh-Hans"))
-        XCTAssertEqual(chinese?.city, "京都")
-        XCTAssertEqual(chinese?.country, "日本")
-        XCTAssertEqual(OfflinePlaceNamer.label(for: kyoto, uncertainty: 100, locale: Locale(identifier: "zh-Hant"))?.city, "京都市")
+    private let english = Locale(identifier: "en")
+
+    private func label(_ latitude: Double, _ longitude: Double, _ uncertainty: Double, _ locale: Locale? = nil) -> AreaLabel? {
+        OfflinePlaceNamer.label(for: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), uncertainty: uncertainty,
+                                locale: locale ?? english)
     }
 
-    func testUncertainOrUnmappedLocationsDoNotInventACity() {
-        let english = Locale(identifier: "en")
-        XCTAssertEqual(OfflinePlaceNamer.label(for: kyoto, uncertainty: 10_000, locale: english),
-                       AreaLabel(country: "Japan"))
-        let delhiAndNewDelhi = CLLocationCoordinate2D(latitude: 28.636, longitude: 77.214)
-        XCTAssertEqual(OfflinePlaceNamer.label(for: delhiAndNewDelhi, uncertainty: 1_000, locale: english),
-                       AreaLabel(country: "India"))
-        let ruralJapan = CLLocationCoordinate2D(latitude: 44.019, longitude: 142.108)
-        XCTAssertNil(OfflinePlaceNamer.label(for: ruralJapan, uncertainty: 500, locale: english)?.city)
-        let lake = CLLocationCoordinate2D(latitude: 47.7, longitude: -88.1)
-        XCTAssertNil(OfflinePlaceNamer.label(for: lake, uncertainty: 10_000, locale: english))
+    func testBundledPlaceNamesNameKyotoInEnglishAndChinese() {
+        XCTAssertGreaterThan(PlaceNameData.bundled.tileCount, 500)
+        XCTAssertEqual(OfflinePlaceNamer.label(for: kyoto, uncertainty: 100, locale: english)?.city, "Kyoto")
+        let chinese = OfflinePlaceNamer.label(for: kyoto, uncertainty: 100, locale: Locale(identifier: "zh-Hans"))
+        XCTAssertEqual(chinese?.city, "京都市")
+        XCTAssertEqual(chinese?.country, "日本")
+        XCTAssertEqual(OfflinePlaceNamer.label(for: kyoto, uncertainty: 100, locale: Locale(identifier: "zh-Hant"))?.country, "日本")
+    }
+
+    /// 1.61 named these by their country: the atlas knew no town nearer than Seattle, and
+    /// they are more than 18 km from it.
+    func testSeattleSuburbsMoreThan18KmOutAreNamedByTheirTownNotTheCountry() {
+        let suburbs: [(String, Double, Double)] = [("Redmond", 47.674, -122.121), ("Bothell", 47.760, -122.205),
+                                                    ("Kent", 47.380, -122.235), ("Issaquah", 47.530, -122.032),
+                                                    ("Sammamish", 47.616, -122.036), ("Woodinville", 47.754, -122.163)]
+        let seattle = CLLocationCoordinate2D(latitude: 47.606, longitude: -122.332)
+        for (town, latitude, longitude) in suburbs {
+            XCTAssertGreaterThan(OfflinePlaceNamer.distance(seattle, CLLocationCoordinate2D(latitude: latitude, longitude: longitude)), 18_000, town)
+            for precision in [ReadingArea.Precision.spot, .neighbourhood] {
+                let named = label(latitude, longitude, PlaceAreaGrid.radius(precision))
+                XCTAssertEqual(named?.city, town, "\(town) at \(precision)")
+                XCTAssertEqual(named?.country, "United States", town)
+                XCTAssertNotEqual(named?.name, "United States", town)
+            }
+        }
+        XCTAssertEqual(label(47.674, -122.121, 750, Locale(identifier: "zh-Hans"))?.city, "雷德蒙德")
+        XCTAssertEqual(label(47.674, -122.121, 750, Locale(identifier: "zh-Hans"))?.country, "美国")
+        XCTAssertEqual(label(47.610, -122.201, 750, Locale(identifier: "zh-Hant"))?.city, "貝爾維尤")
+    }
+
+    func testANeighbourhoodIsNamedWithItsTownWhenTheAreaIsSmallEnough() {
+        let greenwood = label(47.690, -122.355, 750)
+        XCTAssertEqual(greenwood?.neighbourhood, "Greenwood")
+        XCTAssertEqual(greenwood?.city, "Seattle")
+        XCTAssertEqual(greenwood?.name, "Greenwood, Seattle")
+        // A city-sized area is too wide to say which part of town it was.
+        XCTAssertNil(label(47.690, -122.355, 5_000)?.neighbourhood)
+        XCTAssertEqual(label(47.690, -122.355, 5_000)?.city, "Seattle")
+        XCTAssertEqual(AreaLabel(neighbourhood: "国会山", city: "西雅图").name, "西雅图国会山")
+        XCTAssertEqual(label(47.623, -122.319, 750)?.name, "Capitol Hill, Seattle")
+        XCTAssertEqual(label(47.651, -122.350, 150)?.name, "Fremont, Seattle")
+        // "Downtown Seattle, Seattle" says the town twice.
+        XCTAssertEqual(label(47.606, -122.332, 750)?.name, "Seattle")
+    }
+
+    func testWideAreasFromApproximateLocationAreNamedAfterAKnownTown() {
+        // City-sized (about 5 km): the town itself when it has 10,000 people.
+        XCTAssertEqual(label(47.610, -122.201, 5_000)?.city, "Bellevue")
+        XCTAssertEqual(label(47.674, -122.121, 5_000)?.city, "Redmond")
+        XCTAssertEqual(label(47.606, -122.332, 5_000)?.city, "Seattle")
+        // Region-sized (50 km): a town of 100,000 or more.
+        XCTAssertEqual(label(47.606, -122.332, 50_000)?.city, "Seattle")
+        XCTAssertEqual(label(35.032, 135.748, 50_000)?.city, "Kyoto")
+    }
+
+    func testNoPlaceIsNamedByItsCountryAndNothingIsInventedAtSea() {
+        XCTAssertNil(AreaLabel(country: "United States").name)
+        XCTAssertEqual(AreaLabel(region: "Washington", country: "United States").name, nil)
         let ocean = CLLocationCoordinate2D(latitude: 10, longitude: -135)
         XCTAssertNil(OfflinePlaceNamer.label(for: ocean, uncertainty: 50))
         XCTAssertNil(OfflinePlaceNamer.label(for: kyoto, uncertainty: -.infinity))
         XCTAssertNil(OfflinePlaceNamer.label(for: kyoto, uncertainty: -1))
+        XCTAssertNil(OfflinePlaceNamer.label(for: CLLocationCoordinate2D(latitude: 91, longitude: 0), uncertainty: 50))
     }
 
     func testFitCrossesTheDateLineTheShortWayAndZoomsAroundTheCentre() {
