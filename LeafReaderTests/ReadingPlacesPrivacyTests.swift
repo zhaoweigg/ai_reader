@@ -252,16 +252,18 @@ final class ReadingPlacesPrivacyTests: XCTestCase {
         let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory); try? FileManager.default.removeItem(at: local) }
-        // The real check: a folder on this device is not in iCloud Drive.
+        // The real check: for a folder on this device the system says "not in iCloud", or,
+        // as the simulator does, nothing at all about iCloud. Neither can keep the copy.
         let recovery = ReadingPlacesRecovery(journal: ReadingPlaceJournal(directory: directory), directory: directory)
         recovery.candidate = { local }
         await recovery.adoptCandidate()
-        XCTAssertEqual(recovery.issue, .notICloud)
+        XCTAssertTrue(recovery.issue == .notICloud || recovery.issue == .verifyFolder, "\(String(describing: recovery.issue))")
         XCTAssertTrue(recovery.isWanted)
         XCTAssertTrue(recovery.isWaitingForFolder)
         XCTAssertFalse(recovery.isEnabled)
         let detail = try XCTUnwrap(recovery.issueDetail)
-        XCTAssertTrue(detail.contains("chosen: folder yes, link no, iCloud no"), detail)
+        XCTAssertTrue(detail.contains("chosen: folder yes, link no, iCloud no") || detail.contains("chosen: folder yes, link no, iCloud unknown"), detail)
+        XCTAssertTrue(detail.contains("; above: "), detail)
         XCTAssertFalse(detail.contains(local.lastPathComponent), "The detail names no folder")
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("recovery-settings.json").path))
 
@@ -270,6 +272,12 @@ final class ReadingPlacesPrivacyTests: XCTestCase {
         await shared.enable(in: local)
         XCTAssertEqual(shared.issue, .sharedFolder)
         XCTAssertFalse(shared.isEnabled)
+
+        let onDevice = ReadingPlacesRecovery(journal: ReadingPlaceJournal(directory: directory), directory: directory,
+                                             verify: { _ in throw ReadingPlacesRecoveryFolder.Failure.notICloudDrive })
+        await onDevice.enable(in: local)
+        XCTAssertEqual(onDevice.issue, .notICloud)
+        XCTAssertTrue(onDevice.isWaitingForFolder)
     }
 
     func testRecoveryWordingSaysWhetherTheCopyIsOnAndWhereItGoes() {

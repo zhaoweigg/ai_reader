@@ -83,12 +83,11 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
         let app = recoveryApp()
         app.launch()
         continueAfterFailure = false
-        let (toggle, status) = openRecovery(app)
+        let (toggle, status) = openRecovery(app, introduction: "Unless you turn it off below, Leaf also keeps a private recovery copy of it in iCloud Drive.")
         XCTAssertEqual(toggle.value as? String, "1", "On for an install that never chose")
         XCTAssertEqual(status.label, "On, but nothing is saved yet. Leaf needs a folder in iCloud Drive. Choose one here, or set up Settings › iCloud and Leaf will use that folder.")
         XCTAssertTrue(app.buttons["readingPlacesRecoveryChoose"].exists)
         XCTAssertFalse(app.staticTexts["readingPlacesRecoveryDetail"].exists)
-        XCTAssertTrue(app.staticTexts["placesIntroduction"].label.contains("Leaf also keeps a private recovery copy of it in iCloud Drive"))
         capture("Recovery copy on by default, waiting for a folder")
 
         // Nothing was kept, so there is nothing to confirm removing.
@@ -136,12 +135,17 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
         continueAfterFailure = false
         let (toggle, status) = openRecovery(app)
         XCTAssertEqual(toggle.value as? String, "1")
-        let refused = NSPredicate(format: "label BEGINSWITH %@", "已开启，但尚未保存。该文件夹在本设备上，不在 iCloud 云盘中")
+        // For a folder on this device the system says "not in iCloud Drive" or, as the
+        // simulator does, nothing about iCloud at all. Either way the screen gives the reason.
+        let refused = NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
+                                  "已开启，但尚未保存。该文件夹在本设备上，不在 iCloud 云盘中",
+                                  "已开启，但尚未保存。Leaf 无法确认这个 iCloud 云盘文件夹是私人的")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: refused, object: status)], timeout: 8), .completed, status.label)
         let detail = app.staticTexts["readingPlacesRecoveryDetail"]
         XCTAssertTrue(detail.waitForExistence(timeout: 4))
         XCTAssertTrue(detail.label.hasPrefix("详细信息："), detail.label)
-        XCTAssertTrue(detail.label.contains("chosen: folder yes, link no, iCloud no"), detail.label)
+        XCTAssertTrue(detail.label.contains("chosen: folder yes, link no, iCloud "), detail.label)
+        XCTAssertTrue(detail.label.contains("; above: "), detail.label)
         XCTAssertEqual(app.buttons["readingPlacesRecoveryChoose"].label, "选取 iCloud 云盘文件夹…")
         capture("Recovery copy cannot be kept, in Chinese")
     }
@@ -155,13 +159,19 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
     }
 
     /// Settings › Where I read, with the recovery copy's switch and its status in view.
-    @MainActor private func openRecovery(_ app: XCUIApplication) -> (toggle: XCUIElement, status: XCUIElement) {
+    @MainActor private func openRecovery(_ app: XCUIApplication, introduction: String? = nil) -> (toggle: XCUIElement, status: XCUIElement) {
         app.selectTab("Settings")
         let row = app.descendants(matching: .any)["openReadingPlaces"].firstMatch
         bring(row, into: app)
         XCTAssertTrue(row.exists, "Settings should have a Where I read row")
         tapVisibleCentre(of: row, in: app)
         XCTAssertTrue(app.switches["placesEnabled"].waitForExistence(timeout: 10))
+        if let introduction {
+            // The introduction is at the top; a Form lets go of rows that scroll away.
+            let text = app.descendants(matching: .any)["placesIntroduction"].firstMatch
+            XCTAssertTrue(text.waitForExistence(timeout: 5))
+            XCTAssertTrue(text.label.contains(introduction), text.label)
+        }
         let toggle = app.switches["readingPlacesRecoveryToggle"], status = app.staticTexts["readingPlacesRecoveryStatus"]
         bring(status, into: app)
         bring(toggle, into: app)
