@@ -336,8 +336,10 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     var reveal: ((String) async -> Void)?
     var clearSource: (() -> Void)?
     var highlight: ((ReadAloudPassage?, NSRange, Bool) -> Void)?
-    /// Each spoken stretch, in the foreground or not: the book was read now.
-    var onSpoken: (() -> Void)?
+    /// Each spoken stretch, in the foreground or not: the book was read now, at this place.
+    var onSpoken: ((ReadAloudSpokenPosition) -> Void)?
+    /// Narration was sent somewhere else: a new start, or a skip to the next or the previous passage.
+    var onJump: (() -> Void)?
     private let speaker: any ReadAloudSpeaking
     private let defaults: UserDefaults
     private let bookmarkURL: URL?
@@ -423,7 +425,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             self.offset = min(count, self.utteranceOffset + range.location)
             let spoken = NSRange(location: self.offset, length: min(range.length, count - self.offset))
             self.spokenRange = spoken
-            if spoken.length > 0 { self.lastSpokenPosition = ReadAloudSpokenPosition(passage: passage, offset: spoken.location); self.onSpoken?() }
+            if spoken.length > 0 { let position = ReadAloudSpokenPosition(passage: passage, offset: spoken.location); self.lastSpokenPosition = position; self.onSpoken?(position) }
             self.spokenText = (passage.text as NSString).substring(with: spoken)
             #if DEBUG
             if !self.isForeground, UITesting.flag(.backgroundAudio), self.firstBackgroundProgress == nil {
@@ -471,6 +473,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     }
 
     func start(at locator: String? = nil, offset: Int = 0) {
+        onJump?()
         cancelWork(); history = []; passage = nil; self.offset = max(0, offset)
         #if DEBUG
         backgroundStarts = []; firstBackgroundProgress = nil
@@ -500,6 +503,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     func next() {
         guard passage != nil, !isLoading else { return }
         lastSpokenPosition = nil
+        onJump?()
         advance()
     }
     func previous() {

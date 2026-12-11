@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.leafTheme) private var theme
     @EnvironmentObject private var sync: ICloudSync
+    @EnvironmentObject private var places: ReadingPlaceCapture
     @ObservedObject private var diagnostics = ReaderScrollDiagnostics.shared
     var body: some View {
         NavigationStack {
@@ -13,6 +14,11 @@ struct SettingsView: View {
                         NavigationLink { ICloudSyncView() } label: {
                             LabeledContent { Text(sync.isConnected ? "On" : "Off") } label: { Label("iCloud", systemImage: "icloud") }
                         }.accessibilityIdentifier("openICloudSync")
+                    }
+                    Section("Reading places") {
+                        NavigationLink { ReadingPlacesSettingsView() } label: {
+                            LabeledContent { Text(!places.isEnabled ? "Off" : places.isPaused ? "Paused" : "On") } label: { Label("Where I read", systemImage: "map") }
+                        }.accessibilityIdentifier("openReadingPlaces")
                     }
                     Section("Reading companion") {
                         NavigationLink("Floating button") { ReaderChatButtonSettings() }.accessibilityIdentifier("openChatButtonSettings")

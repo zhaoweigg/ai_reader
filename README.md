@@ -108,7 +108,7 @@ LeafReader/
 │   ├── Reader/                ReaderModel, asset handler for leaf-reader://, scroll diagnostics
 │   ├── Chat/                  providers, ReaderChatSession, agent tools, history, retry, dictation
 │   ├── Catalog/               Z-Library client and browser session, bestseller and web-novel feeds
-│   ├── ReadingPlaces/         ReadingPlaceJournal (where each stretch was read), offline map atlas and place names
+│   ├── ReadingPlaces/         ReadingPlaceJournal (where each stretch was read), ReadingPlaceCapture (what earns a place), offline map atlas and place names
 │   ├── Speech/                read-aloud session, Apple voice catalog, sentence splitter
 │   ├── Sync/                  ICloudSync, SyncFolder, synced record types
 │   └── VoiceNotes/            recorder and clip files
@@ -464,7 +464,21 @@ flowchart TB
 
 The reader's `leaf-reader://` scheme serves only bundled reader resources and the open book. Its WebView blocks outbound network loads and scripts, website data is non-persistent, and a sanitizer strips active markup from imported HTML. AI requests leave from the native chat service only after you press Send, and only with the passage you chose to include. The book passages kept under a reply are a second copy of that text in the chat history, and in your iCloud Drive folder while sync is on; deleting the reply or the conversation removes them. iOS may include Documents in device backups.
 
-**Where I read** keeps its own journal, apart from the library: `ReadingPlaceJournal` in Application Support, excluded from device backups, protected on disk, never synced, exported or shown to Ask Leaf. A visit is one stretch of one book on one local day: the edition's fingerprint, the day and its order (no clock time), Read or Listened, the locators and display range, linked highlight ids, and a coarse area or none ("No place recorded"). An area is a rounded cell with a radius, an offline label and an optional name of your own; no exact fix, route or book text is stored. Each book's title and chapter outline are kept beside its visits, so its timeline stays readable when the file is not on the device. The read-only queries (`visits`, `areas`, `books(at:)`, `search`, `timeline`) count places by distinct book and leave out hidden areas. Capture and the screens build on this model; `LEAF_UI_PLACES_FIXTURE` seeds two books and their visits for tests.
+**Where I read** keeps its own journal, apart from the library: `ReadingPlaceJournal` in Application Support, excluded from device backups, protected on disk, never synced, exported or shown to Ask Leaf. A visit is one stretch of one book on one local day: the edition's fingerprint, the day and its order (no clock time), Read or Listened, the locators and display range, linked highlight ids, and a coarse area or none ("No place recorded"). An area is a rounded cell with a radius, an offline label and an optional name of your own; no exact fix, route or book text is stored. Each book's title and chapter outline are kept beside its visits, so its timeline stays readable when the file is not on the device. The read-only queries (`visits`, `areas`, `books(at:)`, `search`, `timeline`) count places by distinct book and leave out hidden areas. The screens build on this model; `LEAF_UI_PLACES_FIXTURE` seeds two books and their visits for tests.
+
+**What earns a place.** Nothing is asked or recorded until you turn on **Settings › Where I read › Remember where I read**; that switch is the only thing that asks for location access, and only While Using the App. `ReadingPlaceCapture` then listens to what the reader already reports: a page that settles in Pages or Scroll, a PDF page changed by reading, a sentence actually spoken. Opening a book, a reflow, the progress bar, Contents, search, links and paging backwards are not reading.
+
+| Rule | What Leaf does |
+|---|---|
+| Sitting | One book, read or listened to, until a pause, leaving the reader, the app leaving the front, or five minutes without progress. A jump starts a new stretch inside the sitting. |
+| Location requests | One at the first page reached, one after about two minutes if you read on, then at most one every ten minutes; never more than five in any half hour on the device, failures included. One more when you reach the last page by reading. None while the app is not in front. |
+| A fix | Used only if it is under a minute old and arrives while the same sitting is still going; it is rounded to an area (Neighbourhood, about 1 km, or Nearby spot, about 150 m; broader when the fix is less certain) and then dropped. A place you return to is the same area. |
+| Proving a stretch | Two checkpoints in the same area at most twelve minutes apart place everything read between them. One checkpoint places only its page. Everything else read is kept as "No place recorded". |
+| Listening | The place is the sentence spoken. With the phone locked or the app in the background the narration is "Listened" with no place; back on screen, a new checkpoint is taken. |
+| Highlights, finishing | A highlight joins the visit it was made in, and leaves it when removed. "Finished here" needs a fix taken on the last page. |
+| Pause, permission | Pausing, turning the feature off or losing location access stops requests and new entries at once, a request in flight included. What is recorded stays. |
+
+For tests, `LEAF_UI_PLACES_PROBE` shows the journal and the request counts as an accessibility value in the reader and on the setup screen, and `LEAF_UI_PLACES_SCHEDULE` ("3,600") shortens the wait before the second and later requests. Both exist in Debug builds only.
 
 ## Tests
 

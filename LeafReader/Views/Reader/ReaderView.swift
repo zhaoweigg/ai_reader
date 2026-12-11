@@ -252,12 +252,18 @@ struct ReaderContent: View {
             }
             audio.reveal = { locator in await model?.revealReadAloud(at: locator) }
             audio.highlight = { passage, range, follow in model?.highlightReadAloud(passage, range: range, follow: follow) }
-            audio.onSpoken = { model?.noteListening() }
+            audio.onSpoken = { spoken in model?.noteListening(); model?.notePlaceListening(spoken) }
+            audio.onJump = { library.places?.jump() }
             audio.clearSource = { model?.webView?.evaluateJavaScript("window.Leaf?.clearReadAloud()", completionHandler: nil) }
             audio.book = ReadAloudBookInfo(title: book.title, author: book.author, coverURL: library.coverURL(book))
             library.open(book.id)
         }
-        .onDisappear { audio.stop(); chat.invalidateRecap(); chat.close(); library.flush() }
+        .onDisappear { audio.stop(); chat.invalidateRecap(); chat.close(); library.places?.stop(); library.flush() }
+        // Where I read: narration starting or pausing ends the stretch that was being recorded.
+        .onChange(of: audio.isPlaying) { _, playing in model.isListening = playing; library.places?.stop() }
+        #if DEBUG
+        .overlay(alignment: .topLeading) { if UITesting.flag(.placesProbe) { ReadingPlacesProbe() } }
+        #endif
         .onChange(of: library.book(book.id)?.annotations ?? []) { _, _ in model.synchronizeAnnotations() }
         .onChange(of: model.annotationDraft) { _, draft in if draft != nil { panel = .annotation } }
         .onChange(of: library.book(book.id)?.isFinished == true) { _, finished in if finished { reachedEnd = true } }

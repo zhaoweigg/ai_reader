@@ -1,0 +1,563 @@
+import CoreLocation
+import XCTest
+@testable import LeafReader
+
+/// Location fixes from a script, with every request counted.
+@MainActor
+final class ScriptedPlaceLocator: PlaceLocating {
+    var authorization: PlaceAuthorization = .allowed
+    var onAuthorizationChange: (() -> Void)?
+    private(set) var permissionRequests = 0
+    private(set) var cancels = 0
+    /// When each request was made, and whether it asked for a fine fix.
+    private(set) var requests: [(at: Date, fine: Bool)] = []
+    /// Answers a request at once; nil leaves it waiting in `waiting`.
+    var answer: (() -> PlaceFix?)?
+    private(set) var waiting: [(PlaceFix?) -> Void] = []
+    var clock: () -> Date = Date.init
+
+    func requestPermission() { permissionRequests += 1 }
+    func requestFix(fine: Bool, _ completion: @escaping (PlaceFix?) -> Void) {
+        requests.append((clock(), fine))
+        if let answer { completion(answer()) } else { waiting.append(completion) }
+    }
+    func cancel() { cancels += 1 }
+    func setAuthorization(_ value: PlaceAuthorization) { authorization = value; onAuthorizationChange?() }
+}
+
+/// Where I read, capture: what earns a place on the map. Sessions, checkpoints and proven
+/// ranges; the request budget; listening with the phone locked; highlights; Finished here;
+/// and the reader's switches.
+@MainActor
+final class ReadingPlaceCaptureTests: XCTestCase {
+    private final class Clock { var now = Date(timeIntervalSince1970: 1_797_000_000) }
+    private struct Rig {
+        let capture: ReadingPlaceCapture
+        let journal: ReadingPlaceJournal
+        let locator: ScriptedPlaceLocator
+        let clock: Clock
+        let defaults: UserDefaults
+    }
+    static let kyoto = (latitude: 35.0052, longitude: 135.7716), tokyo = (latitude: 35.681, longitude: 139.767)
+
+    private func rig(enabled: Bool = true, schedule: ReadingPlaceCapture.Schedule = .init(), at place: (latitude: Double, longitude: Double)? = ReadingPlaceCaptureTests.kyoto,
+                     journal stored: ReadingPlaceJournal? = nil) -> Rig {
+        let journal = stored ?? ReadingPlaceJournal()
+        let name = "LeafPlaces-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        defaults.set(enabled, forKey: ReadingPlaceCapture.Keys.enabled)
+        let clock = Clock(), locator = ScriptedPlaceLocator()
+        locator.clock = { clock.now }
+        if let place { locator.answer = { PlaceFix(latitude: place.latitude, longitude: place.longitude, accuracy: 20, timestamp: clock.now) } }
+        let capture = ReadingPlaceCapture(journal: journal, locator: locator, defaults: defaults, schedule: schedule, clock: { clock.now },
+                                          namer: { coordinate, _ in AreaLabel(city: coordinate.longitude > 138 ? "Tokyo" : "Kyoto", country: "Japan") }, observesApp: false)
+        return Rig(capture: capture, journal: journal, locator: locator, clock: clock, defaults: defaults)
+    }
+    private func at(_ fraction: Double) -> CapturePosition {
+        CapturePosition(locator: "epubcfi(/6/\(Int(fraction * 10) * 2 + 2)!/4/\(Int((fraction * 10_000).rounded())))", fraction: fraction,
+                        chapterID: "c\(Int(fraction * 10))", chapter: "Chapter \(Int(fraction * 10) + 1)")
+    }
+    /// Reads on: a page every `step` seconds, `pages` times, each `size` of the book further.
+    private func read(_ rig: Rig, _ book: String = "ferry", from start: Double, pages: Int, every step: TimeInterval = 30, size: Double = 0.002, mode: PlaceVisit.Mode = .read) {
+        for page in 0..<pages {
+            if page > 0 { rig.clock.now += step }
+            rig.capture.activity(edition: book, mode: mode, at: at(start + Double(page) * size))
+        }
+    }
+    private func fix(_ rig: Rig, _ place: (latitude: Double, longitude: Double), accuracy: Double = 20, age: TimeInterval = 0) -> PlaceFix {
+        PlaceFix(latitude: place.latitude, longitude: place.longitude, accuracy: accuracy, timestamp: rig.clock.now - age)
+    }
+    private func spans(_ visits: [PlaceVisit]) -> [String] {
+        visits.map { "\(percent($0.range.startFraction))–\(percent($0.range.endFraction)) \($0.areaID == nil ? "no place" : "place")" }
+    }
+    private func percent(_ fraction: Double) -> String { String(format: "%.1f", fraction * 100) }
+
+    // MARK: Short and long sittings
+
+    func testAShortReadWithOneCheckpointPlacesOnlyItsPage() throws {
+        let rig = rig()
+        read(rig, from: 0.10, pages: 3)
+        rig.capture.stop()
+        XCTAssertEqual(rig.locator.requests.count, 1, "One fix at the first page turned; the second needs two minutes")
+        let visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["10.0–10.0 place", "10.0–10.4 no place"], "One observation places its page; the rest was read, with no place")
+        let area = try XCTUnwrap(rig.journal.areas().first)
+        XCTAssertEqual(area.area.label?.city, "Kyoto")
+        XCTAssertEqual(area.area.precision, .neighbourhood)
+        XCTAssertEqual(visits.map(\.mode), [.read, .read])
+        XCTAssertEqual(visits[0].range.chapter, "Chapter 2")
+    }
+
+    func testALongSittingProvesTheRangeBetweenCheckpointsInOneArea() {
+        let rig = rig()
+        // Twenty-five minutes, a page every thirty seconds.
+        read(rig, from: 0.10, pages: 51)
+        let start = rig.locator.requests[0].at
+        XCTAssertEqual(rig.locator.requests.map { $0.at.timeIntervalSince(start) }, [0, 120, 720, 1_320],
+                       "At the first page, after two minutes, then every ten")
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–18.8 place", "18.8–20.0 no place"],
+                       "Checkpoints in one area at most twelve minutes apart bound what was read between them; what follows the last has no place")
+        XCTAssertEqual(rig.journal.areas().count, 1)
+        XCTAssertEqual(rig.journal.areas().first?.visitCount, 1, "One sitting in one place is one visit")
+    }
+
+    func testIdleTimeOnOnePageAsksForNothingAndEndsTheSitting() {
+        let rig = rig()
+        read(rig, from: 0.10, pages: 2)
+        XCTAssertEqual(rig.locator.requests.count, 1)
+        // Forty minutes on the same page: nothing runs on a timer.
+        rig.clock.now += 2_400
+        XCTAssertEqual(rig.locator.requests.count, 1)
+        // Reading on after more than five idle minutes is a new sitting, with its own first fix.
+        read(rig, from: 0.104, pages: 2)
+        XCTAssertEqual(rig.locator.requests.count, 2)
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.0 place", "10.0–10.2 no place", "10.4–10.4 place", "10.4–10.6 no place"])
+        XCTAssertEqual(rig.journal.areas().first?.visitCount, 2)
+    }
+
+    func testThirtyMinutesOfRapidSwitchesStayInsideTheBudgetErrorsIncluded() {
+        // Every request fails, and the reader changes book every twenty seconds for an hour.
+        let rig = rig(at: nil)
+        rig.locator.answer = { nil }
+        for turn in 0..<180 {
+            rig.capture.activity(edition: turn.isMultiple(of: 2) ? "ferry" : "garden", mode: .read, at: at(0.10 + Double(turn) * 0.001))
+            rig.clock.now += 20
+        }
+        let times = rig.locator.requests.map(\.at)
+        XCTAssertEqual(times.count, 10, "Five in the first half hour, five in the second")
+        for time in times {
+            XCTAssertLessThanOrEqual(times.filter { $0 >= time && $0.timeIntervalSince(time) < 1_800 }.count, 5, "Never more than five in any half hour")
+        }
+        XCTAssertEqual(rig.capture.requestLog.count, 5, "The log keeps the last half hour")
+        XCTAssertEqual((rig.defaults.array(forKey: ReadingPlaceCapture.Keys.requests) as? [Double])?.count, 5, "And survives a relaunch")
+        XCTAssertTrue(rig.journal.areas().isEmpty, "A failed request places nothing")
+        XCTAssertFalse(rig.journal.visits(for: "ferry").isEmpty, "What was read is still kept, with no place")
+        XCTAssertTrue(rig.journal.contents.visits.allSatisfy { $0.areaID == nil })
+
+        // With fixes that succeed, a switch inside a minute leans on the last observation.
+        let other = self.rig()
+        for turn in 0..<9 {
+            other.capture.activity(edition: turn.isMultiple(of: 2) ? "ferry" : "garden", mode: .read, at: at(0.10 + Double(turn) * 0.001))
+            other.clock.now += 20
+        }
+        XCTAssertEqual(other.locator.requests.count, 3, "Three minutes of switching: one request a minute, not one a switch")
+        XCTAssertEqual(other.journal.contents.visits.filter { $0.areaID != nil }.count, 9)
+    }
+
+    // MARK: Evidence and continuity
+
+    func testAJumpLeavesTheGapUnmappedAndRereadingElsewhereIsItsOwnVisit() {
+        let rig = rig()
+        // Chapter 2, five minutes: fixes at the start and after two minutes.
+        read(rig, from: 0.10, pages: 11)
+        XCTAssertEqual(rig.locator.requests.count, 2)
+        // A contents jump to chapter 9, and reading on there for three minutes.
+        rig.clock.now += 90
+        rig.capture.jump()
+        read(rig, from: 0.80, pages: 7)
+        XCTAssertEqual(rig.locator.requests.count, 2, "A jump asks for nothing; the schedule is the sitting's")
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.8 place", "10.8–12.0 no place", "80.0–81.2 no place"])
+        // Days later, chapter 2 again, in Tokyo.
+        rig.clock.now += 3 * 86_400
+        rig.locator.answer = { self.fix(rig, Self.tokyo) }
+        read(rig, from: 0.10, pages: 11)
+        rig.capture.stop()
+        let visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["10.0–10.8 place", "10.8–12.0 no place", "80.0–81.2 no place", "10.0–10.8 place", "10.8–12.0 no place"])
+        XCTAssertNotEqual(visits[0].areaID, visits[3].areaID)
+        XCTAssertNotEqual(visits[0].day, visits[3].day)
+        rig.journal.save(PlaceEdition(fingerprint: "ferry", title: "Night Ferry", author: "", format: .epub,
+                                      chapters: (0..<10).map { PlaceChapter(id: "c\($0)", label: "Chapter \($0 + 1)", start: Double($0) / 10) }))
+        let timeline = rig.journal.timeline(for: "ferry")
+        XCTAssertEqual(timeline.map(\.state), [.noRecord, .mapped, .noRecord, .noRecord, .noRecord, .noRecord, .noRecord, .noRecord, .witnessed, .noRecord],
+                       "Nothing between chapter 2 and chapter 9 is filled in")
+        XCTAssertEqual(timeline[1].stretches.first?.visitIDs.count, 2, "Both readings of chapter 2 are kept")
+        XCTAssertEqual(timeline[1].areaIDs.count, 2)
+    }
+
+    func testAnotherAreaALateCheckpointOrAnUncertainFixDoNotBoundTheStretch() {
+        // Kyoto at the first page, Tokyo two minutes on: nothing between them is placed.
+        var rig = rig()
+        read(rig, from: 0.10, pages: 4)
+        rig.locator.answer = { self.fix(rig, Self.tokyo) }
+        rig.clock.now += 30
+        read(rig, from: 0.108, pages: 2)
+        rig.capture.stop()
+        var visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["10.0–10.0 place", "10.0–10.8 no place", "10.8–10.8 place", "10.8–11.0 no place"])
+        XCTAssertNotEqual(visits[0].areaID, visits[2].areaID)
+
+        // The same area, but thirteen minutes after the last checkpoint.
+        var slow = ReadingPlaceCapture.Schedule(); slow.spacing = 780
+        rig = self.rig(schedule: slow)
+        read(rig, from: 0.10, pages: 33)
+        XCTAssertEqual(rig.locator.requests.count, 3)
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.8 place", "10.8–16.0 no place", "16.0–16.0 place", "16.0–16.4 no place"])
+
+        // A fix good only to three kilometres names a wider area, which is not the neighbourhood.
+        rig = self.rig()
+        read(rig, from: 0.10, pages: 4)
+        rig.locator.answer = { self.fix(rig, Self.kyoto, accuracy: 3_000) }
+        rig.clock.now += 30
+        read(rig, from: 0.108, pages: 2)
+        rig.capture.stop()
+        visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["10.0–10.0 place", "10.0–10.8 no place", "10.8–10.8 place", "10.8–11.0 no place"])
+        XCTAssertEqual(visits.compactMap(\.areaID).compactMap { rig.journal.area($0)?.precision }, [.neighbourhood, .city])
+
+        // Too uncertain to place at all, a stale fix and an invalid one: no checkpoint.
+        for bad in [PlaceFix(latitude: 35, longitude: 135.7, accuracy: 80_000, timestamp: Date()), PlaceFix(latitude: 35, longitude: 135.7, accuracy: -1, timestamp: Date()),
+                    PlaceFix(latitude: 35, longitude: 135.7, accuracy: 20, timestamp: Date(timeIntervalSince1970: 0))] {
+            rig = self.rig(at: nil)
+            rig.locator.answer = { [clock = rig.clock] in
+                PlaceFix(latitude: bad.latitude, longitude: bad.longitude, accuracy: bad.accuracy, timestamp: bad.timestamp.timeIntervalSince1970 == 0 ? clock.now - 61 : clock.now)
+            }
+            read(rig, from: 0.10, pages: 2)
+            rig.capture.stop()
+            XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.2 no place"])
+            XCTAssertTrue(rig.journal.contents.areas.isEmpty)
+        }
+    }
+
+    func testLookingBackInsideTheStretchKeepsOneVisitAndGoingBeforeItStartsAnother() {
+        let rig = rig(at: nil)
+        rig.locator.answer = { nil }
+        read(rig, from: 0.10, pages: 5)
+        // Two pages back, then on again past where reading had reached.
+        rig.clock.now += 20; rig.capture.activity(edition: "ferry", mode: .read, at: at(0.104))
+        rig.clock.now += 20; rig.capture.activity(edition: "ferry", mode: .read, at: at(0.110))
+        // Back before the start of the stretch: that is another reading.
+        rig.clock.now += 20; rig.capture.activity(edition: "ferry", mode: .read, at: at(0.05))
+        rig.clock.now += 20; rig.capture.activity(edition: "ferry", mode: .read, at: at(0.052))
+        rig.clock.now += 20; rig.capture.activity(edition: "ferry", mode: .read, at: at(0.054))
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–11.0 no place", "5.2–5.4 no place"])
+        // Paging backwards is not reading: nothing is asked or written on the way back, and
+        // the next stretch starts on the first page the reader turns forward to.
+        let other = self.rig()
+        read(other, from: 0.50, pages: 2)
+        XCTAssertEqual(other.locator.requests.count, 1)
+        for page in 1...4 { other.clock.now += 130; other.capture.activity(edition: "ferry", mode: .read, at: at(0.50 - Double(page) * 0.002)) }
+        XCTAssertEqual(other.locator.requests.count, 1)
+        XCTAssertEqual(spans(other.journal.visits(for: "ferry")), ["50.0–50.0 place", "50.0–50.2 no place"])
+        other.clock.now += 130; other.capture.activity(edition: "ferry", mode: .read, at: at(0.494))
+        XCTAssertEqual(other.locator.requests.count, 2, "Reading on from there is checked like any other stretch")
+        other.capture.stop()
+        XCTAssertEqual(spans(other.journal.visits(for: "ferry")), ["50.0–50.0 place", "50.0–50.2 no place", "49.4–49.4 place"])
+        // Paging back and then leaving adds nothing.
+        read(other, from: 0.70, pages: 2)
+        other.clock.now += 20; other.capture.activity(edition: "ferry", mode: .read, at: at(0.69))
+        other.capture.stop()
+        XCTAssertEqual(other.journal.visits(for: "ferry").count, 5)
+    }
+
+    func testAReturnVisitLandsOnTheSameAreaAndAHiddenAreaKeepsItsLaterVisits() throws {
+        let rig = rig()
+        read(rig, from: 0.10, pages: 2)
+        rig.capture.stop()
+        let first = try XCTUnwrap(rig.journal.areas().first)
+        // The exact fix is not what is kept: the area is a cell's centre with a radius.
+        XCTAssertNotEqual(first.area.latitude, Self.kyoto.latitude)
+        XCTAssertNotEqual(first.area.longitude, Self.kyoto.longitude)
+        let centre = CLLocationCoordinate2D(latitude: first.area.latitude, longitude: first.area.longitude)
+        XCTAssertLessThanOrEqual(OfflinePlaceNamer.distance(centre, CLLocationCoordinate2D(latitude: Self.kyoto.latitude, longitude: Self.kyoto.longitude)), first.area.radius)
+        XCTAssertEqual(first.area.radius, 750)
+        // Next week, four hundred metres away: the same neighbourhood, whichever cell that falls in.
+        rig.clock.now += 7 * 86_400
+        rig.locator.answer = { self.fix(rig, (Self.kyoto.latitude + 0.0036, Self.kyoto.longitude)) }
+        read(rig, "garden", from: 0.30, pages: 2)
+        rig.capture.stop()
+        XCTAssertEqual(rig.journal.areas().map(\.id), [first.id])
+        XCTAssertEqual(rig.journal.areas().first?.bookCount, 2)
+        // Hidden: a later visit there is recorded, and stays out of every view.
+        rig.journal.setHidden(true, area: first.id)
+        rig.clock.now += 86_400
+        read(rig, "atlas", from: 0.50, pages: 2)
+        rig.capture.stop()
+        XCTAssertTrue(rig.journal.areas().isEmpty)
+        XCTAssertEqual(rig.journal.contents.areas.count, 1)
+        XCTAssertEqual(rig.journal.visits(for: "atlas").map(\.areaID), [nil], "Only the part with no place shows")
+        rig.journal.setHidden(false, area: first.id)
+        XCTAssertEqual(rig.journal.areas().first?.bookCount, 3)
+    }
+
+    func testAreasAreRoundedCellsAtLeastAsBroadAsTheFixIsUncertain() {
+        XCTAssertEqual(PlaceAreaGrid.precision(accuracy: 20, wanted: .spot), .spot)
+        XCTAssertEqual(PlaceAreaGrid.precision(accuracy: 200, wanted: .spot), .neighbourhood)
+        XCTAssertEqual(PlaceAreaGrid.precision(accuracy: 20, wanted: .neighbourhood), .neighbourhood, "No finer than the reader chose")
+        XCTAssertEqual(PlaceAreaGrid.precision(accuracy: 2_000, wanted: .neighbourhood), .city)
+        XCTAssertEqual(PlaceAreaGrid.precision(accuracy: 20_000, wanted: .spot), .region, "Reduced accuracy gives a broad area")
+        XCTAssertNil(PlaceAreaGrid.precision(accuracy: 80_000, wanted: .neighbourhood))
+        XCTAssertNil(PlaceAreaGrid.precision(accuracy: -1, wanted: .neighbourhood))
+        XCTAssertNil(PlaceAreaGrid.precision(accuracy: .nan, wanted: .neighbourhood))
+        for precision in ReadingArea.Precision.allCases {
+            let cell = PlaceAreaGrid.cell(latitude: Self.kyoto.latitude, longitude: Self.kyoto.longitude, precision: precision)
+            let again = PlaceAreaGrid.cell(latitude: Self.kyoto.latitude + 0.000_05, longitude: Self.kyoto.longitude + 0.000_05, precision: precision)
+            XCTAssertEqual(cell.id, again.id, "A few metres away is the same cell")
+            XCTAssertEqual(cell.latitude, again.latitude)
+            let distance = OfflinePlaceNamer.distance(CLLocationCoordinate2D(latitude: cell.latitude, longitude: cell.longitude),
+                                                      CLLocationCoordinate2D(latitude: Self.kyoto.latitude, longitude: Self.kyoto.longitude))
+            XCTAssertLessThanOrEqual(distance, PlaceAreaGrid.radius(precision), "\(precision): the cell lies inside the radius it claims")
+            XCTAssertTrue(cell.id.hasPrefix(String(precision.rawValue.prefix(1))))
+        }
+        // South and west of zero work the same way.
+        let south = PlaceAreaGrid.cell(latitude: -33.8688, longitude: -70.6693, precision: .neighbourhood)
+        XCTAssertEqual(south.latitude, -33.8688, accuracy: 0.01)
+        XCTAssertEqual(south.longitude, -70.6693, accuracy: 0.01)
+        // Nearby spot asks for a finer fix and keeps a smaller area.
+        let rig = rig()
+        rig.capture.setPrecision(.spot)
+        read(rig, from: 0.10, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(rig.locator.requests.map(\.fine), [true])
+        XCTAssertEqual(rig.journal.areas().first?.area.precision, .spot)
+        XCTAssertEqual(rig.journal.areas().first?.area.radius, 150)
+        XCTAssertEqual(rig.defaults.string(forKey: ReadingPlaceCapture.Keys.precision), "spot")
+    }
+
+    // MARK: Listening and highlights
+
+    func testListeningWithThePhoneLockedIsListenedWithNoPlaceAndAsksForNothing() {
+        let rig = rig()
+        // Narration starts at home, on screen.
+        read(rig, from: 0.20, pages: 5, every: 30, size: 0.001, mode: .listened)
+        XCTAssertEqual(rig.locator.requests.count, 2)
+        // The phone locks; the narration goes on for forty minutes of travel.
+        rig.clock.now += 5
+        rig.capture.setActive(false)
+        read(rig, from: 0.205, pages: 80, every: 30, size: 0.001, mode: .listened)
+        XCTAssertEqual(rig.locator.requests.count, 2, "No location request is ever made while the app is not in front")
+        // Back on screen in Tokyo, still playing.
+        rig.clock.now += 5
+        rig.locator.answer = { self.fix(rig, Self.tokyo) }
+        rig.capture.setActive(true)
+        read(rig, from: 0.285, pages: 3, every: 30, size: 0.001, mode: .listened)
+        XCTAssertEqual(rig.locator.requests.count, 3, "A new checkpoint on return")
+        rig.capture.stop()
+        let visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["20.0–20.4 place", "20.5–28.4 no place", "28.5–28.5 place", "28.5–28.7 no place"],
+                       "Only the two ends have places; the journey between them has none")
+        XCTAssertTrue(visits.allSatisfy { $0.mode == .listened })
+        XCTAssertNotEqual(visits[0].areaID, visits[2].areaID)
+        XCTAssertEqual(rig.journal.areas().map { $0.area.label?.city }, ["Tokyo", "Kyoto"])
+    }
+
+    func testReadingAndListeningAreSeparateVisitsOfTheSamePages() {
+        let rig = rig()
+        read(rig, from: 0.30, pages: 2)
+        rig.clock.now += 10
+        read(rig, from: 0.30, pages: 3, mode: .listened)
+        rig.capture.stop()
+        let visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(visits.map(\.mode), [.read, .read, .listened, .listened])
+        XCTAssertEqual(rig.locator.requests.count, 1, "The second mode starts within a minute of the fix and uses it")
+        XCTAssertEqual(Set(visits.compactMap(\.areaID)).count, 1)
+    }
+
+    func testAHighlightJoinsTheVisitItWasMadeInAndNothingElseDoes() throws {
+        let rig = rig()
+        let before = UUID(), during = UUID(), later = UUID(), other = UUID()
+        rig.capture.highlightCreated(before, edition: "ferry", fraction: 0.10)
+        // Five minutes in one place: mapped from 10.0 % to 10.8 %, then on to 12.0 %.
+        read(rig, from: 0.10, pages: 11)
+        rig.capture.highlightCreated(during, edition: "ferry", fraction: 0.104)
+        rig.capture.highlightCreated(later, edition: "ferry", fraction: 0.119)
+        rig.capture.highlightCreated(other, edition: "garden", fraction: 0.104)
+        var visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["10.0–10.8 place", "10.8–12.0 no place"])
+        XCTAssertEqual(visits[0].highlightIDs, [during], "Made in the mapped passage")
+        XCTAssertEqual(visits[1].highlightIDs, [later], "Made further on, where no place is proven yet")
+        // Ten minutes later the next checkpoint proves the stretch, and the highlight with it.
+        read(rig, from: 0.12, pages: 16)
+        rig.capture.stop()
+        visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["10.0–14.8 place", "14.8–15.0 no place"])
+        XCTAssertEqual(visits[0].highlightIDs, [during, later])
+        XCTAssertEqual(visits[1].highlightIDs, [])
+        XCTAssertEqual(rig.journal.books(at: rig.journal.areas().map(\.id)).first?.highlightCount, 2)
+        // A highlight made after the sitting, an edit, or one from another device adds nothing.
+        rig.capture.highlightCreated(UUID(), edition: "ferry", fraction: 0.104)
+        XCTAssertEqual(rig.journal.visits(for: "ferry").flatMap(\.highlightIDs), [during, later])
+        // Removing a highlight removes its link, even with recording paused.
+        rig.capture.setPaused(true)
+        rig.capture.highlightRemoved(during)
+        XCTAssertEqual(rig.journal.visits(for: "ferry").flatMap(\.highlightIDs), [later])
+    }
+
+    func testFinishedHereNeedsAFixTakenOnTheLastPage() {
+        // Three minutes after the last fix, the reader turns to the last page.
+        var rig = rig()
+        read(rig, from: 0.95, pages: 11, size: 0.004)
+        XCTAssertEqual(rig.locator.requests.count, 2)
+        rig.clock.now += 30
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(1), finishing: true)
+        XCTAssertEqual(rig.locator.requests.count, 3, "The end of the book asks once, inside the ten minutes")
+        rig.capture.stop()
+        var visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["95.0–100.0 place"])
+        XCTAssertEqual(visits.map(\.finishedHere), [true])
+
+        // The same, but that request fails: no place for the last page, so no Finished here.
+        rig = self.rig()
+        read(rig, from: 0.95, pages: 11, size: 0.004)
+        rig.clock.now += 30
+        rig.locator.answer = { nil }
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(1), finishing: true)
+        rig.capture.stop()
+        visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(spans(visits), ["95.0–96.6 place", "96.6–100.0 no place"])
+        XCTAssertEqual(visits.map(\.finishedHere), [false, false])
+
+        // The budget still holds: with five requests in the half hour, the end asks for nothing.
+        rig = self.rig()
+        for turn in 0..<5 { rig.capture.activity(edition: "book\(turn)", mode: .read, at: at(0.5)); rig.clock.now += 61 }
+        XCTAssertEqual(rig.locator.requests.count, 5)
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(0.99)); rig.clock.now += 61
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(1), finishing: true)
+        rig.capture.stop()
+        XCTAssertEqual(rig.locator.requests.count, 5)
+        XCTAssertFalse(rig.journal.visits(for: "ferry").contains(where: \.finishedHere))
+
+        // Reaching the end while listening finishes nothing, and Finished by hand never reaches capture at all.
+        rig = self.rig()
+        read(rig, from: 0.99, pages: 2, size: 0.005, mode: .listened)
+        rig.capture.activity(edition: "ferry", mode: .listened, at: at(1), finishing: true)
+        rig.capture.stop()
+        XCTAssertFalse(rig.journal.visits(for: "ferry").contains(where: \.finishedHere))
+    }
+
+    // MARK: The reader's switches
+
+    func testOffPausedOrWithoutPermissionNothingIsAskedOrWritten() {
+        // Off: a fresh device.
+        var rig = rig(enabled: false)
+        rig.locator.authorization = .notDetermined
+        read(rig, from: 0.10, pages: 5)
+        rig.capture.highlightCreated(UUID(), edition: "ferry", fraction: 0.1)
+        rig.capture.stop()
+        XCTAssertEqual(rig.locator.requests.count, 0)
+        XCTAssertEqual(rig.locator.permissionRequests, 0, "Nothing asks for location before the reader turns this on")
+        XCTAssertEqual(rig.journal.contents, ReadingPlaceJournal.Contents())
+        // Turning it on is what asks. Until the answer, nothing is recorded.
+        rig.capture.setEnabled(true)
+        XCTAssertEqual(rig.locator.permissionRequests, 1)
+        XCTAssertFalse(rig.capture.isRecording)
+        read(rig, from: 0.10, pages: 2)
+        XCTAssertEqual(rig.locator.requests.count, 0)
+        XCTAssertTrue(rig.journal.contents.visits.isEmpty)
+        rig.locator.setAuthorization(.allowed)
+        XCTAssertTrue(rig.capture.isRecording)
+        read(rig, from: 0.10, pages: 2)
+        XCTAssertEqual(rig.locator.requests.count, 1)
+        // Denied later: recording stops, and what was recorded stays.
+        rig.locator.setAuthorization(.denied)
+        let kept = rig.journal.contents
+        XCTAssertEqual(kept.visits.count, 2)
+        rig.clock.now += 600
+        read(rig, from: 0.20, pages: 3)
+        XCTAssertEqual(rig.locator.requests.count, 1)
+        XCTAssertEqual(rig.journal.contents, kept)
+        XCTAssertTrue(rig.defaults.bool(forKey: ReadingPlaceCapture.Keys.enabled))
+        // Already allowed: turning it on asks for nothing again.
+        rig = self.rig(enabled: false)
+        rig.capture.setEnabled(true)
+        XCTAssertEqual(rig.locator.permissionRequests, 0)
+        XCTAssertTrue(rig.capture.isRecording)
+    }
+
+    func testPausingDropsAFixInFlightAndResumingIsExplicit() {
+        let rig = rig(at: nil)
+        read(rig, from: 0.10, pages: 3)
+        XCTAssertEqual(rig.locator.waiting.count, 1, "The first request is still out")
+        rig.capture.setPaused(true)
+        XCTAssertEqual(rig.locator.cancels, 1)
+        let paused = rig.journal.contents
+        XCTAssertEqual(spans(paused.visits), ["10.0–10.4 no place"], "What was read before the pause is kept")
+        // The fix arrives anyway: it belongs to nothing now.
+        rig.locator.waiting[0](fix(rig, Self.kyoto))
+        read(rig, from: 0.11, pages: 5)
+        rig.capture.highlightCreated(UUID(), edition: "ferry", fraction: 0.11)
+        XCTAssertEqual(rig.journal.contents, paused, "Paused: no new entries")
+        XCTAssertEqual(rig.locator.requests.count, 1, "Paused: no requests")
+        XCTAssertTrue(rig.defaults.bool(forKey: ReadingPlaceCapture.Keys.paused))
+        // A relaunch stays paused; only the reader resumes.
+        let relaunched = ReadingPlaceCapture(journal: rig.journal, locator: rig.locator, defaults: rig.defaults, clock: { rig.clock.now }, observesApp: false)
+        XCTAssertTrue(relaunched.isPaused)
+        XCTAssertFalse(relaunched.isRecording)
+        rig.capture.setPaused(false)
+        rig.locator.answer = { self.fix(rig, Self.kyoto) }
+        read(rig, from: 0.12, pages: 2)
+        XCTAssertEqual(rig.locator.requests.count, 2)
+        rig.capture.stop()
+        XCTAssertEqual(rig.journal.areas().count, 1)
+    }
+
+    func testAFixThatArrivesAfterAnotherBookALockOrLeavingIsDropped() {
+        let rig = rig(at: nil)
+        read(rig, "ferry", from: 0.10, pages: 2)
+        // Another book before the answer.
+        rig.clock.now += 5
+        read(rig, "garden", from: 0.40, pages: 2)
+        XCTAssertEqual(rig.locator.waiting.count, 2)
+        rig.locator.waiting[0](fix(rig, Self.kyoto))
+        XCTAssertTrue(rig.journal.contents.areas.isEmpty, "The first book's answer is not the second book's place")
+        // The phone locks before the second answer.
+        rig.capture.setActive(false)
+        rig.locator.waiting[1](fix(rig, Self.kyoto))
+        rig.capture.setActive(true)
+        // The reader is closed before a third.
+        read(rig, "garden", from: 0.41, pages: 2)
+        rig.capture.stop()
+        rig.locator.waiting[2](fix(rig, Self.kyoto))
+        XCTAssertTrue(rig.journal.contents.areas.isEmpty)
+        XCTAssertTrue(rig.journal.contents.visits.allSatisfy { $0.areaID == nil })
+        XCTAssertEqual(rig.journal.contents.visits.count, 3)
+        // An answer in time, while the reader has read on, places the page they are on now.
+        read(rig, "garden", from: 0.50, pages: 3)
+        rig.locator.waiting[3](fix(rig, Self.kyoto))
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "garden").suffix(2)), ["50.0–50.4 no place", "50.4–50.4 place"])
+    }
+
+    func testAfterALockThePlaceSeenBeforeItIsNotAssumed() {
+        let rig = rig()
+        read(rig, from: 0.10, pages: 1)
+        // Ten seconds with the phone locked, and it is somewhere else.
+        rig.capture.setActive(false)
+        rig.clock.now += 10
+        rig.locator.answer = { self.fix(rig, Self.tokyo) }
+        rig.capture.setActive(true)
+        rig.clock.now += 5
+        read(rig, from: 0.102, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(rig.locator.requests.count, 2, "Reading on after a lock asks again, however recent the last fix")
+        XCTAssertEqual(rig.journal.areas().map { $0.area.label?.city }, ["Tokyo", "Kyoto"])
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.0 place", "10.2–10.2 place"])
+    }
+
+    func testTheBooksTitleAndOutlineAreWrittenWithItsFirstVisitAndNoClockTime() throws {
+        let directory = ReadingPlaceJournal.directory(in: try temporaryFolder("LeafPlaces"))
+        let rig = rig(journal: ReadingPlaceJournal(directory: directory))
+        let edition = PlaceEdition(fingerprint: "ferry", title: "夜航船", author: "张岱", format: .epub,
+                                   chapters: [PlaceChapter(id: "c0", label: "卷一", start: 0), PlaceChapter(id: "c1", label: "卷二", start: 0.1)])
+        rig.capture.noteEdition(edition)
+        XCTAssertNil(rig.journal.edition("ferry"), "Nothing is written about a book until a visit to it is")
+        read(rig, from: 0.10, pages: 2)
+        rig.capture.stop()
+        XCTAssertEqual(rig.journal.edition("ferry"), edition)
+        XCTAssertEqual(rig.journal.visits(for: "ferry").first?.day, LocalDay(rig.clock.now))
+        // The file holds days and an order: no time of day, and not the fix.
+        let text = try String(contentsOf: directory.appendingPathComponent("journal.json"), encoding: .utf8)
+        XCTAssertFalse(text.contains(String(Int(rig.clock.now.timeIntervalSince1970))))
+        XCTAssertFalse(text.contains("35.0052"))
+        XCTAssertFalse(text.contains("135.7716"))
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let keys = Set((stored["visits"] as? [[String: Any]] ?? []).flatMap(\.keys))
+        XCTAssertEqual(keys, ["id", "edition", "day", "order", "mode", "range", "areaID", "highlightIDs", "finishedHere"])
+    }
+}
