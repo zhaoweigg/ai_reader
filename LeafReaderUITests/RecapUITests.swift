@@ -189,7 +189,9 @@ final class RecapUITests: XCTestCase {
         openBook(app, flow: flow)
         let offer = app.buttons["recapLastScene"]
         XCTAssertFalse(offer.exists, "A book opened for the first time has nothing to recap")
-        readOn(4, app)
+        // Stop inside the chapter so the preceding text supplies an excerpt from it.
+        // On a tall Scroll viewport, the fourth step lands at the chapter heading.
+        readOn(flow == "Scroll" ? 5 : 4, app)
         let stoppedAt = progress(app), chapter = app.staticTexts["readerChapterTitle"].label
         XCTAssertFalse(offer.exists, "No offer while reading")
         closeBook(app)
