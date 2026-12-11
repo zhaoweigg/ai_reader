@@ -90,9 +90,6 @@ struct SeriesEditorView: View {
                 Section {
                     if library.seriesGroupIDs.count > 1 {
                         Button("Merge series…") { merging = true }.accessibilityIdentifier("mergeSeries")
-                        if !library.matchingSeries(to: seriesID).isEmpty {
-                            Button("Merge same-name series…") { merging = true }.accessibilityIdentifier("mergeSameNameSeries")
-                        }
                     }
                     Button("End series", role: .destructive) { confirmsEnd = true }
                         .accessibilityIdentifier("endSeries")

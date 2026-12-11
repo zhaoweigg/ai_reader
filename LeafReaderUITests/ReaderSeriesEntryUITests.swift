@@ -10,7 +10,7 @@ final class ReaderSeriesEntryUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
         app.launchEnvironment["LEAF_UI_APPLE_SPEECH"] = "1"
-        app.launchEnvironment["LEAF_UI_SERIES_MANAGEMENT"] = "reader"
+        app.launchEnvironment["LEAF_UI_SERIES_MANAGEMENT"] = noContents ? "readerNoContents" : "reader"
         if flow != "PDF" {
             let resource = noContents ? "SeriesWithoutContents" : "AboutBook"
             let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: resource, withExtension: "epub"))
@@ -42,7 +42,10 @@ final class ReaderSeriesEntryUITests: XCTestCase {
         let book = surface(app, flow: flow)
         let close = app.buttons["closeBook"]
         if !close.exists {
-            let point = book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: app.buttons["closeReaderChat"].exists ? 0.23 : 0.5))
+            let chat = app.otherElements["readerChatPanel"]
+            let y = chat.exists ? (book.frame.minY + 70 + chat.frame.minY) / 2 : book.frame.midY
+            let point = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: book.frame.midX - app.frame.minX, dy: y - app.frame.minY))
             point.tap()
             if !close.waitForExistence(timeout: 2) { point.tap() }
         }

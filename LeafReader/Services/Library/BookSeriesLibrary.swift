@@ -38,7 +38,7 @@ extension LibraryStore {
         var seen = Set<UUID>()
         let members = members.filter { book($0) != nil && seen.insert($0).inserted }
         let now = Date()
-        for book in books where book.series?.id == id && !members.contains(book.id) {
+        for book in books where book.series?.id == id && !seen.contains(book.id) {
             update(book.id) { $0.series = nil; $0.seriesUpdatedAt = now }
         }
         for (index, member) in members.enumerated() {

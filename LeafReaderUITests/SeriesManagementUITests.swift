@@ -41,31 +41,51 @@ final class SeriesManagementUITests: XCTestCase {
         capture("Picker joins destination series")
     }
 
-    // Entry points are supplied by PR 1; management itself stays in the shared editor.
-    @MainActor private func openFirstSeriesEditor(_ app: XCUIApplication) {
-        app.buttons["openSeries"].tap()
-        app.buttons["series-\(source)"].tap()
-        app.buttons["editSeries"].tap()
-        XCTAssertTrue(app.textFields["seriesName"].waitForExistence(timeout: 5))
+    @MainActor func testPickerMoveDisclosesOldSeriesAndConfirmsLastMember() {
+        let app = launch()
+        menu("Harbour Vol. 3", app: app)
+        app.buttons["Move to a series…"].tap()
+        let row = app.buttons["pickSeries-\(source)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let alert = app.alerts["Move book?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let message = alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "from Harbour · Harbour Vol. 3", "no books remain")).firstMatch
+        XCTAssertTrue(message.exists)
+        capture("Move confirmation identifies the series that will end")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(app.staticTexts["Currently in Harbour · Harbour Vol. 3"].exists)
+        row.tap()
+        alert.buttons["Move"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["book-Harbour Vol. 3"].label.contains("volume 3 of Harbour"))
     }
 
     @MainActor func testSameNameMergeCancelWritesNothingThenConfirmKeepsDestinationOrder() {
         let app = launch()
-        openFirstSeriesEditor(app)
-        for _ in 0..<4 where !app.buttons["mergeSameNameSeries"].isHittable { app.collectionViews.firstMatch.swipeUp() }
-        app.buttons["mergeSameNameSeries"].tap()
+        app.buttons["openSeries"].tap()
+        let sourceCard = app.buttons["series-\(source)"]
+        XCTAssertTrue(sourceCard.waitForExistence(timeout: 5))
+        pressVisibleCentre(of: sourceCard, in: app, duration: 1.2)
+        app.buttons["Merge series…"].tap()
         XCTAssertTrue(app.buttons["confirmSeriesMerge"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["confirmSeriesMerge"].isEnabled, "Exactly one same-name partner is preselected")
         XCTAssertTrue(app.staticTexts["Harbour Vol. 3"].exists)
         capture("Same-name merge preview destination first")
         app.buttons["cancelSeriesMerge"].tap()
+        XCTAssertTrue(sourceCard.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["series-\(destination)"].exists)
+        sourceCard.tap()
+        app.buttons["editSeries"].tap()
         XCTAssertTrue(app.textFields["seriesName"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.descendants(matching: .any)["seriesVolume-1"].label, "Volume 1, Harbour Vol. 1")
-        app.buttons["mergeSameNameSeries"].tap()
+        for _ in 0..<4 where !app.buttons["mergeSeries"].isHittable { app.collectionViews.firstMatch.swipeUp() }
+        app.buttons["mergeSeries"].tap()
         app.buttons["confirmSeriesMerge"].tap()
         XCTAssertTrue(app.buttons["series-\(destination)"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["series-\(source)"].exists)
         app.buttons["series-\(destination)"].tap()
+        XCTAssertTrue(app.buttons["seriesOpenRow-Harbour Vol. 3"].waitForExistence(timeout: 5))
         capture("Merged series keeps destination UUID and order")
     }
 

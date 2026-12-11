@@ -46,6 +46,7 @@ struct ReaderContent: View {
     @State private var panel: ReaderPanel?
     /// Where I read is a look aside from the page: closing it leaves the controls as they were.
     @State private var panelKeepsControls = false
+    @State private var pendingSeriesBookID: UUID?
     @EnvironmentObject private var placeJournal: ReadingPlaceJournal
     @EnvironmentObject private var placeCapture: ReadingPlaceCapture
     @State private var chatIsPresented = false
@@ -163,7 +164,7 @@ struct ReaderContent: View {
                 VStack {
                     Spacer(minLength: 0)
                     HStack {
-                        ReaderNextVolumeCard(seriesName: next.series?.name ?? "", volumeNumber: library.volumeNumber(next.id), title: next.title,
+                        ReaderNextVolumeCard(seriesName: next.series.map { library.seriesName(for: $0.id) } ?? "", volumeNumber: library.volumeNumber(next.id), title: next.title,
                                              file: nextVolumeFile(next), onOpen: { onOpenBook?(next.id) },
                                              onDownload: { downloadNextVolume(next) }, onDismiss: { nextVolumeDismissed = true })
                         Spacer(minLength: 0)
@@ -309,6 +310,11 @@ struct ReaderContent: View {
             if panel != .footnote { model.footnote = nil }
             if panel != .earlierMentions { model.dismissEarlierMentions() }
             if panelKeepsControls { panelKeepsControls = false } else { model.hideControls() }
+            if let pendingSeriesBookID {
+                self.pendingSeriesBookID = nil
+                library.flush()
+                onOpenBook?(pendingSeriesBookID)
+            }
         }) { panel in
             NavigationStack {
                 Group {
@@ -333,7 +339,19 @@ struct ReaderContent: View {
                                 .id(annotation.id)
                         }
                     case .contents:
-                        ReaderContentsView(model: model) { self.panel = nil }
+                        ReaderContentsView(model: model, seriesID: book.series?.id) { self.panel = nil }
+                            .navigationDestination(for: SeriesRoute.self) { route in
+                                SeriesPageView(seriesID: route.id, currentBookID: book.id) { id in
+                                    if id != book.id { pendingSeriesBookID = id }
+                                    self.panel = nil
+                                }
+                                .toolbar {
+                                    ToolbarItem(placement: .cancellationAction) {
+                                        Button("Done") { self.panel = nil }
+                                            .accessibilityIdentifier("readerSeriesDone")
+                                    }
+                                }
+                            }
                     case .bookmarks:
                         if let current = library.book(book.id) {
                             ReaderSavedPassagesView(book: current, onNavigate: { model.send("navigate", value: $0); self.panel = nil },
@@ -448,6 +466,15 @@ struct ReaderContent: View {
                     Text(library.book(book.id)?.title ?? book.title).font(.subheadline.weight(.semibold)).lineLimit(1).accessibilityIdentifier("readerBookTitle")
                     Text(model.chapterTitle.isEmpty ? book.author : model.chapterTitle).font(.caption).foregroundStyle(theme.foreground.opacity(0.65)).lineLimit(1).accessibilityIdentifier("readerChapterTitle")
                 }.frame(maxWidth: .infinity)
+                // The chat panel covers the bottom toolbar, so expose Contents next to the bookmark.
+                if chatIsPresented, book.series != nil {
+                    Button { panel = .contents } label: {
+                        Image(systemName: "list.bullet").frame(width: 44, height: 44)
+                    }
+                    .disabled(!model.isReady)
+                    .accessibilityLabel("Contents")
+                    .accessibilityIdentifier("readerChatContents")
+                }
                 Button { model.toggleBookmark() } label: { Image(systemName: model.isBookmarked ? "bookmark.fill" : "bookmark").frame(width: 44, height: 44) }
                     .disabled(!model.isReady).accessibilityLabel(model.isBookmarked ? "Remove bookmark" : "Add bookmark").accessibilityIdentifier("toggleBookmark")
             }.padding(.horizontal, 8).padding(.top, 4)
@@ -565,6 +592,7 @@ struct ReaderReturnPill: View {
 struct ReaderContentsView: View {
     @Environment(\.leafTheme) private var theme
     @ObservedObject var model: ReaderModel
+    var seriesID: UUID? = nil
     let onNavigate: () -> Void
 
     var body: some View {
@@ -623,6 +651,27 @@ struct ReaderContentsView: View {
         .overlay {
             if model.chapters.isEmpty {
                 ContentUnavailableView("No table of contents", systemImage: "list.bullet", description: Text("Use the progress slider to move through this book."))
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let seriesID {
+                NavigationLink(value: SeriesRoute(id: seriesID)) {
+                    HStack {
+                        Label("View series", systemImage: "books.vertical")
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .foregroundStyle(theme.seriesAccent)
+                .accessibilityIdentifier("readerViewSeries")
+                .padding(.horizontal, 16)
+                .background(theme.canvas)
             }
         }
         .navigationTitle("Contents")

@@ -51,31 +51,15 @@ struct SeriesSuggestion: Identifiable {
 }
 
 extension LibraryStore {
-    /// Sync can temporarily leave several names on the same UUID. Both browsing and
-    /// editing resolve it identically, without writing until the next explicit save.
     func seriesName(for id: UUID) -> String {
-        books.filter { $0.series?.id == id }.sorted { lhs, rhs in
-            let left = lhs.seriesUpdatedAt ?? .distantPast, right = rhs.seriesUpdatedAt ?? .distantPast
-            if left != right { return left > right }
-            let lp = lhs.series?.position ?? .max, rp = rhs.series?.position ?? .max
-            if lp != rp { return lp < rp }
-            if lhs.fingerprint != rhs.fingerprint { return lhs.fingerprint < rhs.fingerprint }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }.first?.series?.name ?? "Series"
+        seriesGroup(id)?.name ?? "Series"
     }
 
-    var seriesGroupIDs: [UUID] {
-        Set(books.compactMap { $0.series?.id }).sorted { lhs, rhs in
-            let order = seriesName(for: lhs).localizedStandardCompare(seriesName(for: rhs))
-            if order != .orderedSame { return order == .orderedAscending }
-            let left = volumes(inSeries: lhs).first?.title ?? "", right = volumes(inSeries: rhs).first?.title ?? ""
-            let titles = left.localizedStandardCompare(right)
-            return titles == .orderedSame ? lhs.uuidString < rhs.uuidString : titles == .orderedAscending
-        }
-    }
+    var seriesGroupIDs: [UUID] { seriesGroups.map(\.id) }
 
     func matchingSeries(to id: UUID) -> [UUID] {
-        seriesGroupIDs.filter { $0 != id && seriesName(for: $0).localizedCaseInsensitiveCompare(seriesName(for: id)) == .orderedSame }
+        guard let group = seriesGroup(id) else { return [] }
+        return seriesGroups.filter { $0.id != id && $0.name.localizedCaseInsensitiveCompare(group.name) == .orderedSame }.map(\.id)
     }
 
     func seriesChoiceLabel(_ id: UUID) -> String {

@@ -176,6 +176,12 @@ struct LibraryView: View {
                                         if let series = book.series { openSeries(series.id) }
                                         else { searchFocused = false; seriesBook = book }
                                     }
+                                    if book.series != nil {
+                                        Button("Move to a series…", systemImage: "arrow.right") {
+                                            searchFocused = false
+                                            seriesBook = book
+                                        }
+                                    }
                                     Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
                                     ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
                                     Button("Remove book", systemImage: "trash", role: .destructive) { requestRemoval(book) }
@@ -281,10 +287,7 @@ struct LibraryView: View {
                 .environment(\.readFromHere) { id, locator in pendingRead = (id, locator); placesBook = nil }
             }
             .sheet(item: $seriesBook) { book in
-                NavigationStack {
-                    if book.series == nil { SeriesPickerView(bookID: book.id, close: { seriesBook = nil }) }
-                    else { SeriesEditorView(bookID: book.id, close: { seriesBook = nil }) }
-                }
+                NavigationStack { SeriesPickerView(bookID: book.id, close: { seriesBook = nil }) }
                     .environment(\.leafTheme, theme).tint(theme.accent)
             }
             // At the top: the floating Ask Leaf button rests above the tab bar and would cover Undo.
