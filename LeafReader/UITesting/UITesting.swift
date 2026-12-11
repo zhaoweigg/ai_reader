@@ -68,6 +68,7 @@ enum UITestFlag: String, CaseIterable {
     case emptyLibrary = "LEAF_UI_EMPTY_LIBRARY"
     // Offline map
     case offlineMapFixture = "LEAF_UI_OFFLINE_MAP_FIXTURE"
+    case offlineMapScrollFixture = "LEAF_UI_OFFLINE_MAP_SCROLL_FIXTURE"
     // Now
     case nowPlaying = "LEAF_UI_NOW_PLAYING"
     // Where I read: Night Ferry and Garden Notes in the library, with a journal of visits (UITestPlacesFixture)

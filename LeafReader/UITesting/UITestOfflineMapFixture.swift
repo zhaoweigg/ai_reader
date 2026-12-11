@@ -96,6 +96,10 @@ struct UITestOfflineMapFixture: View {
                         Text(verbatim: selected.title)
                             .font(.title2.weight(.semibold)).accessibilityIdentifier("offlineMapFixtureSelection")
                     }
+                    if UITesting.flag(.offlineMapScrollFixture) {
+                        // Leave enough page content below the map to exercise the surrounding scroll view.
+                        Color.clear.frame(height: 340).accessibilityHidden(true)
+                    }
                 }.padding(16)
             }
             .background(theme.canvas)
