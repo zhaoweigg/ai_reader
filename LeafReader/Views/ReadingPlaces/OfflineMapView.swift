@@ -235,7 +235,9 @@ struct OfflineMapView: View {
                 CGSize(width: width / 2 + 17, height: 0), CGSize(width: -width / 2 - 17, height: 0),
             ]
             let label = offsets.lazy.map { offset in
-                centeredRect(at: CGPoint(x: point.x + offset.width, y: point.y + offset.height), width: width, height: height)
+                let x = min(max(point.x + offset.width, bounds.minX + width / 2), bounds.maxX - width / 2)
+                let y = min(max(point.y + offset.height, bounds.minY + height / 2), bounds.maxY - height / 2)
+                return centeredRect(at: CGPoint(x: x, y: y), width: width, height: height)
             }.first { label in
                 bounds.contains(label) && !occupied.contains { $0.insetBy(dx: -3, dy: -3).intersects(label) }
             }

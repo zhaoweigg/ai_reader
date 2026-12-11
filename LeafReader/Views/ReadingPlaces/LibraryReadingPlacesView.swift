@@ -85,7 +85,7 @@ struct LibraryReadingPlacesView: View {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField("Search places", text: $query, axis: .vertical).focused($searchFocused)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .lineLimit(1...3).padding(.vertical, 10)
+                .lineLimit(1...3).fixedSize(horizontal: false, vertical: true).padding(.vertical, 10)
                 .accessibilityIdentifier("readingPlacesSearch")
             if !query.isEmpty {
                 Button { query = "" } label: {

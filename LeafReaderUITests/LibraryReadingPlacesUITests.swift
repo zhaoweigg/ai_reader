@@ -96,6 +96,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(cafePin.waitForExistence(timeout: 6))
         XCTAssertEqual(cafePin.value as? String, "2 books")
         XCTAssertFalse(kyoto.exists)
+        capture("Zooming in reveals the named Kyoto areas")
         app.buttons["offlineMapZoomOut"].tap()
         XCTAssertTrue(kyoto.waitForExistence(timeout: 6))
 
