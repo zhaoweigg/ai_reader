@@ -3214,12 +3214,25 @@ final class LeafReaderUITests: XCTestCase {
         let panel=app.otherElements["readerChatPanel"]
         XCTAssertTrue(panel.waitForExistence(timeout:5))
         func liftEnding(_ label:String) {
-            for _ in 0..<6 {
+            func drag(from: CGFloat, to: CGFloat) {
+                let origin=app.coordinate(withNormalizedOffset:.zero), x=app.frame.width*0.5
+                origin.withOffset(CGVector(dx:x,dy:from-app.frame.minY))
+                    .press(forDuration:0.01,thenDragTo:origin.withOffset(CGVector(dx:x,dy:to-app.frame.minY)),withVelocity:.slow,thenHoldForDuration:0.1)
+            }
+            for _ in 0..<(flow == "PDF" ? 10 : 6) {
                 let top=max(surface.frame.minY+12,app.frame.minY+12), bottom=panel.frame.minY-18
                 XCTAssertGreaterThan(bottom-top,32)
-                let start=app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:app.frame.width*0.5,dy:bottom-app.frame.minY))
-                let end=app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:app.frame.width*0.5,dy:top-app.frame.minY))
-                start.press(forDuration:0.01,thenDragTo:end,withVelocity:.slow,thenHoldForDuration:0.1)
+                guard flow == "PDF" else { drag(from:bottom,to:top); continue }
+                // A PDF page keeps its own blank paper under the last line. The fixture's last
+                // page is half blank, and in landscape on a large iPhone that half is taller
+                // than the screen, so the very end of the document shows only paper. The ending
+                // is reachable when it can be put in view above chat: lift it just that far, and
+                // bring it back down if a drag carried it past the top.
+                // No line at all means the text is well above the screen.
+                let line=surface.staticTexts.allElementsBoundByIndex.last?.frame.maxY ?? -.greatestFiniteMagnitude
+                if line > panel.frame.minY-4 { drag(from:bottom,to:max(top,bottom-(line-panel.frame.minY+24))) }
+                else if line < surface.frame.minY+24 { drag(from:top+20,to:min(bottom,top+20+(surface.frame.minY+48-line))) }
+                else { break }
             }
             let endings=flow == "PDF" ? surface.staticTexts.allElementsBoundByIndex : surface.staticTexts.containing(NSPredicate(format:"label CONTAINS %@","world will keep offering itself")).allElementsBoundByIndex
             capture(flow+" final lines "+label)
@@ -3248,9 +3261,19 @@ final class LeafReaderUITests: XCTestCase {
         orient(.portrait)
         app.buttons["closeReaderChat"].tap();showReaderControls(app)
         XCTAssertTrue(title.label.contains(flow == "PDF" ? "Page 4" : "Carry it with you"))
+        let bookTitle=flow == "PDF" ? "Notes from the Coast" : app.staticTexts["readerBookTitle"].label
         app.buttons["closeBook"].tap()
-        if flow == "PDF" { tapVisibleLibraryCard(app.buttons["book-Notes from the Coast"], app: app) }
-        else { tapVisibleLibraryCard(app.buttons["featuredBook"], app: app) }
+        let card=app.buttons["book-"+bookTitle]
+        if flow != "PDF" {
+            // Moving the last page is reading at the end, which finishes the book (Continue
+            // reading, 1.60.0). A finished book is no longer the one to continue, so the
+            // featured card is another book now: reopen this one from its own Library card.
+            let featured=app.buttons["featuredBook"]
+            if featured.waitForExistence(timeout:5) { XCTAssertFalse(featured.label.contains(bookTitle),"A finished book leaves Continue reading: \(featured.label)") }
+            for _ in 0..<3 where !card.waitForExistence(timeout:5) { app.scrollViews.firstMatch.swipeUp() }
+            XCTAssertEqual(card.value as? String,"Finished","Reading at the last page finishes the book")
+        }
+        tapVisibleLibraryCard(card, app: app)
         showReaderControls(app)
         XCTAssertTrue(title.label.contains(flow == "PDF" ? "Page 4" : "Carry it with you"))
         app.buttons["openReaderChat"].tap()
