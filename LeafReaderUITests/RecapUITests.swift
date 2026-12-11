@@ -138,13 +138,60 @@ final class RecapUITests: XCTestCase {
     @MainActor func testOfferedRecapShowsCheckedPointsWithTheirExcerptsInPages() { verifyOfferedRecap(flow: "Pages") }
     @MainActor func testOfferedRecapShowsCheckedPointsWithTheirExcerptsInScrollLandscape() { verifyOfferedRecap(flow: "Scroll") }
 
+    @MainActor func testScrollNextPageSavesTheChapterOnScreen() {
+        continueAfterFailure = false
+        let app = launchApp()
+        openBook(app, flow: "Scroll")
+        let destination = "A practice of looking"
+        let surface = readingSurface(app)
+        let heading = surface.staticTexts[destination].firstMatch
+        let previousText = surface.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "A familiar street")
+        )
+        let chapter = app.staticTexts["readerChapterTitle"]
+
+        func startsInDestination() -> Bool {
+            let viewport = surface.frame.intersection(app.frame)
+            guard heading.exists, viewport.height > 0 else { return false }
+            let top = CGRect(x: viewport.minX, y: viewport.minY, width: viewport.width, height: viewport.height / 3)
+            return heading.frame.intersects(top) && !previousText.allElementsBoundByIndex.contains {
+                $0.frame.intersects(viewport)
+            }
+        }
+
+        // The number of screen steps to this boundary depends on the phone's viewport.
+        for _ in 0..<12 {
+            readOn(1, app)
+            showReaderControls(app)
+            if startsInDestination() { break }
+        }
+        XCTAssertTrue(startsInDestination(), "The new chapter should be at the top of the rendered book")
+        capture("Scroll after stepping into the next chapter")
+        XCTAssertEqual(chapter.label, destination, "The reported chapter must agree with the text already on screen")
+        closeBook(app)
+        app.buttons["featuredBook"].tap()
+        waitForBook(app)
+        showReaderControls(app)
+        XCTAssertEqual(chapter.label, destination)
+        let reopenedSurface = readingSurface(app)
+        let viewport = reopenedSurface.frame.intersection(app.frame)
+        let openingText = reopenedSurface.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Choose one thing and stay with it.")
+        )
+        XCTAssertTrue(openingText.allElementsBoundByIndex.contains { $0.frame.intersects(viewport) },
+                      "Reopening must restore the passage that was visible after the step")
+        capture("Scroll reopens the visible chapter")
+    }
+
     @MainActor private func verifyOfferedRecap(flow: String) {
         continueAfterFailure = false
         let app = launchApp()
         openBook(app, flow: flow)
         let offer = app.buttons["recapLastScene"]
         XCTAssertFalse(offer.exists, "A book opened for the first time has nothing to recap")
-        readOn(4, app)
+        // Stop inside the chapter so the preceding text supplies an excerpt from it.
+        // On a tall Scroll viewport, the fourth step lands at the chapter heading.
+        readOn(flow == "Scroll" ? 5 : 4, app)
         let stoppedAt = progress(app), chapter = app.staticTexts["readerChapterTitle"].label
         XCTAssertFalse(offer.exists, "No offer while reading")
         closeBook(app)
@@ -205,15 +252,6 @@ final class RecapUITests: XCTestCase {
         reveal(firstSource, in: app)
         capture(flow + " recap excerpts open")
 
-        if flow == "Scroll" {
-            setReaderOrientation(.landscapeLeft, app: app)
-            XCTAssertTrue(coverage.waitForExistence(timeout: 5))
-            enlargeChat(app, by: 200)
-            reveal(point(0, app), in: app)
-            XCTAssertTrue(firstSource.exists, "Rotation keeps the excerpt open")
-            capture("Scroll recap in landscape")
-            setReaderOrientation(.portrait, app: app)
-        }
         tap(first, in: app)
         XCTAssertTrue(firstSource.waitForNonExistence(timeout: 5))
 
@@ -242,6 +280,20 @@ final class RecapUITests: XCTestCase {
         XCTAssertTrue(point(0, app).waitForExistence(timeout: 5))
         XCTAssertEqual(point(1, app).label, "This is where you stopped reading.")
         XCTAssertEqual(recaps(app), 1)
+
+        if flow == "Scroll" {
+            // Check rotation separately from the progress comparison, because reflow changes
+            // which line starts the viewport and can round the progress to another percent.
+            tap(first, in: app)
+            XCTAssertTrue(firstSource.waitForExistence(timeout: 5))
+            setReaderOrientation(.landscapeLeft, app: app)
+            XCTAssertTrue(coverage.waitForExistence(timeout: 5))
+            enlargeChat(app, by: 200)
+            reveal(point(0, app), in: app)
+            XCTAssertTrue(firstSource.exists, "Rotation keeps the excerpt open")
+            capture("Scroll recap in landscape")
+            setReaderOrientation(.portrait, app: app)
+        }
     }
 
     // MARK: The offer dismissed; asked for from Ask Leaf; cancelled, failed and tried again.

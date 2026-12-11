@@ -1059,7 +1059,7 @@ export class Paginator extends HTMLElement {
         })
         this.#scrollLoadQueue = record.promise.catch(() => {})
     }
-    #activateScrolledView() {
+    #activateScrolledView(settlingPageStep = false, reason = 'scroll') {
         if (!this.#continuous || this.#scrollRendering) return
         // A fast backward fling can enter the spacer of an evicted chapter
         // before its replacement is ready. Keep painted content on screen and
@@ -1074,7 +1074,7 @@ export class Paginator extends HTMLElement {
         }
         // Native inertia can keep moving during an awaited edge navigation.
         // Clamp it above even while activation/replay must wait for that load.
-        if (this.#locked || this.#scrollNavigating) return
+        if ((this.#locked && !settlingPageStep) || this.#scrollNavigating) return
         if (this.#scrollBacklog > 0) {
             const available = Math.max(0, this.#container.scrollTop - this.#scrollPrefix - this.#scrollReserve)
             const distance = Math.min(this.#scrollBacklog, available)
@@ -1091,8 +1091,9 @@ export class Paginator extends HTMLElement {
         this.#index = record.index
         this.#view = record.view
         this.#justAnchored = false
-        this.#afterScroll('scroll')
+        this.#afterScroll(reason)
         this.#warmScrollWindow()
+        return true
     }
     #beforeRender({ vertical, rtl, background }) {
         this.#vertical = vertical
@@ -1382,26 +1383,20 @@ export class Paginator extends HTMLElement {
         const element = this.#container
         const { scrollProp, size } = this
         if (this.#continuous) offset += this.#viewOffset()
-        if (element[scrollProp] === offset) {
-            this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-            this.#afterScroll(reason)
-            return
+        if (element[scrollProp] !== offset) {
+            // FIXME: vertical-rl only, not -lr
+            if (this.scrolled && this.#vertical) offset = -offset
+            if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) await animate(
+                // Leaf: give both completed turns and snap-backs a readable trajectory.
+                element[scrollProp], offset, 360, easeOutQuad,
+                x => element[scrollProp] = x,
+            )
+            else element[scrollProp] = offset
         }
-        // FIXME: vertical-rl only, not -lr
-        if (this.scrolled && this.#vertical) offset = -offset
-        if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) return animate(
-            // Leaf: give both completed turns and snap-backs a readable trajectory.
-            element[scrollProp], offset, 360, easeOutQuad,
-            x => element[scrollProp] = x,
-        ).then(() => {
-            this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-            this.#afterScroll(reason)
-        })
-        else {
-            element[scrollProp] = offset
-            this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-            this.#afterScroll(reason)
-        }
+        this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
+        // A locked page step can land in a preloaded chapter. Select it before
+        // computing the CFI, while the bridge still counts the move as reading.
+        if (!smooth || !this.#activateScrolledView(true, reason)) this.#afterScroll(reason)
     }
     async #scrollToPage(page, reason, smooth) {
         const offset = this.size * (this.#rtl ? -page : page)
