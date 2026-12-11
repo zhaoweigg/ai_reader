@@ -187,7 +187,8 @@ final class ReadingPlacesUITests: XCTestCase {
         let recovery = app.switches["readingPlacesRecoveryToggle"]
         for _ in 0..<3 where !recovery.exists { app.swipeUp() }
         XCTAssertTrue(recovery.waitForExistence(timeout: 5))
-        XCTAssertEqual(recovery.value as? String, "0")
+        XCTAssertEqual(recovery.value as? String, "1", "The recovery copy is on unless the reader turns it off")
+        XCTAssertEqual(app.switches["placesEnabled"].value as? String, "0", "The copy being on asks for no location")
         let hidden = app.descendants(matching: .any)["readingPlacesHidden"].firstMatch
         for _ in 0..<3 where !hidden.exists || hidden.frame.maxY > app.frame.height * 0.87 { app.swipeUp() }
         XCTAssertTrue(hidden.exists)

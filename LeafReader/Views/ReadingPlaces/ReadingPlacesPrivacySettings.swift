@@ -61,11 +61,13 @@ struct ReadingPlacesPrivacySettings: View {
 
     private var recoverySection: some View {
         Section {
-            Toggle(isOn: Binding(get: { recovery.isEnabled }, set: recoveryToggle)) {
+            Toggle(isOn: Binding(get: { recovery.isWanted }, set: recoveryToggle)) {
                 Text(verbatim: language.text("Keep a recovery copy", "保留恢复副本", "保留復原副本"))
             }
             .disabled(!recovery.settingsReadable || recovery.busy || (!recovery.isEnabled && recovery.pendingDeletion))
             .accessibilityIdentifier("readingPlacesRecoveryToggle")
+            // On by default: the copy goes to the folder Leaf syncs with as soon as there is one.
+            .task(id: sync.folderName) { await recovery.adoptCandidate() }
             if let folder = recovery.folderName {
                 LabeledContent("iCloud Drive", value: folder)
             }
@@ -76,13 +78,13 @@ struct ReadingPlacesPrivacySettings: View {
                 Label("Recovery copy deletion pending", systemImage: "clock")
                 Button("Retry recovery update") { Task { await recovery.savePending() } }.disabled(recovery.busy)
             }
-            if let status = recovery.issue {
-                Text(verbatim: explanation(for: status)).font(.footnote).foregroundStyle(.secondary)
-                if !recovery.isEnabled && !recovery.pendingDeletion {
-                    Button("Choose another private folder…") { choose(.recovery) }
-                } else if !recovery.pendingDeletion {
-                    Button("Retry recovery update") { Task { await recovery.savePending() } }.disabled(recovery.busy)
+            if recovery.isWaitingForFolder {
+                Button { choose(.recovery) } label: {
+                    Text(verbatim: language.text("Choose iCloud Drive folder…", "选取 iCloud 云盘文件夹…", "選取 iCloud 雲碟檔案夾…"))
                 }
+                .disabled(recovery.busy).accessibilityIdentifier("readingPlacesRecoveryChoose")
+            } else if recovery.issue != nil, recovery.isEnabled, !recovery.pendingDeletion {
+                Button("Retry recovery update") { Task { await recovery.savePending() } }.disabled(recovery.busy)
             }
             Button("Restore a recovery copy…") {
                 if let folder = sync.readingPlacesRecoveryCandidate { Task { await findCopies(in: folder) } }
@@ -94,15 +96,30 @@ struct ReadingPlacesPrivacySettings: View {
         } header: {
             Text(verbatim: language.text("If you lose this phone", "如果丢失这部手机", "如果遺失這部手機"))
         } footer: {
-            if !recovery.isEnabled && !recovery.pendingDeletion {
-                Text(verbatim: language.text("Losing this device means losing its reading map.", "丢失这部设备就会丢失它的阅读地图。", "遺失這部裝置就會遺失它的閱讀地圖。"))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: wording.status(wanted: recovery.isWanted, folder: recovery.isEnabled ? recovery.folderName : nil,
+                                              removing: recovery.pendingDeletion && !recovery.isEnabled,
+                                              syncFolder: sync.folderName, issue: recovery.issue))
+                    .accessibilityIdentifier("readingPlacesRecoveryStatus")
+                // What the system reported, so a copy that cannot be kept can be explained.
+                if let detail = recovery.issueDetail {
+                    Text(verbatim: language.text("Details: ", "详细信息：", "詳細資訊：") + detail)
+                        .font(.caption2).accessibilityIdentifier("readingPlacesRecoveryDetail")
+                }
             }
         }
     }
 
+    private var wording: ReadingPlacesRecoveryWording { ReadingPlacesRecoveryWording(language: language) }
+
     private func recoveryToggle(_ enabled: Bool) {
-        if !enabled { showTurnOff = true; return }
-        if let folder = sync.readingPlacesRecoveryCandidate { Task { await recovery.enable(in: folder) } }
+        guard enabled else {
+            // Only a copy that exists needs the question about removing it.
+            if recovery.isEnabled { showTurnOff = true } else { recovery.turnOff() }
+            return
+        }
+        recovery.turnOn()
+        if sync.readingPlacesRecoveryCandidate != nil { Task { await recovery.adoptCandidate() } }
         else { choose(.recovery) }
     }
 
@@ -161,9 +178,48 @@ struct ReadingPlacesPrivacySettings: View {
         }
     }
 
-    private func explanation(for issue: ReadingPlacesRecovery.Issue) -> String {
+    private func explanation(for issue: ReadingPlacesRecovery.Issue) -> String { wording.explanation(for: issue) }
+}
+
+/// The words of the recovery copy's state, apart from the view so each state can be checked.
+struct ReadingPlacesRecoveryWording {
+    let language: OfflineMapLanguage
+
+    /// - Parameters:
+    ///   - folder: the verified iCloud Drive folder the copy is kept in, when there is one.
+    ///   - syncFolder: the folder Leaf syncs with, which the copy uses when it can.
+    func status(wanted: Bool, folder: String?, removing: Bool, syncFolder: String?, issue: ReadingPlacesRecovery.Issue?) -> String {
+        if removing {
+            return language.text("Off. Leaf is removing this device’s copy from iCloud Drive.",
+                                 "已关闭。Leaf 正在从 iCloud 云盘移除本设备的副本。", "已關閉。Leaf 正在從 iCloud 雲碟移除本裝置的副本。")
+        }
+        guard wanted else {
+            let off = language.text("Off. Losing this device means losing its reading map.",
+                                    "已关闭。丢失这部设备就会丢失它的阅读地图。", "已關閉。遺失這部裝置就會遺失它的閱讀地圖。")
+            // Restoring a copy can fail while the copy itself is off.
+            return issue.map { off + " " + explanation(for: $0) } ?? off
+        }
+        if let folder {
+            let kept = language.text("On. Leaf keeps a private copy of this device’s reading places in iCloud Drive › \(folder). Keep that folder unshared: Leaf refuses a shared folder, but it cannot see the folders above the one you chose.",
+                                     "已开启。Leaf 会在 iCloud 云盘 › \(folder) 中保留本设备阅读地点的私人副本。请勿共享该文件夹：Leaf 会拒绝已共享的文件夹，但无法查看所选文件夹的上层文件夹。",
+                                     "已開啟。Leaf 會在 iCloud 雲碟 › \(folder) 中保留本裝置閱讀地點的私人副本。請勿共享該檔案夾：Leaf 會拒絕已共享的檔案夾，但無法查看所選檔案夾的上層檔案夾。")
+            return issue.map { kept + " " + explanation(for: $0) } ?? kept
+        }
+        let waiting = language.text("On, but nothing is saved yet. ", "已开启，但尚未保存。", "已開啟，但尚未儲存。")
+        if let issue { return waiting + explanation(for: issue) }
+        if let syncFolder {
+            return waiting + language.text("Leaf will keep the copy in iCloud Drive › \(syncFolder), the folder it syncs with.",
+                                           "Leaf 会把副本保存在用于同步的 iCloud 云盘 › \(syncFolder) 文件夹中。", "Leaf 會把副本儲存在用於同步的 iCloud 雲碟 › \(syncFolder) 檔案夾中。")
+        }
+        return waiting + language.text("Leaf needs a folder in iCloud Drive. Choose one here, or set up Settings › iCloud and Leaf will use that folder.",
+                                       "Leaf 需要一个 iCloud 云盘文件夹。请在此处选取，或在“设置 › iCloud”中设置，Leaf 会使用该文件夹。",
+                                       "Leaf 需要一個 iCloud 雲碟檔案夾。請在此處選取，或在「設定 › iCloud」中設定，Leaf 會使用該檔案夾。")
+    }
+
+    func explanation(for issue: ReadingPlacesRecovery.Issue) -> String {
         switch issue {
         case .verifyFolder: return language.text("Leaf couldn’t verify that this iCloud Drive folder is private. Reading places stay on this device.", "Leaf 无法确认这个 iCloud 云盘文件夹是私人的。阅读地点仍保存在本设备上。", "Leaf 無法確認這個 iCloud 雲碟檔案夾是私人的。閱讀地點仍保存在本裝置上。")
+        case .notICloud: return language.text("That folder is on this device, not in iCloud Drive, so a copy there would be lost with the phone. Choose a folder under iCloud Drive.", "该文件夹在本设备上，不在 iCloud 云盘中，手机丢失时副本也会丢失。请选取 iCloud 云盘中的文件夹。", "該檔案夾在本裝置上，不在 iCloud 雲碟中，手機遺失時副本也會遺失。請選取 iCloud 雲碟中的檔案夾。")
         case .sharedFolder: return language.text("This folder or recovery copy is shared. Reading places stay on this device.", "这个文件夹或恢复副本已共享。阅读地点仍保存在本设备上。", "這個檔案夾或復原副本已共享。閱讀地點仍保存在本裝置上。")
         case .downloadPending: return language.text("iCloud Drive is preparing the latest copy. Try again when it finishes.", "iCloud 云盘正在准备最新的副本，完成后请重试。", "iCloud 雲碟正在準備最新的副本，完成後請重試。")
         case .uploadPending: return language.text("iCloud Drive hasn’t confirmed the update yet.", "iCloud 云盘尚未确认更新。", "iCloud 雲碟尚未確認更新。")

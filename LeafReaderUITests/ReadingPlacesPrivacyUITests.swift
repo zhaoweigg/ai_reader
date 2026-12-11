@@ -75,4 +75,118 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
         XCTAssertTrue(book.waitForExistence(timeout: 6))
     }
 
+    // MARK: Recovery copy
+
+    /// A new install wants the copy. Without an iCloud Drive folder it says it is waiting for
+    /// one; turned off, it stays off after a relaunch.
+    @MainActor func testRecoveryCopyIsOnForANewInstallAndStaysOffOnceTurnedOff() {
+        let app = recoveryApp()
+        app.launch()
+        continueAfterFailure = false
+        let (toggle, status) = openRecovery(app)
+        XCTAssertEqual(toggle.value as? String, "1", "On for an install that never chose")
+        XCTAssertEqual(status.label, "On, but nothing is saved yet. Leaf needs a folder in iCloud Drive. Choose one here, or set up Settings › iCloud and Leaf will use that folder.")
+        XCTAssertTrue(app.buttons["readingPlacesRecoveryChoose"].exists)
+        XCTAssertFalse(app.staticTexts["readingPlacesRecoveryDetail"].exists)
+        XCTAssertTrue(app.staticTexts["placesIntroduction"].label.contains("Leaf also keeps a private recovery copy of it in iCloud Drive"))
+        capture("Recovery copy on by default, waiting for a folder")
+
+        // Nothing was kept, so there is nothing to confirm removing.
+        flip(toggle, to: "0")
+        XCTAssertEqual(status.label, "Off. Losing this device means losing its reading map.")
+        XCTAssertFalse(app.buttons["readingPlacesRecoveryChoose"].exists)
+        capture("Recovery copy turned off")
+
+        app.terminate()
+        app.launch()
+        let (reopened, reopenedStatus) = openRecovery(app)
+        XCTAssertEqual(reopened.value as? String, "0", "Turned off stays off")
+        XCTAssertEqual(reopenedStatus.label, "Off. Losing this device means losing its reading map.")
+    }
+
+    /// The owner's case: the switch is off, Leaf syncs with an iCloud Drive folder, and
+    /// flipping the switch keeps the copy there. The settings are those 1.61.0 left behind
+    /// when its copy was turned off, which stay off until the switch is flipped.
+    @MainActor func testASwitchedOffCopyStaysOffAndFlipsOnIntoTheSyncFolder() {
+        let app = recoveryApp()
+        app.launchEnvironment["LEAF_UI_SYNC_FIXTURE"] = "1"
+        app.launchEnvironment["LEAF_UI_PLACES_RECOVERY"] = "private,turned-off"
+        app.launch()
+        continueAfterFailure = false
+        let (toggle, status) = openRecovery(app)
+        XCTAssertEqual(toggle.value as? String, "0", "Turned off in 1.61.0 stays off")
+        XCTAssertEqual(status.label, "Off. Losing this device means losing its reading map.")
+
+        flip(toggle, to: "1")
+        let kept = NSPredicate(format: "label BEGINSWITH %@", "On. Leaf keeps a private copy of this device’s reading places in iCloud Drive › ")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: kept, object: status)], timeout: 8), .completed, status.label)
+        XCTAssertTrue(status.label.contains("cannot see the folders above"), status.label)
+        XCTAssertFalse(app.buttons["readingPlacesRecoveryChoose"].exists)
+        XCTAssertFalse(app.staticTexts["readingPlacesRecoveryDetail"].exists)
+        capture("Recovery copy flipped on into the sync folder")
+    }
+
+    /// A folder that is not in iCloud Drive cannot keep the copy. The switch stays on and
+    /// the screen says why, here in Chinese.
+    @MainActor func testACopyThatCannotBeKeptSaysWhyInChinese() {
+        let app = recoveryApp()
+        app.launchArguments += ["-AppleLanguages", "(zh-Hans)"]
+        app.launchEnvironment["LEAF_UI_SYNC_FIXTURE"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        let (toggle, status) = openRecovery(app)
+        XCTAssertEqual(toggle.value as? String, "1")
+        let refused = NSPredicate(format: "label BEGINSWITH %@", "已开启，但尚未保存。该文件夹在本设备上，不在 iCloud 云盘中")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: refused, object: status)], timeout: 8), .completed, status.label)
+        let detail = app.staticTexts["readingPlacesRecoveryDetail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 4))
+        XCTAssertTrue(detail.label.hasPrefix("详细信息："), detail.label)
+        XCTAssertTrue(detail.label.contains("chosen: folder yes, link no, iCloud no"), detail.label)
+        XCTAssertEqual(app.buttons["readingPlacesRecoveryChoose"].label, "选取 iCloud 云盘文件夹…")
+        capture("Recovery copy cannot be kept, in Chinese")
+    }
+
+    @MainActor private func recoveryApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
+        return app
+    }
+
+    /// Settings › Where I read, with the recovery copy's switch and its status in view.
+    @MainActor private func openRecovery(_ app: XCUIApplication) -> (toggle: XCUIElement, status: XCUIElement) {
+        app.selectTab("Settings")
+        let row = app.descendants(matching: .any)["openReadingPlaces"].firstMatch
+        bring(row, into: app)
+        XCTAssertTrue(row.exists, "Settings should have a Where I read row")
+        tapVisibleCentre(of: row, in: app)
+        XCTAssertTrue(app.switches["placesEnabled"].waitForExistence(timeout: 10))
+        let toggle = app.switches["readingPlacesRecoveryToggle"], status = app.staticTexts["readingPlacesRecoveryStatus"]
+        bring(status, into: app)
+        bring(toggle, into: app)
+        XCTAssertTrue(toggle.exists, "The setup screen should have the recovery copy switch")
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "The recovery copy should say what state it is in")
+        return (toggle, status)
+    }
+
+    /// A Form makes its rows as they come near, and whole swipes overshoot: drag slowly until
+    /// the element sits between the navigation bar and the tab bar.
+    @MainActor private func bring(_ element: XCUIElement, into app: XCUIApplication) {
+        let top = app.frame.height * 0.15, bottom = app.frame.height * 0.82
+        for _ in 0..<16 {
+            if element.exists, element.frame.height > 0, element.frame.minY >= top, element.frame.maxY <= bottom { return }
+            let up = !element.exists || element.frame.maxY > bottom
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.62 : 0.4))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.4 : 0.62))
+            start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+        }
+    }
+
+    @MainActor private func flip(_ toggle: XCUIElement, to value: String) {
+        // Geometry, not isHittable: iOS 27.2 reports visible Form rows as unhittable.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 6), .completed, "The recovery copy switch should flip to \(value)")
+    }
 }

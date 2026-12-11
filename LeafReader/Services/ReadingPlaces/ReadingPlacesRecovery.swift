@@ -16,32 +16,53 @@ final class ReadingPlacesRecovery: ObservableObject {
         var removeCopy = false
         var lastSaved: Date?
         var savedRevision = -1
+        /// The reader's own choice. Absent in files from 1.61.0, which only existed once a
+        /// copy had been turned on, and absent when no choice was ever made.
+        var turnedOff: Bool?
     }
+
+    typealias Verifier = @Sendable (URL) throws -> URL
 
     private let journal: ReadingPlaceJournal
     private let settingsFile: URL
     @Published private var settings = Settings()
     @Published private(set) var settingsReadable = true
     @Published private(set) var issue: Issue?
+    /// What the system reported when `issue` was set: flags and error codes, no names.
+    @Published private(set) var issueDetail: String?
     @Published private(set) var busy = false
+    /// The iCloud Drive folder Leaf already syncs with, when there is one.
+    var candidate: () -> URL? = { nil }
+    private let verify: Verifier
     private var pending: Task<Void, Never>?
     private var observer: AnyCancellable?
     private var foreground = false
 
     enum Issue: Equatable {
-        case verifyFolder, sharedFolder, downloadPending, uploadPending, stale, unavailable
+        case verifyFolder, notICloud, sharedFolder, downloadPending, uploadPending, stale, unavailable
     }
 
-    init(journal: ReadingPlaceJournal, directory: URL) {
+    init(journal: ReadingPlaceJournal, directory: URL,
+         verify: @escaping Verifier = { try ReadingPlacesRecoveryFolder.verify($0) }) {
         self.journal = journal
+        self.verify = verify
         settingsFile = directory.appendingPathComponent("recovery-settings.json")
         loadSettings()
         observer = journal.$contents.dropFirst().sink { [weak self] _ in
-            Task { @MainActor [weak self] in self?.schedule() }
+            Task { @MainActor [weak self] in
+                self?.schedule()
+                // The first reading place is when the copy starts to matter.
+                if self?.foreground == true { await self?.adoptCandidate() }
+            }
         }
     }
 
+    /// A verified folder is chosen and the copy is kept there.
     var isEnabled: Bool { settings.enabled }
+    /// The copy is on unless the reader turned it off: an install that never chose wants one.
+    var isWanted: Bool { settingsReadable && (settings.enabled || settings.turnedOff != true) }
+    /// On, but there is no verified iCloud Drive folder to keep the copy in yet.
+    var isWaitingForFolder: Bool { isWanted && !settings.enabled && !settings.removeCopy }
     var folderName: String? { settings.folderName }
     var lastSaved: Date? { settings.lastSaved }
     var pendingDeletion: Bool {
@@ -53,55 +74,83 @@ final class ReadingPlacesRecovery: ObservableObject {
         if value {
             if !settingsReadable { loadSettings() }
             schedule()
+            // Nothing is written to iCloud Drive for a reader who has no reading places.
+            if journal.recoveryHistory.revision > 0 { Task { await adoptCandidate() } }
         } else {
             pending?.cancel()
             pending = nil
         }
     }
 
+    /// Keeps the copy in the folder Leaf syncs with, when the copy is on and has no folder yet.
+    func adoptCandidate() async {
+        guard isWaitingForFolder, let folder = candidate() else { return }
+        await enable(in: folder)
+    }
+
+    /// Turning the copy on is the reader's choice too; the folder follows from `adoptCandidate`
+    /// or the folder picker.
+    func turnOn() {
+        guard settingsReadable, !busy, !settings.removeCopy, settings.turnedOff == true else { return }
+        var next = settings
+        next.turnedOff = false
+        do { try persist(next) } catch { fail(error) }
+    }
+
     func enable(in url: URL) async {
         guard settingsReadable, !busy, !settings.removeCopy, !settings.enabled else { return }
         busy = true
-        issue = nil
+        clearIssue()
         defer { busy = false }
+        let verify = verify
         do {
             let (bookmark, name) = try await Task.detached(priority: .utility) {
                 let opened = url.startAccessingSecurityScopedResource()
                 defer { if opened { url.stopAccessingSecurityScopedResource() } }
-                let folder = try ReadingPlacesRecoveryFolder.verify(url)
-                return (try folder.bookmarkData(), FileManager.default.displayName(atPath: folder.path))
+                let folder = try verify(url)
+                // The bookmark keeps the access the picker gave, which belongs to the picked URL.
+                return (try url.bookmarkData(), FileManager.default.displayName(atPath: folder.path))
             }.value
             var next = settings
             next.bookmark = bookmark
             next.folderName = name
             next.enabled = true
+            next.turnedOff = false
             next.savedRevision = -1
             next.lastSaved = nil
             try persist(next)
             schedule()
-        } catch { issue = Self.issue(for: error) }
+        } catch { fail(error, folder: url) }
     }
 
     func turnOff() {
-        guard settingsReadable, !busy, settings.enabled else { return }
+        guard settingsReadable, !busy, isWanted else { return }
         var next = settings
-        next.enabled = false
-        next.removeCopy = true
+        next.turnedOff = true
+        // A copy that was never kept has nothing to remove.
+        if settings.enabled {
+            next.enabled = false
+            next.removeCopy = true
+        }
         do {
             try persist(next)
+            clearIssue()
             schedule()
-        } catch { issue = Self.issue(for: error) }
+        } catch { fail(error) }
     }
 
     func savePending() async {
         guard settingsReadable, foreground, !busy, settings.enabled || settings.removeCopy else { return }
         let revision = journal.recoveryHistory.revision
-        guard settings.removeCopy || revision > settings.savedRevision else { return }
+        // An empty journal that never changed is not worth a file in the reader's folder.
+        guard settings.removeCopy || (revision > settings.savedRevision && revision > 0) else { return }
         busy = true
-        issue = nil
+        clearIssue()
         defer { busy = false }
+        var destination: URL?
         do {
             let folder = try configuredFolder()
+            destination = folder
             let files = ReadingPlacesRecoveryFiles(folder: folder)
             let device = settings.device
             var next = settings
@@ -119,13 +168,18 @@ final class ReadingPlacesRecovery: ObservableObject {
             }
             try persist(next)
             if settings.enabled && journal.recoveryHistory.revision > settings.savedRevision { schedule() }
-        } catch { issue = Self.issue(for: error) }
+        } catch {
+            fail(error, folder: destination)
+            // iCloud Drive confirms an upload a little after the write; look again without
+            // waiting for the next reading place.
+            if issue == .uploadPending || issue == .downloadPending { schedule(after: 15) }
+        }
     }
 
     func recoverySources(in folder: URL) async -> [Source] {
         guard !busy else { return [] }
         busy = true
-        issue = nil
+        clearIssue()
         defer { busy = false }
         do {
             let files = ReadingPlacesRecoveryFiles(folder: folder)
@@ -136,7 +190,7 @@ final class ReadingPlacesRecovery: ObservableObject {
                 }.sorted { $0.savedAt > $1.savedAt }
             }.value
         } catch {
-            issue = Self.issue(for: error)
+            fail(error, folder: folder)
             return []
         }
     }
@@ -144,7 +198,7 @@ final class ReadingPlacesRecovery: ObservableObject {
     func restore(device: UUID, in folder: URL, beforeReplace: () -> Void) async -> Bool {
         guard settingsReadable, !busy else { return false }
         busy = true
-        issue = nil
+        clearIssue()
         defer { busy = false }
         do {
             let files = ReadingPlacesRecoveryFiles(folder: folder)
@@ -153,15 +207,15 @@ final class ReadingPlacesRecovery: ObservableObject {
             try journal.restore(copy, localDevice: settings.device)
             return true
         } catch {
-            issue = Self.issue(for: error)
+            fail(error, folder: folder)
             return false
         }
     }
 
-    private func schedule() {
+    private func schedule(after seconds: Double = 3) {
         guard foreground, settings.enabled || settings.removeCopy, pending == nil else { return }
         pending = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(3)) }
+            do { try await Task.sleep(for: .seconds(seconds)) }
             catch { return }
             guard let self else { return }
             self.pending = nil
@@ -176,9 +230,9 @@ final class ReadingPlacesRecovery: ObservableObject {
         if stale {
             let opened = url.startAccessingSecurityScopedResource()
             defer { if opened { url.stopAccessingSecurityScopedResource() } }
-            let folder = try ReadingPlacesRecoveryFolder.verify(url)
+            _ = try verify(url)
             var next = settings
-            next.bookmark = try folder.bookmarkData()
+            next.bookmark = try url.bookmarkData()
             try persist(next)
         }
         return url
@@ -188,17 +242,21 @@ final class ReadingPlacesRecovery: ObservableObject {
     private func loadSettings() {
         guard FileManager.default.fileExists(atPath: settingsFile.path) else {
             settingsReadable = true
-            issue = nil
+            clearIssue()
             return
         }
         do {
             try ReadingPlacesBackupExclusion.excludeDirectory(settingsFile.deletingLastPathComponent())
-            settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: settingsFile))
+            var saved = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: settingsFile))
+            // 1.61.0 wrote this file only when a copy was turned on, so a file that says
+            // "not enabled" and carries no choice means the reader turned the copy off.
+            if saved.turnedOff == nil { saved.turnedOff = !saved.enabled }
+            settings = saved
             settingsReadable = true
-            issue = nil
+            clearIssue()
         } catch {
             settingsReadable = false
-            issue = .unavailable
+            fail(error)
         }
     }
 
@@ -211,8 +269,26 @@ final class ReadingPlacesRecovery: ObservableObject {
         settings = next
     }
 
+    private func clearIssue() {
+        issue = nil
+        issueDetail = nil
+    }
+
+    private func fail(_ error: Error, folder: URL? = nil) {
+        issue = Self.issue(for: error)
+        let error = error as NSError
+        var detail = "\(error.domain) \(error.code)"
+        if let folder {
+            let opened = folder.startAccessingSecurityScopedResource()
+            defer { if opened { folder.stopAccessingSecurityScopedResource() } }
+            detail += "; " + ReadingPlacesRecoveryFolder.report(folder)
+        }
+        issueDetail = detail
+    }
+
     private static func issue(for error: Error) -> Issue {
         switch error {
+        case ReadingPlacesRecoveryFolder.Failure.notICloudDrive: return .notICloud
         case ReadingPlacesRecoveryFolder.Failure.shared: return .sharedFolder
         case is ReadingPlacesRecoveryFolder.Failure: return .verifyFolder
         case ReadingPlacesRecoveryCopy.Failure.downloadPending: return .downloadPending

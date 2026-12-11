@@ -113,8 +113,20 @@ struct LeafReaderApp: App {
         let capture = ReadingPlaceCapture(journal: journal, locator: SystemPlaceLocator(), defaults: defaults, schedule: placeSchedule)
         libraryStore.places = capture
         _placeCapture = StateObject(wrappedValue: capture)
+        var verifyRecoveryFolder: ReadingPlacesRecovery.Verifier = { try ReadingPlacesRecoveryFolder.verify($0) }
+        #if DEBUG
+        // The simulator has no iCloud Drive, so a UI test names the outcome of the folder check.
+        let recoveryFixture = Set((UITesting.value(.placesRecovery) ?? "").split(separator: ","))
+        if recoveryFixture.contains("private") { verifyRecoveryFolder = { $0.standardizedFileURL } }
+        if recoveryFixture.contains("turned-off") {
+            let directory = ReadingPlaceJournal.directory(in: root)
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let legacy = #"{"device":"6F1C0E0A-55B5-4B7B-9E5B-0C8A3B3F6A11","enabled":false,"removeCopy":false,"savedRevision":-1}"#
+            try? Data(legacy.utf8).write(to: directory.appendingPathComponent("recovery-settings.json"))
+        }
+        #endif
         _placesRecovery = StateObject(wrappedValue: ReadingPlacesRecovery(journal: journal,
-            directory: ReadingPlaceJournal.directory(in: root)))
+            directory: ReadingPlaceJournal.directory(in: root), verify: verifyRecoveryFolder))
         _agentTraces = StateObject(wrappedValue: AgentTraceStore(directory: libraryStore.disk?.root.appendingPathComponent("AgentTraces", isDirectory: true)))
         _aiSettings = StateObject(wrappedValue: AISettingsStore(defaults: defaults, credentials: chatCredentials, providerOverride: chatProvider, chatGPTOverride: chatGPT))
         var catalogCredentials = chatCredentials
@@ -255,7 +267,10 @@ struct AppView: View {
             } else { sync.schedule(after: 0) }
         }
         .onChange(of: library.isImporting) { _, busy in if !busy { processQueue() } }
-        .onChange(of: scenePhase, initial: true) { _, phase in placesRecovery.setForeground(phase == .active) }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            placesRecovery.candidate = { [weak sync] in sync?.readingPlacesRecoveryCandidate }
+            placesRecovery.setForeground(phase == .active)
+        }
         .readingPlacesPrivacyScope()
         .environment(\.leafTheme, theme)
         .environment(\.readFromHere) { id, locator in open(id, locator: locator, returnsToSaved: true) }

@@ -135,6 +135,9 @@ enum UITestValue: String, CaseIterable {
     case dictationNativeAudio = "LEAF_UI_DICTATION_NATIVE_AUDIO"
     // Where I read: seconds before the second location request and between later ones, as "3,6"
     case placesSchedule = "LEAF_UI_PLACES_SCHEDULE"
+    // Where I read, comma-separated: "private" lets the sync fixture's folder pass as a private
+    // iCloud Drive folder; "turned-off" starts with the settings 1.61.0 left after its copy was turned off
+    case placesRecovery = "LEAF_UI_PLACES_RECOVERY"
     // Recap
     case recapClock = "LEAF_UI_RECAP_CLOCK"
     // Voice
