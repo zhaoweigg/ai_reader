@@ -33,20 +33,39 @@ enum ReadingPlacesRecoveryFolder {
         guard isUbiquitous else { throw Failure.notICloudDrive }
         try verifyPrivateDirectory(selected)
 
-        // An individually unshared folder can still inherit sharing from an ancestor.
+        // An individually unshared folder can still inherit sharing from an ancestor, so every
+        // folder above it that the system describes must be private too. On a real device an
+        // app can look only at the folder the reader chose and what is inside it: the folders
+        // above cannot be read at all. The walk ends there instead of refusing every folder.
         var child = folder
         while child.path != "/" {
             let parent = child.deletingLastPathComponent()
             guard parent.path != child.path else { throw Failure.unverified }
-            let item = try read(parent, using: metadata)
+            guard let item = try? metadata(parent) else { return folder }
             try verifySharingFields(item)
-            guard item.isDirectory == true, item.isSymbolicLink == false,
-                  let isUbiquitous = item.isUbiquitous else { throw Failure.unverified }
+            guard let isUbiquitous = item.isUbiquitous else { return folder }
             if !isUbiquitous { return folder }
             try verifyPrivateDirectory(item)
             child = parent
         }
         throw Failure.unverified
+    }
+
+    /// What the system says about a destination, shown when a copy cannot be kept so the
+    /// reason can be read off the screen. Flags only: no names and no paths.
+    static func report(_ folder: URL, metadata: (URL) throws -> Metadata = readMetadata) -> String {
+        func flag(_ value: Bool?) -> String { value.map { $0 ? "yes" : "no" } ?? "unknown" }
+        func line(_ label: String, _ url: URL) -> String {
+            do {
+                let item = try metadata(url)
+                return "\(label): folder \(flag(item.isDirectory)), link \(flag(item.isSymbolicLink)), iCloud \(flag(item.isUbiquitous)), shared \(flag(item.isShared)), role \(flag(item.hasSharingRole))"
+            } catch {
+                let error = error as NSError
+                return "\(label): unreadable (\(error.domain) \(error.code))"
+            }
+        }
+        let folder = folder.standardizedFileURL
+        return line("chosen", folder) + "; " + line("above", folder.deletingLastPathComponent())
     }
 
     /// A recovery copy can be individually shared even if its parent is private.

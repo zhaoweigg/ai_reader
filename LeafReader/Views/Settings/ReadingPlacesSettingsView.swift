@@ -55,7 +55,7 @@ struct ReadingPlacesSettingsView: View {
                 .accessibilityHidden(true)
             Text("Remember where you read.").font(.system(.title2, design: .serif)).foregroundStyle(theme.foreground)
                 .accessibilityAddTraits(.isHeader)
-            Text("While you read or listen with Leaf open, it notes the rough area you’re in. Your reading map stays out of Ask Leaf, sharing and exports. You can enable a private recovery copy.")
+            Text("While you read or listen with Leaf open, it notes the rough area you’re in. Your reading map stays out of Ask Leaf, sharing and exports. Unless you turn it off below, Leaf also keeps a private recovery copy of it in iCloud Drive.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.vertical, 6)
