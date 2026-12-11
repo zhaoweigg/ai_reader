@@ -137,6 +137,11 @@ final class ReadingPlacesUITests: XCTestCase {
     /// Settings › Where I read.
     @MainActor private func openSetup(_ app: XCUIApplication) {
         app.selectTab("Settings")
+        // Settings may still show this screen, scrolled down past the switch: a Form drops the
+        // rows it has scrolled away from, so go back to its top.
+        let setupShowing = app.switches["placesPaused"].exists || app.buttons["placesPrecision-neighbourhood"].exists
+            || app.descendants(matching: .any)["placesIntroduction"].exists
+        for _ in 0..<4 where setupShowing && !app.switches["placesEnabled"].exists { app.swipeDown() }
         if !app.switches["placesEnabled"].exists {
             // The row is below the theme and preset sections, and a Form makes its rows as they come near.
             // Library's Reading places entry shares this identifier; the Settings row is Where I read.
