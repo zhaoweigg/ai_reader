@@ -25,6 +25,9 @@ targets:
       - path: LeafReader/Resources/Samples
         type: folder
         buildPhase: resources
+      - path: LeafReader/Resources/OfflineMap
+        type: folder
+        buildPhase: resources
     info:
       path: LeafReader/Info.plist
       properties:
