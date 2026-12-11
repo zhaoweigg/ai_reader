@@ -30,12 +30,13 @@ final class LibraryReadingPlacesUITests: XCTestCase {
     @MainActor private func chooseYear(_ year: String, in app: XCUIApplication) {
         let picker = app.descendants(matching: .any)["readingPlacesYear"].firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 6))
-        XCTAssertEqual(picker.label, "Year")
+        XCTAssertEqual(picker.elementType, .button)
+        XCTAssertEqual(picker.label, "Year, All time")
         picker.tap()
         let option = app.buttons[year].firstMatch
         XCTAssertTrue(option.waitForExistence(timeout: 5))
         option.tap()
-        XCTAssertEqual(picker.value as? String, year)
+        XCTAssertEqual(picker.label, "Year, \(year)")
     }
 
     @MainActor private func audit(_ app: XCUIApplication) throws {
@@ -83,7 +84,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(kyoto.waitForExistence(timeout: 6))
         XCTAssertTrue(kyoto.isSelected)
-        XCTAssertEqual(app.descendants(matching: .any)["readingPlacesYear"].firstMatch.value as? String, "2026")
+        XCTAssertEqual(app.descendants(matching: .any)["readingPlacesYear"].firstMatch.label, "Year, 2026")
 
         let search = app.textFields["readingPlacesSearch"]
         search.tap()

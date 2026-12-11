@@ -107,7 +107,6 @@ struct LibraryReadingPlacesView: View {
             ForEach(years, id: \.self) { value in Text(verbatim: String(value)).tag(Optional(value)) }
         }
         .pickerStyle(.menu)
-        .accessibilityValue(year.map(String.init) ?? "All time")
         .accessibilityIdentifier("readingPlacesYear")
     }
 
