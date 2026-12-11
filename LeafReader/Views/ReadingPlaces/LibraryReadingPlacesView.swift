@@ -55,7 +55,6 @@ struct LibraryReadingPlacesView: View {
                             .background(theme.surface, in: .rect(cornerRadius: 15))
                         }
                     }
-                    .accessibilityIdentifier("readingPlacesList")
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 16)
@@ -285,11 +284,16 @@ private struct ReadingPlaceBooksSheet: View {
             path.append(record.id)
         } label: {
             HStack(alignment: .top, spacing: 12) {
-                if let book {
-                    BookCover(book: book, coverURL: library.coverURL(book)).frame(width: 42).accessibilityHidden(true)
+                if let book, let cover = library.coverURL(book),
+                   let image = UIImage(contentsOfFile: cover.path) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: 42, height: 56).clipShape(.rect(cornerRadius: 4))
+                        .accessibilityHidden(true)
                 } else {
                     Image(systemName: "book.closed").font(.title3).foregroundStyle(theme.accent)
-                        .frame(width: 42, height: 56).accessibilityHidden(true)
+                        .frame(width: 42, height: 56)
+                        .background(theme.accent.opacity(0.12), in: .rect(cornerRadius: 4))
+                        .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 5) {
                     Text(verbatim: title).font(.system(.title3, design: .serif)).foregroundStyle(theme.foreground)
