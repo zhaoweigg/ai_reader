@@ -8,6 +8,7 @@ struct OfflineMapPin: Identifiable {
     let title: String
     var subtitle: String? = nil
     var emphasis = false
+    var accessibilityValue: String? = nil
 }
 
 enum OfflineMapViewport: Equatable {
@@ -20,6 +21,8 @@ struct OfflineMapView: View {
     var selectedID: String? = nil
     var initialViewport: OfflineMapViewport = .pins
     var language = OfflineMapLanguage.preferred
+    /// Optionally change what is drawn at this scale. Camera fitting still uses the original areas.
+    var pinsAtScale: ((Double) -> [OfflineMapPin])? = nil
     let onSelect: (String) -> Void
 
     @Environment(\.leafTheme) private var theme
@@ -31,14 +34,20 @@ struct OfflineMapView: View {
     @GestureState private var isMagnifying = false
 
     private var validPins: [OfflineMapPin] {
-        pins.filter { CLLocationCoordinate2DIsValid($0.coordinate) && $0.radius.isFinite && (0...OfflineMapCamera.circumference / 2).contains($0.radius) }
+        pins.filter(isValid)
+    }
+
+    private func isValid(_ pin: OfflineMapPin) -> Bool {
+        CLLocationCoordinate2DIsValid(pin.coordinate) && pin.radius.isFinite
+            && (0...OfflineMapCamera.circumference / 2).contains(pin.radius)
     }
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
             let camera = camera ?? startingCamera(in: size)
-            let markers = layoutPins(camera: camera, size: size)
+            let visiblePins = pinsAtScale?(camera.metresPerPoint).filter(isValid) ?? validPins
+            let markers = layoutPins(visiblePins, camera: camera, size: size)
             let outline = RoundedRectangle(cornerRadius: OfflineMapHitView.cornerRadius, style: .circular)
             OfflineMapTouchHost {
                 mapContent(markers: markers, camera: camera, size: size)
@@ -94,7 +103,10 @@ struct OfflineMapView: View {
                 }
                 .buttonStyle(.plain)
                 .position(x: marker.dot.midX, y: marker.dot.midY)
-                .accessibilityLabel(Text(verbatim: [marker.pin.title, marker.pin.subtitle].compactMap { $0 }.joined(separator: ", ")))
+                .accessibilityLabel(Text(verbatim: marker.pin.accessibilityValue == nil
+                                         ? [marker.pin.title, marker.pin.subtitle].compactMap { $0 }.joined(separator: ", ")
+                                         : marker.pin.title))
+                .accessibilityValue(Text(verbatim: marker.pin.accessibilityValue ?? ""))
                 .accessibilityHint(Text(verbatim: language.text("Shows this reading place", "显示此阅读地点", "顯示此閱讀地點")))
                 .accessibilityAddTraits(marker.id == selectedID ? .isSelected : [])
                 .accessibilityIdentifier("offlineMapPin-\(marker.pin.title)")
@@ -204,10 +216,10 @@ struct OfflineMapView: View {
         var id: String { pin.id }
     }
 
-    private func layoutPins(camera: OfflineMapCamera, size: CGSize) -> [Marker] {
+    private func layoutPins(_ pins: [OfflineMapPin], camera: OfflineMapCamera, size: CGSize) -> [Marker] {
         let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 8, dy: 8)
         let controls = CGRect(x: 0, y: size.height - 56, width: size.width, height: 56)
-        let visible = validPins.compactMap { pin -> (pin: OfflineMapPin, point: CGPoint)? in
+        let visible = pins.compactMap { pin -> (pin: OfflineMapPin, point: CGPoint)? in
             let point = camera.screen(OfflineMapCamera.project(pin.coordinate), in: size)
             return bounds.contains(point) ? (pin: pin, point: point) : nil
         }

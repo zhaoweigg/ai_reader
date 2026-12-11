@@ -32,6 +32,7 @@ struct LibraryView: View {
     @State private var pendingRead: (book: UUID, locator: String)?
     @Environment(\.readFromHere) private var readFromHere
     @State private var seriesBook: Book?
+    @State private var showingReadingPlaces = false
 
     private var visible: [Book] {
         library.books.filter { book in
@@ -67,6 +68,24 @@ struct LibraryView: View {
                         Text("A little room\nto read.").font(.system(size: 39, weight: .regular, design: .serif)).tracking(-1.3)
                         Text("Your books. Your pace.").font(.subheadline).foregroundStyle(.secondary)
                     }.padding(.top, 8)
+                    Button {
+                        searchFocused = false
+                        chat.close()
+                        chat.isMoving = false
+                        showingReadingPlaces = true
+                    } label: {
+                        HStack {
+                            Label("Reading places", systemImage: "map")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 13).frame(minHeight: 44)
+                        .background(theme.surface, in: .rect(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain).foregroundStyle(theme.accent)
+                    .accessibilityIdentifier("openReadingPlaces")
                     if query.isEmpty, filter == .all, format == nil {
                         let reading = library.continueReading
                         if !reading.isEmpty {
@@ -185,6 +204,7 @@ struct LibraryView: View {
             }
             }
             .background(theme.canvas)
+            .navigationDestination(isPresented: $showingReadingPlaces) { LibraryReadingPlacesView() }
             .toolbarBackground(theme.canvas, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -284,7 +304,7 @@ struct LibraryView: View {
                 [filter.rawValue, format?.label, query.isEmpty ? nil : "matching “\(query)”", "sorted by \(sort.rawValue.lowercased())"]
                     .compactMap { $0 }.joined(separator: " · ")
             })
-        }, onOpen: { searchFocused = false }, allowsBookComparison: true))
+        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces))
     }
     private func openBook(_ id: UUID) { chat.close(); onOpen(id) }
     private var cloudOnly: Int { library.books.filter { !library.isDownloaded($0) }.count }
