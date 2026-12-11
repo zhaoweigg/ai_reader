@@ -78,7 +78,9 @@ struct ReadingPlacesPrivacySettings: View {
                 Label("Recovery copy deletion pending", systemImage: "clock")
                 Button("Retry recovery update") { Task { await recovery.savePending() } }.disabled(recovery.busy)
             }
-            if recovery.isWaitingForFolder {
+            // Shown while off as well: choosing a folder turns the copy on, and a row that
+            // came and went with the switch made the form lose its place.
+            if !recovery.isEnabled && !recovery.pendingDeletion {
                 Button { choose(.recovery) } label: {
                     Text(verbatim: language.text("Choose iCloud Drive folder…", "选取 iCloud 云盘文件夹…", "選取 iCloud 雲碟檔案夾…"))
                 }

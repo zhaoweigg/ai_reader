@@ -91,9 +91,10 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
         capture("Recovery copy on by default, waiting for a folder")
 
         // Nothing was kept, so there is nothing to confirm removing.
+        // The form keeps its place: the switch and its status are still on screen.
         flip(toggle, to: "0")
         XCTAssertEqual(status.label, "Off. Losing this device means losing its reading map.")
-        XCTAssertFalse(app.buttons["readingPlacesRecoveryChoose"].exists)
+        XCTAssertTrue(app.buttons["readingPlacesRecoveryChoose"].exists, "Choosing a folder is how an off copy is turned on into it")
         capture("Recovery copy turned off")
 
         app.terminate()
