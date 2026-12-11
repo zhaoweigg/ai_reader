@@ -2,10 +2,10 @@ import XCTest
 
 final class SeriesBrowseUITests: XCTestCase {
     @MainActor private func launch(_ state: String? = "active", theme: String = "day", largest: Bool = false,
-                                   chinese: Bool = false, empty: Bool = false, cloud: Bool = false) -> XCUIApplication {
+                                   chinese: Bool = false, empty: Bool = false, cloud: Bool = false, scroll: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "-reader.theme", theme]
+        app.launchArguments = ["--ui-testing", "-reader.theme", theme, "-reader.scrolling", scroll ? "YES" : "NO"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
         app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_ZLIB_MOCK": "1",
@@ -35,9 +35,9 @@ final class SeriesBrowseUITests: XCTestCase {
         reveal(element, in: app)
         tapVisibleCentre(of: element, in: app)
     }
-    @MainActor private func openSeries(_ app: XCUIApplication, name: String = "Harbour Tales", first: String = "Harbour, Vol. 1") {
+    @MainActor private func openSeries(_ app: XCUIApplication, id: String = "5E81E5F1-0000-4000-8000-000000000010") {
         tap(app.buttons["openSeries"], in: app)
-        let card = app.buttons["seriesGroup-\(name)-\(first)"]
+        let card = app.buttons["series-\(id)"]
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         capture("Series list")
         tap(card, in: app)
@@ -66,7 +66,7 @@ final class SeriesBrowseUITests: XCTestCase {
         XCTAssertTrue(app.buttons["seriesOpenPrimary-Harbour, Vol. 3"].exists)
         capture("Day largest Series reading action")
         for (volume, status) in [(1, "Unread"), (2, "Finished"), (3, "42% read"), (4, "Unread"), (5, "Almost done"), (6, "Just started")] {
-            let row = app.descendants(matching: .any)["seriesVolumeRow-Harbour, Vol. \(volume)"].firstMatch
+            let row = app.buttons["seriesOpenRow-Harbour, Vol. \(volume)"]
             reveal(row, in: app)
             XCTAssertTrue(row.label.contains(status) || row.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", status)).count > 0,
                           "Volume \(volume): \(row.debugDescription)")
@@ -78,12 +78,12 @@ final class SeriesBrowseUITests: XCTestCase {
         let app = launch(theme: "night", largest: true, chinese: true)
         XCTAssertEqual(app.buttons["openSeries"].label, "系列 · 1")
         capture("Night Chinese largest tiles")
-        openSeries(app, name: "港湾故事", first: "港湾 第1卷")
+        openSeries(app)
         XCTAssertEqual(app.staticTexts["seriesReadingActionKind"].label, "继续阅读")
         XCTAssertTrue(app.buttons["seriesOpenPrimary-港湾 第3卷"].label.contains("打开"))
         capture("Night Chinese largest Series page")
         for (volume, status) in [(1, "未读"), (2, "已读完"), (3, "已读 42%"), (5, "快读完了"), (6, "刚开始阅读")] {
-            let row = app.descendants(matching: .any)["seriesVolumeRow-港湾 第\(volume)卷"].firstMatch
+            let row = app.buttons["seriesOpenRow-港湾 第\(volume)卷"]
             reveal(row, in: app)
             XCTAssertTrue(row.label.contains(status) || row.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", status)).count > 0)
             capture("Chinese status " + status)
@@ -96,14 +96,37 @@ final class SeriesBrowseUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["seriesPageName"].label, "港湾故事")
     }
 
-    @MainActor func testFinishingThreeOffersFourWithOneUnreadAndShowsTheTitleGap() {
-        let app = launch("acceptance")
-        let featured = app.buttons["featuredBook"]
-        reveal(featured, in: app)
-        XCTAssertTrue(featured.label.contains("Harbour, Vol. 3"))
-        pressVisibleCentre(of: featured, in: app, duration: 1.2)
-        app.buttons["Mark as finished"].tap()
+    @MainActor func testFinishingThreeOffersFourWithOneUnreadInPages() { finishVolumeThree(scroll: false) }
+    @MainActor func testFinishingThreeOffersFourWithOneUnreadInScroll() { finishVolumeThree(scroll: true) }
+
+    @MainActor private func finishVolumeThree(scroll: Bool) {
+        let app = launch("acceptance", theme: scroll ? "night" : "day", scroll: scroll)
         openSeries(app)
+        tap(app.buttons["seriesOpenPrimary-Harbour, Vol. 3"], in: app)
+        assertReader("Harbour, Vol. 3", in: app)
+        let web = app.webViews["bookWebView"]
+        let chapter = app.staticTexts["readerChapterTitle"]
+        let resumed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "A quiet crossing"), object: chapter)
+        XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 10), .completed, "Continue resumes at the saved passage")
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.85)
+        if app.buttons["closeBook"].exists { web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        let card = app.descendants(matching: .any)["nextVolume"].firstMatch
+        for _ in 0..<14 where !card.waitForExistence(timeout: 1.5) {
+            if scroll {
+                let start = web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                start.press(forDuration: 0, thenDragTo: web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)),
+                            withVelocity: .fast, thenHoldForDuration: 0)
+            } else {
+                web.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            }
+        }
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "Reading to the end triggers the in-reader offer")
+        XCTAssertEqual(app.buttons["openNextVolume"].label, "Open Harbour, Vol. 4")
+        capture("Reader offers Vol 4")
+        if !app.buttons["closeBook"].exists { web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        XCTAssertTrue(app.buttons["closeBook"].waitForExistence(timeout: 5))
+        app.buttons["closeBook"].tap()
+        XCTAssertTrue(app.staticTexts["seriesPageName"].waitForExistence(timeout: 8))
         XCTAssertEqual(app.staticTexts["seriesReadingActionKind"].label, "Read next")
         let next = app.buttons["seriesOpenPrimary-Harbour, Vol. 4"]
         XCTAssertTrue(next.exists)
@@ -194,7 +217,7 @@ final class SeriesBrowseUITests: XCTestCase {
     @MainActor func testCloudCountDownloadFailureRetryAndOpen() {
         let app = launch(nil, theme: "night", empty: true, cloud: true)
         for _ in 0..<10 where app.buttons["openSeries"].label != "Series · 1" { RunLoop.current.run(until: Date().addingTimeInterval(0.5)) }
-        openSeries(app, name: "Slow Days", first: "A Field Guide to Slow Days")
+        openSeries(app, id: "5E81E5F1-0000-4000-8000-000000000001")
         XCTAssertTrue(app.staticTexts["seriesCounts"].label.contains("2 owned books"))
         let download = app.buttons["seriesDownloadRow-A Second Field Guide"]
         tap(download, in: app)

@@ -29,6 +29,7 @@ struct LibraryView: View {
     @State private var bestsellerBook: BestsellerBook?
     @State private var catalogMatches: [ZLibraryBook] = []
     @State private var aboutBook: Book?
+    @State private var pendingAboutOpen: UUID?
     /// Where I read opened straight from the Continue reading menu.
     @State private var placesBook: Book?
     /// Read from here inside a sheet: the sheet closes first, then the reader opens.
@@ -40,8 +41,12 @@ struct LibraryView: View {
     @State private var initialSeriesID: UUID?
 
     private var visible: [Book] {
-        library.books.filter { book in
-            let matchesQuery = query.isEmpty || "\(book.title) \(book.author) \(book.format.label) \(book.series.flatMap { library.seriesGroup($0.id)?.name } ?? "")".localizedCaseInsensitiveContains(query)
+        let matchingSeries = query.isEmpty ? Set<UUID>() : Set(library.seriesGroups.lazy
+            .filter { $0.name.localizedCaseInsensitiveContains(query) }.map(\.id))
+        return library.books.filter { book in
+            let matchesQuery = query.isEmpty
+                || "\(book.title) \(book.author) \(book.format.label)".localizedCaseInsensitiveContains(query)
+                || book.series.map { matchingSeries.contains($0.id) } == true
             let matchesFilter: Bool
             switch filter {
             case .all: matchesFilter = true
@@ -248,9 +253,12 @@ struct LibraryView: View {
                         }
                 }.environment(\.leafTheme, theme).tint(theme.accent)
             }
-            .sheet(item: $aboutBook, onDismiss: readPending) { book in
+            .sheet(item: $aboutBook, onDismiss: openAfterAbout) { book in
                 NavigationStack {
-                    BookAboutView(bookID: book.id)
+                    BookAboutView(bookID: book.id) { id in
+                        pendingAboutOpen = id
+                        aboutBook = nil
+                    }
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Close", systemImage: "xmark") { aboutBook = nil }.labelStyle(.iconOnly).accessibilityIdentifier("closeBookAbout")
@@ -313,23 +321,26 @@ struct LibraryView: View {
             libraryTile("Reading places", icon: "map", identifier: "openReadingPlaces") {
                 searchFocused = false; chat.close(); chat.isMoving = false; showingReadingPlaces = true
             }
-            libraryTile(String(localized: "Series · \(library.seriesGroups.count)"), icon: "books.vertical", identifier: "openSeries") {
+            libraryTile("Series · \(library.seriesCount)", icon: "books.vertical", identifier: "openSeries") {
                 openSeries(nil)
             }
         }
     }
-    private func libraryTile(_ title: String, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
+    private func libraryTile(_ title: LocalizedStringKey, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Label(LocalizedStringKey(title), systemImage: icon).font(.subheadline.weight(.semibold))
+                Label(title, systemImage: icon).font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
             }
             .padding(13).frame(maxWidth: .infinity, minHeight: 44)
             .background(theme.surface, in: .rect(cornerRadius: 12))
+            .contentShape(.rect(cornerRadius: 12))
         }
-        .buttonStyle(.plain).foregroundStyle(theme.accent).accessibilityIdentifier(identifier)
+        .buttonStyle(.plain)
+        .foregroundStyle(identifier == "openSeries" ? theme.seriesAccent : theme.accent)
+        .accessibilityIdentifier(identifier)
     }
     private func openSeries(_ id: UUID?) {
         searchFocused = false; chat.close(); chat.isMoving = false
@@ -465,6 +476,14 @@ struct LibraryView: View {
                              onWhereIRead: { book in searchFocused = false; placesBook = book },
                              onSeries: { book in if let id = book.series?.id { openSeries(id) } },
                              onSeeAll: { filter = .reading; withAnimation { proxy.scrollTo("libraryHeader", anchor: .top) } })
+    }
+    private func openAfterAbout() {
+        if let id = pendingAboutOpen {
+            pendingAboutOpen = nil
+            openBook(id)
+        } else {
+            readPending()
+        }
     }
     private func readPending() {
         guard let read = pendingRead else { return }

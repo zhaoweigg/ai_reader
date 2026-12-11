@@ -22,7 +22,7 @@
 "Unread" = "未读";
 "Almost done" = "快读完了";
 "Just started" = "刚开始阅读";
-"%lld% read" = "已读 %lld%";
+"%lld%% read" = "已读 %lld%%";
 "Open" = "打开";
 "Open %@" = "打开 %@";
 "Download" = "下载";
@@ -32,3 +32,4 @@
 "Couldn’t download it. Check iCloud Drive and try again." = "无法下载。请检查 iCloud 云盘后重试。";
 "Find a title, author or series" = "查找书名、作者或系列";
 "Reading places" = "阅读地点";
+"The file isn’t on this iPhone." = "此文件不在这部 iPhone 上。";

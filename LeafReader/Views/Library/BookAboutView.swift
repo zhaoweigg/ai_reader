@@ -11,12 +11,12 @@ struct BookAboutView: View {
     static let passageMenuLength = 80
 
     let bookID: UUID
+    let onOpenSeriesBook: (UUID) -> Void
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var journal: ReadingPlaceJournal
     @EnvironmentObject private var reviews: BookReviewStore
     @EnvironmentObject private var sync: ICloudSync
     @Environment(\.leafTheme) private var theme
-    @Environment(\.readFromHere) private var readFromHere
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Details: Equatable {
@@ -41,9 +41,7 @@ struct BookAboutView: View {
                     finishedButton(book)
                     if let series = book.series {
                         NavigationLink {
-                            SeriesPageView(seriesID: series.id, onOpen: { id in
-                                readFromHere(id, library.book(id)?.locator ?? "")
-                            })
+                            SeriesPageView(seriesID: series.id, onOpen: onOpenSeriesBook)
                         } label: { Label("View series", systemImage: "books.vertical").font(.body.weight(.semibold)) }
                         .accessibilityIdentifier("aboutViewSeries")
                     }

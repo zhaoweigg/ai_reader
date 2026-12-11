@@ -39,8 +39,14 @@ enum UITestShelfFixture {
         let stamp = Date(timeIntervalSince1970: 1_700_000_000)
         var ids: [UUID] = []
         for (index, title) in titles.enumerated() {
-            let source = disk.root.appendingPathComponent("Series Fixture \(index).txt")
-            try Data((title + "\n\n" + String(repeating: "A slow afternoon by the harbour. The next volume waits on the shelf.\n", count: 60)).utf8).write(to: source)
+            let source = disk.root.appendingPathComponent("Series Fixture \(index).html")
+            let paragraphs = String(repeating: "<p>A slow afternoon by the harbour. The next volume waits on the shelf.</p>", count: 18)
+            let content = """
+                <h1>\(title)</h1>\(paragraphs)
+                <h2 id="saved">A quiet crossing</h2>\(paragraphs)
+                <h2>Near the end</h2>\(paragraphs)
+                """
+            try Data(content.utf8).write(to: source)
             defer { try? FileManager.default.removeItem(at: source) }
             let prepared = try disk.prepareImport(source, existing: Set(library.books.map(\.fingerprint)))
             library.adoptSynced(library.books + [prepared])
@@ -51,7 +57,7 @@ enum UITestShelfFixture {
                 if numbers[index] == 3 || numbers[index] >= 5 {
                     book.lastOpenedAt = stamp; book.lastReadAt = stamp.addingTimeInterval(numbers[index] == 3 ? 100 : 0)
                     book.progress = numbers[index] == 3 ? 0.42 : numbers[index] == 5 ? 0.97 : 0
-                    book.locator = "section:0"
+                    book.locator = numbers[index] == 3 ? "text#saved" : "section:0"
                 }
                 if numbers[index] == 2 || state == "finished" { book.finishedAt = stamp }
                 if state == "removed" { book.lastOpenedAt = stamp; book.shelfRemovedAt = stamp.addingTimeInterval(200) }

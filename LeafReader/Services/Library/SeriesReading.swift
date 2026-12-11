@@ -33,13 +33,16 @@ struct SeriesReadingAction: Equatable {
     static func choose(from volumes: [Book]) -> Self? {
         var active: Book?
         for book in volumes where book.isOnContinueReading {
-            if active == nil || book.continueReadingOrder > active!.continueReadingOrder { active = book }
+            if let active, active.continueReadingOrder >= book.continueReadingOrder { continue }
+            active = book
         }
         if let active { return Self(kind: .continue, book: active) }
         let start = volumes.lastIndex(where: \.isFinished).map { $0 + 1 } ?? 0
         let ordered = Array(volumes.dropFirst(start)) + Array(volumes.prefix(start))
         guard let next = ordered.first(where: { book in
-            !book.isFinished && (book.shelfRemovedAt == nil || (book.lastReadAt ?? .distantPast) > book.shelfRemovedAt!)
+            guard !book.isFinished else { return false }
+            guard let removed = book.shelfRemovedAt else { return true }
+            return (book.lastReadAt ?? .distantPast) > removed
         }) else { return nil }
         return Self(kind: .readNext, book: next)
     }
@@ -66,9 +69,16 @@ struct SeriesGap: Equatable {
 }
 
 extension LibraryStore {
+    var seriesCount: Int { Set(books.compactMap { $0.series?.id }).count }
+
     var seriesGroups: [LibrarySeries] {
-        let ids = Set(books.compactMap { $0.series?.id })
-        return ids.map { LibrarySeries(id: $0, volumes: volumes(inSeries: $0)) }.sorted {
+        var grouped: [UUID: [Book]] = [:]
+        for book in books {
+            if let id = book.series?.id { grouped[id, default: []].append(book) }
+        }
+        return grouped.map { id, volumes in
+            LibrarySeries(id: id, volumes: volumes.sorted(by: Self.seriesOrder))
+        }.sorted {
             let comparison = $0.name.localizedStandardCompare($1.name)
             if comparison != .orderedSame { return comparison == .orderedAscending }
             let title = ($0.volumes.first?.title ?? "").localizedStandardCompare($1.volumes.first?.title ?? "")

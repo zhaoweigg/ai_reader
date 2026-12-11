@@ -22,7 +22,7 @@
 "Unread" = "Unread";
 "Almost done" = "Almost done";
 "Just started" = "Just started";
-"%lld% read" = "%lld% read";
+"%lld%% read" = "%lld%% read";
 "Open" = "Open";
 "Open %@" = "Open %@";
 "Download" = "Download";

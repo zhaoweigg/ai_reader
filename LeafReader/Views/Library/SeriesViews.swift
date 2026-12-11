@@ -13,26 +13,34 @@ struct SeriesListView: View {
     @State private var loaded = false
 
     var body: some View {
+        let groups = library.seriesGroups
+        let byName = Dictionary(grouping: groups) { $0.name.lowercased() }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                if library.seriesGroups.isEmpty {
-                    ContentUnavailableView {
-                        Label("Your series", systemImage: "books.vertical")
-                    } description: {
-                        Text(library.books.isEmpty ? "Import books to keep your series together."
-                             : "Touch and hold a book in Library, then choose Add to a series.")
-                    } actions: {
+                if groups.isEmpty {
+                    VStack(spacing: 16) {
+                        Image(systemName: "books.vertical").font(.largeTitle).foregroundStyle(theme.seriesAccent)
+                            .accessibilityHidden(true)
+                        Text("Your series").font(.system(.title, design: .serif)).accessibilityAddTraits(.isHeader)
                         if library.books.isEmpty {
+                            Text("Import books to keep your series together.").foregroundStyle(.secondary)
                             Button("Import books", action: onImport).buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent)
                                 .accessibilityIdentifier("seriesImportBooks")
+                        } else {
+                            Text("Touch and hold a book in Library, then choose Add to a series.").foregroundStyle(.secondary)
                         }
                     }
-                    .accessibilityIdentifier("seriesEmpty")
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 30)
                 } else {
-                    ForEach(library.seriesGroups) { group in
-                        Button { route = SeriesRoute(id: group.id) } label: { card(group) }
+                    ForEach(groups) { group in
+                        Button { route = SeriesRoute(id: group.id) } label: {
+                            card(group, needsFirstTitle: (byName[group.name.lowercased()]?.count ?? 0) > 1)
+                        }
                             .buttonStyle(.plain)
-                            .accessibilityIdentifier("seriesGroup-\(group.name)-\(group.volumes.first?.title ?? "")")
+                            .accessibilityIdentifier("series-\(group.id.uuidString)")
                     }
                 }
             }.padding(20).frame(maxWidth: 720).frame(maxWidth: .infinity)
@@ -50,11 +58,10 @@ struct SeriesListView: View {
         }
     }
 
-    private func card(_ group: LibrarySeries) -> some View {
+    private func card(_ group: LibrarySeries, needsFirstTitle: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(group.name).font(.system(.title2, design: .serif)).fixedSize(horizontal: false, vertical: true)
-            if library.seriesGroups.filter({ $0.name.localizedCaseInsensitiveCompare(group.name) == .orderedSame }).count > 1,
-               let first = group.volumes.first {
+            if needsFirstTitle, let first = group.volumes.first {
                 Text(first.title).font(.subheadline).foregroundStyle(.white.opacity(0.8))
             }
             HStack(alignment: .top, spacing: 12) {
@@ -75,6 +82,7 @@ struct SeriesListView: View {
         }
         .padding(20).frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(.white).background(theme.featured, in: .rect(cornerRadius: 18))
+        .contentShape(.rect(cornerRadius: 18))
         .accessibilityElement(children: .combine)
     }
 }
@@ -120,16 +128,13 @@ struct SeriesPageView: View {
                     Text("Order in your library").font(.headline).accessibilityAddTraits(.isHeader)
                     let gaps = SeriesGap.hints(in: group.volumes)
                     ForEach(Array(group.volumes.enumerated()), id: \.element.id) { index, book in
+                        if index > 0 { Divider() }
                         if let gap = gaps.first(where: { $0.beforeBookID == book.id }) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Divider()
-                                Text("Titles jump from Vol. \(gap.from) to Vol. \(gap.to)")
-                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier("seriesGap-\(gap.from)-\(gap.to)")
-                            }
+                            Text("Titles jump from Vol. \(gap.from) to Vol. \(gap.to)")
+                                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("seriesGap-\(gap.from)-\(gap.to)")
                         }
                         volumeRow(book, order: index + 1)
-                        Divider()
                     }
                     if group.volumes.count == 1 {
                         Button("Add volumes") { editing = group.volumes.first }.buttonStyle(.bordered)
@@ -154,25 +159,43 @@ struct SeriesPageView: View {
         .onAppear { if group == nil { dismiss() } }
     }
 
-    private func volumeRow(_ book: Book, order: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Text("\(order)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(theme.seriesAccent)
-                    .frame(minWidth: 22)
-                BookCover(book: book, coverURL: library.coverURL(book)).frame(width: 54).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(book.title).font(.system(.headline, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                    Text(book.author).font(.subheadline).foregroundStyle(.secondary)
-                    Text(seriesStatus(book)).font(.subheadline.weight(.medium)).foregroundStyle(theme.seriesAccent)
-                        .accessibilityIdentifier("seriesStatus-\(book.title)")
-                    if currentBookID == book.id { Text("Current volume").font(.caption.weight(.semibold)) }
+    @ViewBuilder private func volumeRow(_ book: Book, order: Int) -> some View {
+        if library.isDownloaded(book) {
+            Button { onOpen(book.id) } label: {
+                volumeDetails(book, order: order, canOpen: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("seriesOpenRow-\(book.title)")
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                volumeDetails(book, order: order, canOpen: false)
+                    .accessibilityElement(children: .combine)
+                fileAction(book, prominent: false)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain).accessibilityIdentifier("seriesVolumeRow-\(book.title)")
+        }
+    }
+
+    private func volumeDetails(_ book: Book, order: Int, canOpen: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(order)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(theme.seriesAccent)
+                .frame(minWidth: 22)
+            BookCover(book: book, coverURL: library.coverURL(book)).frame(width: 54).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(book.title).font(.system(.headline, design: .serif)).fixedSize(horizontal: false, vertical: true)
+                Text(book.author).font(.subheadline).foregroundStyle(.secondary)
+                Text(seriesStatus(book)).font(.subheadline.weight(.medium)).foregroundStyle(theme.seriesAccent)
+                    .accessibilityIdentifier("seriesStatus-\(book.title)")
+                if currentBookID == book.id { Text("Current volume").font(.caption.weight(.semibold)) }
+                if canOpen {
+                    Label("Open", systemImage: "arrow.up.right")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(theme.seriesAccent)
                 }
             }
-            .accessibilityElement(children: .combine)
-            fileAction(book, prominent: false)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain).accessibilityIdentifier("seriesVolumeRow-\(book.title)")
     }
 
     @ViewBuilder private func fileAction(_ book: Book, prominent: Bool) -> some View {
@@ -185,6 +208,8 @@ struct SeriesPageView: View {
             .buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent)
             .accessibilityLabel(String(localized: "Open \(book.title)"))
             .accessibilityIdentifier("seriesOpen\(suffix)-\(book.title)")
+        } else if !sync.isConnected {
+            Text("The file isn’t on this iPhone.").font(.footnote).foregroundStyle(.secondary)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Text(failed.contains(book.id) ? "Couldn’t download it. Check iCloud Drive and try again." : "In iCloud Drive")
@@ -195,6 +220,7 @@ struct SeriesPageView: View {
                     Button(failed.contains(book.id) ? "Retry" : "Download") {
                         failed.remove(book.id)
                         Task {
+                            guard !sync.downloading.contains(book.id) else { return }
                             do { try await sync.download(book) }
                             catch { failed.insert(book.id) }
                         }
