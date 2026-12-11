@@ -5,12 +5,14 @@ import SwiftUI
 struct LibraryReadingPlacesView: View {
     @Environment(\.leafTheme) private var theme
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.readFromHere) private var readFromHere
     @EnvironmentObject private var journal: ReadingPlaceJournal
     @State private var query = ""
     @State private var year: Int?
     @State private var mode: Mode = .map
     @State private var selection: Selection?
     @State private var lastSelectedID: String?
+    @State private var pendingRead: (book: UUID, locator: String)?
     @FocusState private var searchFocused: Bool
     @AccessibilityFocusState private var focusedPlace: String?
 
@@ -82,9 +84,13 @@ struct LibraryReadingPlacesView: View {
         .onChange(of: index.years) { _, years in
             if let year, !years.contains(year) { self.year = nil }
         }
-        .sheet(item: $selection, onDismiss: { focusedPlace = lastSelectedID }) { selected in
+        .sheet(item: $selection, onDismiss: placeDismissed) { selected in
             ReadingPlaceBooksSheet(placeID: selected.id, year: year, query: query)
                 .environment(\.leafTheme, theme).tint(theme.accent)
+                .environment(\.readFromHere) { id, locator in
+                    pendingRead = (id, locator)
+                    selection = nil
+                }
         }
     }
 
@@ -179,6 +185,15 @@ struct LibraryReadingPlacesView: View {
         searchFocused = false
         lastSelectedID = id
         selection = Selection(id: id)
+    }
+
+    private func placeDismissed() {
+        if let target = pendingRead {
+            pendingRead = nil
+            readFromHere(target.book, target.locator)
+        } else {
+            focusedPlace = lastSelectedID
+        }
     }
 }
 
@@ -337,8 +352,7 @@ private struct ReadingPlaceBooksSheet: View {
     }
 
     private func bookDestination(_ record: AreaBook) -> some View {
-        // The book-map destination is attached after PR 4 lands.
-        ContentUnavailableView("Book map unavailable", systemImage: "book.closed",
-                               description: Text(verbatim: record.edition.title))
+        // The book map resolves the latest area in this row to the pin that contains it.
+        WhereIReadView(edition: record.id, focus: record.visits.last?.areaID)
     }
 }

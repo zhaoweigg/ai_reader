@@ -100,6 +100,11 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertFalse(kyoto.isSelected)
         try audit(app)
         capture("Reading places map with two distinct Kyoto books")
+        let search = app.textFields["readingPlacesSearch"]
+        search.tap()
+        search.typeText("Kyoto")
+        app.buttons["readingPlacesSearchDone"].tap()
+        XCTAssertTrue(kyoto.waitForExistence(timeout: 6))
         kyoto.tap()
 
         let title = app.staticTexts["readingPlaceSheetTitle"]
@@ -122,16 +127,31 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         try audit(app)
         capture("Kyoto sheet with Night Ferry and Garden Notes")
 
+        let area = app.buttons["readingPlaceSheetArea"]
+        area.tap()
+        app.buttons["Café by the river"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["readingPlaceSheetSummary"].label.contains("2 books · 2 visits"))
+        ferry.tap()
+        let bookMap = app.navigationBars["Where I read"]
+        XCTAssertTrue(bookMap.waitForExistence(timeout: 8))
+        let focused = app.buttons["offlineMapPin-Kyoto"].firstMatch
+        XCTAssertTrue(focused.waitForExistence(timeout: 6))
+        XCTAssertTrue(focused.isSelected)
+        XCTAssertTrue(app.staticTexts["Kyoto selected"].exists)
+        capture("Night Ferry opens with Kyoto selected")
+        bookMap.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 6))
+        XCTAssertEqual(title.label, "Kyoto")
+        XCTAssertTrue(area.label.contains("Café by the river"))
+        XCTAssertTrue(app.staticTexts["readingPlaceSheetSummary"].label.contains("2 books · 2 visits"))
+        capture("Back restores the same Kyoto sheet and its café filter")
+
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(kyoto.waitForExistence(timeout: 6))
         XCTAssertTrue(kyoto.isSelected)
+        XCTAssertEqual(search.value as? String, "Kyoto")
         XCTAssertEqual(app.descendants(matching: .any)["readingPlacesYear"].firstMatch.label, "Year, 2026")
 
-        let search = app.textFields["readingPlacesSearch"]
-        search.tap()
-        search.typeText("Kyoto")
-        app.buttons["readingPlacesSearchDone"].tap()
-        XCTAssertTrue(kyoto.waitForExistence(timeout: 6))
         app.buttons["offlineMapZoomIn"].tap()
         let cafePin = app.buttons["offlineMapPin-Café by the river"]
         XCTAssertTrue(cafePin.waitForExistence(timeout: 6))
@@ -206,5 +226,28 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(metadata.contains("Book file needed for preview"))
         try audit(app)
         capture("Chinese book ranges and local date without a book file")
+
+        remembered.tap()
+        XCTAssertTrue(app.navigationBars["Where I read"].waitForExistence(timeout: 8))
+        let focused = app.buttons["offlineMapPin-河畔咖啡馆"].firstMatch
+        XCTAssertTrue(focused.waitForExistence(timeout: 6))
+        XCTAssertTrue(focused.isSelected)
+        let visit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "visitRow-")).firstMatch
+        tapBelowFold(visit, in: app)
+        tapBelowFold(app.buttons["visitPreview"], in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["placePreviewUnavailable"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Book file needed"].exists)
+        capture("Missing-file preview keeps the recorded reading memory")
+    }
+
+    @MainActor private func tapBelowFold(_ element: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 8))
+        // The trailing margin is outside the book map, so this scrolls the page.
+        for _ in 0..<5 where element.frame.maxY > app.frame.maxY - 40 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.87))
+            start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)),
+                        withVelocity: .slow, thenHoldForDuration: 0)
+        }
+        element.leafTapVisible(in: app)
     }
 }
