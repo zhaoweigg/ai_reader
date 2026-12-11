@@ -33,7 +33,7 @@ targets:
       properties:
         CFBundleDisplayName: Leaf
         CFBundleShortVersionString: "1.61.0"
-        CFBundleVersion: "193"
+        CFBundleVersion: "194"
         UIBackgroundModes: [audio]
         UIAppFonts:
           - Reader/fonts/LXGWWenKaiLite-Regular.ttf

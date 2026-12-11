@@ -13,6 +13,7 @@ struct LeafReaderApp: App {
     @StateObject private var bookReviews: BookReviewStore
     @StateObject private var agentTraces: AgentTraceStore
     @StateObject private var sync: ICloudSync
+    @StateObject private var places: ReadingPlaceJournal
     private let readingDefaults: UserDefaults
 
     init() {
@@ -94,6 +95,12 @@ struct LeafReaderApp: App {
             }, immediately: true)
         }
         #endif
+        // Where I read keeps its own journal: on this device only, outside the library and its sync.
+        let journal = ReadingPlaceJournal(directory: ReadingPlaceJournal.directory(in: root))
+        #if DEBUG
+        if UITesting.flag(.placesFixture) { UITestPlacesFixture.seed(journal, books: libraryStore.books) }
+        #endif
+        _places = StateObject(wrappedValue: journal)
         _agentTraces = StateObject(wrappedValue: AgentTraceStore(directory: libraryStore.disk?.root.appendingPathComponent("AgentTraces", isDirectory: true)))
         _aiSettings = StateObject(wrappedValue: AISettingsStore(defaults: defaults, credentials: chatCredentials, providerOverride: chatProvider, chatGPTOverride: chatGPT))
         var catalogCredentials = chatCredentials
@@ -147,7 +154,7 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .background(UITestSceneGeometryBridge())
             .background(UITestScrollTouchProbe())

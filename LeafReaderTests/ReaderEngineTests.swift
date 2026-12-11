@@ -23,13 +23,17 @@ final class ReaderEngineTests: XCTestCase {
     }
     private func prepare(file url: URL, directory: URL, disk: LibraryDisk) throws -> (Book, URL) {
         let book = try disk.prepareImport(url, existing: [])
-        try disk.save([book])
+        try adopt([book], directory: directory, disk: disk)
+        return (book, disk.fileURL(book))
+    }
+    /// A library of `books` whose files are already in `disk`.
+    private func adopt(_ books: [Book], directory: URL, disk: LibraryDisk) throws {
+        try disk.save(books)
         store = LibraryStore(root: directory, seedSamples: false)
         addTeardownBlock { @MainActor [weak self] in
             self?.model?.webView?.stopLoading(); self?.window?.isHidden = true; self?.window = nil; self?.model = nil; self?.store = nil
             try? FileManager.default.removeItem(at: directory)
         }
-        return (book, disk.fileURL(book))
     }
     private func show(_ book: Book, url: URL, locator: String? = nil, readerPreferences: ReaderPreferences? = nil) throws -> ReaderModel {
         let model = ReaderModel(bookID: book.id, library: try XCTUnwrap(store), initialLocator: locator)
@@ -1453,6 +1457,40 @@ final class ReaderEngineTests: XCTestCase {
         XCTAssertNil(model.error)
     }
 
+    /// Where I read: the fixture's EPUB is made in the app, so prove the reader opens it,
+    /// numbers its contents as the journal's outline does, and finds its recorded places.
+    func testPlacesFixtureBookOpensAtItsRecordedPlaces() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        root = directory
+        let disk = try LibraryDisk(root: directory)
+        let books = try UITestPlacesFixture.books([], disk: disk)
+        try adopt(books, directory: directory, disk: disk)
+        let ferry = try XCTUnwrap(books.first { $0.title == UITestPlacesFixture.nightFerry })
+        let highlight = try XCTUnwrap(ferry.annotations.first)
+        // The Kyoto café highlight, 32 % into the book, in chapter 4.
+        let model = try show(ferry, url: disk.fileURL(ferry), locator: highlight.locator)
+        try await assertOpened(model, contains: highlight.text)
+        XCTAssertEqual(model.chapters.map(\.id), UITestPlacesFixture.outline.map(\.id))
+        XCTAssertEqual(model.chapters.map(\.label), UITestPlacesFixture.outline.map(\.label))
+        try await waitUntil { model.currentChapterID == "3" }
+        XCTAssertEqual(model.chapterTitle, "Chapter 4")
+        XCTAssertEqual(model.fraction, 0.32, accuracy: 0.02)
+        let encoded = String(decoding: try JSONEncoder().encode(highlight.locator), as: UTF8.self)
+        let visible = try await model.webView?.evaluateJavaScript("window.Leaf.isLocationVisible(\(encoded))") as? Bool
+        XCTAssertEqual(visible, true)
+        // Chapter 9 starts at 60 %, as the outline says. In Pages the reader reports the end
+        // of the page shown, and a page of this chapter is about 1 % of the book.
+        model.send("seek", value: 0.6001)
+        try await waitUntil { model.currentChapterID == "8" }
+        XCTAssertGreaterThan(model.fraction, 0.60)
+        XCTAssertLessThan(model.fraction, 0.63)
+        // Where the book was left: 64 %, in chapter 9.
+        model.webView?.stopLoading(); window?.isHidden = true; window = nil
+        let reopened = try show(ferry, url: disk.fileURL(ferry), locator: ferry.locator)
+        try await waitUntil { reopened.isReady && reopened.currentChapterID == "8" }
+        XCTAssertEqual(reopened.chapterTitle, "Chapter 9")
+        XCTAssertEqual(reopened.fraction, 0.64, accuracy: 0.02)
+    }
     func testEPUBRendersSearchesAndRestoresPosition() async throws {
         let (book, url) = try prepare("The Art of Noticing.epub", format: .epub)
         let model = try show(book, url: url)
