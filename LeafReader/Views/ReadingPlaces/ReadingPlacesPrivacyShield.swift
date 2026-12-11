@@ -164,6 +164,7 @@ private struct ReadingPlacesPrivacyCover: View {
                 Button(action: reveal) {
                     Text(verbatim: language.text("Reveal reading places", "显示阅读地点", "顯示閱讀地點"))
                         .frame(minHeight: 44)
+                        .foregroundStyle(theme.onAccent)
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("revealReadingPlaces")

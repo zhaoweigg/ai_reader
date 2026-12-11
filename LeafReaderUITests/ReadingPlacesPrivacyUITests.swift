@@ -68,8 +68,9 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
         XCTAssertTrue(history.waitForExistence(timeout: 6))
         XCTAssertEqual(history.value as? String, "1")
         capture("Book removal offers to erase reading history by default")
-        history.tap()
-        XCTAssertEqual(history.value as? String, "0")
+        history.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: history)
+        XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 4), .completed)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(book.waitForExistence(timeout: 6))
     }
