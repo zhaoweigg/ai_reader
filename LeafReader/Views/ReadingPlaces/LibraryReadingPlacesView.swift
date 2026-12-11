@@ -180,7 +180,7 @@ private enum ReadingPlacesText {
     }
 
     static func day(_ day: LocalDay) -> String {
-        day.date()?.formatted(.dateTime.month(.abbreviated).day().year()) ?? ""
+        day.date()?.formatted(.dateTime.month(.abbreviated).day().year().locale(dateLocale)) ?? ""
     }
 
     static func dates(_ visits: [PlaceVisit]) -> String {
@@ -189,9 +189,20 @@ private enum ReadingPlacesText {
         if first == last { return day(first) }
         guard let from = first.date(), let to = last.date() else { return "" }
         let formatter = DateIntervalFormatter()
+        formatter.locale = dateLocale
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter.string(from: from, to: to)
+    }
+
+    private static var dateLocale: Locale {
+        // The supported app language can fall back to English. Keep the reader's
+        // preferred language for dates, along with the device region and calendar.
+        let language = OfflineMapLanguage.preferred.locale.language
+        var components = Locale.Components(locale: .current)
+        components.languageComponents.languageCode = language.languageCode
+        components.languageComponents.script = language.script
+        return Locale(components: components)
     }
 }
 

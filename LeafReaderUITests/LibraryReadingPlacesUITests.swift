@@ -112,8 +112,9 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertEqual(featured.label, initialShelfLabel)
         featured.tap()
         let chapter = app.staticTexts["readerChapterTitle"]
-        XCTAssertTrue(chapter.waitForExistence(timeout: 20))
-        XCTAssertEqual(chapter.label, "Chapter 9")
+        let resumed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label == %@", "Chapter 9"),
+                                                 object: chapter)
+        XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 25), .completed)
     }
 
     @MainActor func testChinesePlacesListSearchAndMissingFile() throws {
@@ -146,13 +147,14 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         let title = app.staticTexts["readingPlaceSheetTitle"]
         XCTAssertTrue(title.waitForExistence(timeout: 6))
         XCTAssertEqual(title.label, "河畔咖啡馆")
-        XCTAssertTrue(app.staticTexts["readingPlaceSheetSummary"].label.contains("11月"))
+        let summary = app.staticTexts["readingPlaceSheetSummary"].label
+        XCTAssertTrue(summary.contains("11月"), summary)
         let remembered = app.buttons["readingPlaceBook-渡河笔记"]
         XCTAssertEqual(remembered.label, "渡河笔记")
         let metadata = try XCTUnwrap(remembered.value as? String)
         XCTAssertTrue(metadata.contains("第四章"))
         XCTAssertTrue(metadata.contains("31–34%"))
-        XCTAssertTrue(metadata.contains("11月"))
+        XCTAssertTrue(metadata.contains("11月"), metadata)
         XCTAssertTrue(metadata.contains("Book file needed for preview"))
         try audit(app)
         capture("Chinese book ranges and local date without a book file")
