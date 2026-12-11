@@ -1491,6 +1491,272 @@ final class ReaderEngineTests: XCTestCase {
         XCTAssertEqual(reopened.chapterTitle, "Chapter 9")
         XCTAssertEqual(reopened.fraction, 0.64, accuracy: 0.02)
     }
+    /// Where I read, recording into a journal in memory from a scripted location. Every page
+    /// reached asks for a fix, so each stretch read is one visit with a place.
+    private func recordPlaces() throws -> (journal: ReadingPlaceJournal, locator: ScriptedPlaceLocator) {
+        let name = "LeafPlaces-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: ReadingPlaceCapture.Keys.enabled)
+        let journal = ReadingPlaceJournal(), locator = ScriptedPlaceLocator()
+        locator.answer = { PlaceFix(latitude: 35.0052, longitude: 135.7716, accuracy: 20, timestamp: Date()) }
+        var schedule = ReadingPlaceCapture.Schedule()
+        schedule.second = 0; schedule.spacing = 0; schedule.ceiling = 100_000; schedule.saveInterval = 0
+        try XCTUnwrap(store).places = ReadingPlaceCapture(journal: journal, locator: locator, defaults: defaults, schedule: schedule, observesApp: false)
+        return (journal, locator)
+    }
+    /// What the open book tells Where I read: a page that settles is reading; opening the
+    /// book, a reflow and jumps are not; the last page reached by reading finishes it there.
+    func testPlaceCaptureFollowsPageTurnsNotOpeningReflowOrJumpsInBothFlows() async throws {
+        for scrolling in [false, true] {
+            let label = scrolling ? "Scroll" : "Pages"
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            root = directory
+            let disk = try LibraryDisk(root: directory)
+            let books = try UITestPlacesFixture.books([], disk: disk)
+            try adopt(books, directory: directory, disk: disk)
+            let library = try XCTUnwrap(store)
+            let ferry = try XCTUnwrap(books.first { $0.title == UITestPlacesFixture.nightFerry })
+            let (journal, locator) = try recordPlaces()
+            var prefs = preferences; prefs.scrolling = scrolling
+            // Chapter 4 runs from 30 % to 45 % of the book.
+            let model = try show(ferry, url: disk.fileURL(ferry), locator: UITestPlacesFixture.locator(at: 0.31), readerPreferences: prefs)
+            try await waitUntil({ model.isReady || model.error != nil }, timeout: 60)
+            XCTAssertNil(model.error, label)
+            var visits: [PlaceVisit] { journal.contents.visits }
+            func expect(_ what: String, timeout: TimeInterval = 20, _ condition: () -> Bool) async throws {
+                let deadline = Date().addingTimeInterval(timeout)
+                while !condition(), Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+                XCTAssertTrue(condition(), "\(label): \(what) — fraction=\(model.fraction) chapter=\(model.currentChapterID ?? "nil") visits=\(visits.map { "\($0.range.display) \($0.areaID ?? "no place")" })")
+            }
+            /// One ordinary page turn, and the pause Scroll needs to finish loading around it.
+            func turn(_ what: String) async throws {
+                let before = model.fraction
+                model.send("next"); try await expect(what) { model.fraction > before }
+                try await Task.sleep(for: .milliseconds(800))
+            }
+            try await expect("the book reports its first location") { !model.locator.isEmpty && model.currentChapterID == "3" }
+            try await Task.sleep(for: .milliseconds(600))
+            XCTAssertTrue(locator.requests.isEmpty, "\(label): opening a book asks for no location")
+            XCTAssertTrue(visits.isEmpty, "\(label): opening a book is not reading")
+
+            // Two page turns: one visit with a place, from the first page reached to the second.
+            try await turn("the first turn moves forward")
+            try await expect("the first page reached is a visit") { visits.count == 1 }
+            try await turn("the second turn moves forward")
+            try await expect("the visit grows with the second page") { visits.first.map { $0.range.endFraction > $0.range.startFraction } == true }
+            var first = try XCTUnwrap(visits.first)
+            XCTAssertEqual(visits.count, 1, label)
+            XCTAssertEqual(first.mode, .read, label)
+            XCTAssertNotNil(first.areaID, label)
+            XCTAssertEqual(first.edition, ferry.fingerprint, label)
+            XCTAssertEqual(first.range.chapterID, "3", label)
+            XCTAssertEqual(first.range.chapter, "Chapter 4", label)
+            XCTAssertEqual(first.range.endFraction, model.fraction, accuracy: 0.01, label)
+            XCTAssertTrue(first.range.start.hasPrefix("epubcfi(/6/8!") && first.range.end.hasPrefix("epubcfi(/6/8!"), "\(label): \(first.range)")
+            XCTAssertFalse(first.range.isApproximate, label)
+            XCTAssertGreaterThan(first.range.startFraction, 0.30, label)
+
+            // A reflow is not a jump: the same visit goes on after the type size changes.
+            var larger = prefs; larger.fontSize = 24
+            model.applyPreferences(larger)
+            try await Task.sleep(for: .milliseconds(1_500))
+            XCTAssertEqual(visits.map(\.id), [first.id], "\(label): a reflow records nothing")
+            XCTAssertEqual(try XCTUnwrap(visits.first).range.endFraction, first.range.endFraction, accuracy: 0.005, label)
+            try await turn("a turn after the reflow"); try await turn("another turn after the reflow")
+            try await expect("the same visit goes on after the reflow") { visits.count == 1 && visits[0].range.endFraction > first.range.endFraction }
+            XCTAssertEqual(visits[0].id, first.id, label)
+            XCTAssertEqual(visits[0].range.startFraction, first.range.startFraction, label)
+            first = visits[0]
+            XCTAssertLessThan(first.range.endFraction, 0.45, label)
+
+            // The book's title and contents are kept with its visits, so a timeline needs no file.
+            try await turn("a turn that writes the outline")
+            try await expect("the outline is kept") { journal.edition(ferry.fingerprint)?.chapters.count == UITestPlacesFixture.outline.count }
+            let edition = try XCTUnwrap(journal.edition(ferry.fingerprint))
+            XCTAssertEqual(edition.title, UITestPlacesFixture.nightFerry, label)
+            XCTAssertEqual(edition.chapters.map(\.id), UITestPlacesFixture.outline.map(\.id), label)
+            XCTAssertEqual(edition.chapters.map(\.label), UITestPlacesFixture.outline.map(\.label), label)
+            for (kept, expected) in zip(edition.chapters, UITestPlacesFixture.outline) {
+                XCTAssertEqual(kept.start, expected.start, accuracy: 0.01, "\(label): \(expected.label)")
+            }
+            first = visits[0]
+
+            // The progress slider is a jump: nothing is recorded where it lands until the
+            // reader turns a page there, and nothing joins the two stretches. Chapter 9 is 60–70 %.
+            model.send("seek", value: 0.62); try await expect("the seek lands") { model.currentChapterID == "8" }
+            try await Task.sleep(for: .milliseconds(1_000))
+            XCTAssertEqual(visits, [first], "\(label): a jump records nothing")
+            try await turn("a turn after the seek")
+            try await expect("reading on after the seek is a second visit") { visits.count == 2 }
+            XCTAssertEqual(visits[0], first, label)
+            XCTAssertEqual(visits[1].range.chapterID, "8", label)
+            XCTAssertGreaterThan(visits[1].range.startFraction, 0.60, label)
+            XCTAssertNotNil(visits[1].areaID, label)
+
+            // A highlight made now, on the page being read, joins this visit; removing it removes the link.
+            let mark = BookAnnotation(text: "Night", locator: "epubcfi(/6/18!/4/6,/1:0,/1:5)", chapter: "Chapter 9", fraction: visits[1].range.endFraction)
+            try library.saveAnnotation(mark, bookID: ferry.id)
+            XCTAssertEqual(visits.map(\.highlightIDs), [[], [mark.id]], label)
+            // Editing it later adds nothing; the fixture's older highlights never joined.
+            var edited = mark; edited.note = "Later"
+            try library.saveAnnotation(edited, bookID: ferry.id)
+            XCTAssertEqual(visits.map(\.highlightIDs), [[], [mark.id]], label)
+            try library.removeAnnotation(mark.id, bookID: ferry.id)
+            XCTAssertEqual(visits.map(\.highlightIDs), [[], []], label)
+
+            // A link the book follows by itself is a jump as well. Chapter 1 is 0–9 %.
+            _ = try await model.webView?.evaluateJavaScript("void document.querySelector('foliate-view').goToFraction(0.02)")
+            try await expect("the link lands") { model.currentChapterID == "0" }
+            try await Task.sleep(for: .milliseconds(1_000))
+            XCTAssertEqual(visits.count, 2, "\(label): a link records nothing")
+            try await turn("a turn after the link")
+            try await expect("reading on after the link is a third visit") { visits.count == 3 }
+            XCTAssertEqual(visits[2].range.chapterID, "0", label)
+            XCTAssertLessThan(visits[2].range.endFraction, 0.09, label)
+
+            // Reading to the last page finishes the book here. Chapter 12 is 90–100 %.
+            model.send("seek", value: 0.95); try await expect("the last chapter opens") { model.currentChapterID == "11" }
+            try await Task.sleep(for: .milliseconds(1_000))
+            XCTAssertEqual(library.book(ferry.id)?.isFinished, false, "\(label): a jump finishes nothing")
+            for _ in 0..<60 where library.book(ferry.id)?.isFinished != true {
+                let before = model.fraction
+                model.send("next")
+                let deadline = Date().addingTimeInterval(3)
+                while model.fraction <= before, library.book(ferry.id)?.isFinished != true, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            XCTAssertEqual(library.book(ferry.id)?.isFinished, true, "\(label): fraction=\(model.fraction)")
+            try await expect("the visit that reached the end says so") { visits.last?.finishedHere == true }
+            XCTAssertEqual(visits.count, 4, label)
+            XCTAssertEqual(visits.map(\.finishedHere), [false, false, false, true], label)
+            XCTAssertNotNil(visits[3].areaID, label)
+            XCTAssertEqual(visits[3].range.endChapterID, "11", label)
+            XCTAssertGreaterThanOrEqual(visits[3].range.endFraction, ContinueReadingRules.end, label)
+            XCTAssertTrue(visits.allSatisfy { $0.mode == .read }, label)
+            XCTAssertEqual(journal.areas().count, 1, label)
+            XCTAssertEqual(journal.areas().first?.bookCount, 1, label)
+            // What the timeline will show: the four chapters read, and nothing between them.
+            let read: Set<Int> = [0, 3, 8, 11]
+            XCTAssertEqual(journal.timeline(for: ferry.fingerprint).map(\.state), (0..<12).map { read.contains($0) ? .mapped : .noRecord }, label)
+            // Closing the reader ends the sitting.
+            model.reload()
+            model.webView?.stopLoading(); window?.isHidden = true; window = nil; self.model = nil
+        }
+    }
+    /// The same for a PDF's pages, and for narration: the place is the sentence spoken,
+    /// wherever the page is, and a page turned by hand meanwhile is not a second reading.
+    func testPlaceCaptureFollowsPDFPagesAndSpokenSentences() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        root = directory
+        let disk = try LibraryDisk(root: directory)
+        let books = try UITestPlacesFixture.books([], disk: disk)
+        try adopt(books, directory: directory, disk: disk)
+        let library = try XCTUnwrap(store)
+        let (journal, locator) = try recordPlaces()
+        var visits: [PlaceVisit] { journal.contents.visits }
+        var shown: [String] { visits.map { "\($0.mode.rawValue) \($0.range.display) \($0.areaID == nil ? "no place" : "place")\($0.finishedHere ? " finished" : "")" } }
+
+        // Garden Notes: a PDF of eighty pages.
+        let garden = try XCTUnwrap(books.first { $0.title == UITestPlacesFixture.gardenNotes })
+        let pdf = ReaderModel(bookID: garden.id, library: library, initialLocator: nil)
+        model = pdf
+        let view = PDFView(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        pdf.configurePDF(view, url: disk.fileURL(garden))
+        pdf.send("navigate", value: "pdf:10"); pdf.pdfPageChanged()
+        XCTAssertEqual(pdf.locator, "pdf:10")
+        XCTAssertTrue(visits.isEmpty, "Opening a PDF and going to a page is not reading")
+        XCTAssertTrue(locator.requests.isEmpty)
+        pdf.send("next"); pdf.pdfPageChanged()
+        pdf.send("next"); pdf.pdfPageChanged()
+        XCTAssertEqual(shown, ["read pp. 12–13 place"])
+        XCTAssertEqual(visits.first?.range.start, "pdf:11")
+        XCTAssertEqual(visits.first?.range.chapterID, "pdf:11")
+        XCTAssertEqual(visits.first?.range.pages, 12...13)
+        let kept = try XCTUnwrap(journal.edition(garden.fingerprint))
+        XCTAssertEqual(kept.title, UITestPlacesFixture.gardenNotes)
+        XCTAssertEqual(kept.format, .pdf)
+        XCTAssertEqual(kept.pageCount, UITestPlacesFixture.gardenPages)
+        // The slider is a jump; reading on from there is another visit.
+        pdf.send("seek", value: 0.5); pdf.pdfPageChanged()
+        XCTAssertEqual(pdf.locator, "pdf:40")
+        XCTAssertEqual(shown, ["read pp. 12–13 place"])
+        pdf.send("next"); pdf.pdfPageChanged()
+        XCTAssertEqual(shown, ["read pp. 12–13 place", "read p. 42 place"])
+        // Paging back is not reading until the reader turns forward again.
+        pdf.send("previous"); pdf.pdfPageChanged(); pdf.send("previous"); pdf.pdfPageChanged()
+        XCTAssertEqual(pdf.locator, "pdf:39")
+        XCTAssertEqual(shown, ["read pp. 12–13 place", "read p. 42 place"])
+        pdf.send("next"); pdf.pdfPageChanged()
+        XCTAssertEqual(shown, ["read pp. 12–13 place", "read p. 42 place", "read p. 41 place"])
+        // Narration of a page is "Listened", on the page spoken.
+        let page = try await pdf.readAloudPassage(at: "pdf:20:0")
+        pdf.isListening = true
+        pdf.notePlaceListening(ReadAloudSpokenPosition(passage: try XCTUnwrap(page), offset: 0))
+        XCTAssertEqual(shown.last, "listened p. 21 place")
+        pdf.isListening = false; library.places?.stop()
+        // Reading to the last page finishes the book there; jumping to it does not.
+        pdf.send("seek", value: 1.0); pdf.pdfPageChanged()
+        XCTAssertEqual(pdf.locator, "pdf:79")
+        XCTAssertEqual(library.book(garden.id)?.isFinished, false)
+        pdf.send("previous"); pdf.pdfPageChanged()
+        pdf.send("next"); pdf.pdfPageChanged()
+        XCTAssertEqual(library.book(garden.id)?.isFinished, true)
+        XCTAssertEqual(shown.last, "read pp. 79–80 place finished")
+        XCTAssertEqual(visits.count, 5)
+        library.places?.stop()
+
+        // Night Ferry, narrated from chapter 4 (30–45 % of the book).
+        let ferry = try XCTUnwrap(books.first { $0.title == UITestPlacesFixture.nightFerry })
+        let model = try show(ferry, url: disk.fileURL(ferry), locator: UITestPlacesFixture.locator(at: 0.31))
+        try await waitUntil({ model.isReady || model.error != nil }, timeout: 60)
+        try await waitUntil { model.currentChapterID == "3" }
+        let source = try await model.readAloudPassage(at: model.locator)
+        let passage = try XCTUnwrap(source)
+        XCTAssertEqual(ReaderModel.placeSection(of: passage.locator), 3)
+        model.isListening = true
+        // Until the book says where its sections are there is no honest place to record.
+        model.notePlaceListening(ReadAloudSpokenPosition(passage: passage, offset: 0))
+        try await waitUntil { !model.placeSections.isEmpty }
+        XCTAssertGreaterThanOrEqual(model.placeSections.count, 13)
+        model.notePlaceListening(ReadAloudSpokenPosition(passage: passage, offset: 0))
+        XCTAssertEqual(visits.count, 6)
+        var spoken = try XCTUnwrap(visits.last)
+        XCTAssertEqual(spoken.mode, .listened)
+        XCTAssertEqual(spoken.edition, ferry.fingerprint)
+        XCTAssertNotNil(spoken.areaID)
+        XCTAssertEqual(spoken.range.chapterID, "3")
+        XCTAssertEqual(spoken.range.chapter, "Chapter 4")
+        XCTAssertEqual(spoken.range.startFraction, 0.31, accuracy: 0.015)
+        XCTAssertTrue(spoken.range.start.hasPrefix("epubcfi(/6/8!"), spoken.range.start)
+        XCTAssertFalse(spoken.range.isApproximate)
+        // A page turned by hand while the narration plays is part of listening.
+        let before = model.fraction
+        model.send("next"); try await waitUntil { model.fraction > before }
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(visits.count, 6)
+        XCTAssertEqual(visits.last, spoken)
+        // The narration goes on: the visit follows the sentence spoken, not the page shown.
+        let next = try await model.readAloudPassage(at: passage.nextLocator)
+        let following = try XCTUnwrap(next)
+        model.notePlaceListening(ReadAloudSpokenPosition(passage: following, offset: (following.text as NSString).length / 2))
+        XCTAssertEqual(visits.count, 6)
+        XCTAssertEqual(visits.last?.id, spoken.id)
+        XCTAssertGreaterThan(try XCTUnwrap(visits.last).range.endFraction, spoken.range.endFraction)
+        XCTAssertLessThan(try XCTUnwrap(visits.last).range.endFraction, 0.36)
+        spoken = try XCTUnwrap(visits.last)
+        // Starting the narration somewhere else is a jump. Chapter 9 is 60–70 %.
+        library.places?.jump()
+        let elsewhere = try await model.readAloudPassage(at: UITestPlacesFixture.locator(at: 0.62))
+        model.notePlaceListening(ReadAloudSpokenPosition(passage: try XCTUnwrap(elsewhere), offset: 0))
+        XCTAssertEqual(visits.count, 7)
+        XCTAssertEqual(visits[5], spoken)
+        XCTAssertEqual(visits[6].mode, .listened)
+        XCTAssertEqual(visits[6].range.chapterID, "8")
+        XCTAssertEqual(visits[6].range.startFraction, 0.62, accuracy: 0.015)
+        // Listening to the end finishes nothing here.
+        XCTAssertFalse(visits.suffix(2).contains(where: \.finishedHere))
+    }
     func testEPUBRendersSearchesAndRestoresPosition() async throws {
         let (book, url) = try prepare("The Art of Noticing.epub", format: .epub)
         let model = try show(book, url: url)

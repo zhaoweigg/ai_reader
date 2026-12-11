@@ -182,6 +182,13 @@ final class ReadingPlaceJournal: ObservableObject {
                 stretches.append(.init(start: from, end: to, state: here.contains { $0.areaID != nil } ? .mapped : .witnessed,
                                        visitIDs: here.map(\.id), areaIDs: Self.unique(here.compactMap(\.areaID))))
             }
+            if stretches.isEmpty, !covering.isEmpty {
+                // Several contents entries can start at the same place in the book. The
+                // one the reader was in still shows, as a point.
+                let here = covering.map(\.visit)
+                stretches = [.init(start: start, end: end, state: here.contains { $0.areaID != nil } ? .mapped : .witnessed,
+                                   visitIDs: here.map(\.id), areaIDs: Self.unique(here.compactMap(\.areaID)))]
+            }
             let state: ChapterTimeline.State = stretches.contains { $0.state == .mapped } ? .mapped : stretches.isEmpty ? .noRecord : .witnessed
             return ChapterTimeline(chapter: chapter, end: end, state: state, stretches: stretches, areaIDs: Self.unique(covering.compactMap(\.visit.areaID)))
         }

@@ -73,6 +73,8 @@ enum UITestFlag: String, CaseIterable {
     case nowPlaying = "LEAF_UI_NOW_PLAYING"
     // Where I read: Night Ferry and Garden Notes in the library, with a journal of visits (UITestPlacesFixture)
     case placesFixture = "LEAF_UI_PLACES_FIXTURE"
+    // Where I read: Settings › Where I read lists what was recorded, for capture tests
+    case placesProbe = "LEAF_UI_PLACES_PROBE"
     // Recap
     case recapUnsourcedFirst = "LEAF_UI_RECAP_UNSOURCED_FIRST"
     // Saved
@@ -126,6 +128,8 @@ enum UITestValue: String, CaseIterable {
     case offlineMapLanguage = "LEAF_UI_OFFLINE_MAP_LANGUAGE"
     // Dictation
     case dictationNativeAudio = "LEAF_UI_DICTATION_NATIVE_AUDIO"
+    // Where I read: seconds before the second location request and between later ones, as "3,6"
+    case placesSchedule = "LEAF_UI_PLACES_SCHEDULE"
     // Recap
     case recapClock = "LEAF_UI_RECAP_CLOCK"
     // Voice

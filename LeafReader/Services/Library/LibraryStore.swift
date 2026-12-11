@@ -14,6 +14,8 @@ final class LibraryStore: ObservableObject {
     private var metadataTasks: [UUID: Task<Void, Never>] = [:]
     /// Called after the library is saved, so iCloud sync can follow local changes.
     var onSave: (() -> Void)?
+    /// Where I read: told about reading activity by the open book, and about highlights made and removed.
+    var places: ReadingPlaceCapture?
 
     init(root: URL? = nil, seedSamples: Bool = true,
          metadataLoader: @escaping (Book, URL) async throws -> BookMetadata = { book, url in try await BookMetadataLoader.load(book, from: url) }) {
@@ -232,6 +234,7 @@ final class LibraryStore: ObservableObject {
             guard let url = voiceNoteURL(voice) else { throw VoiceNoteError.missingAudio }
             try VoiceNoteFiles.verify(url, note: voice)
         }
+        var created = false
         try changeAnnotations(bookID) { annotations in
             if let index = annotations.firstIndex(where: { $0.id == annotation.id }) { annotations[index] = annotation.mergingVoiceNote(from: annotations[index]) }
             else if let index = annotations.firstIndex(where: { $0.locator == annotation.locator && $0.pdfRanges == annotation.pdfRanges }) {
@@ -239,8 +242,10 @@ final class LibraryStore: ObservableObject {
                 replacement.id = annotations[index].id; replacement.createdAt = annotations[index].createdAt
                 annotations[index] = replacement.mergingVoiceNote(from: annotations[index])
             }
-            else { annotations.append(annotation) }
+            else { annotations.append(annotation); created = true }
         }
+        // Where I read links a highlight to the visit under way only when it is made, here.
+        if created { places?.highlightCreated(annotation.id, edition: book.fingerprint, fraction: annotation.fraction) }
     }
     /// Copy/validate audio off the main actor, then commit its reference together
     /// with the text/highlight. A failed manifest write keeps the prior clip.
@@ -260,6 +265,7 @@ final class LibraryStore: ObservableObject {
     }
     func removeAnnotation(_ annotationID: UUID, bookID: UUID) throws {
         try changeAnnotations(bookID) { $0.removeAll { $0.id == annotationID } }
+        places?.highlightRemoved(annotationID)
     }
     private func changeAnnotations(_ bookID: UUID, change: (inout [BookAnnotation]) -> Void) throws {
         guard canSave, let disk, let index = books.firstIndex(where: { $0.id == bookID }) else { throw BookAnnotationError.unavailable }

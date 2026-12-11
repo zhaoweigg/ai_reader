@@ -14,6 +14,7 @@ struct LeafReaderApp: App {
     @StateObject private var agentTraces: AgentTraceStore
     @StateObject private var sync: ICloudSync
     @StateObject private var places: ReadingPlaceJournal
+    @StateObject private var placeCapture: ReadingPlaceCapture
     private let readingDefaults: UserDefaults
 
     init() {
@@ -101,6 +102,16 @@ struct LeafReaderApp: App {
         if UITesting.flag(.placesFixture) { UITestPlacesFixture.seed(journal, books: libraryStore.books) }
         #endif
         _places = StateObject(wrappedValue: journal)
+        var placeSchedule = ReadingPlaceCapture.Schedule()
+        #if DEBUG
+        // UI tests cannot wait ten minutes for a second checkpoint.
+        if let seconds = UITesting.value(.placesSchedule)?.split(separator: ",").compactMap({ Double($0) }), seconds.count == 2 {
+            placeSchedule.second = seconds[0]; placeSchedule.spacing = seconds[1]
+        }
+        #endif
+        let capture = ReadingPlaceCapture(journal: journal, locator: SystemPlaceLocator(), defaults: defaults, schedule: placeSchedule)
+        libraryStore.places = capture
+        _placeCapture = StateObject(wrappedValue: capture)
         _agentTraces = StateObject(wrappedValue: AgentTraceStore(directory: libraryStore.disk?.root.appendingPathComponent("AgentTraces", isDirectory: true)))
         _aiSettings = StateObject(wrappedValue: AISettingsStore(defaults: defaults, credentials: chatCredentials, providerOverride: chatProvider, chatGPTOverride: chatGPT))
         var catalogCredentials = chatCredentials
@@ -154,7 +165,7 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .background(UITestSceneGeometryBridge())
             .background(UITestScrollTouchProbe())

@@ -66,6 +66,12 @@ final class ReaderModel: NSObject, ObservableObject {
     weak var pdfView: PDFView?
     var preferences: ReaderPreferences?
     private var readingClearance: CGFloat = 0
+    /// Where I read: narration is playing, so positions come from speech and not from the page.
+    var isListening = false
+    /// Where I read: what the journal keeps about this book, and where its sections start.
+    var placeEdition: PlaceEdition?
+    var placeSections: [Double] = []
+    var placeOutlineRequested = false
 
     func setReadingClearance(_ height: CGFloat) {
         let next = max(0, height.isFinite ? height : 0)
@@ -126,6 +132,8 @@ final class ReaderModel: NSObject, ObservableObject {
         selectedWebPreceding = nil; selectedWebFollowing = nil; selectedWebProgress = nil
         searchGeneration = UUID().uuidString
         searchResults = []; hasSearched = false
+        placeSections = []; placeOutlineRequested = false
+        library.places?.stop()
         reloadID = UUID()
     }
     func webProcessTerminated(_ view: WKWebView, now: Date = Date()) {
@@ -342,7 +350,7 @@ final class ReaderModel: NSObject, ObservableObject {
     /// Goes back to where reading was before the jumps.
     func returnToReadingPoint() {
         guard let point = returnPoint else { return }
-        returnPoint = nil; endJump()
+        returnPoint = nil; endJump(); notePlaceJump()
         if let pdfView = pdfView as? ReaderPDFView, let position = point.pdfPosition {
             hideControls(); if let page = position.destination.page { notePDFJump(to: page) }; pdfView.restoreEarlierMentionsPosition(position); return
         }
@@ -358,7 +366,7 @@ final class ReaderModel: NSObject, ObservableObject {
     }
     func visitEarlierMention(_ mention: ReaderEarlierMention, from request: ReaderEarlierMentionsRequest) {
         guard request.id == earlierMentionsRequest?.id, isReady else { return }
-        returnPoint = request.origin; markJumpPending()
+        returnPoint = request.origin; markJumpPending(); notePlaceJump()
         clearNativeSelection()
         navigateEarlierMention(to: mention.locator)
     }
@@ -381,7 +389,7 @@ final class ReaderModel: NSObject, ObservableObject {
         else if atSpot { returnPoint = nil; endJump() }
     }
     func send(_ action: String, value: Any? = nil) {
-        if ["seek", "navigate"].contains(action) { rememberReturnPoint() }
+        if ["seek", "navigate"].contains(action) { rememberReturnPoint(); notePlaceJump() }
         if ["next", "previous", "navigate"].contains(action) { hideControls() }
         if let pdfView {
             switch action {
@@ -436,8 +444,12 @@ final class ReaderModel: NSObject, ObservableObject {
         case "toggleControls": ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); toggleControls()
         case "readingActivity":
             ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
-            library.noteReading(bookID, at: fraction, atEnd: fraction >= ContinueReadingRules.end)
+            let atEnd = fraction >= ContinueReadingRules.end, finishing = atEnd && book?.isFinished == false
+            library.noteReading(bookID, at: fraction, atEnd: atEnd)
             if message["fixed"] as? Bool != true, let stop = message["locator"] as? String { noteReadingStop(at: stop) }
+            // Only a page that settled carries a locator; the touch that starts a turn does not.
+            if message["locator"] != nil { notePlaceReading(finishing: finishing) }
+        case "readingJump": notePlaceJump()
         case "bridgeReady": openWebBook()
         case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer()
         case "footnote": if let note = ReaderFootnote(message: message) { footnote = note }
@@ -559,14 +571,20 @@ final class ReaderModel: NSObject, ObservableObject {
         guard let page = view.currentPage else { return }
         let index = doc.index(for: page)
         guard index != NSNotFound else { return }
-        if locator != PDFLocator.page(index) { hideControls() }
+        // PDFKit also reports the page it was just sent to; only a change of page is a page turned.
+        let turned = locator != PDFLocator.page(index)
+        if turned { hideControls() }
         locator = PDFLocator.page(index); fraction = doc.pageCount > 1 ? Double(index) / Double(doc.pageCount - 1) : 0
         currentChapterID = PDFLocator.page(index)
         chapterTitle = "Page \(index + 1) of \(doc.pageCount)"
         library.setPosition(bookID, locator: locator, fraction: fraction)
         // A swipe to another page is reading; reaching the last page that way finishes the book.
-        if pdfJumpPending { pdfJumpPending = false }
-        else { library.noteReading(bookID, at: fraction, atEnd: index == doc.pageCount - 1) }
+        if pdfJumpPending { pdfJumpPending = false; notePlaceJump() }
+        else {
+            let atEnd = index == doc.pageCount - 1, finishing = atEnd && book?.isFinished == false
+            library.noteReading(bookID, at: fraction, atEnd: atEnd)
+            if turned { notePlaceReading(finishing: finishing) }
+        }
         clearReturnPointIfReached()
         synchronizeAnnotations()
     }

@@ -47,7 +47,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.61.0</string>
 	<key>CFBundleVersion</key>
-	<string>195</string>
+	<string>196</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -55,6 +55,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Leaf notes the rough area you are in while you read or listen, to show where you read each part of a book. It stays on this device.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Record voice notes on book passages or dictate questions in Ask Leaf. Recording starts only when you choose it and stops when you stop or leave the recording view.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

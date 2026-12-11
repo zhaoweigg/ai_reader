@@ -1,23 +1,185 @@
+import CoreLocation
 import XCTest
 
 /// Where I read. `LEAF_UI_PLACES_FIXTURE` adds two books and their history of visits
 /// (see `UITestPlacesFixture`): Night Ferry, read to 64 % in chapter 9, and Garden Notes,
 /// a PDF. The books are made in the app at launch, so this launches with the fixture and
 /// opens one.
+///
+/// The capture tests use real Core Location: the test sets the simulated location of its
+/// own device, turns the feature on in Settings and answers the system's question.
+/// `LEAF_UI_PLACES_PROBE` shows what the journal holds and how many location requests
+/// were made; `LEAF_UI_PLACES_SCHEDULE` shortens the wait before the second request.
 final class ReadingPlacesUITests: XCTestCase {
-    @MainActor private func launch() -> XCUIApplication {
+    /// Inside the fixture's "Home" neighbourhood, in Portland.
+    static let home = CLLocation(latitude: 45.5235, longitude: -122.6805)
+    /// The fixture's "Café by the river" spot in Kyoto; no fixture neighbourhood reaches it.
+    static let kyoto = CLLocation(latitude: 35.0052, longitude: 135.7716)
+    /// The centre of the fixture's Tokyo neighbourhood.
+    static let tokyo = CLLocation(latitude: 35.681, longitude: 139.767)
+    /// The fixture seeds nine visits.
+    static let seeded = 9
+
+    /// With a place, the launch is a capture test: location access starts from "never
+    /// asked", the device is at `place`, and the probe is shown.
+    @MainActor private func launch(at place: CLLocation? = nil, scrolling: Bool = false, schedule: String = "3,600", speech: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
+        app.launchArguments = ["--ui-testing", "-reader.scrolling", scrolling ? "YES" : "NO"]
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = "1"
+        if let place {
+            app.resetAuthorizationStatus(for: .location)
+            XCUIDevice.shared.location = XCUILocation(location: place)
+            app.launchEnvironment["LEAF_UI_PLACES_PROBE"] = "1"
+            app.launchEnvironment["LEAF_UI_PLACES_SCHEDULE"] = schedule
+            if speech { app.launchEnvironment["LEAF_UI_APPLE_SPEECH"] = "1" }
+            addTeardownBlock { @MainActor in
+                app.terminate()
+                app.resetAuthorizationStatus(for: .location)
+            }
+        }
         app.launch()
         setReaderOrientation(.portrait, app: app)
         registerSceneGeometryCleanup(app: app)
         return app
     }
+
+    // MARK: Helpers
+
+    private struct Probe {
+        var located = -1, background = -1, budget = -1, recording = false
+        /// What the journal holds beyond the fixture's visits: "mode|range|area id|area name|hN|finished".
+        var visits: [String] = []
+        var summary: String { "located \(located) background \(background) budget \(budget) recording \(recording) visits \(visits)" }
+    }
+    @MainActor private func probe(_ app: XCUIApplication) -> Probe {
+        let element = app.descendants(matching: .any)["placesProbe"].firstMatch
+        guard element.waitForExistence(timeout: 10), let value = element.value as? String else { return Probe() }
+        var probe = Probe()
+        var lines = value.split(separator: "\n").map(String.init)
+        func number(_ name: String) -> Int { lines.first { $0.hasPrefix(name + " ") }.flatMap { Int($0.dropFirst(name.count + 1)) } ?? -1 }
+        probe.located = number("located"); probe.background = number("background"); probe.budget = number("budget")
+        probe.recording = lines.contains("recording true")
+        lines.removeAll { !$0.contains("|") }
+        probe.visits = Array(lines.dropFirst(Self.seeded))
+        return probe
+    }
+    /// Waits for the probe to say so, and returns it either way.
+    @MainActor @discardableResult private func expectProbe(_ app: XCUIApplication, _ what: String, timeout: TimeInterval = 25,
+                                                           file: StaticString = #filePath, line: UInt = #line, _ condition: (Probe) -> Bool) -> Probe {
+        let deadline = Date().addingTimeInterval(timeout)
+        var latest = probe(app)
+        while !condition(latest), Date() < deadline { Thread.sleep(forTimeInterval: 0.5); latest = probe(app) }
+        XCTAssertTrue(condition(latest), "\(what): \(latest.summary)", file: file, line: line)
+        return latest
+    }
+    /// The line under the switch that says what is happening now.
+    @MainActor private func expectStatus(_ app: XCUIApplication, _ beginning: String, file: StaticString = #filePath, line: UInt = #line) {
+        let status = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", beginning)).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 8), "The setup screen should say \"\(beginning)…\"", file: file, line: line)
+    }
+    @MainActor private func readingSurface(_ app: XCUIApplication) -> XCUIElement {
+        let web = app.webViews["bookWebView"]
+        if web.waitForExistence(timeout: 2) { return web }
+        return app.descendants(matching: .any)["bookPDFView"].firstMatch
+    }
+    @MainActor private func waitForBook(_ app: XCUIApplication) {
+        let surface = readingSurface(app)
+        XCTAssertTrue(surface.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Opening your book…"].waitForNonExistence(timeout: 60))
+        XCTAssertFalse(app.otherElements["readerError"].exists)
+        if surface.elementType == .webView { XCTAssertTrue(surface.staticTexts.firstMatch.waitForExistence(timeout: 10)) }
+    }
+    @MainActor private func showReaderControls(_ app: XCUIApplication) {
+        if !app.buttons["closeBook"].exists {
+            let surface = readingSurface(app)
+            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if !app.buttons["closeBook"].waitForExistence(timeout: 2) { surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap() }
+        }
+        XCTAssertTrue(app.buttons["closeBook"].waitForExistence(timeout: 5))
+    }
+    /// Night Ferry opens where it was left: 64 %, in chapter 9, which runs from 60 % to 70 %.
+    @MainActor private func openNightFerry(_ app: XCUIApplication) {
+        app.selectTab("Library")
+        let featured = app.buttons["featuredBook"]
+        XCTAssertTrue(featured.waitForExistence(timeout: 15))
+        // The book opened last comes first on the shelf.
+        if featured.label.contains("Night Ferry") { featured.tap() } else {
+            let card = app.descendants(matching: .any)["shelfCard-Night Ferry"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            tapVisibleCentre(of: card, in: app)
+        }
+        waitForBook(app)
+    }
+    /// Garden Notes opens on page 72 of 80.
+    @MainActor private func openGardenNotes(_ app: XCUIApplication) {
+        app.selectTab("Library")
+        let card = app.descendants(matching: .any)["shelfCard-Garden Notes"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        tapVisibleCentre(of: card, in: app); waitForBook(app)
+    }
+    /// One ordinary page turn (or screen, in Scroll) with the Next page control.
+    @MainActor private func turnPage(_ app: XCUIApplication) {
+        showReaderControls(app)
+        let slider = app.sliders["readingProgress"], before = slider.value as? String
+        app.buttons["nextPage"].tap()
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !slider.exists || (slider.value as? String) != before }, object: nil)
+        _ = XCTWaiter.wait(for: [moved], timeout: 5)
+    }
+    @MainActor private func closeBook(_ app: XCUIApplication) {
+        showReaderControls(app)
+        app.buttons["closeBook"].tap()
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 10))
+    }
+    /// Settings › Where I read.
+    @MainActor private func openSetup(_ app: XCUIApplication) {
+        app.selectTab("Settings")
+        if !app.switches["placesEnabled"].exists {
+            // The row is below the theme and preset sections, and a Form makes its rows as they come near.
+            let row = app.descendants(matching: .any)["openReadingPlaces"].firstMatch
+            let top = app.frame.height * 0.15, bottom = app.frame.height * 0.82
+            for _ in 0..<14 {
+                if row.exists, row.frame.height > 0, row.frame.minY >= top, row.frame.maxY <= bottom { break }
+                let up = !row.exists || row.frame.maxY > bottom
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.62 : 0.4))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.4 : 0.62))
+                start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            }
+            XCTAssertTrue(row.exists, "Settings should have a Where I read row")
+            tapVisibleCentre(of: row, in: app)
+        }
+        XCTAssertTrue(app.switches["placesEnabled"].waitForExistence(timeout: 10))
+    }
+    @MainActor private func flip(_ toggle: XCUIElement, to value: String, app: XCUIApplication) {
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        // Geometry, not isHittable: iOS 27.2 reports visible Form rows as unhittable.
+        if toggle.frame.maxY > app.frame.height * 0.88 { app.swipeUp() }
+        if toggle.value as? String != value { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, "\(toggle.identifier) should read \(value)")
+    }
+    /// Turns "Remember where I read" on and answers the system's question, which appears
+    /// now and only now.
+    @MainActor private func turnOn(_ app: XCUIApplication) {
+        openSetup(app)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow While Using App"]
+        XCTAssertFalse(allow.exists, "Nothing asks for location before the reader turns this on")
+        XCTAssertEqual(app.switches["placesEnabled"].value as? String, "0", "Off until the reader turns it on")
+        expectStatus(app, "Off.")
+        app.switches["placesEnabled"].coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(allow.waitForExistence(timeout: 15), "Turning it on asks for location While Using the App")
+        capture("Where I read asks for location")
+        allow.tap()
+        XCTAssertTrue(allow.waitForNonExistence(timeout: 10))
+        expectProbe(app, "recording after allowing") { $0.recording }
+        expectStatus(app, "On.")
+    }
+
+    // MARK: The fixture (PR 1)
 
     @MainActor func testTheFixtureBooksAreInProgressAndNightFerryOpensInChapterNine() {
         let app = launch()
@@ -38,5 +200,225 @@ final class ReadingPlacesUITests: XCTestCase {
         let chapter = app.staticTexts["readerChapterTitle"]
         XCTAssertTrue(chapter.waitForExistence(timeout: 5))
         XCTAssertEqual(chapter.label, "Chapter 9")
+    }
+
+    // MARK: Capture
+
+    /// Pages. Off, nothing is asked or recorded (in a PDF here). Turning it on asks once; pages read at
+    /// home join the place already called Home; three page turns make two requests; a jump
+    /// leaves a gap; paused, nothing more is asked or recorded.
+    @MainActor func testTurningItOnAsksOnceAndPagesReadAtHomeAreMappedWithinTheBudgetInPages() {
+        continueAfterFailure = false
+        let app = launch(at: Self.home, schedule: "8,600")
+        // Off: reading asks for nothing and writes nothing.
+        openGardenNotes(app)
+        turnPage(app); turnPage(app)
+        var state = probe(app)
+        XCTAssertEqual(state.located, 0, state.summary)
+        XCTAssertEqual(state.visits, [], state.summary)
+        XCTAssertFalse(state.recording, state.summary)
+        closeBook(app)
+
+        // The setup screen, and the one question.
+        openSetup(app)
+        XCTAssertTrue(app.descendants(matching: .any)["placesIntroduction"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["placesPrecision-neighbourhood"].isSelected, "Neighbourhood is the default")
+        XCTAssertFalse(app.buttons["placesPrecision-spot"].isSelected)
+        capture("Where I read setup, off")
+        turnOn(app)
+        XCTAssertEqual(probe(app).located, 0, "Allowing access is not a location request")
+        capture("Where I read setup, on")
+
+        // Opening the book asks for nothing; the first page turned does.
+        openNightFerry(app)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(probe(app).located, 0, "Opening a book is not reading")
+        turnPage(app)
+        state = expectProbe(app, "the first page reached is placed at Home") { $0.visits.count == 1 && $0.located == 1 }
+        XCTAssertTrue(state.visits[0].hasPrefix("read|Chapter 9, "), state.summary)
+        XCTAssertTrue(state.visits[0].contains("|fixture-home|Home|"), "A return visit lands on the area already there: \(state.summary)")
+        let single = state.visits[0], placedAt = Date()
+        // The second request waits for the schedule (eight seconds here), however much is
+        // read meanwhile, and then for progress.
+        turnPage(app)
+        if Date().timeIntervalSince(placedAt) < 6 { XCTAssertEqual(probe(app).located, 1, "Reading on does not bring the second request forward") }
+        Thread.sleep(forTimeInterval: max(0, 9 - Date().timeIntervalSince(placedAt)))
+        XCTAssertEqual(probe(app).located, 1, "Time alone asks for nothing")
+        turnPage(app)
+        state = expectProbe(app, "the second checkpoint proves the stretch") { $0.located == 2 && $0.visits.first != single }
+        XCTAssertEqual(state.visits.count, 1, state.summary)
+        XCTAssertTrue(state.visits[0].contains("–"), "The visit now spans the pages between the checkpoints: \(state.summary)")
+        XCTAssertTrue(state.visits[0].contains("|fixture-home|Home|"), state.summary)
+        let proven = state.visits[0]
+        // A third page: no request for ten minutes, and the proven stretch does not grow by itself.
+        turnPage(app)
+        Thread.sleep(forTimeInterval: 2)
+        state = probe(app)
+        XCTAssertEqual(state.located, 2, state.summary)
+        XCTAssertEqual(state.visits.first, proven, state.summary)
+
+        // A jump from Contents to chapter 12 (90–100 %), then a page there: its own visit,
+        // and nothing in between.
+        showReaderControls(app); app.buttons["Contents"].tap()
+        let destination = app.buttons["Chapter 12"]
+        // The last row: swiping to the end of the list always brings it into view.
+        for _ in 0..<4 where !destination.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(destination.waitForExistence(timeout: 10))
+        destination.tap(); waitForBook(app)
+        Thread.sleep(forTimeInterval: 2)
+        turnPage(app)
+        closeBook(app)
+        openSetup(app)
+        state = expectProbe(app, "the page after the jump is its own visit") { $0.visits.contains { $0.hasPrefix("read|Chapter 12, ") } }
+        XCTAssertEqual(state.visits.first, proven, state.summary)
+        XCTAssertFalse(state.visits.contains { $0.hasPrefix("read|Chapter 10") || $0.hasPrefix("read|Chapter 11") }, "Nothing is filled in across the jump: \(state.summary)")
+        XCTAssertFalse(state.visits.contains { $0.hasSuffix("|finished") }, state.summary)
+        XCTAssertTrue(state.visits.dropFirst().contains { $0.hasPrefix("read|Chapter 9, ") && $0.contains("|-|-|") },
+                      "The page after the last checkpoint was read, with no place: \(state.summary)")
+        XCTAssertEqual(state.visits.count, 3, state.summary)
+        XCTAssertEqual(state.located, 2, "A jump asks for nothing: \(state.summary)")
+        XCTAssertEqual(state.background, 0, state.summary)
+        XCTAssertEqual(state.budget, 2, state.summary)
+        let before = state
+
+        // Paused: nothing is asked, nothing new is written, and what is there stays.
+        flip(app.switches["placesPaused"], to: "1", app: app)
+        expectStatus(app, "Paused.")
+        capture("Where I read setup, paused")
+        openNightFerry(app)
+        turnPage(app); turnPage(app)
+        closeBook(app)
+        openSetup(app)
+        state = probe(app)
+        XCTAssertEqual(state.visits, before.visits, state.summary)
+        XCTAssertEqual(state.located, 2, state.summary)
+        XCTAssertFalse(state.recording, state.summary)
+        XCTAssertEqual(app.switches["placesPaused"].value as? String, "1")
+        XCTAssertEqual(app.switches["placesEnabled"].value as? String, "1")
+    }
+
+    /// Scroll, with Nearby spot: screens read at the café join the spot already called
+    /// "Café by the river"; scrolling back is not reading.
+    @MainActor func testScreensReadInScrollJoinTheNearbySpotAndScrollingBackRecordsNothing() {
+        continueAfterFailure = false
+        let app = launch(at: Self.kyoto, scrolling: true, schedule: "8,600")
+        turnOn(app)
+        app.buttons["placesPrecision-spot"].tap()
+        XCTAssertTrue(app.buttons["placesPrecision-spot"].isSelected)
+        XCTAssertFalse(app.buttons["placesPrecision-neighbourhood"].isSelected)
+        capture("Where I read setup, nearby spot")
+
+        openNightFerry(app)
+        let surface = readingSurface(app)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(probe(app).located, 0, "Opening a book is not reading")
+        // Reading on by scrolling, as a reader does.
+        func scroll(up: Bool) {
+            let from = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.8 : 0.3))
+            let to = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.3 : 0.8))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        scroll(up: true)
+        var state = expectProbe(app, "the first screen reached is placed at the café") { $0.visits.count == 1 && $0.located == 1 }
+        XCTAssertTrue(state.visits[0].hasPrefix("read|Chapter 9, "), state.summary)
+        XCTAssertTrue(state.visits[0].contains("|fixture-kyoto-cafe|Café by the river|"), state.summary)
+        let single = state.visits[0], placedAt = Date()
+        // Two screens on before the second request is due (eight seconds here), so the
+        // proven range reads differently: a screen is about one percent of this book.
+        for _ in 0..<4 { scroll(up: true) }
+        Thread.sleep(forTimeInterval: max(0, 9 - Date().timeIntervalSince(placedAt)))
+        scroll(up: true)
+        state = expectProbe(app, "the second checkpoint proves the stretch") { $0.located == 2 && $0.visits.first != single }
+        XCTAssertEqual(state.visits.count, 1, state.summary)
+        XCTAssertTrue(state.visits[0].contains("|fixture-kyoto-cafe|Café by the river|"), state.summary)
+        let proven = state.visits[0]
+        // Scrolling back up past where the stretch began is not reading.
+        for _ in 0..<9 { scroll(up: false) }
+        Thread.sleep(forTimeInterval: 2)
+        closeBook(app)
+        openSetup(app)
+        state = probe(app)
+        XCTAssertEqual(state.visits.first, proven, state.summary)
+        XCTAssertEqual(state.visits.filter { !$0.contains("|-|-|") }.count, 1, "Only the stretch read forward has a place: \(state.summary)")
+        XCTAssertLessThanOrEqual(state.visits.count, 2, "At most the unproven end of the stretch is added: \(state.summary)")
+        XCTAssertEqual(state.located, 2, state.summary)
+        XCTAssertEqual(state.background, 0, state.summary)
+    }
+
+    /// PDF: pages read somewhere new make a new neighbourhood, named offline.
+    @MainActor func testPagesReadInAPDFSomewhereNewMakeANamedNeighbourhood() {
+        continueAfterFailure = false
+        let app = launch(at: Self.kyoto)
+        turnOn(app)
+        openGardenNotes(app)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(probe(app).located, 0, "Opening a PDF is not reading")
+        turnPage(app)
+        var state = expectProbe(app, "the first page reached is placed") { $0.visits.count == 1 && $0.located == 1 }
+        // The fixture knows Kyoto only as a spot and as the hotel's neighbourhood further south.
+        XCTAssertTrue(state.visits[0].hasPrefix("read|p. 73|n"), state.summary)
+        XCTAssertTrue(state.visits[0].contains("|Kyoto|"), "The new area is named from the bundled atlas: \(state.summary)")
+        Thread.sleep(forTimeInterval: 4)
+        turnPage(app)
+        state = expectProbe(app, "the second checkpoint proves the pages") { $0.located == 2 && $0.visits.first?.hasPrefix("read|pp. 73–74|n") == true }
+        XCTAssertEqual(state.visits.count, 1, state.summary)
+        // A jump back with the progress bar is not reading; the page turned to there is.
+        showReaderControls(app)
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.25)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(probe(app).visits.count, 1, "A jump records nothing")
+        turnPage(app)
+        closeBook(app)
+        openSetup(app)
+        state = probe(app)
+        XCTAssertEqual(state.visits.count, 2, state.summary)
+        XCTAssertTrue(state.visits[0].hasPrefix("read|pp. 73–74|n"), state.summary)
+        XCTAssertTrue(state.visits[1].hasPrefix("read|p. "), state.summary)
+        XCTAssertEqual(state.located, 2, state.summary)
+        XCTAssertEqual(state.background, 0, state.summary)
+    }
+
+    /// Listen. Narration on screen is "Listened" at the place it started; with the app in
+    /// the background it goes on as "Listened" with no place and no location request; back
+    /// on screen somewhere else, a new checkpoint places what is spoken from then on.
+    @MainActor func testNarrationIsListenedHereThenNoPlaceInTheBackgroundThenANewPlaceOnReturn() {
+        continueAfterFailure = false
+        let app = launch(at: Self.home, speech: true)
+        turnOn(app)
+        openNightFerry(app)
+        showReaderControls(app)
+        app.buttons["Listen"].tap(); app.buttons["listenFromPage"].tap()
+        let player = app.otherElements["readerAudioPlayer"]
+        expectation(for: NSPredicate(format: "value == %@", "Listening"), evaluatedWith: player)
+        waitForExpectations(timeout: 20)
+        var state = expectProbe(app, "the first sentence spoken is placed at Home", timeout: 40) { $0.visits.count == 1 && $0.located >= 1 }
+        XCTAssertTrue(state.visits[0].hasPrefix("listened|Chapter 9, "), state.summary)
+        XCTAssertTrue(state.visits[0].contains("|fixture-home|Home|"), state.summary)
+        // The narration reads on; the second checkpoint follows the sentence spoken.
+        state = expectProbe(app, "the second checkpoint", timeout: 40) { $0.located == 2 }
+        XCTAssertEqual(state.visits.count, 1, state.summary)
+        XCTAssertEqual(state.background, 0, state.summary)
+
+        // Home: the narration goes on, and the phone travels.
+        XCUIDevice.shared.press(.home)
+        XCUIDevice.shared.location = XCUILocation(location: Self.tokyo)
+        Thread.sleep(forTimeInterval: 25)
+        app.activate()
+        XCTAssertTrue(app.buttons["audioPlayPause"].waitForExistence(timeout: 10))
+        state = expectProbe(app, "a new checkpoint on return, in another place", timeout: 60) { probe in
+            probe.visits.contains { $0.hasPrefix("listened|") && $0.contains("|fixture-tokyo|Tokyo|") }
+        }
+        XCTAssertEqual(state.background, 0, "No location request while the app was not in front: \(state.summary)")
+        XCTAssertTrue(state.visits[0].contains("|fixture-home|Home|"), state.summary)
+        XCTAssertTrue(state.visits.contains { $0.hasPrefix("listened|") && $0.contains("|-|-|") }, "What was spoken in the background is Listened, with no place: \(state.summary)")
+        XCTAssertTrue(state.visits.allSatisfy { $0.hasPrefix("listened|") }, state.summary)
+        XCTAssertLessThanOrEqual(state.located, 5, "Within the half-hour budget: \(state.summary)")
+        capture("Listening after returning from the background")
+        // Pausing ends the stretch; nothing more is asked while paused.
+        app.buttons["audioPlayPause"].tap()
+        Thread.sleep(forTimeInterval: 4)
+        let paused = probe(app)
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertEqual(probe(app).located, paused.located, "A paused narration asks for nothing")
     }
 }

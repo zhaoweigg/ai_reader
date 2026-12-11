@@ -101,6 +101,20 @@ final class ReadingPlacesTests: XCTestCase {
         XCTAssertGreaterThan(page.stretches[0].end, page.stretches[0].start)
     }
 
+    func testTimelineShowsAVisitInAContentsEntryThatSharesItsStartWithTheNext() {
+        // Two headings in one file: both entries start at 20 %, and the first has no width.
+        let journal = ReadingPlaceJournal()
+        let chapters = [PlaceChapter(id: "a", label: "One", start: 0), PlaceChapter(id: "b", label: "Two", start: 0.2),
+                        PlaceChapter(id: "b1", label: "Two, part one", depth: 1, start: 0.2), PlaceChapter(id: "c", label: "Three", start: 0.5)]
+        journal.save(ReadingArea(id: "home", latitude: 0, longitude: 0, radius: 750, precision: .neighbourhood))
+        let read = try? XCTUnwrap(journal.record(visit(0.2, 0.2, area: "home", chapters: ("b", "b"))))
+        let timeline = journal.timeline(for: "book", chapters: chapters)
+        XCTAssertEqual(timeline.map(\.state), [.noRecord, .mapped, .noRecord, .noRecord])
+        XCTAssertEqual(timeline[1].stretches.map(\.visitIDs), [[read?.id].compactMap { $0 }])
+        XCTAssertEqual(timeline[1].stretches.first?.start, 0.2)
+        XCTAssertEqual(timeline[1].stretches.first?.end, 0.2)
+        XCTAssertEqual(timeline[1].areaIDs, ["home"])
+    }
     func testTimelineWithoutAnOutlineIsOneEntryForTheWholeBook() {
         let journal = ReadingPlaceJournal()
         XCTAssertEqual(journal.timeline(for: "unknown").map(\.state), [.noRecord])
