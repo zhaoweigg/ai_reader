@@ -42,7 +42,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .textClipped])
     }
 
-    @MainActor func testMapFindsTwoKyotoBooksAndReturnsToTheSameYear() throws {
+    @MainActor func testMapFindsTwoKyotoBooksAndKeepsTheYear() throws {
         continueAfterFailure = false
         let app = launch()
         let featured = app.buttons["featuredBook"]
@@ -80,16 +80,6 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         try audit(app)
         capture("Kyoto sheet with Night Ferry and Garden Notes")
 
-        ferry.tap()
-        let bookNavigation = app.navigationBars["Where I read"]
-        XCTAssertTrue(bookNavigation.waitForExistence(timeout: 8))
-        let focusedPin = app.buttons["offlineMapPin-Kyoto"]
-        XCTAssertTrue(focusedPin.waitForExistence(timeout: 6))
-        XCTAssertTrue(focusedPin.isSelected)
-        bookNavigation.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 6))
-        XCTAssertEqual(title.label, "Kyoto")
-        XCTAssertTrue(ferry.exists)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(kyoto.waitForExistence(timeout: 6))
         XCTAssertTrue(kyoto.isSelected)
@@ -123,7 +113,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertEqual(chapter.label, "Chapter 9")
     }
 
-    @MainActor func testChinesePlacesListSearchAndMissingBookPreview() throws {
+    @MainActor func testChinesePlacesListSearchAndMissingFile() throws {
         continueAfterFailure = false
         let app = launch(chinese: true)
         openPlaces(app)
@@ -159,20 +149,8 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(metadata.contains("第四章"))
         XCTAssertTrue(metadata.contains("31–34%"))
         XCTAssertTrue(metadata.contains("11月"))
+        XCTAssertTrue(metadata.contains("Book file needed for preview"))
         try audit(app)
         capture("Chinese book ranges and local date without a book file")
-        remembered.tap()
-
-        let bookNavigation = app.navigationBars["Where I read"]
-        XCTAssertTrue(bookNavigation.waitForExistence(timeout: 8))
-        let visit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "visitRow-")).firstMatch
-        if !visit.isHittable { app.swipeUp() }
-        XCTAssertTrue(visit.waitForExistence(timeout: 6))
-        visit.tap()
-        let preview = app.buttons["visitPreview"]
-        XCTAssertTrue(preview.waitForExistence(timeout: 6))
-        preview.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["placePreviewUnavailable"].firstMatch.waitForExistence(timeout: 6))
-        capture("Book preview explains that the file is needed")
     }
 }

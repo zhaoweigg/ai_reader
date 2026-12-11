@@ -271,7 +271,9 @@ private struct ReadingPlaceBooksSheet: View {
         let modes = record.modes.count > 1 ? "Read and Listened" : record.modes.contains(.listened) ? "Listened" : "Read"
         let days = record.days.map(ReadingPlacesText.day).joined(separator: ", ")
         let highlights = ReadingPlacesText.count(record.highlightCount, "highlight")
-        let metadata = [ranges, modes, days, highlights]
+        let hasLocalFile = book.map(library.isDownloaded) ?? false
+        let fileNotice = "Book file needed for preview"
+        let metadata = [ranges, modes, days, highlights] + (hasLocalFile ? [] : [fileNotice])
         return Button {
             lastBookID = record.id
             path.append(record.id)
@@ -287,6 +289,7 @@ private struct ReadingPlaceBooksSheet: View {
                     Text(verbatim: title).font(.system(.title3, design: .serif)).foregroundStyle(theme.foreground)
                     Text(verbatim: [ranges, modes].joined(separator: " · "))
                     Text(verbatim: [days, highlights].joined(separator: " · "))
+                    if !hasLocalFile { Text(verbatim: fileNotice) }
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
                 Spacer(minLength: 4)
@@ -305,7 +308,8 @@ private struct ReadingPlaceBooksSheet: View {
     }
 
     private func bookDestination(_ record: AreaBook) -> some View {
-        // The book map resolves this concrete area to its containing pin, including city groups.
-        WhereIReadView(edition: record.id, focus: record.visits.last?.areaID)
+        // The book-map destination is attached after PR 4 lands.
+        ContentUnavailableView("Book map unavailable", systemImage: "book.closed",
+                               description: Text(verbatim: record.edition.title))
     }
 }
