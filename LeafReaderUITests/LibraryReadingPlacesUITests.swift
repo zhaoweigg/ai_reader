@@ -111,10 +111,17 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(featured.waitForExistence(timeout: 6))
         XCTAssertEqual(featured.label, initialShelfLabel)
         featured.tap()
+        let surface = app.webViews["bookWebView"]
+        XCTAssertTrue(surface.waitForExistence(timeout: 15))
+        XCTAssertTrue(surface.staticTexts.firstMatch.waitForExistence(timeout: 15))
+        let controls = app.buttons["closeBook"]
+        if !controls.exists { surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        XCTAssertTrue(controls.waitForExistence(timeout: 6))
         let chapter = app.staticTexts["readerChapterTitle"]
         let resumed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label == %@", "Chapter 9"),
                                                  object: chapter)
         XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 25), .completed)
+        capture("Night Ferry resumes at Chapter 9 after browsing places")
     }
 
     @MainActor func testChinesePlacesListSearchAndMissingFile() throws {
