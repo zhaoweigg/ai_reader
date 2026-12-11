@@ -511,7 +511,11 @@ struct ReaderContent: View {
         placeCapture.isEnabled && !placeJournal.visits(for: book.fingerprint).isEmpty
     }
     private func panelButton(_ title: String, _ image: String, _ panel: ReaderPanel, keepsControls: Bool = false) -> some View {
-        Button { panelKeepsControls = keepsControls; self.panel = panel } label: { VStack(spacing: 4) { Image(systemName: image).font(.system(size: 18)); Text(title).font(.system(size: 10)) }.frame(minWidth: 48, minHeight: 44) }.accessibilityLabel(title)
+        Button { panelKeepsControls = keepsControls; self.panel = panel } label: { VStack(spacing: 4) {
+            // One height for every symbol (the map pin is the tallest), so the labels share a line.
+            Image(systemName: image).font(.system(size: 18)).frame(height: 22)
+            Text(title).font(.system(size: 10))
+        }.frame(minWidth: 48, minHeight: 44) }.accessibilityLabel(title)
     }
 }
 

@@ -281,7 +281,7 @@ final class ReaderPlacesEntryUITests: XCTestCase {
         XCTAssertFalse(detail.exists)
         let back = app.buttons["returnToReading"]
         XCTAssertTrue(back.waitForExistence(timeout: 10), "Read from here offers the way back")
-        XCTAssertTrue(back.label.contains("64%"), back.label)
+        XCTAssertTrue(back.label.contains(before.progress), "The way back names where the book was, \(before.progress): \(back.label)")
         let moved = place(app)
         XCTAssertEqual(moved.chapter, "Chapter 4", "The open book moved to the visit")
         capture("Read from here in the reader: chapter 4 with Back")
