@@ -21,13 +21,15 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         return app
     }
 
-    @MainActor private func openPlaces(_ app: XCUIApplication) {
+    /// Since Series (#196) the entry and the screen title are localized.
+    @MainActor private func openPlaces(_ app: XCUIApplication, chinese: Bool = false) {
+        let title = chinese ? "阅读地点" : "Reading places"
         let entry = app.buttons["openReadingPlaces"]
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
-        XCTAssertEqual(entry.label, "Reading places")
+        XCTAssertEqual(entry.label, title)
         XCTAssertFalse(app.buttons["readingMapPin-Kyoto"].exists)
         entry.tap()
-        XCTAssertTrue(app.navigationBars["Reading places"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["openLibraryChat"].exists)
     }
 
@@ -61,6 +63,13 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         let scale = app.descendants(matching: .any)["readingMapScale"].firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 8))
         XCTAssertTrue(pin.waitForExistence(timeout: 8))
+        // The page settles after the rotation; read the map where it stays.
+        var settledMap = map.frame
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.3)
+            if map.frame == settledMap { break }
+            settledMap = map.frame
+        }
         let originalMap = map.frame
         let originalPin = pin.frame
         let originalScale = try XCTUnwrap(scale.value as? String)
@@ -192,7 +201,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
     @MainActor func testChinesePlacesListSearchAndMissingFile() throws {
         continueAfterFailure = false
         let app = launch(chinese: true)
-        openPlaces(app)
+        openPlaces(app, chinese: true)
         let pin = app.buttons["readingMapPin-京都市"]
         XCTAssertTrue(pin.waitForExistence(timeout: 8))
         XCTAssertEqual(pin.label, "京都市")
@@ -288,7 +297,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
     @MainActor func testSeattleAreasFrom161InChinese() throws {
         continueAfterFailure = false
         let app = launch(chinese: true, seattle161: true)
-        openPlaces(app)
+        openPlaces(app, chinese: true)
         app.buttons["Places list"].tap()
         func row(_ label: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch }
         XCTAssertTrue(row("西雅图").waitForExistence(timeout: 6))
@@ -317,7 +326,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         for _ in 0..<12 where !(credit.exists && credit.frame.maxY < app.frame.maxY - 100) { app.swipeUp() }
         XCTAssertTrue(credit.waitForExistence(timeout: 5))
         XCTAssertTrue(credit.label.contains("GeoNames") && credit.label.contains("Creative Commons Attribution 4.0"), credit.label)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Wikidata")).firstMatch.exists)
+        XCTAssertTrue(credit.label.contains("Wikidata"), credit.label)
         capture("Acknowledgments credit GeoNames and Wikidata")
     }
 

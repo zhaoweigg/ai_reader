@@ -30,8 +30,10 @@ final class ReadingMapTests: XCTestCase {
                                                     ("Sammamish", 47.616, -122.036), ("Woodinville", 47.754, -122.163)]
         let seattle = CLLocationCoordinate2D(latitude: 47.606, longitude: -122.332)
         for (town, latitude, longitude) in suburbs {
-            XCTAssertGreaterThan(OfflinePlaceNamer.distance(seattle, CLLocationCoordinate2D(latitude: latitude, longitude: longitude)), 18_000, town)
+            let fromSeattle = OfflinePlaceNamer.distance(seattle, CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
             for precision in [ReadingArea.Precision.spot, .neighbourhood] {
+                // The atlas needed the whole area within 18 km of its city.
+                if precision == .neighbourhood { XCTAssertGreaterThan(fromSeattle + PlaceAreaGrid.radius(precision), 18_000, town) }
                 let named = label(latitude, longitude, PlaceAreaGrid.radius(precision))
                 XCTAssertEqual(named?.city, town, "\(town) at \(precision)")
                 XCTAssertEqual(named?.country, "United States", town)
@@ -70,7 +72,7 @@ final class ReadingMapTests: XCTestCase {
 
     func testNoPlaceIsNamedByItsCountryAndNothingIsInventedAtSea() {
         XCTAssertNil(AreaLabel(country: "United States").name)
-        XCTAssertEqual(AreaLabel(region: "Washington", country: "United States").name, nil)
+        XCTAssertEqual(AreaLabel(region: "Washington", country: "United States").name, "Washington")
         let ocean = CLLocationCoordinate2D(latitude: 10, longitude: -135)
         XCTAssertNil(OfflinePlaceNamer.label(for: ocean, uncertainty: 50))
         XCTAssertNil(OfflinePlaceNamer.label(for: kyoto, uncertainty: -.infinity))

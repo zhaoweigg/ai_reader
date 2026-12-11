@@ -31,10 +31,10 @@ struct AreaLabel: Codable, Hashable {
     init(neighbourhood: String? = nil, city: String? = nil, region: String? = nil, country: String? = nil) {
         self.neighbourhood = neighbourhood; self.city = city; self.region = region; self.country = country
     }
-    /// The narrowest name there is: "Capitol Hill, Seattle", else the town. Never just the
-    /// country, which says too little to be a place; nil then.
+    /// The narrowest name there is: "Capitol Hill, Seattle", else the town, else the region.
+    /// Never just the country, which says too little to be a place; nil then.
     var name: String? {
-        guard let city else { return neighbourhood }
+        guard let city else { return neighbourhood ?? region }
         guard let neighbourhood else { return city }
         // Chinese puts the larger place first, with no separator.
         return city.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } ? city + neighbourhood : "\(neighbourhood), \(city)"

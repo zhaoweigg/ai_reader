@@ -91,11 +91,9 @@ struct AcknowledgmentsView: View {
             }
             Section("GeoNames") {
                 Link("Project website", destination: URL(string: "https://www.geonames.org/")!)
-                Text("Where I read names places on this device from GeoNames place names, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Leaf keeps towns of 500 people or more and their neighbourhoods, shortened and repacked.")
+                Text("Where I read names places on this device from GeoNames place names, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Leaf keeps towns of 500 people or more and their neighbourhoods, shortened and repacked. Chinese place names come from Wikidata (https://www.wikidata.org/), available under CC0.")
                     .font(.caption).textSelection(.enabled)
                     .accessibilityIdentifier("geonamesAttribution")
-                Text("Chinese place names come from Wikidata (https://www.wikidata.org/), available under CC0.")
-                    .font(.caption).textSelection(.enabled)
             }.listRowBackground(theme.surface)
             Section {
                 Text("The Chinese typefaces are bundled as released, except 思源宋体, which is subset to Chinese, punctuation and Latin characters to save space.").font(.footnote)
