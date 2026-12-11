@@ -1478,10 +1478,13 @@ final class ReaderEngineTests: XCTestCase {
         let encoded = String(decoding: try JSONEncoder().encode(highlight.locator), as: UTF8.self)
         let visible = try await model.webView?.evaluateJavaScript("window.Leaf.isLocationVisible(\(encoded))") as? Bool
         XCTAssertEqual(visible, true)
-        // Where the book was left: 64 %, in chapter 9, which starts at 60 % as the outline says.
+        // Chapter 9 starts at 60 %, as the outline says. In Pages the reader reports the end
+        // of the page shown, and a page of this chapter is about 1 % of the book.
         model.send("seek", value: 0.6001)
         try await waitUntil { model.currentChapterID == "8" }
-        XCTAssertEqual(model.fraction, 0.60, accuracy: 0.01)
+        XCTAssertGreaterThan(model.fraction, 0.60)
+        XCTAssertLessThan(model.fraction, 0.63)
+        // Where the book was left: 64 %, in chapter 9.
         model.webView?.stopLoading(); window?.isHidden = true; window = nil
         let reopened = try show(ferry, url: disk.fileURL(ferry), locator: ferry.locator)
         try await waitUntil { reopened.isReady && reopened.currentChapterID == "8" }
