@@ -97,6 +97,15 @@ enum UITestPlacesFixture {
         pages(day(15), 60...72, area: kyotoHotel, label: name("Train", "火车"))
         read(day(20), 0.45, 0.52, .read, area: home)
         read(day(28), 0.60, 0.64, .read, area: home)
+        if UITesting.flag(.placesLibraryFixture) {
+            journal.setPersonalName("河畔咖啡馆", area: kyotoCafe)
+            let edition = PlaceEdition(fingerprint: "fixture-missing-ferry", title: "渡河笔记", author: "林舟", format: .epub)
+            journal.save(edition)
+            var remembered = range(0.31, 0.34)
+            remembered.chapter = "第四章"
+            journal.record(PlaceVisit(edition: edition.fingerprint, day: LocalDay(year: 2025, month: 11, day: 12),
+                                      mode: .read, range: remembered, areaID: kyotoCafe))
+        }
     }
 
     // MARK: Night Ferry

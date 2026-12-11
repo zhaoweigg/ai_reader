@@ -32,6 +32,7 @@ struct TabChatHost: ViewModifier {
     let screen: @MainActor () -> ChatScreen
     var onOpen: () -> Void = {}
     var allowsBookComparison = false
+    var isEnabled = true
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewportHeight: CGFloat = 0
@@ -45,13 +46,13 @@ struct TabChatHost: ViewModifier {
                         .onChange(of: geometry.size) { _, size in viewportHeight = size.height }
                 }
             }
-            .ignoresSafeArea(.keyboard)
+            .ignoresSafeArea(.keyboard, edges: isEnabled ? .all : [])
             .overlay {
-                if let session = chat.session {
+                if isEnabled, let session = chat.session {
                     LibraryChatOverlay(session: session, book: chat.book, fullHeight: viewportHeight, screen: screen,
                         onClose: chat.close, onChoose: { chat.choosingConversation = true },
                         allowsBookComparison: allowsBookComparison && chat.book == nil)
-                } else {
+                } else if isEnabled {
                     if chat.isMoving {
                         Color.clear.contentShape(Rectangle())
                             .onTapGesture { chat.isMoving = false }
