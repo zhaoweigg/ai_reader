@@ -6,6 +6,7 @@ private enum LibrarySort: String, CaseIterable { case recent = "Recently opened"
 struct LibraryView: View {
     @Environment(\.leafTheme) private var theme
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var readingPlaces: ReadingPlaceJournal
     @EnvironmentObject private var catalog: ZLibraryStore
     @EnvironmentObject private var discovery: BestsellerStore
     @EnvironmentObject private var sync: ICloudSync
@@ -21,6 +22,7 @@ struct LibraryView: View {
     @State private var sort: LibrarySort = .recent
     @State private var format: BookFormat?
     @State private var deleting: Book?
+    @State private var deletingWithPlaces: Book?
     @StateObject private var chat = TabChat()
     @State private var catalogBook: ZLibraryBook?
     @State private var bestsellerBook: BestsellerBook?
@@ -182,7 +184,7 @@ struct LibraryView: View {
                                     Button(book.series == nil ? "Add to a series" : "Series", systemImage: "books.vertical") { searchFocused = false; seriesBook = book }
                                     Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
                                     ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
-                                    Button("Remove book", systemImage: "trash", role: .destructive) { deleting = book }
+                                    Button("Remove book", systemImage: "trash", role: .destructive) { requestRemoval(book) }
                                 }
                             }
                         }
@@ -292,6 +294,13 @@ struct LibraryView: View {
             .safeAreaInset(edge: .bottom) {
                 if library.isImporting { HStack { ProgressView(); Text("Importing books… \(library.importCount) added").font(.subheadline) }.padding().frame(maxWidth: .infinity).background(.regularMaterial) }
             }
+            .sheet(item: $deletingWithPlaces) { book in
+                ReadingPlacesBookRemoval(book: book, syncIsConnected: sync.isConnected,
+                                         cancel: { deletingWithPlaces = nil }) {
+                    library.remove(book.id)
+                    deletingWithPlaces = nil
+                }
+            }
             .alert("Remove \(deleting?.title ?? "book")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { book in
                 Button("Remove from library", role: .destructive) { library.remove(book.id); deleting = nil }
                 Button("Cancel", role: .cancel) { deleting = nil }
@@ -306,6 +315,11 @@ struct LibraryView: View {
             })
         }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces))
     }
+    private func requestRemoval(_ book: Book) {
+        if readingPlaces.hasHistory(edition: book.fingerprint) || !readingPlaces.isAvailable { deletingWithPlaces = book }
+        else { deleting = book }
+    }
+
     private func openBook(_ id: UUID) { chat.close(); onOpen(id) }
     private var cloudOnly: Int { library.books.filter { !library.isDownloaded($0) }.count }
     private func coverBadges(_ book: Book) -> some View {

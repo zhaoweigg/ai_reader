@@ -77,6 +77,65 @@ final class ReadingPlacesPrivacyTests: XCTestCase {
         XCTAssertThrowsError(try ReadingPlacesBackupExclusion.excludeDirectory(journal))
     }
 
+    @MainActor
+    func testPendingDeletionAndResetRejectOlderRecoveryCopies() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = ReadingPlaceJournal(directory: directory)
+        let source = UUID()
+        let visit = sampleVisit()
+        XCTAssertTrue(journal.save(sampleEdition()))
+        XCTAssertNotNil(journal.record(visit))
+        let old = try journal.recoveryCopy(device: source, now: Date())
+        XCTAssertTrue(journal.delete(visit: visit.id))
+
+        let reopened = ReadingPlaceJournal(directory: directory)
+        XCTAssertGreaterThan(reopened.recoveryHistory.lastDeletionRevision, old.revision)
+        XCTAssertNil(reopened.record(visit), "An in-flight update must not recreate a deleted visit")
+        let newer = try reopened.recoveryCopy(device: source, now: Date())
+        XCTAssertTrue(newer.erasedVisits.contains(visit.id))
+        XCTAssertEqual(try ReadingPlacesRecoveryCopy.latest([newer, old], device: source), newer)
+        XCTAssertThrowsError(try reopened.restore(old, localDevice: source))
+        XCTAssertTrue(reopened.reset())
+        let blank = try reopened.recoveryCopy(device: source, now: Date())
+        XCTAssertTrue(blank.snapshot.visits.isEmpty)
+        XCTAssertGreaterThan(blank.resetVersion, old.resetVersion)
+        XCTAssertEqual(try ReadingPlacesRecoveryCopy.latest([old, blank], device: source), blank)
+    }
+
+    @MainActor
+    func testExplicitRestorePreservesLocalDeletionsAndRejectsRepeatOrConflict() throws {
+        let source = UUID()
+        let other = UUID()
+        let original = ReadingPlaceJournal()
+        let visit = sampleVisit()
+        XCTAssertTrue(original.save(sampleEdition()))
+        XCTAssertNotNil(original.record(visit))
+        let copy = try original.recoveryCopy(device: source, now: Date())
+        let restored = ReadingPlaceJournal()
+        try restored.restore(copy, localDevice: other)
+        XCTAssertEqual(restored.visits(for: visit.edition).map(\.id), [visit.id])
+        XCTAssertTrue(restored.delete(visit: visit.id))
+        XCTAssertThrowsError(try restored.restore(copy, localDevice: other))
+
+        var unrelatedNewer = copy
+        unrelatedNewer.revision += 1
+        try restored.restore(unrelatedNewer, localDevice: other)
+        XCTAssertTrue(restored.visits(for: visit.edition).isEmpty)
+        var conflictingCopy = copy
+        conflictingCopy.snapshot.editions[visit.edition]?.title = "Unsynchronised conflict"
+        XCTAssertThrowsError(try ReadingPlacesRecoveryCopy.latest([copy, conflictingCopy], device: source))
+    }
+
+    private func sampleEdition() -> PlaceEdition { PlaceEdition(fingerprint: "fixture", title: "Night Ferry", author: "", format: .epub) }
+
+    private func sampleVisit() -> PlaceVisit {
+        let range = VisitRange(start: "epubcfi(/6/2)", end: "epubcfi(/6/4)", startFraction: 0.1, endFraction: 0.2,
+                               chapterID: "first", endChapterID: "first", chapter: "Harbor")
+        return PlaceVisit(edition: sampleEdition().fingerprint, day: LocalDay(year: 2026, month: 11, day: 7),
+                          mode: .read, range: range)
+    }
+
     private func assertFailure(_ expected: Folder.Failure, operation: () throws -> URL,
                                file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertThrowsError(try operation(), file: file, line: line) { error in

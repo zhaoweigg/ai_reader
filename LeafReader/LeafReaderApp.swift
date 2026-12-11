@@ -15,6 +15,7 @@ struct LeafReaderApp: App {
     @StateObject private var sync: ICloudSync
     @StateObject private var places: ReadingPlaceJournal
     @StateObject private var placeCapture: ReadingPlaceCapture
+    @StateObject private var placesRecovery: ReadingPlacesRecovery
     private let readingDefaults: UserDefaults
 
     init() {
@@ -112,6 +113,7 @@ struct LeafReaderApp: App {
         let capture = ReadingPlaceCapture(journal: journal, locator: SystemPlaceLocator(), defaults: defaults, schedule: placeSchedule)
         libraryStore.places = capture
         _placeCapture = StateObject(wrappedValue: capture)
+        _placesRecovery = StateObject(wrappedValue: ReadingPlacesRecovery(journal: journal, defaults: defaults))
         _agentTraces = StateObject(wrappedValue: AgentTraceStore(directory: libraryStore.disk?.root.appendingPathComponent("AgentTraces", isDirectory: true)))
         _aiSettings = StateObject(wrappedValue: AISettingsStore(defaults: defaults, credentials: chatCredentials, providerOverride: chatProvider, chatGPTOverride: chatGPT))
         var catalogCredentials = chatCredentials
@@ -167,7 +169,7 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .background(UITestSceneGeometryBridge())
             .background(UITestScrollTouchProbe())
@@ -200,6 +202,7 @@ struct AppView: View {
     @EnvironmentObject private var bookLists: BookListStore
     @EnvironmentObject private var discoverLists: DiscoverListsStore
     @EnvironmentObject private var sync: ICloudSync
+    @EnvironmentObject private var placesRecovery: ReadingPlacesRecovery
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = AppTab.library
     @State private var discoverStack = UUID()
@@ -251,6 +254,8 @@ struct AppView: View {
             } else { sync.schedule(after: 0) }
         }
         .onChange(of: library.isImporting) { _, busy in if !busy { processQueue() } }
+        .onChange(of: scenePhase, initial: true) { _, phase in placesRecovery.setForeground(phase == .active) }
+        .readingPlacesPrivacyScope()
         .environment(\.leafTheme, theme)
         .environment(\.readFromHere) { id, locator in open(id, locator: locator, returnsToSaved: true) }
         .preferredColorScheme(theme.colorScheme)

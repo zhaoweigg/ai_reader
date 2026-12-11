@@ -12,16 +12,18 @@ import UIKit
 /// Nothing here touches a book's position, Recap, the listening position or Finished.
 @MainActor
 final class ReadingPlaceJournal: ObservableObject {
-    struct Contents: Codable, Equatable {
+    struct Contents: Codable, Equatable, Sendable {
         var version = 1
         /// The next visit's place in the sequence.
         var nextOrder = 1
         var editions: [String: PlaceEdition] = [:]
         var areas: [String: ReadingArea] = [:]
         var visits: [PlaceVisit] = []
+        var recovery: ReadingPlacesRecoveryHistory?
     }
 
     @Published private(set) var contents = Contents()
+    var recoveryHistory: ReadingPlacesRecoveryHistory { contents.recovery ?? ReadingPlacesRecoveryHistory() }
     /// False while a journal file exists that could not be read, which happens when the
     /// phone is locked. Nothing is written then, so the file is never replaced by an
     /// empty journal; `reload()` runs again when protected files open.
@@ -52,6 +54,7 @@ final class ReadingPlaceJournal: ObservableObject {
         guard let file else { return }
         guard FileManager.default.fileExists(atPath: file.path) else { contents = Contents(); isAvailable = true; return }
         do {
+            try ReadingPlacesBackupExclusion.excludeDirectory(file.deletingLastPathComponent())
             let data = try Data(contentsOf: file)
             if let stored = try? JSONDecoder().decode(Contents.self, from: data) {
                 contents = stored
@@ -75,6 +78,7 @@ final class ReadingPlaceJournal: ObservableObject {
         contents.editions.values.sorted { ($0.title.localizedLowercase, $0.fingerprint) < ($1.title.localizedLowercase, $1.fingerprint) }
     }
     func edition(_ fingerprint: String) -> PlaceEdition? { contents.editions[fingerprint] }
+    func hasHistory(edition: String) -> Bool { contents.visits.contains { $0.edition == edition } }
     /// A visible area.
     func area(_ id: String) -> ReadingArea? { contents.areas[id].flatMap { $0.isHidden ? nil : $0 } }
     /// For the privacy control that reveals them; no other view shows these.
@@ -201,6 +205,8 @@ final class ReadingPlaceJournal: ObservableObject {
     /// the journal cannot be written now.
     @discardableResult
     func record(_ visit: PlaceVisit) -> PlaceVisit? {
+        if !isAvailable { reload() }
+        guard !recoveryHistory.erasedVisits.contains(visit.id) else { return nil }
         var kept = visit
         let done = change { contents in
             if let index = contents.visits.firstIndex(where: { $0.id == visit.id }) {
@@ -268,7 +274,41 @@ final class ReadingPlaceJournal: ObservableObject {
     }
     /// Erases the whole journal.
     @discardableResult
-    func reset() -> Bool { change { $0 = Contents() } }
+    func reset() -> Bool { change(reset: true) { $0 = Contents() } }
+
+    func recoveryCopy(device: UUID, now: Date) throws -> ReadingPlacesRecoveryCopy {
+        guard isAvailable else { throw ReadingPlacesRecoveryCopy.Failure.unavailable }
+        var snapshot = contents
+        snapshot.recovery = nil
+        return ReadingPlacesRecoveryCopy(device: device, savedAt: now, revision: recoveryHistory.revision,
+                                         resetVersion: recoveryHistory.resetVersion,
+                                         erasedVisits: recoveryHistory.erasedVisits, snapshot: snapshot)
+    }
+
+    /// An explicit restore replaces the local memory. The local deletion history and
+    /// source floors survive the replacement so an old copy cannot revive a visit.
+    func restore(_ copy: ReadingPlacesRecoveryCopy, localDevice: UUID) throws {
+        let copy = try copy.validated(for: copy.device)
+        if !isAvailable { reload() }
+        guard isAvailable else { throw ReadingPlacesRecoveryCopy.Failure.unavailable }
+        let history = recoveryHistory
+        guard (copy.device != localDevice || copy.revision >= history.revision),
+              (history.restored[copy.device] ?? -1) < copy.revision else {
+            throw ReadingPlacesRecoveryCopy.Failure.stale
+        }
+        guard change({ next in
+            var ledger = history
+            ledger.erasedVisits.formUnion(copy.erasedVisits)
+            ledger.restored[copy.device] = copy.revision
+            next = copy.snapshot
+            next.visits.removeAll { ledger.erasedVisits.contains($0.id) }
+            let keptAreas = Set(next.visits.compactMap(\.areaID))
+            let keptEditions = Set(next.visits.map(\.edition))
+            next.areas = next.areas.filter { keptAreas.contains($0.key) }
+            next.editions = next.editions.filter { keptEditions.contains($0.key) }
+            next.recovery = ledger
+        }) else { throw ReadingPlacesRecoveryCopy.Failure.unavailable }
+    }
 
     // MARK: Storage
 
@@ -279,12 +319,23 @@ final class ReadingPlaceJournal: ObservableObject {
             .sorted { ($0.day, $0.order) < ($1.day, $1.order) }
     }
 
-    private func change(_ body: (inout Contents) -> Void) -> Bool {
+    private func change(reset: Bool = false, _ body: (inout Contents) -> Void) -> Bool {
         if !isAvailable { reload() }
         guard isAvailable else { return false }
         var next = contents
         body(&next)
-        guard next != contents else { return true }
+        guard reset || next != contents else { return true }
+        var ledger = next.recovery ?? recoveryHistory
+        let removedVisits = Set(contents.visits.map(\.id)).subtracting(next.visits.map(\.id))
+        ledger.revision += 1
+        if reset { ledger.resetVersion += 1 }
+        let removedArea = contents.areas.keys.contains { next.areas[$0] == nil }
+        let removedEdition = contents.editions.keys.contains { next.editions[$0] == nil }
+        if reset || !removedVisits.isEmpty || removedArea || removedEdition {
+            ledger.erasedVisits.formUnion(removedVisits)
+            ledger.lastDeletionRevision = ledger.revision
+        }
+        next.recovery = ledger
         guard write(next) else { return false }
         contents = next
         return true
@@ -293,15 +344,12 @@ final class ReadingPlaceJournal: ObservableObject {
     private func write(_ contents: Contents) -> Bool {
         guard let file else { return true }
         do {
-            var directory = file.deletingLastPathComponent()
+            let directory = file.deletingLastPathComponent()
             // Unless-open protection: closed files are sealed while the phone is locked,
             // and a visit that ends during locked listening can still be written.
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                 attributes: [.protectionKey: FileProtectionType.completeUnlessOpen])
-            // On the folder, so it also covers each atomically replaced journal file.
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try directory.setResourceValues(values)
+            try ReadingPlacesBackupExclusion.excludeDirectory(directory)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             try encoder.encode(contents).write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
