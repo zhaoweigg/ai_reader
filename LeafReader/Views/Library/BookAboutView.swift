@@ -12,6 +12,7 @@ struct BookAboutView: View {
 
     let bookID: UUID
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var journal: ReadingPlaceJournal
     @EnvironmentObject private var reviews: BookReviewStore
     @EnvironmentObject private var sync: ICloudSync
     @Environment(\.leafTheme) private var theme
@@ -37,6 +38,7 @@ struct BookAboutView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     header(book)
                     finishedButton(book)
+                    if journal.hasPlaces(book) { whereIReadLink(book) }
                     descriptionSection
                     scoresSection(book)
                     if book.isFinished || !(book.verdict?.isEmpty ?? true) { verdictSection(book) }
@@ -79,6 +81,21 @@ struct BookAboutView: View {
     }
 
     /// Finished is set by hand here too, at any place in the book.
+    /// One deliberate tap to the map: the book's page itself names no places.
+    private func whereIReadLink(_ book: Book) -> some View {
+        NavigationLink { WhereIReadView(edition: book.fingerprint) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "map").font(.title3).foregroundStyle(theme.accent).frame(width: 28)
+                Text("Where I read").font(.body.weight(.semibold)).foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .padding(16).background(theme.surface, in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("aboutWhereIRead")
+    }
+
     private func finishedButton(_ book: Book) -> some View {
         Button {
             if book.isFinished { library.markUnfinished(book.id) } else { library.markFinished(book.id) }

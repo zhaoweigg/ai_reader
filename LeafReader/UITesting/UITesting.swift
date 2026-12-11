@@ -126,6 +126,8 @@ enum UITestValue: String, CaseIterable {
     case shelfBooks = "LEAF_UI_SHELF_BOOKS"
     // Offline map
     case offlineMapLanguage = "LEAF_UI_OFFLINE_MAP_LANGUAGE"
+    // Where I read: "zh" names the fixture's places in Chinese
+    case placesLanguage = "LEAF_UI_PLACES_LANGUAGE"
     // Dictation
     case dictationNativeAudio = "LEAF_UI_DICTATION_NATIVE_AUDIO"
     // Where I read: seconds before the second location request and between later ones, as "3,6"

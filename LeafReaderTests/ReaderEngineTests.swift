@@ -1644,6 +1644,43 @@ final class ReaderEngineTests: XCTestCase {
             model.webView?.stopLoading(); window?.isHidden = true; window = nil; self.model = nil
         }
     }
+    /// A preview from Where I read records nothing: its page turns, jumps, narration and
+    /// reload neither add a visit nor end the one the open book is in.
+    func testAPreviewRecordsNoPlaceAndLeavesTheVisitInProgress() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        root = directory
+        let disk = try LibraryDisk(root: directory)
+        let books = try UITestPlacesFixture.books([], disk: disk)
+        try adopt(books, directory: directory, disk: disk)
+        let (journal, _) = try recordPlaces()
+        var shown: [String] { journal.contents.visits.map { "\($0.mode.rawValue) \($0.range.display)" } }
+        let garden = try XCTUnwrap(books.first { $0.title == UITestPlacesFixture.gardenNotes })
+        let reader = ReaderModel(bookID: garden.id, library: try XCTUnwrap(store), initialLocator: nil)
+        model = reader
+        reader.configurePDF(PDFView(frame: CGRect(x: 0, y: 0, width: 390, height: 700)), url: disk.fileURL(garden))
+        reader.send("navigate", value: "pdf:10"); reader.pdfPageChanged()
+        reader.send("next"); reader.pdfPageChanged()
+        reader.send("next"); reader.pdfPageChanged()
+        XCTAssertEqual(shown, ["read pp. 12–13"])
+
+        let preview = ReaderModel(bookID: garden.id, library: try XCTUnwrap(store), initialLocator: "pdf:47", isPreview: true)
+        preview.configurePDF(PDFView(frame: CGRect(x: 0, y: 0, width: 390, height: 700)), url: disk.fileURL(garden))
+        preview.pdfPageChanged()
+        for _ in 0..<3 { preview.send("next"); preview.pdfPageChanged() }
+        preview.send("seek", value: 1.0); preview.pdfPageChanged()
+        preview.send("previous"); preview.pdfPageChanged(); preview.send("next"); preview.pdfPageChanged()
+        let page = try await preview.readAloudPassage(at: "pdf:20:0")
+        preview.isListening = true
+        preview.notePlaceListening(ReadAloudSpokenPosition(passage: try XCTUnwrap(page), offset: 0))
+        preview.isListening = false
+        preview.reload()
+        XCTAssertEqual(shown, ["read pp. 12–13"], "A preview adds no visit")
+        XCTAssertEqual(store?.book(garden.id)?.isFinished, false, "Paging a preview to the end finishes nothing")
+
+        // The open book's visit was not ended: reading on extends it.
+        reader.send("next"); reader.pdfPageChanged()
+        XCTAssertEqual(shown, ["read pp. 12–14"])
+    }
     /// The same for a PDF's pages, and for narration: the place is the sentence spoken,
     /// wherever the page is, and a page turned by hand meanwhile is not a second reading.
     func testPlaceCaptureFollowsPDFPagesAndSpokenSentences() async throws {
