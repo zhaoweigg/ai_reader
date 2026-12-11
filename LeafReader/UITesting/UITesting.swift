@@ -67,8 +67,8 @@ enum UITestFlag: String, CaseIterable {
     // Empty
     case emptyLibrary = "LEAF_UI_EMPTY_LIBRARY"
     // Offline map
-    case offlineMapFixture = "LEAF_UI_OFFLINE_MAP_FIXTURE"
-    case offlineMapScrollFixture = "LEAF_UI_OFFLINE_MAP_SCROLL_FIXTURE"
+    case readingMapFixture = "LEAF_UI_READING_MAP_FIXTURE"
+    case readingMapScrollFixture = "LEAF_UI_READING_MAP_SCROLL_FIXTURE"
     // Now
     case nowPlaying = "LEAF_UI_NOW_PLAYING"
     // Where I read: Night Ferry and Garden Notes in the library, with a journal of visits (UITestPlacesFixture)
@@ -128,7 +128,7 @@ enum UITestValue: String, CaseIterable {
     // Continue reading: how many books are in progress (1–9), the second almost done
     case shelfBooks = "LEAF_UI_SHELF_BOOKS"
     // Offline map
-    case offlineMapLanguage = "LEAF_UI_OFFLINE_MAP_LANGUAGE"
+    case readingMapLanguage = "LEAF_UI_READING_MAP_LANGUAGE"
     // Where I read: "zh" names the fixture's places in Chinese
     case placesLanguage = "LEAF_UI_PLACES_LANGUAGE"
     // Dictation

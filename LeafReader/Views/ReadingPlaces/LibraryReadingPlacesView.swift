@@ -14,7 +14,7 @@ struct LibraryReadingPlacesView: View {
     @State private var mode: Mode = .map
     @State private var selection: Selection?
     @State private var lastSelectedID: String?
-    @State private var mapCamera: OfflineMapCamera?
+    @State private var mapCamera: ReadingMapCamera?
     @State private var pendingRead: (book: UUID, locator: String)?
     @FocusState private var searchFocused: Bool
     @AccessibilityFocusState private var focusedPlace: String?
@@ -133,14 +133,14 @@ struct LibraryReadingPlacesView: View {
     private func map(_ index: ReadingPlacesIndex) -> some View {
         let areaPins = index.areas.compactMap(pin)
         let cityPins = index.groups.compactMap(pin)
-        return OfflineMapView(pins: areaPins, selectedID: lastSelectedID,
+        return ReadingMapView(pins: areaPins, selectedID: lastSelectedID,
                               language: OfflineMapLanguage(locale: Locale(identifier: "en")),
                               pinsAtScale: { $0 >= 50 ? cityPins : areaPins },
                               savedCamera: $mapCamera, onSelect: show)
             .frame(height: verticalSizeClass == .compact ? 240 : 336)
     }
 
-    private func pin(_ place: ReadingPlacesIndex.Place) -> OfflineMapPin? {
+    private func pin(_ place: ReadingPlacesIndex.Place) -> ReadingMapPin? {
         guard let area = place.areas.first else { return nil }
         let center = CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude)
         let radius = place.areas.dropFirst().reduce(area.radius) { radius, child in
@@ -148,7 +148,7 @@ struct LibraryReadingPlacesView: View {
             return max(radius, OfflinePlaceNamer.distance(center, childCenter) + child.radius)
         }
         let count = ReadingPlacesText.count(place.books.count, "book")
-        return OfflineMapPin(id: place.id, coordinate: center, radius: radius, title: place.title,
+        return ReadingMapPin(id: place.id, coordinate: center, radius: radius, title: place.title,
                              subtitle: count, accessibilityValue: count)
     }
 

@@ -137,9 +137,16 @@ final class ReadingPlacesUITests: XCTestCase {
     /// Settings › Where I read.
     @MainActor private func openSetup(_ app: XCUIApplication) {
         app.selectTab("Settings")
+        // Settings may still show this screen, scrolled down past the switch: a Form drops the
+        // rows it has scrolled away from, so go back to its top.
+        let setupShowing = app.switches["placesPaused"].exists || app.buttons["placesPrecision-neighbourhood"].exists
+            || app.descendants(matching: .any)["placesIntroduction"].exists
+        for _ in 0..<4 where setupShowing && !app.switches["placesEnabled"].exists { app.swipeDown() }
         if !app.switches["placesEnabled"].exists {
             // The row is below the theme and preset sections, and a Form makes its rows as they come near.
-            let row = app.descendants(matching: .any)["openReadingPlaces"].firstMatch
+            // Library's Reading places entry shares this identifier; the Settings row is Where I read.
+            let row = app.descendants(matching: .any).matching(identifier: "openReadingPlaces")
+                .matching(NSPredicate(format: "label BEGINSWITH 'Where I read'")).firstMatch
             let top = app.frame.height * 0.15, bottom = app.frame.height * 0.82
             for _ in 0..<14 {
                 if row.exists, row.frame.height > 0, row.frame.minY >= top, row.frame.maxY <= bottom { break }
@@ -154,6 +161,8 @@ final class ReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(app.switches["placesEnabled"].waitForExistence(timeout: 10))
     }
     @MainActor private func flip(_ toggle: XCUIElement, to value: String, app: XCUIApplication) {
+        // A Form makes rows only as they come near, so a row below the fold must be scrolled to.
+        for _ in 0..<4 where !toggle.waitForExistence(timeout: 1) { app.swipeUp() }
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         // Geometry, not isHittable: iOS 27.2 reports visible Form rows as unhittable.
         if toggle.frame.maxY > app.frame.height * 0.88 { app.swipeUp() }
@@ -192,6 +201,11 @@ final class ReadingPlacesUITests: XCTestCase {
         for _ in 0..<3 where !hidden.exists || hidden.frame.maxY > app.frame.height * 0.87 { app.swipeUp() }
         XCTAssertTrue(hidden.exists)
         XCTAssertTrue(app.buttons["readingPlacesDeleteAll"].exists)
+        // The map sentence: Apple sees the area a map shows, never the reading places.
+        let mapPrivacy = app.staticTexts["readingMapPrivacy"]
+        for _ in 0..<2 where !mapPrivacy.exists || mapPrivacy.frame.maxY > app.frame.height * 0.9 { app.swipeUp() }
+        XCTAssertTrue(mapPrivacy.label.hasPrefix("Maps come from Apple Maps"), mapPrivacy.label)
+        XCTAssertTrue(mapPrivacy.label.contains("never sends Apple your reading places"), mapPrivacy.label)
         capture("Setup shows private recovery, hidden places and deletion")
         tapVisibleCentre(of: hidden, in: app)
         XCTAssertTrue(app.staticTexts["There are no hidden reading places."].waitForExistence(timeout: 5))
@@ -239,7 +253,9 @@ final class ReadingPlacesUITests: XCTestCase {
 
         // The setup screen, and the one question.
         openSetup(app)
-        XCTAssertTrue(app.descendants(matching: .any)["placesIntroduction"].firstMatch.exists)
+        let introduction = app.descendants(matching: .any)["placesIntroduction"].firstMatch
+        XCTAssertTrue(introduction.exists)
+        XCTAssertTrue(introduction.label.contains("Apple sees the area a map shows while it loads"), introduction.label)
         XCTAssertTrue(app.buttons["placesPrecision-neighbourhood"].isSelected, "Neighbourhood is the default")
         XCTAssertFalse(app.buttons["placesPrecision-spot"].isSelected)
         capture("Where I read setup, off")

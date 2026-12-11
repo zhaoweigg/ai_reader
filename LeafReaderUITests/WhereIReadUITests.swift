@@ -148,8 +148,8 @@ final class WhereIReadUITests: XCTestCase {
         openFromShelf("Night Ferry", app)
         XCTAssertTrue(header(app).contains("Night Ferry"), header(app))
         XCTAssertTrue(header(app).contains("3 places · 7 visits"), header(app))
-        XCTAssertTrue(app.descendants(matching: .any)["offlineMapPin-Kyoto"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["offlineMapPin-Home"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["readingMapPin-Kyoto"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["readingMapPin-Home"].firstMatch.exists)
         XCTAssertEqual(visitRows(app).count, 7)
         capture("Where I read, Night Ferry")
         let current = cell("9", app)
@@ -278,7 +278,7 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(screen(app).waitForExistence(timeout: 10))
         XCTAssertTrue(header(app).contains("1 place · 2 visits"), header(app))
         XCTAssertTrue(header(app).contains("Finished"), header(app))
-        let pin = app.descendants(matching: .any)["offlineMapPin-Kyoto"].firstMatch
+        let pin = app.descendants(matching: .any)["readingMapPin-Kyoto"].firstMatch
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         XCTAssertTrue(pin.label.contains("pp. 48–51, pp. 60–72 · 2 visits"), "The pin names the pages read there: \(pin.label)")
         let cafe = visitRow("pp. 48–51", app)
@@ -302,7 +302,7 @@ final class WhereIReadUITests: XCTestCase {
         let app = launch(chinese: true)
         openFromShelf("Night Ferry", app)
         XCTAssertTrue(header(app).contains("3 places · 7 visits"), header(app))
-        XCTAssertTrue(app.descendants(matching: .any)["offlineMapPin-京都"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["readingMapPin-京都"].firstMatch.waitForExistence(timeout: 5))
         let cafe = visitRow("鸭川边的咖啡馆", app)
         reveal(cafe, app)
         XCTAssertTrue(cafe.label.contains("京都") && cafe.label.contains("11月12日"), cafe.label)
@@ -325,9 +325,9 @@ final class WhereIReadUITests: XCTestCase {
             capture("Where I read, largest text, \(theme)")
             // A page drag that starts just above the map scrolls the page; the map keeps its view.
             let map = app.descendants(matching: .any)["whereIReadMap"].firstMatch
-            let scale = app.descendants(matching: .any)["offlineMapScale"].firstMatch
+            let scale = app.descendants(matching: .any)["readingMapScale"].firstMatch
             let header = app.descendants(matching: .any)["whereIReadHeader"].firstMatch
-            let home = app.descendants(matching: .any)["offlineMapPin-Home"].firstMatch
+            let home = app.descendants(matching: .any)["readingMapPin-Home"].firstMatch
             let pinInMap = { CGPoint(x: home.frame.midX - map.frame.minX, y: home.frame.midY - map.frame.minY) }
             let (scaleBefore, headerBefore, pinBefore) = (scale.value as? String, header.frame.minY, pinInMap())
             let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: map.frame.minY - 8))

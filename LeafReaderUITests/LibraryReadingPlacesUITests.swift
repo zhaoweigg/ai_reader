@@ -21,7 +21,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         let entry = app.buttons["openReadingPlaces"]
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
         XCTAssertEqual(entry.label, "Reading places")
-        XCTAssertFalse(app.buttons["offlineMapPin-Kyoto"].exists)
+        XCTAssertFalse(app.buttons["readingMapPin-Kyoto"].exists)
         entry.tap()
         XCTAssertTrue(app.navigationBars["Reading places"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["openLibraryChat"].exists)
@@ -52,9 +52,9 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.frame.width > app.frame.height }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 8), .completed)
 
-        let map = app.descendants(matching: .any)["offlineReadingMap"].firstMatch
-        let pin = app.buttons["offlineMapPin-Kyoto"]
-        let scale = app.descendants(matching: .any)["offlineMapScale"].firstMatch
+        let map = app.descendants(matching: .any)["readingMap"].firstMatch
+        let pin = app.buttons["readingMapPin-Kyoto"]
+        let scale = app.descendants(matching: .any)["readingMapScale"].firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 8))
         XCTAssertTrue(pin.waitForExistence(timeout: 8))
         let originalMap = map.frame
@@ -93,7 +93,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Reading places"].waitForExistence(timeout: 6))
         chooseYear("2026", in: app)
 
-        let kyoto = app.buttons["offlineMapPin-Kyoto"]
+        let kyoto = app.buttons["readingMapPin-Kyoto"]
         XCTAssertTrue(kyoto.waitForExistence(timeout: 8))
         XCTAssertEqual(kyoto.label, "Kyoto")
         XCTAssertEqual(kyoto.value as? String, "2 books")
@@ -134,7 +134,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         ferry.tap()
         let bookMap = app.navigationBars["Where I read"]
         XCTAssertTrue(bookMap.waitForExistence(timeout: 8))
-        let focused = app.buttons["offlineMapPin-Kyoto"].firstMatch
+        let focused = app.buttons["readingMapPin-Kyoto"].firstMatch
         XCTAssertTrue(focused.waitForExistence(timeout: 6))
         XCTAssertTrue(focused.isSelected)
         XCTAssertTrue(app.staticTexts["Kyoto selected"].exists)
@@ -152,13 +152,13 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertEqual(search.value as? String, "Kyoto")
         XCTAssertEqual(app.descendants(matching: .any)["readingPlacesYear"].firstMatch.label, "Year, 2026")
 
-        app.buttons["offlineMapZoomIn"].tap()
-        let cafePin = app.buttons["offlineMapPin-Café by the river"]
+        app.buttons["readingMapZoomIn"].tap()
+        let cafePin = app.buttons["readingMapPin-Café by the river"]
         XCTAssertTrue(cafePin.waitForExistence(timeout: 6))
         XCTAssertEqual(cafePin.value as? String, "2 books")
         XCTAssertFalse(kyoto.exists)
         capture("Zooming in reveals the named Kyoto areas")
-        app.buttons["offlineMapZoomOut"].tap()
+        app.buttons["readingMapZoomOut"].tap()
         XCTAssertTrue(kyoto.waitForExistence(timeout: 6))
 
         let list = app.buttons["Places list"]
@@ -189,7 +189,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         continueAfterFailure = false
         let app = launch(chinese: true)
         openPlaces(app)
-        let pin = app.buttons["offlineMapPin-京都"]
+        let pin = app.buttons["readingMapPin-京都"]
         XCTAssertTrue(pin.waitForExistence(timeout: 8))
         XCTAssertEqual(pin.label, "京都")
         XCTAssertEqual(pin.value as? String, "3 books")
@@ -229,7 +229,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
 
         remembered.tap()
         XCTAssertTrue(app.navigationBars["Where I read"].waitForExistence(timeout: 8))
-        let focused = app.buttons["offlineMapPin-河畔咖啡馆"].firstMatch
+        let focused = app.buttons["readingMapPin-河畔咖啡馆"].firstMatch
         XCTAssertTrue(focused.waitForExistence(timeout: 6))
         XCTAssertTrue(focused.isSelected)
         let visit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "visitRow-")).firstMatch

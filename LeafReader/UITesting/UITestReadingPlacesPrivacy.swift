@@ -9,11 +9,11 @@ struct UITestReadingPlacesPrivacy: View {
     @State private var active = true
 
     private var language: OfflineMapLanguage {
-        OfflineMapLanguage(locale: Locale(identifier: UITesting.value(.offlineMapLanguage) ?? "en"))
+        OfflineMapLanguage(locale: Locale(identifier: UITesting.value(.readingMapLanguage) ?? "en"))
     }
 
-    private var pin: OfflineMapPin {
-        OfflineMapPin(id: "fixture", coordinate: CLLocationCoordinate2D(latitude: 35.021, longitude: 135.755),
+    private var pin: ReadingMapPin {
+        ReadingMapPin(id: "fixture", coordinate: CLLocationCoordinate2D(latitude: 35.021, longitude: 135.755),
                       radius: 1_100, title: language.text("Riverside café", "河边咖啡馆", "河畔咖啡館"))
     }
 
@@ -33,7 +33,7 @@ struct UITestReadingPlacesPrivacy: View {
                 }
                 .buttonStyle(.bordered)
                 VStack {
-                    OfflineMapView(pins: [pin], selectedID: selectedID, language: language) { selectedID = $0 }
+                    ReadingMapView(pins: [pin], selectedID: selectedID, language: language) { selectedID = $0 }
                         .frame(height: 410)
                     if selectedID != nil {
                         Text(verbatim: pin.title).accessibilityIdentifier("fixturePrivateSelection")
