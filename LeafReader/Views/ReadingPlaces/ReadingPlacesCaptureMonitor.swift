@@ -57,6 +57,7 @@ struct ReadingPlacesCaptureMonitor: UIViewRepresentable {
             report()
             DispatchQueue.main.async { [weak self] in
                 guard let self, !self.deactivating else { return }
+                self.report()
                 self.removeCurtain()
             }
         }

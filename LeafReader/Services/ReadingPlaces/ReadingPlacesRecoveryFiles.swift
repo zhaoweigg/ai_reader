@@ -95,7 +95,20 @@ struct ReadingPlacesRecoveryFiles: Sendable {
     }
 
     private func requireCurrent(_ url: URL, in folder: URL) throws {
-        var file = try ReadingPlacesRecoveryFolder.verifyExistingFile(url, in: folder)
+        var file: URL
+        do {
+            file = try ReadingPlacesRecoveryFolder.verifyExistingFile(url, in: folder)
+        } catch ReadingPlacesRecoveryFolder.Failure.unavailable {
+            // An iCloud placeholder can exist before the logical file URL exposes its metadata.
+            // Request a download from the already verified folder, then recheck on retry.
+            let privateFolder = try ReadingPlacesRecoveryFolder.verify(folder)
+            let candidate = url.standardizedFileURL
+            guard candidate.deletingLastPathComponent().path == privateFolder.path,
+                  let source = Self.sourceDevice(candidate.lastPathComponent),
+                  try exists(source, in: privateFolder) else { throw ReadingPlacesRecoveryCopy.Failure.unavailable }
+            try FileManager.default.startDownloadingUbiquitousItem(at: candidate)
+            throw ReadingPlacesRecoveryCopy.Failure.downloadPending
+        }
         file.removeAllCachedResourceValues()
         let status = try file.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
         guard status == .current else {
