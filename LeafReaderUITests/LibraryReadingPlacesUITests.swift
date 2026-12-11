@@ -43,6 +43,39 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .textClipped])
     }
 
+    @MainActor func testDraggingJustAboveTheMapScrollsReadingPlacesWithoutPanning() throws {
+        continueAfterFailure = false
+        let app = launch()
+        openPlaces(app)
+        // Landscape guarantees the page has room to scroll even on the tallest iPhone.
+        setReaderOrientation(.landscapeRight, app: app)
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.frame.width > app.frame.height }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 8), .completed)
+
+        let map = app.descendants(matching: .any)["offlineReadingMap"].firstMatch
+        let pin = app.buttons["offlineMapPin-Kyoto"]
+        let scale = app.descendants(matching: .any)["offlineMapScale"].firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 8))
+        XCTAssertTrue(pin.waitForExistence(timeout: 8))
+        let originalMap = map.frame
+        let originalPin = pin.frame
+        let originalScale = try XCTUnwrap(scale.value as? String)
+
+        let start = map.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -7))
+        XCTAssertGreaterThan(start.screenPoint.y, app.navigationBars["Reading places"].frame.maxY)
+        XCTAssertLessThan(start.screenPoint.y, originalMap.minY)
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -95)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+
+        let scrolled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in map.frame.minY < originalMap.minY - 24 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [scrolled], timeout: 6), .completed, "The page must move when the drag starts above the map.")
+        XCTAssertEqual(scale.value as? String, originalScale)
+        XCTAssertEqual(pin.frame.midX - map.frame.minX, originalPin.midX - originalMap.minX, accuracy: 3)
+        XCTAssertEqual(pin.frame.midY - map.frame.minY, originalPin.midY - originalMap.minY, accuracy: 3)
+        capture("Reading places scrolled past the unchanged map")
+    }
+
     @MainActor func testMapFindsTwoKyotoBooksAndKeepsTheYear() throws {
         continueAfterFailure = false
         let app = launch()
