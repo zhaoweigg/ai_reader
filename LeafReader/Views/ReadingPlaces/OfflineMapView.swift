@@ -39,6 +39,7 @@ struct OfflineMapView: View {
             let size = geometry.size
             let camera = camera ?? startingCamera(in: size)
             let markers = layoutPins(camera: camera, size: size)
+            let outline = RoundedRectangle(cornerRadius: 20)
             ZStack(alignment: .bottom) {
                 Canvas { context, size in
                     OfflineMapBackdrop.draw(context: context, size: size, camera: camera, theme: theme, locale: language.locale,
@@ -86,10 +87,12 @@ struct OfflineMapView: View {
                     mapControls(camera: camera, size: size)
                 }.padding(10)
             }
+            .clipShape(outline)
+            // Clipping the drawing alone leaves the surrounding page in the map's hit region.
+            .contentShape(.interaction, outline)
             .simultaneousGesture(pan(in: size))
             .simultaneousGesture(pinch(in: size))
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.foreground.opacity(0.15)).allowsHitTesting(false) }
+            .overlay { outline.strokeBorder(theme.foreground.opacity(0.15)).allowsHitTesting(false) }
             .onChange(of: validPins.map(\.id)) { _, _ in self.camera = startingCamera(in: size) }
             .onChange(of: initialViewport) { _, _ in self.camera = startingCamera(in: size) }
             .onChange(of: isDragging) { _, active in if !active { dragOffset = .zero } }
