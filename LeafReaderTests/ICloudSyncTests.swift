@@ -62,6 +62,41 @@ final class ICloudSyncTests: XCTestCase {
         return (note, draft)
     }
 
+    func testSeriesMergeSyncsTheDestinationOrderAndKeepsNotesAndReadingPosition() async throws {
+        let phone = try device(), tablet = try device(keepBooks: false)
+        let sourceBook = try await importBook(phone)
+        let nextFile = phone.root.appendingPathComponent("Harbour Volume 3.txt")
+        try Data("The third volume begins beside the harbour.".utf8).write(to: nextFile)
+        await phone.library.importBooks([nextFile])
+        let destinationBook = try XCTUnwrap(phone.library.books.first { $0.id != sourceBook.id })
+        let source = UUID(), destination = UUID()
+        phone.library.setSeries(source, name: "Harbour", members: [sourceBook.id])
+        phone.library.setSeries(destination, name: "Harbour", members: [destinationBook.id])
+        var note = annotation("Series margin note", at: 0.4)
+        note.note = "Keep this note through the merge."
+        try phone.library.saveAnnotation(note, bookID: sourceBook.id)
+        phone.library.setPosition(sourceBook.id, locator: note.locator, fraction: 0.4)
+        await phone.sync.syncNow()
+        await tablet.sync.syncNow()
+        XCTAssertEqual(tablet.library.seriesGroups.count, 2)
+
+        let preview = try XCTUnwrap(phone.library.mergePreview(source: source, into: destination))
+        XCTAssertEqual(phone.library.mergeSeries(preview), .merged)
+        await phone.sync.syncNow()
+        await tablet.sync.syncNow()
+        XCTAssertEqual(phone.sync.status, .upToDate)
+        XCTAssertEqual(tablet.sync.status, .upToDate)
+        XCTAssertEqual(tablet.library.seriesGroups.map(\.id), [destination])
+        let volumes = tablet.library.volumes(inSeries: destination)
+        XCTAssertEqual(volumes.map(\.fingerprint), [destinationBook.fingerprint, sourceBook.fingerprint])
+        XCTAssertTrue(volumes.allSatisfy { $0.series?.name == "Harbour" })
+        let restored = try XCTUnwrap(volumes.last)
+        XCTAssertEqual(restored.annotations, [note])
+        XCTAssertEqual(restored.locator, note.locator)
+        XCTAssertEqual(restored.progress, 0.4, accuracy: 0.0001)
+        XCTAssertFalse(tablet.library.isDownloaded(restored))
+    }
+
     func testVoiceNotesRestoreOnANewDeviceWithoutDownloadingTheBook() async throws {
         let phone = try device(), tablet = try device(keepBooks: false)
         let book = try await importBook(phone), (note, _) = try await voiceNote(phone, book: book)

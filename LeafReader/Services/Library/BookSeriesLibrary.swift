@@ -35,8 +35,10 @@ extension LibraryStore {
     /// list ends the series. Each change is stamped so iCloud sync keeps the newer one.
     func setSeries(_ id: UUID, name: String, members: [UUID]) {
         let name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(BookSeries.nameLimit))
+        var seen = Set<UUID>()
+        let members = members.filter { book($0) != nil && seen.insert($0).inserted }
         let now = Date()
-        for book in books where book.series?.id == id && !members.contains(book.id) {
+        for book in books where book.series?.id == id && !seen.contains(book.id) {
             update(book.id) { $0.series = nil; $0.seriesUpdatedAt = now }
         }
         for (index, member) in members.enumerated() {

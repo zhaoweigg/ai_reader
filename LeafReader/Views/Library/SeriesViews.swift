@@ -11,6 +11,8 @@ struct SeriesListView: View {
     var initialSeriesID: UUID? = nil
     @State private var route: SeriesRoute?
     @State private var loaded = false
+    @State private var creating = false
+    @State private var merging: SeriesRoute?
 
     var body: some View {
         let groups = library.seriesGroups
@@ -28,6 +30,10 @@ struct SeriesListView: View {
                                 .accessibilityIdentifier("seriesImportBooks")
                         } else {
                             Text("Touch and hold a book in Library, then choose Add to a series.").foregroundStyle(.secondary)
+                            Button("Create a series") { creating = true }
+                                .buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent)
+                                .accessibilityIdentifier("createSeries")
+                            SeriesGroupingSuggestions()
                         }
                     }
                     .multilineTextAlignment(.center)
@@ -39,8 +45,13 @@ struct SeriesListView: View {
                         Button { route = SeriesRoute(id: group.id) } label: {
                             card(group, needsFirstTitle: (byName[group.name.lowercased()]?.count ?? 0) > 1)
                         }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("series-\(group.id.uuidString)")
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("series-\(group.id.uuidString)")
+                        .contextMenu {
+                            if !library.matchingSeries(to: group.id).isEmpty {
+                                Button("Merge series…", systemImage: "arrow.triangle.merge") { merging = SeriesRoute(id: group.id) }
+                            }
+                        }
                     }
                 }
             }.padding(20).frame(maxWidth: 720).frame(maxWidth: .infinity)
@@ -50,6 +61,14 @@ struct SeriesListView: View {
         .navigationTitle("Series")
         .navigationDestination(item: $route) { selection in
             SeriesPageView(seriesID: selection.id, onOpen: onOpen)
+        }
+        .sheet(isPresented: $creating) {
+            NavigationStack { SeriesCreationView(close: { creating = false }) }
+                .environment(\.leafTheme, theme).tint(theme.accent)
+        }
+        .sheet(item: $merging) { selection in
+            NavigationStack { SeriesMergeView(sourceID: selection.id, close: { merging = nil }) }
+                .environment(\.leafTheme, theme).tint(theme.accent)
         }
         .onAppear {
             guard !loaded else { return }

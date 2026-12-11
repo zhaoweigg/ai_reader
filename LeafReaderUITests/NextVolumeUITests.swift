@@ -197,6 +197,8 @@ final class NextVolumeUITests: XCTestCase {
         pressVisibleCentre(of: card, in: app, duration: 1.2)
         XCTAssertTrue(app.buttons["Add to a series"].waitForExistence(timeout: 5))
         app.buttons["Add to a series"].tap()
+        XCTAssertTrue(app.buttons["newSeries"].waitForExistence(timeout: 5))
+        app.buttons["newSeries"].tap()
         let name = app.textFields["seriesName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         XCTAssertEqual(name.value as? String, "The Art of Noticing", "A new series is named after the book")

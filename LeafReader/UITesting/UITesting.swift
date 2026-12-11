@@ -131,6 +131,8 @@ enum UITestValue: String, CaseIterable {
     case seriesBrowseFixture = "LEAF_UI_SERIES_BROWSE_FIXTURE"
     // Continue reading: how many books are in progress (1–9), the second almost done
     case shelfBooks = "LEAF_UI_SHELF_BOOKS"
+    // Series management: ungrouped suggestions, or two same-name UUIDs and one ungrouped book.
+    case seriesManagement = "LEAF_UI_SERIES_MANAGEMENT"
     // Offline map
     case readingMapLanguage = "LEAF_UI_READING_MAP_LANGUAGE"
     // Where I read: "zh" names the fixture's places in Chinese
