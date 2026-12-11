@@ -70,6 +70,8 @@ enum UITestFlag: String, CaseIterable {
     case offlineMapFixture = "LEAF_UI_OFFLINE_MAP_FIXTURE"
     // Now
     case nowPlaying = "LEAF_UI_NOW_PLAYING"
+    // Where I read: Night Ferry and Garden Notes in the library, with a journal of visits (UITestPlacesFixture)
+    case placesFixture = "LEAF_UI_PLACES_FIXTURE"
     // Recap
     case recapUnsourcedFirst = "LEAF_UI_RECAP_UNSOURCED_FIRST"
     // Saved

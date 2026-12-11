@@ -108,6 +108,7 @@ LeafReader/
 │   ├── Reader/                ReaderModel, asset handler for leaf-reader://, scroll diagnostics
 │   ├── Chat/                  providers, ReaderChatSession, agent tools, history, retry, dictation
 │   ├── Catalog/               Z-Library client and browser session, bestseller and web-novel feeds
+│   ├── ReadingPlaces/         ReadingPlaceJournal (where each stretch was read), offline map atlas and place names
 │   ├── Speech/                read-aloud session, Apple voice catalog, sentence splitter
 │   ├── Sync/                  ICloudSync, SyncFolder, synced record types
 │   └── VoiceNotes/            recorder and clip files
@@ -455,12 +456,15 @@ flowchart TB
     Docs --> M["library.json<br/>metadata · places · bookmarks · highlights · notes"]
     Docs --> H["ChatHistory/<br/>SQLite per library, pictures beside it"]
     Docs --> T["AgentTraces/<br/>opt-in debugging"]
+    AS["Application Support<br/>(not shown in Files, not in backups)"] --> RP["ReadingPlaces/journal.json<br/>Where I read: visits and coarse areas"]
     KC["Keychain (this device only)"] --> K1["AI keys · ChatGPT tokens"]
     KC --> K2["Z-Library session · optional NYT key"]
     UD["UserDefaults"] --> P["Reading preferences · provider choice · theme · button position"]
 ```
 
 The reader's `leaf-reader://` scheme serves only bundled reader resources and the open book. Its WebView blocks outbound network loads and scripts, website data is non-persistent, and a sanitizer strips active markup from imported HTML. AI requests leave from the native chat service only after you press Send, and only with the passage you chose to include. The book passages kept under a reply are a second copy of that text in the chat history, and in your iCloud Drive folder while sync is on; deleting the reply or the conversation removes them. iOS may include Documents in device backups.
+
+**Where I read** keeps its own journal, apart from the library: `ReadingPlaceJournal` in Application Support, excluded from device backups, protected on disk, never synced, exported or shown to Ask Leaf. A visit is one stretch of one book on one local day: the edition's fingerprint, the day and its order (no clock time), Read or Listened, the locators and display range, linked highlight ids, and a coarse area or none ("No place recorded"). An area is a rounded cell with a radius, an offline label and an optional name of your own; no exact fix, route or book text is stored. Each book's title and chapter outline are kept beside its visits, so its timeline stays readable when the file is not on the device. The read-only queries (`visits`, `areas`, `books(at:)`, `search`, `timeline`) count places by distinct book and leave out hidden areas. Capture and the screens build on this model; `LEAF_UI_PLACES_FIXTURE` seeds two books and their visits for tests.
 
 ## Tests
 
