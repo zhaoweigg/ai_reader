@@ -3,7 +3,7 @@ import UIKit
 
 /// A native boundary around the map's content and recognizers. SwiftUI can
 /// accept a pan from outside a clipped shape when hosted in a scroll view.
-struct OfflineMapTouchHost<Content: View>: UIViewControllerRepresentable {
+struct ReadingMapTouchHost<Content: View>: UIViewControllerRepresentable {
     let content: Content
 
     init(@ViewBuilder content: () -> Content) {
@@ -29,7 +29,7 @@ struct OfflineMapTouchHost<Content: View>: UIViewControllerRepresentable {
         required init?(coder: NSCoder) { nil }
 
         override func loadView() {
-            let region = OfflineMapHitView()
+            let region = ReadingMapHitView()
             view = region
             addChild(host)
             host.safeAreaRegions = []
@@ -42,7 +42,7 @@ struct OfflineMapTouchHost<Content: View>: UIViewControllerRepresentable {
     }
 }
 
-final class OfflineMapHitView: UIView {
+final class ReadingMapHitView: UIView {
     static let cornerRadius: CGFloat = 20
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {

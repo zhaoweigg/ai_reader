@@ -43,11 +43,11 @@ private struct WhereIReadContent: View {
     @State private var selection: PlacesSelection
     @State private var placesListOpen = false
     @State private var detail: BookPlaces.Visit?
-    @State private var mapCamera: OfflineMapCamera?
+    @State private var mapCamera: ReadingMapCamera?
     @State private var asksToDeleteHistory = false
     @State private var historyDeleteFailed = false
     /// Fixed at opening: a focused place starts the map on it, otherwise it fits every pin.
-    private let initialViewport: OfflineMapViewport
+    private let initialViewport: ReadingMapViewport
 
     /// `focus`: a place to start on, when opened from that place in Reading places.
     init(edition: String, bookID: UUID?, places: BookPlaces, focus: String?) {
@@ -129,8 +129,8 @@ private struct WhereIReadContent: View {
 
     private var map: some View {
         let emphasized = places.emphasizedPlaces(for: selection, cells: cells)
-        return OfflineMapView(pins: places.places.map { place in
-            OfflineMapPin(id: place.id, coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
+        return ReadingMapView(pins: places.places.map { place in
+            ReadingMapPin(id: place.id, coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
                           radius: place.radius, title: place.title, subtitle: subtitle(place), emphasis: emphasized.contains(place.id))
         }, selectedID: selectedPlace, initialViewport: initialViewport, savedCamera: $mapCamera) { id in select(.place(id)) }
         .frame(height: verticalSizeClass == .compact ? 240 : 300)

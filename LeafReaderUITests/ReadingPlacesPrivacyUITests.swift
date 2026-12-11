@@ -6,11 +6,11 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
         app.launchArguments = ["--ui-testing"]
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_PLACES_PRIVACY_FIXTURE"] = "1"
-        app.launchEnvironment["LEAF_UI_OFFLINE_MAP_LANGUAGE"] = "zh-Hans"
+        app.launchEnvironment["LEAF_UI_READING_MAP_LANGUAGE"] = "zh-Hans"
         app.launch()
         continueAfterFailure = false
 
-        let pin = app.buttons["offlineMapPin-河边咖啡馆"]
+        let pin = app.buttons["readingMapPin-河边咖啡馆"]
         let selection = app.staticTexts["fixturePrivateSelection"]
         let captureToggle = app.buttons["fixtureCapture"]
         let activeToggle = app.buttons["fixtureActivation"]

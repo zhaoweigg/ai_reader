@@ -168,8 +168,8 @@ struct LeafReaderApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if UITesting.flag(.offlineMapFixture) {
-                UITestOfflineMapFixture()
+            if UITesting.flag(.readingMapFixture) {
+                UITestReadingMapFixture()
             } else if UITesting.flag(.placesPrivacyFixture) {
                 UITestReadingPlacesPrivacy()
             } else {

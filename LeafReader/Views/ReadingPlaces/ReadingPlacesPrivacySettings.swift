@@ -38,6 +38,8 @@ struct ReadingPlacesPrivacySettings: View {
             Button(role: .destructive) { showDeleteAll = true } label: {
                 Text(verbatim: language.text("Delete all reading places", "删除所有阅读地点", "刪除所有閱讀地點"))
             }.accessibilityIdentifier("readingPlacesDeleteAll")
+        } footer: {
+            Text(verbatim: ReadingMapPrivacy.text(language)).accessibilityIdentifier("readingMapPrivacy")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.folder]) { result in
             guard case .success(let folder) = result else { return }
