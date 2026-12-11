@@ -29,5 +29,43 @@ enum UITestShelfFixture {
         }
         return books
     }
+    @MainActor static func seedSeries(_ library: LibraryStore, state: String) throws {
+        guard let disk = library.disk, !library.books.contains(where: { $0.series != nil }) else { return }
+        let group = UUID(uuidString: "5E81E5F1-0000-4000-8000-000000000010")!
+        let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        let name = chinese ? "港湾故事" : "Harbour Tales"
+        let numbers = state == "acceptance" ? [1, 3, 4] : state == "single" ? [1] : [1, 2, 3, 4, 5, 6]
+        let titles = numbers.map { chinese ? "港湾 第\($0)卷" : "Harbour, Vol. \($0)" }
+        let stamp = Date(timeIntervalSince1970: 1_700_000_000)
+        var ids: [UUID] = []
+        for (index, title) in titles.enumerated() {
+            let source = disk.root.appendingPathComponent("Series Fixture \(index).html")
+            let paragraphs = String(repeating: "<p>A slow afternoon by the harbour. The next volume waits on the shelf.</p>", count: 18)
+            let content = """
+                <h1>\(title)</h1>\(paragraphs)
+                <h2 id="saved">A quiet crossing</h2>\(paragraphs)
+                <h2>Near the end</h2>\(paragraphs)
+                """
+            try Data(content.utf8).write(to: source)
+            defer { try? FileManager.default.removeItem(at: source) }
+            let prepared = try disk.prepareImport(source, existing: Set(library.books.map(\.fingerprint)))
+            library.adoptSynced(library.books + [prepared])
+            let id = prepared.id
+            ids.append(id)
+            library.update(id, { book in
+                book.title = title; book.author = chinese ? "叶子编辑部" : "Leaf Editions"
+                if numbers[index] == 3 || numbers[index] >= 5 {
+                    book.lastOpenedAt = stamp; book.lastReadAt = stamp.addingTimeInterval(numbers[index] == 3 ? 100 : 0)
+                    book.progress = numbers[index] == 3 ? 0.42 : numbers[index] == 5 ? 0.97 : 0
+                    book.locator = numbers[index] == 3 ? "text#saved" : "section:0"
+                }
+                if numbers[index] == 2 || state == "finished" { book.finishedAt = stamp }
+                if state == "removed" { book.lastOpenedAt = stamp; book.shelfRemovedAt = stamp.addingTimeInterval(200) }
+            }, immediately: true)
+        }
+        library.setSeries(group, name: name, members: ids)
+    }
+
+
 }
 #endif

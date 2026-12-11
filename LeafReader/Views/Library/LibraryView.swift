@@ -11,6 +11,7 @@ struct LibraryView: View {
     @EnvironmentObject private var discovery: BestsellerStore
     @EnvironmentObject private var sync: ICloudSync
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     let onImport: () -> Void
     let onOpen: (UUID) -> Void
     let onDiscover: (ZLibraryFeed) -> Void
@@ -28,6 +29,7 @@ struct LibraryView: View {
     @State private var bestsellerBook: BestsellerBook?
     @State private var catalogMatches: [ZLibraryBook] = []
     @State private var aboutBook: Book?
+    @State private var pendingAboutOpen: UUID?
     /// Where I read opened straight from the Continue reading menu.
     @State private var placesBook: Book?
     /// Read from here inside a sheet: the sheet closes first, then the reader opens.
@@ -35,10 +37,16 @@ struct LibraryView: View {
     @Environment(\.readFromHere) private var readFromHere
     @State private var seriesBook: Book?
     @State private var showingReadingPlaces = false
+    @State private var showingSeries = false
+    @State private var initialSeriesID: UUID?
 
     private var visible: [Book] {
-        library.books.filter { book in
-            let matchesQuery = query.isEmpty || "\(book.title) \(book.author) \(book.format.label)".localizedCaseInsensitiveContains(query)
+        let matchingSeries = query.isEmpty ? Set<UUID>() : Set(library.seriesGroups.lazy
+            .filter { $0.name.localizedCaseInsensitiveContains(query) }.map(\.id))
+        return library.books.filter { book in
+            let matchesQuery = query.isEmpty
+                || "\(book.title) \(book.author) \(book.format.label)".localizedCaseInsensitiveContains(query)
+                || book.series.map { matchingSeries.contains($0.id) } == true
             let matchesFilter: Bool
             switch filter {
             case .all: matchesFilter = true
@@ -70,24 +78,7 @@ struct LibraryView: View {
                         Text("A little room\nto read.").font(.system(size: 39, weight: .regular, design: .serif)).tracking(-1.3)
                         Text("Your books. Your pace.").font(.subheadline).foregroundStyle(.secondary)
                     }.padding(.top, 8)
-                    Button {
-                        searchFocused = false
-                        chat.close()
-                        chat.isMoving = false
-                        showingReadingPlaces = true
-                    } label: {
-                        HStack {
-                            Label("Reading places", systemImage: "map")
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                                .accessibilityHidden(true)
-                        }
-                        .padding(.horizontal, 13).frame(minHeight: 44)
-                        .background(theme.surface, in: .rect(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain).foregroundStyle(theme.accent)
-                    .accessibilityIdentifier("openReadingPlaces")
+                    libraryTiles
                     if query.isEmpty, filter == .all, format == nil {
                         let reading = library.continueReading
                         if !reading.isEmpty {
@@ -121,7 +112,7 @@ struct LibraryView: View {
                         }
                         HStack(spacing: 9) {
                             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                            TextField("Find a title or author", text: $query).focused($searchFocused).accessibilityIdentifier("librarySearch")
+                            TextField("Find a title, author or series", text: $query).focused($searchFocused).accessibilityIdentifier("librarySearch")
                             if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.accessibilityLabel("Clear search").accessibilityIdentifier("libraryClearSearch") }
                         }.padding(13).background(theme.surface, in: .rect(cornerRadius: 12))
                         Picker("Library filter", selection: $filter) {
@@ -181,7 +172,10 @@ struct LibraryView: View {
                                     } else {
                                         Button("Mark as finished", systemImage: "checkmark.circle") { markFinished(book) }
                                     }
-                                    Button(book.series == nil ? "Add to a series" : "Series", systemImage: "books.vertical") { searchFocused = false; seriesBook = book }
+                                    Button(book.series == nil ? "Add to a series" : "View series", systemImage: "books.vertical") {
+                                        if let series = book.series { openSeries(series.id) }
+                                        else { searchFocused = false; seriesBook = book }
+                                    }
                                     Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
                                     ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
                                     Button("Remove book", systemImage: "trash", role: .destructive) { requestRemoval(book) }
@@ -207,6 +201,9 @@ struct LibraryView: View {
             }
             .background(theme.canvas)
             .navigationDestination(isPresented: $showingReadingPlaces) { LibraryReadingPlacesView() }
+            .navigationDestination(isPresented: $showingSeries) {
+                SeriesListView(onImport: onImport, onOpen: openBook, initialSeriesID: initialSeriesID)
+            }
             .toolbarBackground(theme.canvas, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -256,9 +253,12 @@ struct LibraryView: View {
                         }
                 }.environment(\.leafTheme, theme).tint(theme.accent)
             }
-            .sheet(item: $aboutBook, onDismiss: readPending) { book in
+            .sheet(item: $aboutBook, onDismiss: openAfterAbout) { book in
                 NavigationStack {
-                    BookAboutView(bookID: book.id)
+                    BookAboutView(bookID: book.id) { id in
+                        pendingAboutOpen = id
+                        aboutBook = nil
+                    }
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Close", systemImage: "xmark") { aboutBook = nil }.labelStyle(.iconOnly).accessibilityIdentifier("closeBookAbout")
@@ -313,8 +313,40 @@ struct LibraryView: View {
                 [filter.rawValue, format?.label, query.isEmpty ? nil : "matching “\(query)”", "sorted by \(sort.rawValue.lowercased())"]
                     .compactMap { $0 }.joined(separator: " · ")
             })
-        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces))
+        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingSeries))
     }
+    private var libraryTiles: some View {
+        let layout = typeSize >= .xxxLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            libraryTile("Reading places", icon: "map", identifier: "openReadingPlaces") {
+                searchFocused = false; chat.close(); chat.isMoving = false; showingReadingPlaces = true
+            }
+            libraryTile("Series · \(library.seriesCount)", icon: "books.vertical", identifier: "openSeries") {
+                openSeries(nil)
+            }
+        }
+    }
+    private func libraryTile(_ title: LocalizedStringKey, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Label(title, systemImage: icon).font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            }
+            .padding(13).frame(maxWidth: .infinity, minHeight: 44)
+            .background(theme.surface, in: .rect(cornerRadius: 12))
+            .contentShape(.rect(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(identifier == "openSeries" ? theme.seriesAccent : theme.accent)
+        .accessibilityIdentifier(identifier)
+    }
+    private func openSeries(_ id: UUID?) {
+        searchFocused = false; chat.close(); chat.isMoving = false
+        initialSeriesID = id; showingSeries = true
+    }
+
     private func requestRemoval(_ book: Book) {
         if readingPlaces.hasHistory(edition: book.fingerprint) || !readingPlaces.isAvailable { deletingWithPlaces = book }
         else { deleting = book }
@@ -442,7 +474,16 @@ struct LibraryView: View {
                              onRemove: { book in withAnimation { undo = library.removeFromContinueReading(book.id) } },
                              onAbout: { book in searchFocused = false; aboutBook = book },
                              onWhereIRead: { book in searchFocused = false; placesBook = book },
+                             onSeries: { book in if let id = book.series?.id { openSeries(id) } },
                              onSeeAll: { filter = .reading; withAnimation { proxy.scrollTo("libraryHeader", anchor: .top) } })
+    }
+    private func openAfterAbout() {
+        if let id = pendingAboutOpen {
+            pendingAboutOpen = nil
+            openBook(id)
+        } else {
+            readPending()
+        }
     }
     private func readPending() {
         guard let read = pendingRead else { return }

@@ -131,7 +131,8 @@ struct SeriesEditorView: View {
         guard !loaded, let book else { return }
         loaded = true
         if let series = book.series {
-            seriesID = series.id; name = series.name
+            seriesID = series.id
+            name = library.seriesGroup(series.id)?.name ?? series.name
             members = library.volumes(inSeries: series.id).map(\.id)
         } else {
             // A new series starts with this book, named after its title without the volume number.

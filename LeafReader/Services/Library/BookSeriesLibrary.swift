@@ -6,10 +6,14 @@ extension LibraryStore {
     /// The volumes of a series in reading order. A removed book simply drops out, and two
     /// books that share a place (edited on two devices) keep a stable order by title.
     func volumes(inSeries id: UUID) -> [Book] {
-        books.filter { $0.series?.id == id }.sorted { lhs, rhs in
-            let left = lhs.series?.position ?? .max, right = rhs.series?.position ?? .max
-            return left != right ? left < right : lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
-        }
+        books.filter { $0.series?.id == id }.sorted(by: Self.seriesOrder)
+    }
+
+    nonisolated static func seriesOrder(_ lhs: Book, _ rhs: Book) -> Bool {
+        let left = lhs.series?.position ?? .max, right = rhs.series?.position ?? .max
+        if left != right { return left < right }
+        let title = lhs.title.localizedStandardCompare(rhs.title)
+        return title == .orderedSame ? lhs.fingerprint < rhs.fingerprint : title == .orderedAscending
     }
 
     /// The book's place among the owned volumes of its series, from 1.

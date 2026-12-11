@@ -11,6 +11,7 @@ struct BookAboutView: View {
     static let passageMenuLength = 80
 
     let bookID: UUID
+    let onOpenSeriesBook: (UUID) -> Void
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var journal: ReadingPlaceJournal
     @EnvironmentObject private var reviews: BookReviewStore
@@ -38,6 +39,12 @@ struct BookAboutView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     header(book)
                     finishedButton(book)
+                    if let series = book.series {
+                        NavigationLink {
+                            SeriesPageView(seriesID: series.id, onOpen: onOpenSeriesBook)
+                        } label: { Label("View series", systemImage: "books.vertical").font(.body.weight(.semibold)) }
+                        .accessibilityIdentifier("aboutViewSeries")
+                    }
                     if journal.hasPlaces(book) { whereIReadLink(book) }
                     descriptionSection
                     scoresSection(book)
