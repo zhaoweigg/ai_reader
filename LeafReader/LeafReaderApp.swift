@@ -155,6 +155,8 @@ struct LeafReaderApp: App {
             #if DEBUG
             if UITesting.flag(.offlineMapFixture) {
                 UITestOfflineMapFixture()
+            } else if UITesting.flag(.placesPrivacyFixture) {
+                UITestReadingPlacesPrivacy()
             } else {
                 libraryView
             }
