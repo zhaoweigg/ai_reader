@@ -104,8 +104,15 @@ final class ReadingPlacesUITests: XCTestCase {
     /// Night Ferry opens where it was left: 64 %, in chapter 9, which runs from 60 % to 70 %.
     @MainActor private func openNightFerry(_ app: XCUIApplication) {
         app.selectTab("Library")
-        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15))
-        app.buttons["featuredBook"].tap(); waitForBook(app)
+        let featured = app.buttons["featuredBook"]
+        XCTAssertTrue(featured.waitForExistence(timeout: 15))
+        // The book opened last comes first on the shelf.
+        if featured.label.contains("Night Ferry") { featured.tap() } else {
+            let card = app.descendants(matching: .any)["shelfCard-Night Ferry"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            tapVisibleCentre(of: card, in: app)
+        }
+        waitForBook(app)
     }
     /// Garden Notes opens on page 72 of 80.
     @MainActor private func openGardenNotes(_ app: XCUIApplication) {
@@ -197,14 +204,14 @@ final class ReadingPlacesUITests: XCTestCase {
 
     // MARK: Capture
 
-    /// Pages. Off, nothing is asked or recorded. Turning it on asks once; pages read at
+    /// Pages. Off, nothing is asked or recorded (in a PDF here). Turning it on asks once; pages read at
     /// home join the place already called Home; three page turns make two requests; a jump
     /// leaves a gap; paused, nothing more is asked or recorded.
     @MainActor func testTurningItOnAsksOnceAndPagesReadAtHomeAreMappedWithinTheBudgetInPages() {
         continueAfterFailure = false
-        let app = launch(at: Self.home)
+        let app = launch(at: Self.home, schedule: "8,600")
         // Off: reading asks for nothing and writes nothing.
-        openNightFerry(app)
+        openGardenNotes(app)
         turnPage(app); turnPage(app)
         var state = probe(app)
         XCTAssertEqual(state.located, 0, state.summary)
@@ -230,9 +237,12 @@ final class ReadingPlacesUITests: XCTestCase {
         state = expectProbe(app, "the first page reached is placed at Home") { $0.visits.count == 1 && $0.located == 1 }
         XCTAssertTrue(state.visits[0].hasPrefix("read|Chapter 9, "), state.summary)
         XCTAssertTrue(state.visits[0].contains("|fixture-home|Home|"), "A return visit lands on the area already there: \(state.summary)")
-        let single = state.visits[0]
-        // The second request waits for the schedule (three seconds here) and for progress.
-        Thread.sleep(forTimeInterval: 4)
+        let single = state.visits[0], placedAt = Date()
+        // The second request waits for the schedule (eight seconds here), however much is
+        // read meanwhile, and then for progress.
+        turnPage(app)
+        if Date().timeIntervalSince(placedAt) < 6 { XCTAssertEqual(probe(app).located, 1, "Reading on does not bring the second request forward") }
+        Thread.sleep(forTimeInterval: max(0, 9 - Date().timeIntervalSince(placedAt)))
         XCTAssertEqual(probe(app).located, 1, "Time alone asks for nothing")
         turnPage(app)
         state = expectProbe(app, "the second checkpoint proves the stretch") { $0.located == 2 && $0.visits.first != single }
@@ -247,17 +257,22 @@ final class ReadingPlacesUITests: XCTestCase {
         XCTAssertEqual(state.located, 2, state.summary)
         XCTAssertEqual(state.visits.first, proven, state.summary)
 
-        // A jump with the progress bar into chapter 11 (80–90 %), then a page there: its
-        // own visit, and nothing in between.
-        showReaderControls(app)
-        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.85)
+        // A jump from Contents to chapter 12 (90–100 %), then a page there: its own visit,
+        // and nothing in between.
+        showReaderControls(app); app.buttons["Contents"].tap()
+        let destination = app.buttons["Chapter 12"]
+        // The last row: swiping to the end of the list always brings it into view.
+        for _ in 0..<4 where !destination.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(destination.waitForExistence(timeout: 10))
+        destination.tap(); waitForBook(app)
         Thread.sleep(forTimeInterval: 2)
         turnPage(app)
         closeBook(app)
         openSetup(app)
-        state = expectProbe(app, "the page after the jump is its own visit") { $0.visits.contains { $0.hasPrefix("read|Chapter 11, ") } }
+        state = expectProbe(app, "the page after the jump is its own visit") { $0.visits.contains { $0.hasPrefix("read|Chapter 12, ") } }
         XCTAssertEqual(state.visits.first, proven, state.summary)
-        XCTAssertFalse(state.visits.contains { $0.hasPrefix("read|Chapter 10") }, "Nothing is filled in across the jump: \(state.summary)")
+        XCTAssertFalse(state.visits.contains { $0.hasPrefix("read|Chapter 10") || $0.hasPrefix("read|Chapter 11") }, "Nothing is filled in across the jump: \(state.summary)")
+        XCTAssertFalse(state.visits.contains { $0.hasSuffix("|finished") }, state.summary)
         XCTAssertTrue(state.visits.dropFirst().contains { $0.hasPrefix("read|Chapter 9, ") && $0.contains("|-|-|") },
                       "The page after the last checkpoint was read, with no place: \(state.summary)")
         XCTAssertEqual(state.visits.count, 3, state.summary)
@@ -286,7 +301,7 @@ final class ReadingPlacesUITests: XCTestCase {
     /// "Café by the river"; scrolling back is not reading.
     @MainActor func testScreensReadInScrollJoinTheNearbySpotAndScrollingBackRecordsNothing() {
         continueAfterFailure = false
-        let app = launch(at: Self.kyoto, scrolling: true)
+        let app = launch(at: Self.kyoto, scrolling: true, schedule: "8,600")
         turnOn(app)
         app.buttons["placesPrecision-spot"].tap()
         XCTAssertTrue(app.buttons["placesPrecision-spot"].isSelected)
@@ -299,23 +314,26 @@ final class ReadingPlacesUITests: XCTestCase {
         XCTAssertEqual(probe(app).located, 0, "Opening a book is not reading")
         // Reading on by scrolling, as a reader does.
         func scroll(up: Bool) {
-            let from = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.35))
-            let to = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.35 : 0.7))
+            let from = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.8 : 0.3))
+            let to = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.3 : 0.8))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         scroll(up: true)
         var state = expectProbe(app, "the first screen reached is placed at the café") { $0.visits.count == 1 && $0.located == 1 }
         XCTAssertTrue(state.visits[0].hasPrefix("read|Chapter 9, "), state.summary)
         XCTAssertTrue(state.visits[0].contains("|fixture-kyoto-cafe|Café by the river|"), state.summary)
-        let single = state.visits[0]
-        Thread.sleep(forTimeInterval: 4)
-        scroll(up: true); scroll(up: true)
+        let single = state.visits[0], placedAt = Date()
+        // Two screens on before the second request is due (eight seconds here), so the
+        // proven range reads differently: a screen is about one percent of this book.
+        for _ in 0..<4 { scroll(up: true) }
+        Thread.sleep(forTimeInterval: max(0, 9 - Date().timeIntervalSince(placedAt)))
+        scroll(up: true)
         state = expectProbe(app, "the second checkpoint proves the stretch") { $0.located == 2 && $0.visits.first != single }
         XCTAssertEqual(state.visits.count, 1, state.summary)
         XCTAssertTrue(state.visits[0].contains("|fixture-kyoto-cafe|Café by the river|"), state.summary)
         let proven = state.visits[0]
         // Scrolling back up past where the stretch began is not reading.
-        for _ in 0..<5 { scroll(up: false) }
+        for _ in 0..<9 { scroll(up: false) }
         Thread.sleep(forTimeInterval: 2)
         closeBook(app)
         openSetup(app)

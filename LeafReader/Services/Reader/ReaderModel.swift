@@ -571,7 +571,9 @@ final class ReaderModel: NSObject, ObservableObject {
         guard let page = view.currentPage else { return }
         let index = doc.index(for: page)
         guard index != NSNotFound else { return }
-        if locator != PDFLocator.page(index) { hideControls() }
+        // PDFKit also reports the page it was just sent to; only a change of page is a page turned.
+        let turned = locator != PDFLocator.page(index)
+        if turned { hideControls() }
         locator = PDFLocator.page(index); fraction = doc.pageCount > 1 ? Double(index) / Double(doc.pageCount - 1) : 0
         currentChapterID = PDFLocator.page(index)
         chapterTitle = "Page \(index + 1) of \(doc.pageCount)"
@@ -581,7 +583,7 @@ final class ReaderModel: NSObject, ObservableObject {
         else {
             let atEnd = index == doc.pageCount - 1, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)
-            notePlaceReading(finishing: finishing)
+            if turned { notePlaceReading(finishing: finishing) }
         }
         clearReturnPointIfReached()
         synchronizeAnnotations()
