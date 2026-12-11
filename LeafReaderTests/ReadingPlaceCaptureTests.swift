@@ -433,6 +433,23 @@ final class ReadingPlaceCaptureTests: XCTestCase {
 
     // MARK: The reader's switches
 
+    func testDeletingHistoryDropsAnInFlightFix() throws {
+        let rig = rig(at: nil)
+        read(rig, from: 0.10, pages: 1)
+        let oldFix = try XCTUnwrap(rig.locator.waiting.first)
+        rig.capture.finishBeforeHistoryChange()
+        XCTAssertTrue(rig.journal.deleteHistory(edition: "ferry"))
+
+        read(rig, from: 0.30, pages: 1)
+        XCTAssertEqual(rig.locator.requests.count, 2)
+        oldFix(fix(rig, Self.kyoto))
+        XCTAssertTrue(rig.journal.visits(for: "ferry").isEmpty)
+
+        let freshFix = try XCTUnwrap(rig.locator.waiting.last)
+        freshFix(fix(rig, Self.tokyo))
+        XCTAssertEqual(rig.journal.areas().map(\.area.title), ["Tokyo"])
+    }
+
     func testOffPausedOrWithoutPermissionNothingIsAskedOrWritten() {
         // Off: a fresh device.
         var rig = rig(enabled: false)

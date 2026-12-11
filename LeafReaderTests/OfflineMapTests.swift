@@ -52,6 +52,24 @@ final class OfflineMapTests: XCTestCase {
     }
 
     @MainActor
+    func testEdgeCalloutFitsAboveNeighboringKyotoAndTokyoPins() throws {
+        let bounds = CGRect(x: 8, y: 8, width: 346, height: 284)
+        let kyoto = CGPoint(x: 47, y: 160)
+        let pins = [
+            CGRect(x: 35, y: 148, width: 24, height: 24),
+            CGRect(x: 47, y: 146, width: 24, height: 24),
+            CGRect(x: 0, y: 244, width: 362, height: 56),
+        ]
+        let label = try XCTUnwrap(OfflineMapView.calloutFrame(
+            size: CGSize(width: 140, height: 42), near: kyoto, in: bounds, avoiding: pins
+        ))
+        XCTAssertTrue(bounds.contains(label))
+        XCTAssertEqual(label.minX, bounds.minX)
+        XCTAssertLessThan(label.maxY, kyoto.y)
+        XCTAssertFalse(pins.contains { $0.insetBy(dx: -3, dy: -3).intersects(label) })
+    }
+
+    @MainActor
     func testMapHitViewRejectsTheExteriorDragAndRoundedCorners() {
         let page = UIScrollView(frame: CGRect(x: 0, y: 0, width: 402, height: 820))
         let map = OfflineMapHitView(frame: CGRect(x: 16, y: 326, width: 370, height: 410))

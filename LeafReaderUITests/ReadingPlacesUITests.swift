@@ -179,6 +179,24 @@ final class ReadingPlacesUITests: XCTestCase {
         expectStatus(app, "On.")
     }
 
+    @MainActor func testSetupShowsPrivateRecoveryAndDeletionWithoutEnablingCapture() {
+        continueAfterFailure = false
+        let app = launch()
+        openSetup(app)
+        XCTAssertEqual(app.switches["placesEnabled"].value as? String, "0")
+        let recovery = app.switches["readingPlacesRecoveryToggle"]
+        for _ in 0..<3 where !recovery.exists { app.swipeUp() }
+        XCTAssertTrue(recovery.waitForExistence(timeout: 5))
+        XCTAssertEqual(recovery.value as? String, "0")
+        let hidden = app.descendants(matching: .any)["readingPlacesHidden"].firstMatch
+        for _ in 0..<3 where !hidden.exists || hidden.frame.maxY > app.frame.height * 0.87 { app.swipeUp() }
+        XCTAssertTrue(hidden.exists)
+        XCTAssertTrue(app.buttons["readingPlacesDeleteAll"].exists)
+        capture("Setup shows private recovery, hidden places and deletion")
+        tapVisibleCentre(of: hidden, in: app)
+        XCTAssertTrue(app.staticTexts["There are no hidden reading places."].waitForExistence(timeout: 5))
+    }
+
     // MARK: The fixture (PR 1)
 
     @MainActor func testTheFixtureBooksAreInProgressAndNightFerryOpensInChapterNine() {

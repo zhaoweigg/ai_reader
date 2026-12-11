@@ -192,7 +192,7 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Café by the river"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["visitTile-Highlights"].firstMatch.label.contains("2"))
         XCTAssertEqual(app.buttons.matching(identifier: "visitHighlight").count, 2, "Both highlights made here")
-        XCTAssertFalse(app.buttons["visitActions"].exists, "Rename and Delete come with place editing")
+        XCTAssertTrue(app.buttons["visitActions"].exists)
         capture("Visit detail, café")
         preview(app)
         capture("Preview passage, café")
@@ -221,6 +221,36 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["readerChapterTitle"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["readerChapterTitle"].label, "Chapter 4")
         capture("Read from here, chapter 4 with Back")
+    }
+
+    @MainActor func testVisitActionsRenameTheAreaAndDeleteOnlyTheSelectedVisit() {
+        continueAfterFailure = false
+        let app = launch()
+        openFromShelf("Night Ferry", app)
+        openVisit("Café by the river", app)
+        let actions = app.buttons["visitActions"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        actions.tap()
+        app.buttons["Rename place"].tap()
+        let name = app.textFields["readingPlacePersonalName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Café by the river")
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Café by the river".count) + "Oak Bench")
+        app.buttons["saveReadingPlaceName"].tap()
+        XCTAssertTrue(app.staticTexts["Oak Bench"].waitForExistence(timeout: 5))
+        capture("Renamed café in visit detail")
+
+        actions.tap()
+        app.buttons["Delete this visit"].tap()
+        let confirm = app.buttons["Delete visit"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(actions.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(visitRow("Oak Bench", app).exists)
+        XCTAssertTrue(visitRow("Hotel", app).exists)
+        XCTAssertTrue(header(app).contains("6 visits"), header(app))
+        capture("Delete visit leaves the other Kyoto visit")
     }
 
     /// About this book → Where I read for the PDF, also once it is finished: pages in bands, pp. 48–51.

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ReadingPlacesBookRemoval: View {
     @EnvironmentObject private var journal: ReadingPlaceJournal
+    @EnvironmentObject private var capture: ReadingPlaceCapture
     @Environment(\.leafTheme) private var theme
     private var language: OfflineMapLanguage { .preferred }
     let book: Book
@@ -25,6 +26,7 @@ struct ReadingPlacesBookRemoval: View {
                 }
                 Section {
                     Button("Remove from library", role: .destructive) {
+                        capture.finishBeforeHistoryChange()
                         guard !removePlaces || journal.deleteHistory(edition: book.fingerprint) else {
                             couldNotRemovePlaces = true
                             return

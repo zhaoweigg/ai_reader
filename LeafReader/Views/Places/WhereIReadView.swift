@@ -16,7 +16,8 @@ struct WhereIReadView: View {
 
     var body: some View {
         if let places = BookPlaces.load(edition: edition, journal: journal, library: library) {
-            WhereIReadContent(bookID: library.books.first { $0.fingerprint == edition }?.id, places: places, focus: focus)
+            WhereIReadContent(edition: edition, bookID: library.books.first { $0.fingerprint == edition }?.id,
+                              places: places, focus: focus)
         } else {
             ContentUnavailableView("No places recorded for this book", systemImage: "map",
                                    description: Text("Places appear here after you read or listen with Remember where I read on."))
@@ -33,17 +34,24 @@ private struct WhereIReadContent: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var journal: ReadingPlaceJournal
+    @EnvironmentObject private var capture: ReadingPlaceCapture
     /// The book in the library, when it still is: Read from here and Preview need it.
+    let edition: String
     let bookID: UUID?
     let places: BookPlaces
     @State private var selection: PlacesSelection
     @State private var placesListOpen = false
     @State private var detail: BookPlaces.Visit?
+    @State private var mapCamera: OfflineMapCamera?
+    @State private var asksToDeleteHistory = false
+    @State private var historyDeleteFailed = false
     /// Fixed at opening: a focused place starts the map on it, otherwise it fits every pin.
     private let initialViewport: OfflineMapViewport
 
     /// `focus`: a place to start on, when opened from that place in Reading places.
-    init(bookID: UUID?, places: BookPlaces, focus: String?) {
+    init(edition: String, bookID: UUID?, places: BookPlaces, focus: String?) {
+        self.edition = edition
         self.bookID = bookID; self.places = places
         // Reading places may name an area or a city pin.
         let start = focus.flatMap { focus in places.places.first { $0.id == focus || $0.areaIDs.contains(focus) }?.id }
@@ -69,11 +77,28 @@ private struct WhereIReadContent: View {
             }
         }
         .background(theme.canvas.ignoresSafeArea())
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Delete this book’s reading places", role: .destructive) { asksToDeleteHistory = true }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("Book reading places actions")
+                .accessibilityIdentifier("bookReadingPlacesActions")
+            }
+        }
+        .confirmationDialog("Delete this book’s reading places?", isPresented: $asksToDeleteHistory, titleVisibility: .visible) {
+            Button("Delete reading places", role: .destructive) {
+                capture.finishBeforeHistoryChange()
+                historyDeleteFailed = !journal.deleteHistory(edition: edition)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The book and its highlights stay in Leaf.") }
+        .alert("Could not delete reading places", isPresented: $historyDeleteFailed) { Button("OK", role: .cancel) {} }
+        .readingPlacesPrivacyShield()
         .navigationTitle("Where I read")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $detail) { visit in
-            VisitDetailView(bookID: bookID, places: places, visit: visit)
-                .environmentObject(library)
+            BookPlaceVisitEditor(edition: edition, bookID: bookID, visitID: visit.id)
                 .presentationDetents([.medium, .large])
                 .environment(\.leafTheme, theme).tint(theme.accent)
         }
@@ -107,7 +132,7 @@ private struct WhereIReadContent: View {
         return OfflineMapView(pins: places.places.map { place in
             OfflineMapPin(id: place.id, coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
                           radius: place.radius, title: place.title, subtitle: subtitle(place), emphasis: emphasized.contains(place.id))
-        }, selectedID: selectedPlace, initialViewport: initialViewport) { id in select(.place(id)) }
+        }, selectedID: selectedPlace, initialViewport: initialViewport, savedCamera: $mapCamera) { id in select(.place(id)) }
         .frame(height: verticalSizeClass == .compact ? 240 : 300)
         .clipShape(.rect(cornerRadius: 22))
         .accessibilityIdentifier("whereIReadMap")
