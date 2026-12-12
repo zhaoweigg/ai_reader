@@ -391,6 +391,25 @@ final class ReadingPlaceCapture: ObservableObject {
             mapped.range = visitRange(from: range.mappedStart ?? here, to: here)
             range.mapped = mapped
             if let tail = range.tail { journal.delete(visit: tail.id) }
+        } else if range.mapped == nil, let found = continued(by: opening(range, at: here, in: area, session), excluding: range.tail?.id,
+                                                             in: area, resumedAt: session.resumedAt) {
+            // A first checkpoint: the book opened again where it was left, in the same place, the
+            // same day. That visit goes on, with what was read after its last fix and what was
+            // read in this sitting before this one.
+            let (previous, remainder) = found
+            var joined = previous
+            if let remainder { joined = joined.joined(with: remainder); journal.delete(visit: remainder.id) }
+            let carried = joined.highlightIDs
+            if let tail = range.tail {
+                journal.delete(visit: tail.id)
+                if range.tailStart.fraction != here.fraction { joined = joined.joined(with: tail) }
+            }
+            let earlier = previous.range
+            range.mapped = joined.joined(with: PlaceVisit(edition: session.edition, day: session.day, mode: session.mode,
+                                                          range: visitRange(from: here, to: here), areaID: area.id))
+            range.mappedStart = CapturePosition(locator: earlier.start, fraction: earlier.startFraction, chapterID: earlier.chapterID,
+                                                chapter: earlier.chapter, page: earlier.pages?.lowerBound, isApproximate: earlier.isApproximate)
+            range.carriedHighlights = carried
         } else {
             // A first checkpoint, another area, or too long since the last one. What was
             // read in between keeps no place, and a new visit starts on this page.
@@ -399,27 +418,39 @@ final class ReadingPlaceCapture: ObservableObject {
                 else { journal.record(tail); range.highlights.removeAll { tail.highlightIDs.contains($0.id) } }
             }
             if let mapped = range.mapped { journal.record(mapped); range.highlights.removeAll { mapped.highlightIDs.contains($0.id) } }
-            let fresh = PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: here, to: here), areaID: area.id)
-            if range.mapped == nil, let previous = journal.latestVisit(edition: session.edition), previous.continues(into: fresh, resumedAt: session.resumedAt) {
-                // The book opened again where it was left, in the same place, the same day: that visit goes on.
-                let earlier = previous.range
-                range.mapped = previous.joined(with: fresh)
-                range.mappedStart = CapturePosition(locator: earlier.start, fraction: earlier.startFraction, chapterID: earlier.chapterID,
-                                                    chapter: earlier.chapter, page: earlier.pages?.lowerBound, isApproximate: earlier.isApproximate)
-                range.carriedHighlights = previous.highlightIDs
-            } else {
-                range.mapped = fresh
-                range.mappedStart = here
-                range.carriedHighlights = []
-            }
+            range.mapped = PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: here, to: here), areaID: area.id)
+            range.mappedStart = here
+            range.carriedHighlights = []
         }
         range.tail = nil
         range.tailStart = here
         range.checkpointAt = observed
         session.range = range
         self.session = session
-        if journal.contents.areas[area.id] == nil { journal.save(area) }
+        // A drifted fix that went on with a visit elsewhere in the same place makes no area of its own.
+        if journal.contents.areas[area.id] == nil, range.mapped?.areaID == area.id { journal.save(area) }
         save(now)
+    }
+
+    /// This sitting as a visit in `area`, from its first page turned to `here`: what may go on
+    /// with an earlier visit at its first checkpoint.
+    private func opening(_ range: Range, at here: CapturePosition, in area: ReadingArea, _ session: Session) -> PlaceVisit {
+        let start = range.tail != nil && range.tailStart.fraction != here.fraction ? range.tailStart : here
+        return PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: start, to: here), areaID: area.id)
+    }
+    /// The visit a sitting's first checkpoint goes on with, and the stretch with no place
+    /// between them that it takes in.
+    private func continued(by fresh: PlaceVisit, excluding own: UUID?, in area: ReadingArea, resumedAt: Double?) -> (PlaceVisit, PlaceVisit?)? {
+        var contents = journal.contents
+        if contents.areas[area.id] == nil { contents.areas[area.id] = area }
+        let book = contents.visits.filter { $0.edition == fresh.edition && $0.id != own }.sorted { $0.order < $1.order }
+        guard let latest = book.last else { return nil }
+        let before = book.dropLast().last
+        switch contents.continuation(after: latest, before: before, into: fresh, resumedAt: resumedAt) {
+        case .latest: return (latest, nil)
+        case .acrossRemainder: return before.map { ($0, latest) }
+        case nil: return nil
+        }
     }
 
     // MARK: Writing

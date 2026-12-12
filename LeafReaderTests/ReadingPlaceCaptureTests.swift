@@ -393,6 +393,27 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.7 place", "0.7–0.8 no place", "0.9–0.9 place"])
     }
 
+    /// A fix can take seconds: pages turned before it arrives are this sitting's own stretch
+    /// with no place, and the sitting still goes on with the visit it opened at.
+    func testPagesTurnedBeforeASlowFixStillGoOnWithTheVisitTheBookOpenedAt() throws {
+        let rig = rig(at: Self.bothell)
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(0.001))
+        rig.clock.now += 5
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(0.002))
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.1 place", "0.1–0.2 no place"])
+        rig.clock.now += 420
+        rig.locator.answer = nil
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(0.003), resumedAt: 0.002)
+        rig.clock.now += 2
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(0.004))
+        rig.clock.now += 2
+        let respond = try XCTUnwrap(rig.locator.waiting.first)
+        respond(fix(rig, Self.bothell))
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.4 place"])
+    }
+
     /// The same journal as the owner's, part written by 1.63 (place names revision 1, each
     /// opening its own visit) and part by 1.64.0, merges when it opens and is saved merged.
     func testTheOwnersRepeatedOpeningsMergeWhenTheJournalOpens() throws {

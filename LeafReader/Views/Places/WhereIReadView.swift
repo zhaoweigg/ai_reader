@@ -206,7 +206,8 @@ private struct WhereIReadContent: View {
                             case .trailing: .trailing
                             case .centre: .center
                             }
-                            TimelineCellView(cell: cell, selected: selection == .cell(cell.id), ringed: ringed.contains(cell.id), hereAlignment: edge) {
+                            TimelineCellView(cell: cell, selected: selection == .cell(cell.id), ringed: ringed.contains(cell.id),
+                                             selection: selection, hereAlignment: edge) {
                                 select(.cell(cell.id))
                             }
                             .id(cell.id)
@@ -365,44 +366,53 @@ struct TimelineCellView: View {
     let cell: TimelineCell
     let selected: Bool
     let ringed: Bool
-    /// Where "you are here" lines up with the tile; it is wider than the tile.
+    /// What is selected on the page: with a place, the tile counts the visits there.
+    var selection: PlacesSelection = .none
+    /// Where the tile and "you are here" line up in the cell when the words are wider than
+    /// the tile: at either end of the row they reach inwards.
     var hereAlignment: Alignment = .center
     let action: () -> Void
+    /// The tile's side, and the room its outline takes around it.
+    static let tile: CGFloat = 44, ring: CGFloat = 3
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                ZStack {
-                    TimelineSwatch(state: cell.state)
-                    if let badge = cell.visitBadge {
-                        // How many visits, marked as a count: "3×".
-                        // Inside a fixed tile: capped so "12×" fits rather than turning into "…".
-                        Text(badge).font(.caption2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
-                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                            .foregroundStyle(cell.state == .mapped ? theme.onAccent : theme.foreground)
+            // Everything is drawn inside the cell, so the row's edges never clip the outline
+            // and the words never reach into the next cell.
+            VStack(alignment: hereAlignment.horizontal, spacing: 6) {
+                VStack(spacing: 6) {
+                    ZStack {
+                        TimelineSwatch(state: cell.state)
+                        if let badge = cell.visitBadge(for: selection) {
+                            // How many visits, marked as a count: "3×".
+                            // Inside a fixed tile: capped so "12×" fits rather than turning into "…".
+                            Text(badge).font(.caption2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                                .foregroundStyle(cell.state == .mapped ? theme.onAccent : theme.foreground)
+                        }
                     }
-                }
-                .frame(width: 44, height: 44)
-                .overlay {
-                    if selected || ringed {
-                        RoundedRectangle(cornerRadius: 9).strokeBorder(theme.foreground, lineWidth: selected ? 3 : 2)
-                            .padding(-3)
+                    .frame(width: Self.tile, height: Self.tile)
+                    .padding(Self.ring)
+                    .overlay {
+                        if selected || ringed {
+                            RoundedRectangle(cornerRadius: 9).strokeBorder(theme.foreground, lineWidth: selected ? 3 : 2)
+                        }
                     }
+                    // The chapter or page, named as one: "Ch. 4", "p. 12".
+                    // Capped so the captions of neighbouring cells never run together ("Ch. 3Ch. 4").
+                    Text(cell.caption).font(.caption.weight(selected ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.6)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .padding(.horizontal, 3)
+                        .frame(maxWidth: Self.tile + 2 * Self.ring)
                 }
-                // The chapter or page, named as one: "Ch. 4", "p. 12".
-                // Capped so the captions of neighbouring cells never run together ("Ch. 3Ch. 4").
-                Text(cell.caption).font(.caption.weight(selected ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.6)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .padding(.horizontal, 3)
                 if cell.isCurrent {
                     // At the largest sizes the words would not fit under one cell; VoiceOver still says them.
-                    Text(typeSize.isAccessibilitySize ? "▲" : "▲ you are here").font(.caption2).foregroundStyle(theme.accent).fixedSize()
-                        .frame(width: 44, alignment: hereAlignment)
+                    Text(typeSize.isAccessibilitySize ? "▲" : "▲ you are here").font(.caption2).foregroundStyle(theme.accent)
+                        .lineLimit(1).fixedSize()
                         .accessibilityIdentifier("timelineYouAreHere")
                 } else if !typeSize.isAccessibilitySize {
                     Text(" ").font(.caption2).accessibilityHidden(true)
                 }
             }
-            .frame(minWidth: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -411,7 +421,8 @@ struct TimelineCellView: View {
         .accessibilityIdentifier("timelineCell-\(cell.number)")
     }
     private var label: String {
-        ringed ? cell.accessibilityLabel + ", " + String(localized: "read at the selected place") : cell.accessibilityLabel
+        let label = cell.accessibilityLabel(for: selection)
+        return ringed ? label + ", " + String(localized: "read at the selected place") : label
     }
 }
 

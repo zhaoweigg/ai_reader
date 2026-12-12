@@ -5,11 +5,13 @@ import XCTest
 /// 80-page PDF. A chapter lights its places, a place lights its chapters, a visit opens its detail,
 /// Preview passage shows the book without moving the saved place, and only Read from here opens it.
 final class WhereIReadUITests: XCTestCase {
-    @MainActor private func launch(chinese: Bool = false, largestText: Bool = false, theme: String? = nil) -> XCUIApplication {
+    @MainActor private func launch(chinese: Bool = false, largestText: Bool = false, textSize: String? = nil, theme: String? = nil,
+                                   bothell: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
-        if largestText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        if let size = largestText ? "UICTContentSizeCategoryAccessibilityXXXL" : textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
+        if bothell { app.launchEnvironment["LEAF_UI_PLACES_BOTHELL"] = "1" }
         if let theme { app.launchArguments += ["-reader.theme", theme] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
@@ -113,6 +115,27 @@ final class WhereIReadUITests: XCTestCase {
             from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: left ? distance : -distance, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         return cell
+    }
+    /// A timeline cell all on screen and inside its row: its outline is drawn inside it, so
+    /// nothing of it is cut off.
+    @MainActor private func assertWhole(_ cell: XCUIElement, _ app: XCUIApplication, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+        let row = app.descendants(matching: .any)["whereIReadTimeline"].firstMatch
+        let note = XCTAttachment(string: "\(message)\ncell \(cell.identifier): \(cell.frame); row: \(row.frame)")
+        note.name = "Timeline geometry \(message)"; note.lifetime = .keepAlways; add(note)
+        XCTAssertGreaterThanOrEqual(cell.frame.minX, row.frame.minX - 0.5, "\(message): starts inside the row", file: file, line: line)
+        XCTAssertLessThanOrEqual(cell.frame.maxX, row.frame.maxX + 0.5, "\(message): ends inside the row", file: file, line: line)
+        assertShown(cell, app, message, file: file, line: line)
+    }
+    /// Chooses a place from the Places list.
+    @MainActor private func selectPlace(_ title: String, _ app: XCUIApplication) {
+        let list = app.descendants(matching: .any)["whereIReadPlacesList"].firstMatch
+        let row = app.buttons["placeRow-\(title)"]
+        reveal(list, app, down: false)
+        if !row.exists { list.buttons.firstMatch.leafTapVisible(in: app) }
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        reveal(row, app)
+        row.leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["\(title) selected"].waitForExistence(timeout: 5))
     }
     @MainActor private func wait(_ element: XCUIElement, label: String, timeout: TimeInterval = 5) -> Bool {
         let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", label), object: element)
@@ -379,5 +402,83 @@ final class WhereIReadUITests: XCTestCase {
             }
             app.terminate()
         }
+    }
+
+    /// The owner's book on 1.64.0 (screenshot of 2026-12-11, default text size): one chapter,
+    /// opened again and again in Bothell, showed identical visit rows, a tile of "4×" over
+    /// a callout of "3 visits", and a tile whose outline was cut off on the left with "you are
+    /// here" running past it. The journal merges when it opens; the tile, its outline and its
+    /// words stay inside the cell; every count is the rows shown.
+    @MainActor func testTheOwnersBothellBookIsOneVisitAndItsTileShowsWhole() {
+        let sizes: [(String?, String, String)] = [(nil, "day", "default"), (nil, "night", "default"),
+                                                  ("UICTContentSizeCategoryXXL", "day", "xxLarge"),
+                                                  ("UICTContentSizeCategoryAccessibilityXXXL", "night", "largest")]
+        for (size, theme, sizeName) in sizes {
+            let name = "\(sizeName), \(theme)"
+            let app = launch(textSize: size, theme: theme, bothell: true)
+            openFromShelf("Night Ferry", app)
+            XCTAssertTrue(header(app).contains("1 place · 2 visits"), "\(name): \(header(app))")
+            XCTAssertEqual(visitRows(app).count, 2, "One Bothell visit and the last page, with no place: \(visitRows(app))")
+            XCTAssertEqual(visitRows(app).filter { $0.contains("Bothell") }.count, 1, visitRows(app).joined(separator: " | "))
+            let tile = cell("1", app)
+            XCTAssertTrue(tile.label.hasPrefix("Chapter 1, 2 visits, mapped"), tile.label)
+            XCTAssertTrue(tile.label.contains("you are here"), tile.label)
+            assertWhole(tile, app, "The chapter tile, \(name)")
+            capture("Bothell, tile, \(name)")
+
+            // Bothell selected, as in the screenshot: the tile is ringed and counts its one visit.
+            selectPlace("Bothell", app)
+            XCTAssertTrue(app.buttons["placeRow-Bothell"].label.contains("Ch. 1 · 1 visit"), app.buttons["placeRow-Bothell"].label)
+            XCTAssertEqual(visitRows(app).count, 1, visitRows(app).joined(separator: " | "))
+            let ringed = cell("1", app)
+            XCTAssertTrue(ringed.label.hasPrefix("Chapter 1, 1 visit, mapped"), ringed.label)
+            XCTAssertTrue(ringed.label.contains("read at the selected place"), ringed.label)
+            assertWhole(ringed, app, "The ringed tile, \(name)")
+            capture("Bothell selected, tile ringed, \(name)")
+
+            // The chapter selected: its outline, and both rows.
+            ringed.leafTapVisible(in: app)
+            XCTAssertTrue(app.staticTexts["Chapter 1 selected"].waitForExistence(timeout: 5))
+            let selected = cell("1", app)
+            XCTAssertTrue(selected.isSelected)
+            XCTAssertTrue(selected.label.hasPrefix("Chapter 1, 2 visits"), selected.label)
+            XCTAssertEqual(visitRows(app).count, 2)
+            assertWhole(selected, app, "The selected tile, \(name)")
+            capture("Bothell, chapter 1 selected, \(name)")
+            app.terminate()
+        }
+    }
+
+    /// A long row (on the Pro Max): its first and last tiles whole with the row scrolled to
+    /// either end, selected and ringed, and "you are here" under chapter 9.
+    @MainActor func testALongRowShowsItsEndTilesWholeAtEitherEnd() {
+        let app = launch()
+        openFromShelf("Night Ferry", app)
+        let first = cell("1", app)
+        assertWhole(first, app, "Chapter 1 at the start of the row")
+        first.leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["Chapter 1 selected"].waitForExistence(timeout: 5))
+        assertWhole(cell("1", app), app, "Chapter 1 selected")
+        capture("Long row, chapter 1 selected")
+        let last = cell("12", app)
+        assertWhole(last, app, "Chapter 12 at the end of the row")
+        last.leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["Chapter 12 selected"].waitForExistence(timeout: 5))
+        assertWhole(cell("12", app), app, "Chapter 12 selected")
+        capture("Long row, chapter 12 selected")
+        let here = cell("9", app)
+        assertWhole(here, app, "Chapter 9, you are here")
+        XCTAssertLessThanOrEqual(cell("8", app).frame.maxX, cell("9", app).frame.minX + 0.5, "Neighbouring cells do not overlap")
+        XCTAssertLessThanOrEqual(cell("9", app).frame.maxX, cell("10", app).frame.minX + 0.5, "Neighbouring cells do not overlap")
+        capture("Long row, you are here")
+        // Kyoto: its tiles are ringed and count the visits made there, the rows shown.
+        selectPlace("Kyoto", app)
+        XCTAssertEqual(visitRows(app).count, 2)
+        let four = cell("4", app)
+        XCTAssertTrue(four.label.hasPrefix("Chapter 4, 2 visits, mapped"), four.label)
+        assertWhole(four, app, "Chapter 4 ringed for Kyoto")
+        capture("Long row, Kyoto selected")
+        assertWhole(cell("1", app), app, "Chapter 1, back at the start")
+        capture("Long row, back at the start, Kyoto selected")
     }
 }

@@ -81,6 +81,9 @@ enum UITestFlag: String, CaseIterable {
     case placesPrivacyFixture = "LEAF_UI_PLACES_PRIVACY_FIXTURE"
     // A journal as Leaf 1.61 left it around Seattle: every area named by its country only.
     case placesSeattle161 = "LEAF_UI_PLACES_SEATTLE_161"
+    // With the places fixture: Night Ferry's journal as the owner's Bothell book had it, one
+    // chapter opened again and again the same day, written by 1.63 and 1.64.0 (UITestPlacesFixture.writeBothell)
+    case placesBothell = "LEAF_UI_PLACES_BOTHELL"
     // Library: two stand-in tiles after Series, so the shortcut row overflows at any text size
     case libraryExtraTiles = "LEAF_UI_LIBRARY_EXTRA_TILES"
     // Recap

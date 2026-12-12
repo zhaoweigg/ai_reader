@@ -104,10 +104,6 @@ final class ReadingPlaceJournal: ObservableObject {
 
     /// A book's visits in the order they happened, with and without a place.
     func visits(for edition: String) -> [PlaceVisit] { visibleVisits.filter { $0.edition == edition } }
-    /// A book's latest visit, hidden or not: the one a new sitting may go on with.
-    func latestVisit(edition: String) -> PlaceVisit? {
-        contents.visits.filter { $0.edition == edition }.max { $0.order < $1.order }
-    }
 
     /// Every visible area that has a visit, in `year` when one is given; the latest visit first.
     func areas(year: Int? = nil) -> [AreaSummary] {
@@ -422,19 +418,31 @@ extension PlaceVisit {
     /// named by the reader, and `later` reading on from where this one ended. A sitting starts
     /// at the first page turned, so a book opened again where it was left starts a page past
     /// this visit's end; each such sitting used to be a row of its own that read the same
-    /// ("Ch. 1, 0%"). With `resumedAt`, the saved place the book opened at, that place must be
+    /// ("Ch. 1, 0%"). `samePlace` says whether two areas are one place (by default only the
+    /// same area, or both no place).
+    func continues(into later: PlaceVisit, resumedAt: Double? = nil, samePlace: (String?, String?) -> Bool = { $0 == $1 }) -> Bool {
+        samePlace(areaID, later.areaID) && readsOn(into: later, resumedAt: resumedAt)
+    }
+    /// Whether `later` reads on from where this visit ended, the same book, day and mode,
+    /// neither named. With `resumedAt`, the saved place the book opened at, that place must be
     /// this visit's end, however long a page is. Without it (journals written before this),
     /// `later` must start within a page or two of it. Reading the same pages again, or
     /// starting further on, is another visit.
-    func continues(into later: PlaceVisit, resumedAt: Double? = nil) -> Bool {
-        guard edition == later.edition, day == later.day, mode == later.mode, areaID == later.areaID,
-              label == nil, later.label == nil else { return false }
+    func readsOn(into later: PlaceVisit, resumedAt: Double? = nil) -> Bool {
+        guard edition == later.edition, day == later.day, mode == later.mode, label == nil, later.label == nil else { return false }
         let end = max(range.startFraction, range.endFraction), gap = later.range.startFraction - end
         if let resumedAt { return abs(resumedAt - end) <= Self.slack && gap >= -Self.slack }
         if let pages = range.pages, let next = later.range.pages {
             return (pages.upperBound...pages.upperBound + 2).contains(next.lowerBound)
         }
         return gap >= -Self.slack && gap <= Self.pageGap
+    }
+    /// Whether this visit, with no place, is what was read in the sitting of `mapped` after its
+    /// last fix: it starts exactly where that visit ends, in the same book, day and mode.
+    func isRemainder(of mapped: PlaceVisit) -> Bool {
+        guard areaID == nil, mapped.areaID != nil, edition == mapped.edition, day == mapped.day, mode == mapped.mode,
+              label == nil, mapped.label == nil else { return false }
+        return abs(min(range.startFraction, range.endFraction) - max(mapped.range.startFraction, mapped.range.endFraction)) <= Self.slack
     }
     private static let slack = 0.000_5
     /// How far past a visit's end the next sitting may start and still go on with it, when
@@ -459,22 +467,63 @@ extension PlaceVisit {
 }
 
 extension ReadingPlaceJournal.Contents {
-    /// Folds each visit that goes on with the one before it in the same book into that one.
-    /// Returns whether anything changed.
+    /// What a visit goes on with, among a book's visits so far.
+    enum Continuation: Equatable {
+        /// The latest visit.
+        case latest
+        /// The visit before the latest, with the latest, the rest of its sitting with no
+        /// place, between them.
+        case acrossRemainder
+    }
+    /// Whether `later` goes on with the book's latest visit, or, when that is the stretch read
+    /// with no place after the last fix of a sitting, with the visit before it. The owner's
+    /// book opened again and again in Bothell gave a row each time: a sitting's one fix
+    /// places its first page, the next page has no place, and that stretch was the latest
+    /// visit, which the next opening in Bothell could not go on with.
+    func continuation(after latest: PlaceVisit, before: PlaceVisit?, into later: PlaceVisit, resumedAt: Double?) -> Continuation? {
+        if latest.continues(into: later, resumedAt: resumedAt, samePlace: samePlace) { return .latest }
+        if later.areaID != nil, let before, latest.isRemainder(of: before), samePlace(before.areaID, later.areaID),
+           latest.readsOn(into: later, resumedAt: resumedAt) { return .acrossRemainder }
+        return nil
+    }
+    /// Whether two areas are one place for a visit going on: the same area, or two that touch
+    /// (GPS drift at one spot lands in the next cell, or an uncertain fix in a coarser area),
+    /// both shown or both hidden and not named differently by the reader. Nil is no place.
+    func samePlace(_ first: String?, _ second: String?) -> Bool {
+        if first == second { return true }
+        guard let first, let second, let a = areas[first], let b = areas[second],
+              a.isHidden == b.isHidden, a.personalName == b.personalName else { return false }
+        let distance = OfflinePlaceNamer.distance(CLLocationCoordinate2D(latitude: a.latitude, longitude: a.longitude),
+                                                  CLLocationCoordinate2D(latitude: b.latitude, longitude: b.longitude))
+        return distance <= a.radius + b.radius
+    }
+
+    /// Folds each visit that goes on with the one before it in the same book into that one,
+    /// with the stretch of no place between them when there is one. Returns whether anything changed.
     mutating func mergeResumedVisits() -> Bool {
-        var kept: [PlaceVisit] = []
-        var latest: [String: Int] = [:]
+        var kept: [PlaceVisit?] = []
+        /// Each book's kept visits, as indexes into `kept`, in order.
+        var books: [String: [Int]] = [:]
         var changed = false
         for visit in visits.sorted(by: { $0.order < $1.order }) {
-            if let index = latest[visit.edition], kept[index].continues(into: visit) {
-                kept[index] = kept[index].joined(with: visit)
+            let chain = books[visit.edition] ?? []
+            if let last = chain.last, let latest = kept[last],
+               let found = continuation(after: latest, before: chain.dropLast().last.flatMap { kept[$0] }, into: visit, resumedAt: nil) {
+                switch found {
+                case .latest: kept[last] = latest.joined(with: visit)
+                case .acrossRemainder:
+                    let target = chain[chain.count - 2]
+                    kept[target] = kept[target]?.joined(with: latest).joined(with: visit)
+                    kept[last] = nil
+                    books[visit.edition]?.removeLast()
+                }
                 changed = true
             } else {
-                latest[visit.edition] = kept.count
+                books[visit.edition, default: []].append(kept.count)
                 kept.append(visit)
             }
         }
-        if changed { visits = kept }
+        if changed { visits = kept.compactMap { $0 } }
         return changed
     }
 }

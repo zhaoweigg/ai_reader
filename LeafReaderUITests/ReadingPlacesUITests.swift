@@ -196,13 +196,15 @@ final class ReadingPlacesUITests: XCTestCase {
         expectStatus(app, "On.")
     }
 
-    /// The owner's screenshot: a book opened, closed and opened again at its start, in one place,
-    /// showed three identical rows ("Bothell, Dec 11 · Ch. 1, 0% · Read"), a "3" over a "1" on the
-    /// chapter tile, and "ou are here" cut off. Now it is one visit, the place says where it is,
-    /// and the tile names its chapter.
+    /// The owner's screenshots: a book opened, closed and opened again at its start, in one place,
+    /// showed identical rows ("Bothell, Dec 11 · Ch. 1, 0% · Read"). On 1.64.0 they stayed: each
+    /// opening turned a page or two, the one fix placed the first, and the page after it, with no
+    /// place, kept the next opening from going on with the visit. Now it is one visit, the place
+    /// says where it is, and the tile counts the rows.
     @MainActor func testOpeningABookAgainInOnePlaceIsOneVisitThatSaysWhereItIs() {
         continueAfterFailure = false
-        let app = launch(at: Self.bothell)
+        // No second request inside a sitting, so the page after the fix has no place, as on the phone.
+        let app = launch(at: Self.bothell, schedule: "600,600")
         turnOn(app)
         let book = "The Art of Noticing"
         func open() {
@@ -223,13 +225,15 @@ final class ReadingPlacesUITests: XCTestCase {
             open()
             turnPage(app)
             _ = expectProbe(app, "opening \(opening) is placed") { $0.located >= 1 && !$0.visits.isEmpty }
+            turnPage(app)
             closeBook(app)
         }
         // The probe is on the setup screen as well as in the reader.
         openSetup(app)
         let state = expectProbe(app, "the sittings are written") { !$0.visits.isEmpty }
-        XCTAssertEqual(state.visits.count, 1, "Three sittings a page apart, in one place, the same day: one visit. \(state.summary)")
-        XCTAssertTrue(state.visits.first?.contains("Bothell") == true, state.summary)
+        XCTAssertEqual(state.visits.filter { $0.contains("Bothell") }.count, 1,
+                       "Three sittings of two pages, in one place, the same day: one visit. \(state.summary)")
+        XCTAssertEqual(state.visits.count, 2, "And the last page read, after the last fix, with no place. \(state.summary)")
 
         // Where I read, from the reader's toolbar.
         open()
@@ -241,12 +245,12 @@ final class ReadingPlacesUITests: XCTestCase {
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'visitRow-'"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         for _ in 0..<3 where !rows.firstMatch.isHittable { app.swipeUp() }
-        XCTAssertEqual(rows.count, 1, rows.allElementsBoundByIndex.map(\.label).joined(separator: " / "))
-        let row = rows.firstMatch.label
+        XCTAssertEqual(rows.count, 2, rows.allElementsBoundByIndex.map(\.label).joined(separator: " / "))
+        let row = rows.allElementsBoundByIndex.map(\.label).first { $0.contains("Bothell") } ?? ""
         XCTAssertTrue(row.contains("Bothell") && row.contains("Washington, United States") && row.contains("Ch. "), row)
         let here = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'timelineCell-' AND label CONTAINS 'you are here'")).firstMatch
         XCTAssertTrue(here.exists)
-        XCTAssertTrue(here.label.contains(", 1 visit, mapped, you are here"), here.label)
+        XCTAssertTrue(here.label.contains(", 2 visits, mapped, you are here"), here.label)
         capture("Where I read after three openings in Bothell")
     }
 
