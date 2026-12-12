@@ -51,7 +51,9 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         locator.clock = { clock.now }
         if let place { locator.answer = { PlaceFix(latitude: place.latitude, longitude: place.longitude, accuracy: 20, timestamp: clock.now) } }
         let capture = ReadingPlaceCapture(journal: journal, locator: locator, defaults: defaults, schedule: schedule, clock: { clock.now },
-                                          namer: { coordinate, _ in AreaLabel(city: coordinate.longitude > 138 ? "Tokyo" : "Kyoto", country: "Japan") }, observesApp: false)
+                                          namer: { coordinate, _ in
+                                              coordinate.longitude < 0 ? AreaLabel(city: "Bothell", region: "Washington", country: "United States")
+                                                  : AreaLabel(city: coordinate.longitude > 138 ? "Tokyo" : "Kyoto", country: "Japan") }, observesApp: false)
         return Rig(capture: capture, journal: journal, locator: locator, clock: clock, defaults: defaults)
     }
     private func at(_ fraction: Double) -> CapturePosition {
@@ -103,7 +105,7 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(rig.journal.areas().first?.visitCount, 1, "One sitting in one place is one visit")
     }
 
-    func testIdleTimeOnOnePageAsksForNothingAndEndsTheSitting() {
+    func testIdleTimeOnOnePageAsksForNothingAndEndsTheSittingButNotTheVisit() {
         let rig = rig()
         read(rig, from: 0.10, pages: 2)
         XCTAssertEqual(rig.locator.requests.count, 1)
@@ -114,8 +116,9 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         read(rig, from: 0.104, pages: 2)
         XCTAssertEqual(rig.locator.requests.count, 2)
         rig.capture.stop()
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.0 place", "10.0–10.2 no place", "10.4–10.4 place", "10.4–10.6 no place"])
-        XCTAssertEqual(rig.journal.areas().first?.visitCount, 2)
+        // The same place the same day: the visit goes on, with the stretch between the fixes.
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.4 place", "10.4–10.6 no place"])
+        XCTAssertEqual(rig.journal.areas().first?.visitCount, 1)
     }
 
     func testThirtyMinutesOfRapidSwitchesStayInsideTheBudgetErrorsIncluded() {
@@ -182,7 +185,7 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(timeline[1].areaIDs.count, 2)
     }
 
-    func testAnotherAreaALateCheckpointOrAnUncertainFixDoNotBoundTheStretch() {
+    func testAnotherPlaceBoundsTheStretchButALateCheckpointOrAnUncertainFixThereDoNot() {
         // Kyoto at the first page, Tokyo two minutes on: nothing between them is placed.
         var rig = rig()
         read(rig, from: 0.10, pages: 4)
@@ -194,15 +197,16 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(spans(visits), ["10.0–10.0 place", "10.0–10.8 no place", "10.8–10.8 place", "10.8–11.0 no place"])
         XCTAssertNotEqual(visits[0].areaID, visits[2].areaID)
 
-        // The same area, but thirteen minutes after the last checkpoint.
+        // The same area thirteen minutes after the last checkpoint: one place, one visit.
         var slow = ReadingPlaceCapture.Schedule(); slow.spacing = 780
         rig = self.rig(schedule: slow)
         read(rig, from: 0.10, pages: 33)
         XCTAssertEqual(rig.locator.requests.count, 3)
         rig.capture.stop()
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.8 place", "10.8–16.0 no place", "16.0–16.0 place", "16.0–16.4 no place"])
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–16.0 place", "16.0–16.4 no place"])
 
-        // A fix good only to three kilometres names a wider area, which is not the neighbourhood.
+        // A fix good only to three kilometres names a wider area around the neighbourhood: the
+        // same place, so the visit goes on and keeps its neighbourhood.
         rig = self.rig()
         read(rig, from: 0.10, pages: 4)
         rig.locator.answer = { self.fix(rig, Self.kyoto, accuracy: 3_000) }
@@ -210,8 +214,8 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         read(rig, from: 0.108, pages: 2)
         rig.capture.stop()
         visits = rig.journal.visits(for: "ferry")
-        XCTAssertEqual(spans(visits), ["10.0–10.0 place", "10.0–10.8 no place", "10.8–10.8 place", "10.8–11.0 no place"])
-        XCTAssertEqual(visits.compactMap(\.areaID).compactMap { rig.journal.area($0)?.precision }, [.neighbourhood, .city])
+        XCTAssertEqual(spans(visits), ["10.0–10.8 place", "10.8–11.0 no place"])
+        XCTAssertEqual(visits.compactMap(\.areaID).compactMap { rig.journal.area($0)?.precision }, [.neighbourhood])
 
         // Too uncertain to place at all, a stale fix and an invalid one: no checkpoint.
         for bad in [PlaceFix(latitude: 35, longitude: 135.7, accuracy: 80_000, timestamp: Date()), PlaceFix(latitude: 35, longitude: 135.7, accuracy: -1, timestamp: Date()),
@@ -251,12 +255,12 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         other.clock.now += 130; other.capture.activity(edition: "ferry", mode: .read, at: at(0.494))
         XCTAssertEqual(other.locator.requests.count, 2, "Reading on from there is checked like any other stretch")
         other.capture.stop()
-        XCTAssertEqual(spans(other.journal.visits(for: "ferry")), ["50.0–50.0 place", "50.0–50.2 no place", "49.4–49.4 place"])
+        XCTAssertEqual(spans(other.journal.visits(for: "ferry")), ["49.4–50.2 place"], "In the same place, the same visit, now from further back")
         // Paging back and then leaving adds nothing.
         read(other, from: 0.70, pages: 2)
         other.clock.now += 20; other.capture.activity(edition: "ferry", mode: .read, at: at(0.69))
         other.capture.stop()
-        XCTAssertEqual(other.journal.visits(for: "ferry").count, 5)
+        XCTAssertEqual(other.journal.visits(for: "ferry").count, 2)
     }
 
     /// The owner's three identical rows, "Bothell, Dec 11 · Ch. 1, 0% · Read": the book opened,
@@ -285,12 +289,13 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         read(rig, from: 0.006, pages: 11)
         rig.capture.stop()
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–1.4 place", "1.4–2.6 no place"])
-        // Back to the start of it: reading the same pages again is another visit.
+        // Back to the start of it: reading the same pages again, the same day in the same place,
+        // is still that visit, with the stretch read with no place before it.
         rig.clock.now += 600
         read(rig, from: 0.0, pages: 1)
         rig.capture.stop()
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–1.4 place", "1.4–2.6 no place", "0.0–0.0 place"])
-        // So is the next day, and so is another place.
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–2.6 place"])
+        // The next day is another visit, and so is another place.
         rig.clock.now += 86_400
         read(rig, from: 0.0, pages: 1)
         rig.capture.stop()
@@ -298,28 +303,33 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         rig.locator.answer = { self.fix(rig, Self.tokyo) }
         read(rig, from: 0.0, pages: 1)
         rig.capture.stop()
-        XCTAssertEqual(rig.journal.visits(for: "ferry").count, 5)
+        XCTAssertEqual(rig.journal.visits(for: "ferry").count, 3)
     }
-    /// In a short book a page is a tenth of it: what matters is that the book opened where the
-    /// last visit ended, however far the first page turned then goes.
-    func testABookOpenedWhereTheLastVisitEndedGoesOnWithItHoweverLongItsPages() throws {
+    /// Wherever the book opens (where it was left, Read from here, another device's place, a
+    /// jump), and however long its pages, every sitting in one place on one day is one visit,
+    /// from the earliest page read to the furthest.
+    func testEverySittingInOnePlaceOnOneDayIsOneVisitWhereverTheBookOpened() throws {
         let rig = rig()
-        func sitting(opened: Double?, turnedTo fraction: Double) {
-            rig.capture.activity(edition: "ferry", mode: .read, at: at(fraction), resumedAt: opened)
+        func sitting(turnedTo fraction: Double) {
+            rig.capture.activity(edition: "ferry", mode: .read, at: at(fraction))
             rig.capture.stop()
             rig.clock.now += 120
         }
-        sitting(opened: nil, turnedTo: 0.17)
-        sitting(opened: 0.17, turnedTo: 0.26)
-        sitting(opened: 0.26, turnedTo: 0.34)
+        sitting(turnedTo: 0.17)
+        sitting(turnedTo: 0.26)
+        sitting(turnedTo: 0.34)
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place"])
-        // Opened somewhere else (Read from here, another device's place): another visit.
-        sitting(opened: 0.05, turnedTo: 0.43)
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place", "43.0–43.0 place"])
-        // A jump before the first page turned: not reading on from where it opened.
+        sitting(turnedTo: 0.43)
         rig.capture.jump()
-        sitting(opened: nil, turnedTo: 0.52)
-        XCTAssertEqual(rig.journal.visits(for: "ferry").count, 3)
+        sitting(turnedTo: 0.52)
+        sitting(turnedTo: 0.05)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["5.0–52.0 place"])
+        // A named visit keeps itself, and the next sitting starts a visit of its own.
+        let named = try XCTUnwrap(rig.journal.visits(for: "ferry").first)
+        rig.journal.setLabel("Porch", visit: named.id)
+        sitting(turnedTo: 0.60)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["5.0–52.0 place", "60.0–60.0 place"])
+        XCTAssertEqual(rig.journal.visits(for: "ferry").map(\.label), ["Porch", nil])
     }
     /// Journals written before this kept every opening as its own visit; they merge when the
     /// journal opens, by the same rule, and a named visit is never merged away.
@@ -366,31 +376,30 @@ final class ReadingPlaceCaptureTests: XCTestCase {
             (Self.bothell.latitude, Self.bothell.longitude, 20),
             (Self.bothell.latitude + 0.003, Self.bothell.longitude, 900),      // uncertain: a city-wide area
             (Self.bothell.latitude, Self.bothell.longitude + 0.013, 30),       // the next neighbourhood cell
+            (Self.bothell.latitude + 0.02, Self.bothell.longitude, 20),        // two kilometres off, still Bothell
             (Self.bothell.latitude, Self.bothell.longitude, 20)
         ]
-        var opened: Double?
         var page = 0.001
         for fix in fixes {
             rig.locator.answer = { PlaceFix(latitude: fix.latitude, longitude: fix.longitude, accuracy: fix.accuracy, timestamp: rig.clock.now) }
-            rig.capture.activity(edition: "ferry", mode: .read, at: at(page), resumedAt: opened)
+            rig.capture.activity(edition: "ferry", mode: .read, at: at(page))
             rig.clock.now += 5
             page += 0.001
             rig.capture.activity(edition: "ferry", mode: .read, at: at(page))
             rig.capture.stop()
-            opened = page
             page += 0.001
             rig.clock.now += 420
         }
-        XCTAssertEqual(rig.locator.requests.count, 4, "Each opening asked once")
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.7 place", "0.7–0.8 no place"],
+        XCTAssertEqual(rig.locator.requests.count, 5, "Each opening asked once")
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.9 place", "0.9–1.0 no place"],
                        "One visit in Bothell; only the last page, read after the last fix, has no place")
         let visits = rig.journal.visits(for: "ferry")
         XCTAssertEqual(Set(visits.compactMap(\.areaID)).count, 1, "The visit keeps its first area")
-        // Somewhere else, opened where it was left: not that visit.
+        // Somewhere else: not that visit.
         rig.locator.answer = { self.fix(rig, Self.kyoto) }
-        rig.capture.activity(edition: "ferry", mode: .read, at: at(page), resumedAt: opened)
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(page))
         rig.capture.stop()
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.7 place", "0.7–0.8 no place", "0.9–0.9 place"])
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.9 place", "0.9–1.0 no place", "1.1–1.1 place"])
     }
 
     /// A fix can take seconds: pages turned before it arrives are this sitting's own stretch
@@ -404,7 +413,7 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.1 place", "0.1–0.2 no place"])
         rig.clock.now += 420
         rig.locator.answer = nil
-        rig.capture.activity(edition: "ferry", mode: .read, at: at(0.003), resumedAt: 0.002)
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(0.003))
         rig.clock.now += 2
         rig.capture.activity(edition: "ferry", mode: .read, at: at(0.004))
         rig.clock.now += 2

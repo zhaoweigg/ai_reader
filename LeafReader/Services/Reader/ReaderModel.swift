@@ -74,9 +74,6 @@ final class ReaderModel: NSObject, ObservableObject {
     /// Where I read: what the journal keeps about this book, and where its sections start.
     var placeEdition: PlaceEdition?
     var placeSections: [Double] = []
-    /// Where Where I read's first sitting picks up: the saved place the book opened at. Cleared by
-    /// the first reading reported, and by any jump; a remembered place (Read from here) has none.
-    var placeResumedAt: Double?
     var placeOutlineRequested = false
 
     func setReadingClearance(_ height: CGFloat) {
@@ -109,7 +106,6 @@ final class ReaderModel: NSObject, ObservableObject {
         super.init()
         locator = initialLocator ?? library.book(bookID)?.locator ?? ""
         fraction = library.book(bookID)?.progress ?? 0
-        if initialLocator == nil, library.book(bookID)?.locator.isEmpty == false { placeResumedAt = fraction }
         if returnsToSaved, !isPreview, let book = library.book(bookID), !book.locator.isEmpty, book.locator != initialLocator {
             returnPoint = ReturnPoint(locator: book.locator, fraction: book.progress,
                                       label: "\(ReadingStatus.percent(book.progress, finished: book.isFinished))%")
@@ -564,10 +560,7 @@ final class ReaderModel: NSObject, ObservableObject {
         initialPDFPage = nil
         (view as? ReaderPDFView)?.afterInitialLayout = nil
         pdfJumpPending = true
-        // Going to the saved page is not a jump away from it: the first sitting still picks up there.
-        let resume = placeResumedAt
         pdfPageChanged()
-        placeResumedAt = resume
     }
     /// The page change a jump causes (the slider, Contents, search, a way back) is not reading.
     func notePDFJump(to page: PDFPage) {

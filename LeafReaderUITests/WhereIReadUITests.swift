@@ -449,6 +449,32 @@ final class WhereIReadUITests: XCTestCase {
         }
     }
 
+    /// The owner's book on 1.64.1 (2026-12-11, default text size): three Bothell rows of
+    /// "Dec 11 · Ch. 1, 0%" because one fix drifted two kilometres, into an area that does not
+    /// touch the others, still in Bothell. One visit per book, place (as its pin shows it), day
+    /// and mode: one Bothell row and "1 visit". Settings › Diagnostics says what the journal
+    /// folded when it opened, and that nothing at one place on one day stayed apart.
+    @MainActor func testDriftedBothellFixesAreOneVisitAndDiagnosticsSaySo() {
+        let app = launch(bothell: true)
+        app.selectTab("Settings")
+        let link = app.buttons["placesKeptApartSettings"]
+        revealSettingsRow(link, app: app)
+        link.tap()
+        XCTAssertTrue(app.staticTexts["keptApartNone"].waitForExistence(timeout: 5))
+        let folded = app.descendants(matching: .any)["keptApartFolded"].firstMatch
+        XCTAssertTrue(folded.label.contains("6") || (folded.value as? String)?.contains("6") == true, "Eight visits folded into two: \(folded.label)")
+        capture("Diagnostics, visits kept apart")
+        app.selectTab("Library")
+        openFromShelf("Night Ferry", app)
+        XCTAssertTrue(header(app).contains("1 place · 2 visits"), header(app))
+        XCTAssertEqual(visitRows(app).filter { $0.contains("Bothell") }.count, 1, visitRows(app).joined(separator: " | "))
+        capture("Bothell, one visit")
+        selectPlace("Bothell", app)
+        XCTAssertTrue(app.buttons["placeRow-Bothell"].label.contains("1 visit"), app.buttons["placeRow-Bothell"].label)
+        XCTAssertEqual(visitRows(app).count, 1, visitRows(app).joined(separator: " | "))
+        capture("Bothell selected, one visit")
+    }
+
     /// A long row (on the Pro Max): its first and last tiles whole with the row scrolled to
     /// either end, selected and ringed, and "you are here" under chapter 9.
     @MainActor func testALongRowShowsItsEndTilesWholeAtEitherEnd() {
