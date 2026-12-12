@@ -322,6 +322,8 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         sitting(turnedTo: 0.43)
         rig.capture.jump()
         sitting(turnedTo: 0.52)
+        // Half an hour on, so the five-a-half-hour budget answers again: back to an earlier page.
+        rig.clock.now += 1_800
         sitting(turnedTo: 0.05)
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["5.0–52.0 place"])
         // A named visit keeps itself, and the next sitting starts a visit of its own.

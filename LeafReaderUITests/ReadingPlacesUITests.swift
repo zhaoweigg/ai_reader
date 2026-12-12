@@ -479,13 +479,14 @@ final class ReadingPlacesUITests: XCTestCase {
         app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.25)
         Thread.sleep(forTimeInterval: 2)
         XCTAssertEqual(probe(app).visits.count, 1, "A jump records nothing")
+        // Read from there in the same place the same day: still that visit, now from that page.
         turnPage(app)
         closeBook(app)
         openSetup(app)
         state = probe(app)
-        XCTAssertEqual(state.visits.count, 2, state.summary)
-        XCTAssertTrue(state.visits[0].hasPrefix("read|pp. 73–74|n"), state.summary)
-        XCTAssertTrue(state.visits[1].hasPrefix("read|p. "), state.summary)
+        XCTAssertEqual(state.visits.count, 1, state.summary)
+        XCTAssertTrue(state.visits[0].hasPrefix("read|pp. ") && state.visits[0].contains("–74|n"), state.summary)
+        XCTAssertFalse(state.visits[0].hasPrefix("read|pp. 73"), state.summary)
         XCTAssertEqual(state.located, 2, state.summary)
         XCTAssertEqual(state.background, 0, state.summary)
     }
