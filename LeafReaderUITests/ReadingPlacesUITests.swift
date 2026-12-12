@@ -17,6 +17,8 @@ final class ReadingPlacesUITests: XCTestCase {
     static let kyoto = CLLocation(latitude: 35.0052, longitude: 135.7716)
     /// The centre of the fixture's Tokyo neighbourhood.
     static let tokyo = CLLocation(latitude: 35.681, longitude: 139.767)
+    /// Bothell, Washington, where the owner opened a book three times without reading on.
+    static let bothell = CLLocation(latitude: 47.7601, longitude: -122.2054)
     /// The fixture seeds nine visits.
     static let seeded = 9
 
@@ -79,7 +81,13 @@ final class ReadingPlacesUITests: XCTestCase {
     /// The line under the switch that says what is happening now.
     @MainActor private func expectStatus(_ app: XCUIApplication, _ beginning: String, file: StaticString = #filePath, line: UInt = #line) {
         let status = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", beginning)).firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 8), "The setup screen should say \"\(beginning)…\"", file: file, line: line)
+        // The status is the footer under the main switch. `flip` may have scrolled the Form to reach a
+        // lower switch, and a Form drops rows it has scrolled away from: reveal it from either side.
+        if !status.waitForExistence(timeout: 3) {
+            for _ in 0..<4 where !status.exists { app.swipeDown(); _ = status.waitForExistence(timeout: 1) }
+            for _ in 0..<6 where !status.exists { app.swipeUp(); _ = status.waitForExistence(timeout: 1) }
+        }
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "The setup screen should say \"\(beginning)…\"", file: file, line: line)
     }
     @MainActor private func readingSurface(_ app: XCUIApplication) -> XCUIElement {
         let web = app.webViews["bookWebView"]
@@ -188,6 +196,60 @@ final class ReadingPlacesUITests: XCTestCase {
         expectStatus(app, "On.")
     }
 
+    /// The owner's screenshot: a book opened, closed and opened again at its start, in one place,
+    /// showed three identical rows ("Bothell, Dec 11 · Ch. 1, 0% · Read"), a "3" over a "1" on the
+    /// chapter tile, and "ou are here" cut off. Now it is one visit, the place says where it is,
+    /// and the tile names its chapter.
+    @MainActor func testOpeningABookAgainInOnePlaceIsOneVisitThatSaysWhereItIs() {
+        continueAfterFailure = false
+        let app = launch(at: Self.bothell)
+        turnOn(app)
+        let book = "The Art of Noticing"
+        func open() {
+            app.selectTab("Library")
+            let card = app.buttons["book-\(book)"]
+            // The library grid makes its cards as they come near; bring this one fully into view.
+            for _ in 0..<8 where !card.exists || visibleFrame(of: card, in: app).height < card.frame.height - 1 {
+                let up = !card.exists || card.frame.midY > app.frame.midY
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.35))
+                start.press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.45 : 0.6)))
+            }
+            tapVisibleCentre(of: card, in: app)
+            waitForBook(app)
+        }
+        // Opening is not reading; each sitting starts on its first page turned, a page on from the last.
+        // Openings inside a minute lean on the last fix instead of asking again.
+        for opening in 1...3 {
+            open()
+            turnPage(app)
+            _ = expectProbe(app, "opening \(opening) is placed") { $0.located >= 1 && !$0.visits.isEmpty }
+            closeBook(app)
+        }
+        // The probe is on the setup screen as well as in the reader.
+        openSetup(app)
+        let state = expectProbe(app, "the sittings are written") { !$0.visits.isEmpty }
+        XCTAssertEqual(state.visits.count, 1, "Three sittings a page apart, in one place, the same day: one visit. \(state.summary)")
+        XCTAssertTrue(state.visits.first?.contains("Bothell") == true, state.summary)
+
+        // Where I read, from the reader's toolbar.
+        open()
+        showReaderControls(app)
+        let places = app.buttons["readerPlaces"]
+        XCTAssertTrue(places.waitForExistence(timeout: 5))
+        places.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["whereIRead"].firstMatch.waitForExistence(timeout: 10))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'visitRow-'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !rows.firstMatch.isHittable { app.swipeUp() }
+        XCTAssertEqual(rows.count, 1, rows.allElementsBoundByIndex.map(\.label).joined(separator: " / "))
+        let row = rows.firstMatch.label
+        XCTAssertTrue(row.contains("Bothell") && row.contains("Washington, United States") && row.contains("Ch. "), row)
+        let here = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'timelineCell-' AND label CONTAINS 'you are here'")).firstMatch
+        XCTAssertTrue(here.exists)
+        XCTAssertTrue(here.label.contains(", 1 visit, mapped, you are here"), here.label)
+        capture("Where I read after three openings in Bothell")
+    }
+
     @MainActor func testSetupShowsPrivateRecoveryAndDeletionWithoutEnablingCapture() {
         continueAfterFailure = false
         let app = launch()
@@ -275,9 +337,13 @@ final class ReadingPlacesUITests: XCTestCase {
         // The second request waits for the schedule (eight seconds here), however much is
         // read meanwhile, and then for progress.
         turnPage(app)
-        if Date().timeIntervalSince(placedAt) < 6 { XCTAssertEqual(probe(app).located, 1, "Reading on does not bring the second request forward") }
-        Thread.sleep(forTimeInterval: max(0, 9 - Date().timeIntervalSince(placedAt)))
-        XCTAssertEqual(probe(app).located, 1, "Time alone asks for nothing")
+        // Only meaningful when that page turn landed well before the schedule: on a loaded
+        // simulator the turn itself can finish after eight seconds, and then it is progress.
+        if Date().timeIntervalSince(placedAt) < 6 {
+            XCTAssertEqual(probe(app).located, 1, "Reading on does not bring the second request forward")
+            Thread.sleep(forTimeInterval: max(0, 9 - Date().timeIntervalSince(placedAt)))
+            XCTAssertEqual(probe(app).located, 1, "Time alone asks for nothing")
+        }
         turnPage(app)
         state = expectProbe(app, "the second checkpoint proves the stretch") { $0.located == 2 && $0.visits.first != single }
         XCTAssertEqual(state.visits.count, 1, state.summary)
@@ -327,8 +393,11 @@ final class ReadingPlacesUITests: XCTestCase {
         XCTAssertEqual(state.visits, before.visits, state.summary)
         XCTAssertEqual(state.located, 2, state.summary)
         XCTAssertFalse(state.recording, state.summary)
-        XCTAssertEqual(app.switches["placesPaused"].value as? String, "1")
         XCTAssertEqual(app.switches["placesEnabled"].value as? String, "1")
+        // Below the fold, and a Form makes its rows as they come near.
+        let paused = app.switches["placesPaused"]
+        for _ in 0..<4 where !paused.waitForExistence(timeout: 1) { app.swipeUp() }
+        XCTAssertEqual(paused.value as? String, "1")
     }
 
     /// Scroll, with Nearby spot: screens read at the café join the spot already called

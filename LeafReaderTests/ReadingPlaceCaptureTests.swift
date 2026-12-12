@@ -144,7 +144,10 @@ final class ReadingPlaceCaptureTests: XCTestCase {
             other.clock.now += 20
         }
         XCTAssertEqual(other.locator.requests.count, 3, "Three minutes of switching: one request a minute, not one a switch")
-        XCTAssertEqual(other.journal.contents.visits.filter { $0.areaID != nil }.count, 9)
+        // Each return picks up a page on from where that book was left, in the same place:
+        // one visit a book, every stretch of it placed.
+        XCTAssertEqual(other.journal.contents.visits.filter { $0.areaID != nil }.count, 2)
+        XCTAssertEqual(other.journal.visits(for: "ferry").count, 1)
     }
 
     // MARK: Evidence and continuity
@@ -256,6 +259,99 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(other.journal.visits(for: "ferry").count, 5)
     }
 
+    /// The owner's three identical rows, "Bothell, Dec 11 · Ch. 1, 0% · Read": the book opened,
+    /// closed and opened again in one place without reading on. Each opening is its own sitting
+    /// with its own first fix; picking up where the last visit there ended goes on with it.
+    func testReopeningWhereTheLastVisitEndedInTheSamePlaceGoesOnWithThatVisit() throws {
+        let rig = rig()
+        for _ in 0..<3 {
+            read(rig, from: 0.0, pages: 1)
+            rig.capture.stop()
+            rig.clock.now += 120
+        }
+        XCTAssertEqual(rig.locator.requests.count, 3, "Each opening is its own sitting with its own fix")
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.0 place"])
+        // A sitting starts on the first page turned: opened again and read a page on, three times.
+        // (Half an hour on, so the five-a-half-hour budget answers each of them.)
+        rig.clock.now += 1_800
+        for opening in 1...3 {
+            read(rig, from: 0.002 * Double(opening), pages: 1)
+            rig.capture.stop()
+            rig.clock.now += 120
+        }
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.6 place"], "Page by page, one visit")
+        // Reading on from there, later the same day: still that visit, now longer.
+        rig.clock.now += 3_600
+        read(rig, from: 0.006, pages: 11)
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–1.4 place", "1.4–2.6 no place"])
+        // Back to the start of it: reading the same pages again is another visit.
+        rig.clock.now += 600
+        read(rig, from: 0.0, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–1.4 place", "1.4–2.6 no place", "0.0–0.0 place"])
+        // So is the next day, and so is another place.
+        rig.clock.now += 86_400
+        read(rig, from: 0.0, pages: 1)
+        rig.capture.stop()
+        rig.clock.now += 120
+        rig.locator.answer = { self.fix(rig, Self.tokyo) }
+        read(rig, from: 0.0, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(rig.journal.visits(for: "ferry").count, 5)
+    }
+    /// In a short book a page is a tenth of it: what matters is that the book opened where the
+    /// last visit ended, however far the first page turned then goes.
+    func testABookOpenedWhereTheLastVisitEndedGoesOnWithItHoweverLongItsPages() throws {
+        let rig = rig()
+        func sitting(opened: Double?, turnedTo fraction: Double) {
+            rig.capture.activity(edition: "ferry", mode: .read, at: at(fraction), resumedAt: opened)
+            rig.capture.stop()
+            rig.clock.now += 120
+        }
+        sitting(opened: nil, turnedTo: 0.17)
+        sitting(opened: 0.17, turnedTo: 0.26)
+        sitting(opened: 0.26, turnedTo: 0.34)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place"])
+        // Opened somewhere else (Read from here, another device's place): another visit.
+        sitting(opened: 0.05, turnedTo: 0.43)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place", "43.0–43.0 place"])
+        // A jump before the first page turned: not reading on from where it opened.
+        rig.capture.jump()
+        sitting(opened: nil, turnedTo: 0.52)
+        XCTAssertEqual(rig.journal.visits(for: "ferry").count, 3)
+    }
+    /// Journals written before this kept every opening as its own visit; they merge when the
+    /// journal opens, by the same rule, and a named visit is never merged away.
+    func testRepeatedOpeningsAlreadyInTheJournalMergeWhenItOpens() throws {
+        let directory = ReadingPlaceJournal.directory(in: try temporaryFolder("LeafPlaces"))
+        let day = LocalDay(year: 2026, month: 12, day: 11)
+        func visit(_ start: Double, _ end: Double, order: Int, area: String? = "home", label: String? = nil, day: LocalDay = day,
+                   highlight: UUID? = nil) -> PlaceVisit {
+            PlaceVisit(edition: "ferry", day: day, order: order, mode: .read,
+                       range: VisitRange(start: "s\(start)", end: "e\(end)", startFraction: start, endFraction: end,
+                                         chapterID: "c0", endChapterID: "c0", chapter: "Chapter 1"),
+                       areaID: area, label: label, highlightIDs: highlight.map { [$0] } ?? [])
+        }
+        let mark = UUID()
+        var contents = ReadingPlaceJournal.Contents()
+        contents.areas["home"] = ReadingArea(id: "home", latitude: 47.76, longitude: -122.2, radius: 750, precision: .neighbourhood,
+                                             label: AreaLabel(city: "Bothell", region: "Washington", country: "United States", countryCode: "US"))
+        contents.visits = [visit(0, 0, order: 1), visit(0, 0, order: 2), visit(0, 0.02, order: 3, highlight: mark),
+                           visit(0.02, 0.02, order: 4, label: "Train"), visit(0.02, 0.02, order: 5),
+                           visit(0.02, 0.02, order: 6, area: nil), visit(0.02, 0.02, order: 7, day: LocalDay(year: 2026, month: 12, day: 12))]
+        contents.nextOrder = 8
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(contents).write(to: directory.appendingPathComponent("journal.json"))
+        let journal = ReadingPlaceJournal(directory: directory)
+        let visits = journal.visits(for: "ferry")
+        XCTAssertEqual(visits.map(\.order), [1, 4, 5, 6, 7])
+        XCTAssertEqual(visits[0].range.endFraction, 0.02)
+        XCTAssertEqual(visits[0].highlightIDs, [mark])
+        XCTAssertEqual(visits[1].label, "Train", "A named visit stays itself")
+        // Read again from disk: the merge was written, and opening again changes nothing.
+        XCTAssertEqual(ReadingPlaceJournal(directory: directory).visits(for: "ferry").map(\.order), [1, 4, 5, 6, 7])
+    }
     func testAReturnVisitLandsOnTheSameAreaAndAHiddenAreaKeepsItsLaterVisits() throws {
         let rig = rig()
         read(rig, from: 0.10, pages: 2)

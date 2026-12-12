@@ -131,13 +131,18 @@ private struct WhereIReadContent: View {
         let emphasized = places.emphasizedPlaces(for: selection, cells: cells)
         return ReadingMapView(pins: places.places.map { place in
             ReadingMapPin(id: place.id, coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
-                          radius: place.radius, title: place.title, subtitle: subtitle(place), emphasis: emphasized.contains(place.id))
+                          radius: place.radius, title: place.title, subtitle: [location(place), subtitle(place)].compactMap { $0 }.joined(separator: " · "),
+                          emphasis: emphasized.contains(place.id))
         }, selectedID: selectedPlace, initialViewport: initialViewport, savedCamera: $mapCamera) { id in select(.place(id)) }
         .frame(height: verticalSizeClass == .compact ? 240 : 300)
         .clipShape(.rect(cornerRadius: 22))
         .accessibilityIdentifier("whereIReadMap")
     }
     private var selectedPlace: String? { if case .place(let id) = selection { return id } else { return nil } }
+
+    /// Where a place is, under its title: "Washington, United States", or under a personal
+    /// name "Portland, Oregon, United States" (in Chinese 美国俄勒冈州波特兰).
+    private func location(_ place: BookPlaces.Place) -> String? { VisitText.location(place) }
 
     /// "Ch. 4 · 2 visits" or "pp. 48–51, pp. 60–72 · 2 visits".
     private func subtitle(_ place: BookPlaces.Place) -> String {
@@ -157,8 +162,10 @@ private struct WhereIReadContent: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(place.title).font(.body.weight(.semibold))
-                                Text([place.areaLabel, subtitle(place)].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                                if let line = location(place) {
+                                    Text(line).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("placeWhere")
+                                }
+                                Text(subtitle(place)).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 8)
                             if selectedPlace == place.id { Image(systemName: "checkmark").foregroundStyle(theme.accent) }
@@ -193,7 +200,13 @@ private struct WhereIReadContent: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 6) {
                         ForEach(cells) { cell in
-                            TimelineCellView(cell: cell, selected: selection == .cell(cell.id), ringed: ringed.contains(cell.id)) {
+                            // "You are here" is wider than its tile: at either end of the row it reaches inwards.
+                            let edge: Alignment = switch TimelineCell.hereEdge(of: cell.id, in: cells) {
+                            case .leading: .leading
+                            case .trailing: .trailing
+                            case .centre: .center
+                            }
+                            TimelineCellView(cell: cell, selected: selection == .cell(cell.id), ringed: ringed.contains(cell.id), hereAlignment: edge) {
                                 select(.cell(cell.id))
                             }
                             .id(cell.id)
@@ -285,7 +298,7 @@ struct VisitRow: View {
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(VisitText.title(visit, in: places)).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
+                VisitText.titleText(visit, in: places).multilineTextAlignment(.leading)
                 Text(VisitText.details(visit, in: places)).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 6)
@@ -309,6 +322,24 @@ enum VisitText {
     static func broader(_ visit: BookPlaces.Visit, _ place: BookPlaces.Place, name: String) -> String? {
         if place.title != name { return place.title }
         return place.areaLabel
+    }
+    /// Where the visit's place is, after the title: "Washington, United States".
+    static func location(_ visit: BookPlaces.Visit, in places: BookPlaces) -> String? {
+        places.place(visit.placeID).flatMap { $0.wider }
+    }
+    /// The row's first line: the title, then where it is in a quieter style, wrapping to a
+    /// second line when long: "Bothell · Washington, United States".
+    static func titleText(_ visit: BookPlaces.Visit, in places: BookPlaces) -> Text {
+        let title = Text(title(visit, in: places)).font(.body.weight(.semibold))
+        guard let wider = location(visit, in: places) else { return title }
+        return title + Text(" · " + wider).font(.subheadline).foregroundColor(.secondary)
+    }
+    /// Under a place's title: where it is, after the area's own label when the title is a
+    /// personal name: "Portland, Oregon, United States".
+    static func location(_ place: BookPlaces.Place) -> String? {
+        guard let wider = place.wider else { return place.areaLabel }
+        guard let label = place.areaLabel else { return wider }
+        return AreaLabel.isChinese(wider) && AreaLabel.isChinese(label) ? wider + label : "\(label), \(wider)"
     }
     static func details(_ visit: BookPlaces.Visit, in places: BookPlaces) -> String {
         var parts = [day(visit.day), visit.range, mode(visit)]
@@ -334,14 +365,19 @@ struct TimelineCellView: View {
     let cell: TimelineCell
     let selected: Bool
     let ringed: Bool
+    /// Where "you are here" lines up with the tile; it is wider than the tile.
+    var hereAlignment: Alignment = .center
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
                 ZStack {
                     TimelineSwatch(state: cell.state)
-                    if cell.visits > 1 {
-                        Text("\(cell.visits)").font(.caption2.weight(.bold))
+                    if let badge = cell.visitBadge {
+                        // How many visits, marked as a count: "3×".
+                        // Inside a fixed tile: capped so "12×" fits rather than turning into "…".
+                        Text(badge).font(.caption2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
                             .foregroundStyle(cell.state == .mapped ? theme.onAccent : theme.foreground)
                     }
                 }
@@ -352,11 +388,16 @@ struct TimelineCellView: View {
                             .padding(-3)
                     }
                 }
-                Text(cell.number).font(.caption.weight(selected ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.6)
+                // The chapter or page, named as one: "Ch. 4", "p. 12".
+                // Capped so the captions of neighbouring cells never run together ("Ch. 3Ch. 4").
+                Text(cell.caption).font(.caption.weight(selected ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.6)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .padding(.horizontal, 3)
                 if cell.isCurrent {
                     // At the largest sizes the words would not fit under one cell; VoiceOver still says them.
                     Text(typeSize.isAccessibilitySize ? "▲" : "▲ you are here").font(.caption2).foregroundStyle(theme.accent).fixedSize()
-                        .frame(width: 44)
+                        .frame(width: 44, alignment: hereAlignment)
+                        .accessibilityIdentifier("timelineYouAreHere")
                 } else if !typeSize.isAccessibilitySize {
                     Text(" ").font(.caption2).accessibilityHidden(true)
                 }
@@ -370,16 +411,7 @@ struct TimelineCellView: View {
         .accessibilityIdentifier("timelineCell-\(cell.number)")
     }
     private var label: String {
-        var parts = [cell.title]
-        switch cell.state {
-        case .mapped: parts.append(String(localized: "mapped"))
-        case .noPlace: parts.append(String(localized: "read or listened, no place recorded"))
-        case .noRecord: parts.append(String(localized: "no reading record"))
-        }
-        if cell.visits > 0 { parts.append(BookPlaces.count(cell.visits, "visit")) }
-        if ringed { parts.append(String(localized: "read at the selected place")) }
-        if cell.isCurrent { parts.append(String(localized: "you are here")) }
-        return parts.joined(separator: ", ")
+        ringed ? cell.accessibilityLabel + ", " + String(localized: "read at the selected place") : cell.accessibilityLabel
     }
 }
 

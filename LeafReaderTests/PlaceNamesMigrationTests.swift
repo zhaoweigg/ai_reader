@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 @testable import LeafReader
 
@@ -73,7 +74,7 @@ final class PlaceNamesMigrationTests: XCTestCase {
         let reopened = ReadingPlaceJournal(directory: directory)
         XCTAssertEqual(reopened.contents, journal.contents)
         XCTAssertTrue(String(decoding: try Data(contentsOf: directory.appendingPathComponent("journal.json")), as: UTF8.self)
-            .contains("\"placeNames\":1"))
+            .contains("\"placeNames\":\(ReadingPlaceJournal.placeNamesRevision)"))
     }
 
     func testRenamedAreasGroupByTownAndAreFoundByTheirNewNamesInEitherLanguage() throws {
@@ -117,5 +118,77 @@ final class PlaceNamesMigrationTests: XCTestCase {
         atSea.areas["sea"] = area("sea", 10, -135)
         atSea.renamePlaces(namer: ReadingPlaceJournal.namer)
         XCTAssertEqual(atSea.areas["sea"]?.label, country)
+    }
+
+    // MARK: Region and country
+
+    /// "Bothell" says nothing to someone who reads in many places: each place also carries
+    /// its state or province and its country, worked out on the device.
+    func testAPlaceIsShownWithItsRegionAndCountryInTheSystemLanguage() throws {
+        let english = Locale(identifier: "en"), simplified = Locale(identifier: "zh-Hans"), traditional = Locale(identifier: "zh-Hant")
+        let bothell = CLLocationCoordinate2D(latitude: 47.760, longitude: -122.205)
+        let label = try XCTUnwrap(OfflinePlaceNamer.label(for: bothell, uncertainty: 750, locale: english))
+        XCTAssertEqual(label.name, "Bothell")
+        XCTAssertEqual(label.countryCode, "US")
+        XCTAssertEqual(label.wider(in: english), "Washington, United States")
+        // The region and country follow the system language, whatever language named the town.
+        XCTAssertEqual(label.wider(in: simplified), "美国华盛顿州")
+        XCTAssertEqual(label.wider(in: traditional), "美國華盛頓州")
+        let capitolHill = try XCTUnwrap(OfflinePlaceNamer.label(for: CLLocationCoordinate2D(latitude: 47.623, longitude: -122.319),
+                                                                 uncertainty: 750, locale: english))
+        XCTAssertEqual(capitolHill.name, "Capitol Hill, Seattle")
+        XCTAssertEqual(capitolHill.wider(in: english), "Washington, United States")
+        XCTAssertEqual(capitolHill.line(in: english), "Capitol Hill, Seattle · Washington, United States")
+        // A region with the town's own name is said once: Kyoto is in Kyoto, Japan.
+        let kyoto = try XCTUnwrap(OfflinePlaceNamer.label(for: CLLocationCoordinate2D(latitude: 35.0116, longitude: 135.7681),
+                                                           uncertainty: 5_000, locale: english))
+        XCTAssertEqual(kyoto.name, "Kyoto")
+        XCTAssertEqual(kyoto.wider(in: english), "Japan")
+        XCTAssertEqual(kyoto.wider(in: simplified), "日本")
+        // A place named only by its region (a wide area) still never becomes a country alone.
+        let regionOnly = AreaLabel(region: "Washington", country: "United States", countryCode: "US")
+        XCTAssertEqual(regionOnly.name, "Washington")
+        XCTAssertEqual(regionOnly.wider(in: english), "United States")
+        XCTAssertNil(AreaLabel(country: "United States", countryCode: "US").name)
+        // A region without a Chinese name keeps its own, apart from the country.
+        XCTAssertEqual(AreaLabel(city: "X", region: "Nowhere Land", countryCode: "US").wider(in: simplified), "美国 Nowhere Land")
+    }
+
+    func testPlacesNamedBefore164GainTheirRegionAndCountryWhenTheJournalOpens() throws {
+        // Leaf 1.63 kept the region and country words but no country code; the revision was 1.
+        var bothell = area("bothell", 47.760, -122.205)
+        bothell.label = AreaLabel(city: "Bothell", region: "Washington", country: "United States")
+        let directory = try journalFrom161([bothell])
+        let stored = directory.appendingPathComponent("journal.json")
+        var contents = try JSONDecoder().decode(ReadingPlaceJournal.Contents.self, from: Data(contentsOf: stored))
+        contents.placeNames = 1
+        try JSONEncoder().encode(contents).write(to: stored)
+        XCTAssertFalse(String(decoding: try Data(contentsOf: stored), as: UTF8.self).contains("countryCode"))
+
+        let journal = ReadingPlaceJournal(directory: directory)
+        let label = try XCTUnwrap(journal.contents.areas["bothell"]?.label)
+        XCTAssertEqual(label.countryCode, "US")
+        XCTAssertEqual(label.wider(in: Locale(identifier: "en")), "Washington, United States")
+        XCTAssertEqual(journal.contents.placeNames, ReadingPlaceJournal.placeNamesRevision)
+        XCTAssertEqual(journal.contents.visits.count, 1)
+        let places = try XCTUnwrap(BookPlaces.load(edition: "book", journal: journal, library: LibraryStore(root: try temporaryFolder(), seedSamples: false)))
+        XCTAssertEqual(places.places.first?.title, "Bothell")
+        XCTAssertEqual(places.places.first?.wider, "Washington, United States")
+    }
+
+    func testRegionAndCountryFindAPlaceInEitherLanguage() throws {
+        let journal = ReadingPlaceJournal(directory: try journalFrom161(seattleArea()))
+        func found(_ query: String, _ language: String = "en") -> [String] {
+            ReadingPlacesIndex(journal: journal, year: nil, query: query, locale: Locale(identifier: language)).groups.map(\.title)
+        }
+        XCTAssertEqual(found("Washington"), ["Bothell", "Redmond", "Seattle"])
+        XCTAssertEqual(found("United States"), ["Bothell", "Redmond", "Seattle"])
+        XCTAssertEqual(found("华盛顿州"), ["Bothell", "Redmond", "Seattle"])
+        XCTAssertEqual(found("美国", "zh-Hans").count, 3)
+        XCTAssertTrue(found("美国", "zh-Hans").contains("西雅图"))
+        XCTAssertEqual(found("Oregon"), [])
+        let places = ReadingPlacesIndex(journal: journal, year: nil, query: "", locale: Locale(identifier: "en"))
+        XCTAssertEqual(places.groups.first?.wider, "Washington, United States")
+        XCTAssertEqual(Set(journal.search("Washington").map(\.id)), ["redmond", "redmond-2", "capitol-hill", "greenwood", "bothell"])
     }
 }

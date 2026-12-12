@@ -6,6 +6,8 @@ struct ReadingPlacesIndex {
     struct Place: Identifiable {
         let id: String
         let title: String
+        /// Where it is: "Washington, United States".
+        var wider: String? = nil
         let areas: [ReadingArea]
         let books: [AreaBook]
         var children: [Place] = []
@@ -17,6 +19,7 @@ struct ReadingPlacesIndex {
         let title: String
         let cityKey: String?
         let cityTitle: String?
+        let wider: String?
         let aliases: [String]
 
         init(_ area: ReadingArea, locale: Locale) {
@@ -40,8 +43,9 @@ struct ReadingPlacesIndex {
                 cityTitle = nil
             }
             title = personal ?? label?.name ?? OfflineMapLanguage(locale: locale).text("Unnamed place", "未命名地点", "未命名地點")
-            let recorded = area.label.map { [$0.neighbourhood, $0.city, $0.region, $0.country].compactMap { $0 } } ?? []
-            let localized = (named + [local]).compactMap { $0 }.flatMap { [$0.neighbourhood, $0.city, $0.region, $0.country].compactMap { $0 } }
+            wider = label?.wider(in: locale)
+            let recorded = area.label.map { [$0.neighbourhood, $0.city].compactMap { $0 } + $0.searchTerms } ?? []
+            let localized = (named + [local]).compactMap { $0 }.flatMap { [$0.neighbourhood, $0.city].compactMap { $0 } + $0.searchTerms }
             aliases = recorded + localized + [title]
         }
     }
@@ -75,7 +79,7 @@ struct ReadingPlacesIndex {
         }
         let detailed = summaries.compactMap { summary -> Place? in
             guard let name = names[summary.id], let books = booksByArea[summary.id] else { return nil }
-            return Place(id: "area:\(summary.id)", title: name.title, areas: [summary.area], books: Self.latestFirst(books))
+            return Place(id: "area:\(summary.id)", title: name.title, wider: name.wider, areas: [summary.area], books: Self.latestFirst(books))
         }
         areas = detailed
 
@@ -87,7 +91,7 @@ struct ReadingPlacesIndex {
                 let visits = books.flatMap(\.visits).sorted { ($0.day, $0.order) < ($1.day, $1.order) }
                 return AreaBook(edition: first.edition, visits: visits)
             }
-            return Place(id: "city:\(key)", title: title, areas: children.flatMap(\.areas),
+            return Place(id: "city:\(key)", title: title, wider: names[first.areas[0].id]?.wider, areas: children.flatMap(\.areas),
                          books: Self.latestFirst(fromChildren), children: children)
         }
         groups = (cities + (grouped[nil] ?? [])).sorted {

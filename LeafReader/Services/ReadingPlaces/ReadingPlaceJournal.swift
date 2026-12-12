@@ -22,13 +22,14 @@ final class ReadingPlaceJournal: ObservableObject {
         var visits: [PlaceVisit] = []
         var recovery: ReadingPlacesRecoveryHistory?
         /// Which place-name data named the areas: nil for the atlas of Leaf 1.61, which
-        /// named most places by their country alone.
+        /// named most places by their country alone; 1 for Leaf 1.63, whose labels had no
+        /// country code.
         var placeNames: Int? = ReadingPlaceJournal.placeNamesRevision
     }
 
     /// The place-name data now bundled. Areas named by older data are named again from
     /// their saved centre and radius when the journal opens.
-    nonisolated static let placeNamesRevision = 1
+    nonisolated static let placeNamesRevision = 2
 
     @Published private(set) var contents = Contents()
     var recoveryHistory: ReadingPlacesRecoveryHistory { contents.recovery ?? ReadingPlacesRecoveryHistory() }
@@ -68,6 +69,9 @@ final class ReadingPlaceJournal: ObservableObject {
                 contents = stored
                 isAvailable = true
                 if stored.placeNames != Self.placeNamesRevision { _ = change { $0.renamePlaces(namer: Self.namer) } }
+                // Before Leaf 1.64 each opening of a book was its own visit, even with nothing read.
+                var merged = contents
+                if merged.mergeResumedVisits() { _ = change { $0 = merged } }
             } else {
                 // Damaged: keep it beside the journal and start again, instead of losing it.
                 let aside = file.deletingLastPathComponent().appendingPathComponent("journal.unreadable.json")
@@ -100,6 +104,10 @@ final class ReadingPlaceJournal: ObservableObject {
 
     /// A book's visits in the order they happened, with and without a place.
     func visits(for edition: String) -> [PlaceVisit] { visibleVisits.filter { $0.edition == edition } }
+    /// A book's latest visit, hidden or not: the one a new sitting may go on with.
+    func latestVisit(edition: String) -> PlaceVisit? {
+        contents.visits.filter { $0.edition == edition }.max { $0.order < $1.order }
+    }
 
     /// Every visible area that has a visit, in `year` when one is given; the latest visit first.
     func areas(year: Int? = nil) -> [AreaSummary] {
@@ -147,7 +155,8 @@ final class ReadingPlaceJournal: ObservableObject {
         }
         return areas(year: year).filter { summary in
             let label = summary.area.label
-            var fields = [summary.area.personalName, label?.neighbourhood, label?.city, label?.region, label?.country].compactMap { $0 } + (visitNames[summary.id] ?? [])
+            var fields = [summary.area.personalName, label?.neighbourhood, label?.city].compactMap { $0 } + (label?.searchTerms ?? [])
+                + (visitNames[summary.id] ?? [])
             for fingerprint in summary.editions {
                 if let edition = edition(fingerprint) { fields += [edition.title, edition.author] }
             }
@@ -318,6 +327,7 @@ final class ReadingPlaceJournal: ObservableObject {
             next.editions = next.editions.filter { keptEditions.contains($0.key) }
             next.recovery = ledger
             if next.placeNames != Self.placeNamesRevision { next.renamePlaces(namer: Self.namer) }
+            _ = next.mergeResumedVisits()
         }) else { throw ReadingPlacesRecoveryCopy.Failure.unavailable }
     }
 
@@ -404,5 +414,67 @@ extension ReadingPlaceJournal.Contents {
             areas[id]?.label = label
         }
         placeNames = ReadingPlaceJournal.placeNamesRevision
+    }
+}
+
+extension PlaceVisit {
+    /// Whether `later` goes on with this visit: the same book, day, mode and place, neither
+    /// named by the reader, and `later` reading on from where this one ended. A sitting starts
+    /// at the first page turned, so a book opened again where it was left starts a page past
+    /// this visit's end; each such sitting used to be a row of its own that read the same
+    /// ("Ch. 1, 0%"). With `resumedAt`, the saved place the book opened at, that place must be
+    /// this visit's end, however long a page is. Without it (journals written before this),
+    /// `later` must start within a page or two of it. Reading the same pages again, or
+    /// starting further on, is another visit.
+    func continues(into later: PlaceVisit, resumedAt: Double? = nil) -> Bool {
+        guard edition == later.edition, day == later.day, mode == later.mode, areaID == later.areaID,
+              label == nil, later.label == nil else { return false }
+        let end = max(range.startFraction, range.endFraction), gap = later.range.startFraction - end
+        if let resumedAt { return abs(resumedAt - end) <= Self.slack && gap >= -Self.slack }
+        if let pages = range.pages, let next = later.range.pages {
+            return (pages.upperBound...pages.upperBound + 2).contains(next.lowerBound)
+        }
+        return gap >= -Self.slack && gap <= Self.pageGap
+    }
+    private static let slack = 0.000_5
+    /// How far past a visit's end the next sitting may start and still go on with it, when
+    /// where the book opened is not known: a page or two of an ordinary book.
+    static let pageGap = 0.01
+    /// This visit gone on with `later`: one stretch, both visits' highlights, Finished here from either.
+    func joined(with later: PlaceVisit) -> PlaceVisit {
+        var joined = self
+        if max(later.range.startFraction, later.range.endFraction) > max(range.startFraction, range.endFraction) {
+            joined.range.end = later.range.end
+            joined.range.endFraction = later.range.endFraction
+            joined.range.endChapterID = later.range.endChapterID
+            joined.range.isApproximate = range.isApproximate || later.range.isApproximate
+        }
+        if let first = range.pages, let second = later.range.pages {
+            joined.range.pages = min(first.lowerBound, second.lowerBound)...max(first.upperBound, second.upperBound)
+        }
+        joined.highlightIDs = highlightIDs + later.highlightIDs.filter { !highlightIDs.contains($0) }
+        joined.finishedHere = finishedHere || later.finishedHere
+        return joined
+    }
+}
+
+extension ReadingPlaceJournal.Contents {
+    /// Folds each visit that goes on with the one before it in the same book into that one.
+    /// Returns whether anything changed.
+    mutating func mergeResumedVisits() -> Bool {
+        var kept: [PlaceVisit] = []
+        var latest: [String: Int] = [:]
+        var changed = false
+        for visit in visits.sorted(by: { $0.order < $1.order }) {
+            if let index = latest[visit.edition], kept[index].continues(into: visit) {
+                kept[index] = kept[index].joined(with: visit)
+                changed = true
+            } else {
+                latest[visit.edition] = kept.count
+                kept.append(visit)
+            }
+        }
+        if changed { visits = kept }
+        return changed
     }
 }

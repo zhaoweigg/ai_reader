@@ -105,10 +105,12 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         // The whole row on screen first, so a sideways drag lands on it.
         reveal(row, app, down: row.frame.midY > app.frame.midY)
-        for _ in 0..<6 where shown(cell, app).width < 40 {
-            let left = cell.frame.midX < app.frame.midX
+        // All of the cell: at the largest text a cell is wider than a nudge brings in.
+        for _ in 0..<8 where shown(cell, app).width < cell.frame.width - 1 {
+            let left = cell.frame.midX < app.frame.midX, seen = shown(cell, app).width
+            let distance = seen > 0 ? min(180, cell.frame.width - seen + 24) : 180
             let from = row.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.2 : 0.8, dy: 0.4))
-            from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: left ? 180 : -180, dy: 0)), withVelocity: .default, thenHoldForDuration: 0.1)
+            from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: left ? distance : -distance, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         return cell
     }
@@ -124,8 +126,12 @@ final class WhereIReadUITests: XCTestCase {
     }
     @MainActor private func closeVisit(_ app: XCUIApplication) {
         let detail = app.descendants(matching: .any)["visitDetail"].firstMatch
-        let top = detail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
-        top.press(forDuration: 0, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast, thenHoldForDuration: 0)
+        // A sheet scrolled down (the largest text) first scrolls back to its top, then goes.
+        for _ in 0..<4 where detail.exists {
+            let top = detail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
+            top.press(forDuration: 0, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast, thenHoldForDuration: 0)
+            _ = detail.waitForNonExistence(timeout: 2)
+        }
         XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
     }
     @MainActor private func preview(_ app: XCUIApplication, pdf: Bool = false) {
@@ -159,7 +165,7 @@ final class WhereIReadUITests: XCTestCase {
 
         // A chapter lights its places: chapter 4 was read in Kyoto, and on the train with no place.
         let four = cell("4", app)
-        XCTAssertTrue(four.label.hasPrefix("Chapter 4, mapped"), four.label)
+        XCTAssertTrue(four.label.hasPrefix("Chapter 4, 3 visits, mapped"), four.label)
         four.leafTapVisible(in: app)
         XCTAssertTrue(app.staticTexts["Chapter 4 selected"].waitForExistence(timeout: 5))
         XCTAssertTrue(four.isSelected)
@@ -169,6 +175,8 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertFalse(visitRow("Tokyo", app).exists, "Tokyo was chapter 3: \(visitRows(app))")
         let cafe = visitRow("Café by the river", app).label
         XCTAssertTrue(cafe.contains("Kyoto") && cafe.contains("Ch. 4, 31–35%") && cafe.contains("Read") && cafe.contains("2 highlights"), cafe)
+        // Where the place is in the world: Kyoto's region is Kyoto, so the country alone.
+        XCTAssertTrue(cafe.contains("Kyoto · Japan"), cafe)
         capture("Where I read, chapter 4 selected")
 
         // A place lights its chapters, chosen from the Places list (the map's VoiceOver alternative).
@@ -178,6 +186,9 @@ final class WhereIReadUITests: XCTestCase {
         let kyotoRow = app.buttons["placeRow-Kyoto"]
         XCTAssertTrue(kyotoRow.waitForExistence(timeout: 5))
         XCTAssertTrue(kyotoRow.label.contains("Ch. 4"), kyotoRow.label)
+        XCTAssertTrue(kyotoRow.label.contains("Japan"), kyotoRow.label)
+        let homeRow = app.buttons["placeRow-Home"]
+        XCTAssertTrue(homeRow.label.contains("Portland, Oregon, United States"), homeRow.label)
         kyotoRow.leafTapVisible(in: app)
         XCTAssertTrue(app.staticTexts["Kyoto selected"].waitForExistence(timeout: 5))
         XCTAssertTrue(kyotoRow.isSelected)
@@ -286,7 +297,7 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(cafe.label.contains("Café by the river") && cafe.label.contains("1 highlight"), cafe.label)
         XCTAssertTrue(visitRow("pp. 60–72", app).label.contains("Train"))
         let band = cell("49", app)
-        XCTAssertTrue(band.label.hasPrefix("Pages 49 to 52, mapped"), band.label)
+        XCTAssertTrue(band.label.hasPrefix("Pages 49 to 52, 1 visit, mapped"), band.label)
         capture("Where I read, Garden Notes from About")
         openVisit("pp. 48–51", app)
         preview(app, pdf: true)
@@ -306,6 +317,7 @@ final class WhereIReadUITests: XCTestCase {
         let cafe = visitRow("鸭川边的咖啡馆", app)
         reveal(cafe, app)
         XCTAssertTrue(cafe.label.contains("京都") && cafe.label.contains("11月12日"), cafe.label)
+        XCTAssertTrue(cafe.label.contains("日本"), "The country in the system language: \(cafe.label)")
         XCTAssertTrue(visitRow("去大阪的火车", app).exists)
         capture("Where I read, Chinese")
         cell("4", app).leafTapVisible(in: app)

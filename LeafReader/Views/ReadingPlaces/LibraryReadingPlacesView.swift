@@ -148,8 +148,9 @@ struct LibraryReadingPlacesView: View {
             return max(radius, OfflinePlaceNamer.distance(center, childCenter) + child.radius)
         }
         let count = ReadingPlacesText.count(place.books.count, "book")
+        let detail = [place.wider, count].compactMap { $0 }.joined(separator: " · ")
         return ReadingMapPin(id: place.id, coordinate: center, radius: radius, title: place.title,
-                             subtitle: count, accessibilityValue: count)
+                             subtitle: detail, accessibilityValue: count)
     }
 
     private func placeRow(_ place: ReadingPlacesIndex.Place, child: Bool = false) -> some View {
@@ -158,7 +159,9 @@ struct LibraryReadingPlacesView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: place.title).font(child ? .body : .headline)
-                    Text(verbatim: count).font(.subheadline).foregroundStyle(.secondary)
+                    // A town's areas are in its region; only the town says where it is.
+                    Text(verbatim: [child ? nil : place.wider, count].compactMap { $0 }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
@@ -168,7 +171,7 @@ struct LibraryReadingPlacesView: View {
             .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: place.title))
+        .accessibilityLabel(Text(verbatim: [place.title, child ? nil : place.wider].compactMap { $0 }.joined(separator: ", ")))
         .accessibilityValue(Text(verbatim: count))
         .accessibilityIdentifier("readingPlacesRow-\(place.id)")
         .accessibilityFocused($focusedPlace, equals: place.id)
@@ -267,6 +270,10 @@ private struct ReadingPlaceBooksSheet: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(verbatim: place.title).font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
                                     .accessibilityIdentifier("readingPlaceSheetTitle")
+                                if let wider = place.wider {
+                                    Text(verbatim: wider).font(.headline).foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("readingPlaceSheetWhere")
+                                }
                                 Text(verbatim: [
                                     ReadingPlacesText.count(shown.books.count, "book"),
                                     ReadingPlacesText.count(shown.visits.count, "visit"),

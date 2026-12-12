@@ -30,7 +30,7 @@ extension BookPlaces {
             let spread = group.map { max(abs($0.latitude - latitude), abs($0.longitude - longitude)) * 111_000 + $0.radius }.max() ?? area.radius
             let label = area.label?.name
             let title = group.count > 1 ? (area.label?.city ?? label ?? "") : (area.title ?? label ?? String(localized: "Unnamed place"))
-            places.append(Place(id: id, title: title, areaLabel: title == label ? nil : label,
+            places.append(Place(id: id, title: title, areaLabel: title == label ? nil : label, wider: area.label?.wider(),
                                 latitude: latitude, longitude: longitude, radius: spread, areaIDs: group.map(\.id)))
         }
         func area(_ visit: PlaceVisit) -> ReadingArea? { visit.areaID.flatMap(journal.area) }

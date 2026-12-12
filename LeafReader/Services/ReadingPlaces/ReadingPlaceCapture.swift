@@ -149,6 +149,8 @@ final class ReadingPlaceCapture: ObservableObject {
         var range: Range?
         var lastSavedAt = Date.distantPast
         var isDirty = false
+        /// The saved place the book opened at, when this sitting began by reading on from it.
+        var resumedAt: Double?
     }
     private struct Range {
         var start: CapturePosition
@@ -163,6 +165,8 @@ final class ReadingPlaceCapture: ObservableObject {
         var tailStart: CapturePosition
         /// Highlights made in this range, with where they are.
         var highlights: [(id: UUID, fraction: Double)] = []
+        /// The highlights of an earlier visit this range goes on with.
+        var carriedHighlights: [UUID] = []
         /// The reader reached the end of the book by reading, at this place in it.
         var finishedAt: Double?
         /// The reader paged back to before the last stretch and has not turned forward
@@ -224,14 +228,15 @@ final class ReadingPlaceCapture: ObservableObject {
     /// An ordinary page turn or scroll settled here, a PDF page changed by reading, or a
     /// sentence was spoken. `finishing` is true when this reading reached the book's end
     /// for the first time.
-    func activity(edition: String, mode: PlaceVisit.Mode, at position: CapturePosition, finishing: Bool = false) {
+    /// `resumedAt`: the saved place the book opened at, with the first reading after opening.
+    func activity(edition: String, mode: PlaceVisit.Mode, at position: CapturePosition, finishing: Bool = false, resumedAt: Double? = nil) {
         guard isRecording, position.fraction.isFinite else { endSession(); return }
         let now = clock()
         if let current = session, current.edition != edition || current.mode != mode || now.timeIntervalSince(current.lastProgressAt) > schedule.idle {
             endSession()
         }
         // A new session's first write waits for its first checkpoint, or half a minute.
-        var session = self.session ?? Session(edition: edition, mode: mode, day: LocalDay(now), lastProgressAt: now, lastSavedAt: now)
+        var session = self.session ?? Session(edition: edition, mode: mode, day: LocalDay(now), lastProgressAt: now, lastSavedAt: now, resumedAt: resumedAt)
         session.lastProgressAt = now
         if var range = session.range {
             if position.fraction >= range.reached.fraction {
@@ -267,6 +272,7 @@ final class ReadingPlaceCapture: ObservableObject {
     /// A search or contents jump, a seek, a link: the stretch being read ends here. Reading
     /// on from the destination starts another.
     func jump() {
+        session?.resumedAt = nil
         guard session?.range != nil else { return }
         closeRange()
     }
@@ -393,8 +399,19 @@ final class ReadingPlaceCapture: ObservableObject {
                 else { journal.record(tail); range.highlights.removeAll { tail.highlightIDs.contains($0.id) } }
             }
             if let mapped = range.mapped { journal.record(mapped); range.highlights.removeAll { mapped.highlightIDs.contains($0.id) } }
-            range.mapped = PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: here, to: here), areaID: area.id)
-            range.mappedStart = here
+            let fresh = PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: here, to: here), areaID: area.id)
+            if range.mapped == nil, let previous = journal.latestVisit(edition: session.edition), previous.continues(into: fresh, resumedAt: session.resumedAt) {
+                // The book opened again where it was left, in the same place, the same day: that visit goes on.
+                let earlier = previous.range
+                range.mapped = previous.joined(with: fresh)
+                range.mappedStart = CapturePosition(locator: earlier.start, fraction: earlier.startFraction, chapterID: earlier.chapterID,
+                                                    chapter: earlier.chapter, page: earlier.pages?.lowerBound, isApproximate: earlier.isApproximate)
+                range.carriedHighlights = previous.highlightIDs
+            } else {
+                range.mapped = fresh
+                range.mappedStart = here
+                range.carriedHighlights = []
+            }
         }
         range.tail = nil
         range.tailStart = here
@@ -423,7 +440,7 @@ final class ReadingPlaceCapture: ObservableObject {
                 mappedIDs.append(highlight.id)
             } else { tailIDs.append(highlight.id) }
         }
-        range.mapped?.highlightIDs = mappedIDs
+        range.mapped?.highlightIDs = range.carriedHighlights + mappedIDs
         range.tail?.highlightIDs = tailIDs
         // The mapped visit only ever ends at a checkpoint, so it reaches the last page
         // only when a fix was taken there.

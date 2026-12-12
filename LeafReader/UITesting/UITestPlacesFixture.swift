@@ -64,12 +64,13 @@ enum UITestPlacesFixture {
         // `LEAF_UI_PLACES_LANGUAGE=zh`: the same places with Chinese names.
         let zh = UITesting.value(.placesLanguage) == "zh"
         func name(_ en: String, _ chinese: String) -> String { zh ? chinese : en }
-        let japan = AreaLabel(city: name("Kyoto", "京都"), region: name("Kyoto", "京都府"), country: name("Japan", "日本"))
+        // As the bundled data names them: the region in English, the country by its code too.
+        let japan = AreaLabel(city: name("Kyoto", "京都"), region: "Kyoto", country: name("Japan", "日本"), countryCode: "JP")
         journal.save(ReadingArea(id: home, latitude: 45.523, longitude: -122.681, radius: 1000, precision: .neighbourhood,
-                                 label: AreaLabel(city: name("Portland", "波特兰"), region: name("Oregon", "俄勒冈州"), country: name("United States", "美国")),
+                                 label: AreaLabel(city: name("Portland", "波特兰"), region: "Oregon", country: name("United States", "美国"), countryCode: "US"),
                                  personalName: name("Home", "家")))
         journal.save(ReadingArea(id: tokyo, latitude: 35.681, longitude: 139.767, radius: 1000, precision: .neighbourhood,
-                                 label: AreaLabel(city: name("Tokyo", "东京"), region: name("Tokyo", "东京都"), country: name("Japan", "日本"))))
+                                 label: AreaLabel(city: name("Tokyo", "东京"), region: "Tokyo", country: name("Japan", "日本"), countryCode: "JP")))
         journal.save(ReadingArea(id: kyotoCafe, latitude: 35.0052, longitude: 135.7716, radius: 150, precision: .spot, label: japan,
                                  personalName: name("Café by the river", "鸭川边的咖啡馆")))
         journal.save(ReadingArea(id: kyotoHotel, latitude: 34.987, longitude: 135.759, radius: 1000, precision: .neighbourhood, label: japan,
