@@ -62,6 +62,34 @@ final class BookPlacesTests: XCTestCase {
         XCTAssertEqual(TimelineCell.hereEdge(of: 0, in: single), .leading, "One chapter, as in the owner's screenshot")
     }
 
+    /// The owner's tile said "4×" while Bothell was selected, over three Bothell rows and a
+    /// callout of "3 visits": the fourth was a stretch with no place. With a place selected a
+    /// tile counts the visits there, which are the rows shown; otherwise every visit in it.
+    func testATileCountsTheVisitsTheListShows() {
+        let places = nightFerry, cells = places.timeline
+        for selection in [PlacesSelection.none, .place("kyoto"), .place("home")] {
+            let rows = places.visits(for: selection, cells: cells)
+            for cell in cells {
+                let shown = rows.filter { cell.units.overlaps($0.unit...($0.lastUnit ?? $0.unit)) }.count
+                XCTAssertEqual(cell.visitCount(for: selection), shown, "\(cell.caption) with \(selection)")
+            }
+        }
+        XCTAssertEqual(cells[3].visitBadge(for: .place("kyoto")), "2×", "Not the no-place stretch read in the same chapter")
+        XCTAssertNil(cells[3].visitBadge(for: .place("home")))
+        XCTAssertEqual(cells[3].visitBadge(for: .cell(3)), "3×", "A selected chapter lists all three")
+        XCTAssertEqual(cells[3].visitBadge(for: .none), "3×")
+        XCTAssertEqual(cells[3].accessibilityLabel(for: .place("kyoto")), "Chapter 4, 2 visits, mapped")
+        // The callout counts the place's visits: the tile it rings agrees when it is the only one.
+        let owner = BookPlaces(places: [home], visits: [
+            visit("a", day: 1, order: 1, place: "home", unit: 0), visit("b", day: 1, order: 2, place: nil, unit: 0),
+            visit("c", day: 1, order: 3, place: "home", unit: 0), visit("d", day: 1, order: 4, place: "home", unit: 0)
+        ], units: .chapters(["Chapter 1"]), current: 0)
+        let tile = owner.timeline[0]
+        XCTAssertEqual(tile.visitBadge(for: .none), "4×")
+        XCTAssertEqual(tile.visitBadge(for: .place("home")), "3×")
+        XCTAssertEqual(owner.visits(at: "home").count, 3)
+    }
+
     func testAHiddenOrUnknownPlaceCountsAsNoPlace() {
         var places = nightFerry
         places.places = [home] // Kyoto hidden: the journal leaves it out

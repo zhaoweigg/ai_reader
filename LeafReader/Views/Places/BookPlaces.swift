@@ -81,6 +81,8 @@ struct TimelineCell: Identifiable, Equatable {
     let visits: Int
     let placeIDs: [String]
     let isCurrent: Bool
+    /// The visits in it at each place, by pin.
+    var visitsAtPlace: [String: Int] = [:]
     enum Edge: Equatable { case leading, centre, trailing }
     /// "▲ you are here" is wider than a tile. Centred under the first tile it ran off the
     /// row's leading edge ("ou are here"); at either end of the row it reaches inwards.
@@ -92,11 +94,23 @@ struct TimelineCell: Identifiable, Equatable {
 
     /// Under the tile: "Ch. 4", "p. 12" (a band by its first page), so the number is plainly the chapter.
     var caption: String { isPage ? String(localized: "p. \(number)") : String(localized: "Ch. \(number)") }
+    /// The visits counted on the tile: with a place selected, those made there, which are the
+    /// rows the list shows; otherwise all of them, those with no place included.
+    func visitCount(for selection: PlacesSelection) -> Int {
+        if case .place(let id) = selection { return visitsAtPlace[id] ?? 0 }
+        return visits
+    }
     /// On the tile: "3×" when the part was read more than once; one visit needs no count.
-    var visitBadge: String? { visits > 1 ? "\(visits)×" : nil }
+    var visitBadge: String? { visitBadge(for: .none) }
+    func visitBadge(for selection: PlacesSelection) -> String? {
+        let count = visitCount(for: selection)
+        return count > 1 ? "\(count)×" : nil
+    }
     /// What VoiceOver says: "Chapter 4, 3 visits, mapped, you are here".
-    var accessibilityLabel: String {
+    var accessibilityLabel: String { accessibilityLabel(for: .none) }
+    func accessibilityLabel(for selection: PlacesSelection) -> String {
         var parts = [title]
+        let visits = visitCount(for: selection)
         if visits > 0 { parts.append(BookPlaces.count(visits, "visit")) }
         switch state {
         case .mapped: parts.append(String(localized: "mapped"))
@@ -139,8 +153,10 @@ extension BookPlaces {
             let state: TimelineCell.State = !placeIDs.isEmpty ? .mapped : inside.isEmpty ? .noRecord : .noPlace
             var isPage = false
             if case .pages = units { isPage = true }
+            var atPlace: [String: Int] = [:]
+            for visit in inside { if let id = visit.placeID { atPlace[id, default: 0] += 1 } }
             return TimelineCell(id: index, number: number, title: title, units: span, state: state, visits: inside.count,
-                                placeIDs: placeIDs, isCurrent: current.map(span.contains) ?? false, isPage: isPage)
+                                placeIDs: placeIDs, isCurrent: current.map(span.contains) ?? false, visitsAtPlace: atPlace, isPage: isPage)
         }
     }
 
