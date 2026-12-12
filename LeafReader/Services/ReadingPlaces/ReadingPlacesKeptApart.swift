@@ -11,6 +11,8 @@ struct ReadingPlacesKeptApart: Identifiable, Equatable {
         case anotherPlace
         /// A visit the reader named came between them.
         case namedBetween
+        /// They were read in different parts of the book.
+        case elsewhereInBook
         /// The reader gave the two areas different names.
         case areasNamedDifferently
         /// The two areas are this far apart, without a town name in common.
@@ -73,7 +75,8 @@ extension ReadingPlaceJournal.Contents {
         switch Self.separation(a, b) {
         case .named: return .areasNamedDifferently
         case .apart(let metres): return .apart(metres: metres)
-        case .hidden, nil: return .none
+        case .hidden: return .none
+        case nil: return earlier.isNear(later) ? .none : .elsewhereInBook
         }
     }
 }

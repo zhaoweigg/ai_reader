@@ -428,6 +428,19 @@ extension PlaceVisit {
         }
         return gap >= -Self.slack && gap <= Self.pageGap
     }
+    /// Whether the two stretches are one part of the book: they overlap, or come within a page or
+    /// two of each other (two PDF pages, else 1 % of the book), or start or end in the same chapter.
+    func isNear(_ other: PlaceVisit) -> Bool {
+        if let pages = range.pages, let others = other.range.pages {
+            return others.lowerBound <= pages.upperBound + 2 && pages.lowerBound <= others.upperBound + 2
+        }
+        let low = min(range.startFraction, range.endFraction), high = max(range.startFraction, range.endFraction)
+        let otherLow = min(other.range.startFraction, other.range.endFraction), otherHigh = max(other.range.startFraction, other.range.endFraction)
+        if max(otherLow - high, low - otherHigh) <= Self.pageGap { return true }
+        // An unknown chapter ("") says nothing about where the stretch is.
+        let chapters = Set([range.chapterID, range.endChapterID]).subtracting([""])
+        return !chapters.isDisjoint(with: [other.range.chapterID, other.range.endChapterID])
+    }
     /// Whether this stretch, read with no place, is the rest of the sitting of `mapped`, read after
     /// its last fix: it starts where that visit ends, in the same book, day and mode, neither named.
     func isRemainder(of mapped: PlaceVisit) -> Bool {
@@ -436,8 +449,8 @@ extension PlaceVisit {
         return abs(min(range.startFraction, range.endFraction) - max(mapped.range.startFraction, mapped.range.endFraction)) <= Self.slack
     }
     private static let slack = 0.000_5
-    /// How far past the end of a stretch with no place the next one may start and still go on
-    /// with it: a page or two of an ordinary book.
+    /// A page or two of an ordinary book: how far apart two stretches may be and still be one
+    /// part of it.
     static let pageGap = 0.01
     /// This visit gone on with `later`: one stretch from the earlier start to the later end,
     /// both visits' highlights, Finished here from either.
@@ -468,26 +481,29 @@ extension PlaceVisit {
 extension ReadingPlaceJournal.Contents {
     /// The earlier visit that `later` is part of, among the visits of its book so far (in order),
     /// and the stretches with no place between them that it takes in. One visit per book, per
-    /// place as its pin shows it, per day and mode: a visit with a place joins the book's latest
-    /// visit with a place in the same mode when that is the same place on the same day. Another
-    /// place's visit or a named visit between them keeps them apart; stretches read with no
-    /// place between them become part of it, and listening between reading (or the other way
-    /// round) at the same place or with no place is passed over. A stretch with no place joins
-    /// the visit whose sitting it ends (it starts where that visit ends), or the stretch with no
-    /// place it reads on from.
+    /// place as its pin shows it, per day and mode, for one part of the book: a visit with a place
+    /// joins the latest visit of the same mode at the same place on the same day whose stretch it
+    /// overlaps or comes within a page or two of (`isNear`), so a visit never claims chapters that
+    /// were not read. Another place's visit or a named visit between them keeps them apart;
+    /// listening between reading (or the other way round) is passed over, and so is a visit at
+    /// the same place elsewhere in the book. Stretches read with no place between them join when
+    /// they are near too. A stretch with no place joins the visit whose sitting it ends (it starts
+    /// where that visit ends), or the stretch with no place it reads on from.
     func joinTarget(for later: PlaceVisit, among book: [PlaceVisit]) -> (target: PlaceVisit, between: [PlaceVisit])? {
         guard later.areaID != nil else {
             guard let latest = book.last, latest.areaID == nil ? latest.readsOn(into: later) : later.isRemainder(of: latest) else { return nil }
             return (latest, [])
         }
         guard later.label == nil else { return nil }
-        var between: [PlaceVisit] = []
+        var placeless: [PlaceVisit] = []
         for visit in book.reversed() {
             guard visit.edition == later.edition, visit.day == later.day, visit.label == nil else { return nil }
             if visit.areaID != nil, !samePlace(visit.areaID, later.areaID) { return nil }
             if visit.mode != later.mode { continue }
-            guard visit.areaID != nil else { between.insert(visit, at: 0); continue }
-            return (visit, between)
+            guard visit.areaID != nil else { placeless.insert(visit, at: 0); continue }
+            guard visit.isNear(later) else { continue }
+            let joined = visit.joined(with: later)
+            return (visit, placeless.filter { $0.isNear(joined) })
         }
         return nil
     }

@@ -450,7 +450,9 @@ final class ReadingPlacesUITests: XCTestCase {
         closeBook(app)
         openSetup(app)
         state = probe(app)
-        XCTAssertEqual(state.visits.first, proven, state.summary)
+        // The screen reached after the last checkpoint is part of the visit: it starts where it did.
+        XCTAssertTrue(state.visits.first?.hasPrefix(proven.components(separatedBy: "–")[0] + "–") == true, "\(proven): \(state.summary)")
+        XCTAssertTrue(state.visits.first?.contains("|fixture-kyoto-cafe|Café by the river|") == true, state.summary)
         XCTAssertEqual(state.visits.filter { !$0.contains("|-|-|") }.count, 1, "Only the stretch read forward has a place: \(state.summary)")
         XCTAssertLessThanOrEqual(state.visits.count, 2, "At most the unproven end of the stretch is added: \(state.summary)")
         XCTAssertEqual(state.located, 2, state.summary)
@@ -481,14 +483,14 @@ final class ReadingPlacesUITests: XCTestCase {
         app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.25)
         Thread.sleep(forTimeInterval: 2)
         XCTAssertEqual(probe(app).visits.count, 1, "A jump records nothing")
-        // Read from there in the same place the same day: still that visit, now from that page.
+        // Another part of the book: a row of its own, so pages 19–72 are never claimed.
         turnPage(app)
         closeBook(app)
         openSetup(app)
         state = probe(app)
-        XCTAssertEqual(state.visits.count, 1, state.summary)
-        XCTAssertTrue(state.visits[0].hasPrefix("read|pp. ") && state.visits[0].contains("–74|n"), state.summary)
-        XCTAssertFalse(state.visits[0].hasPrefix("read|pp. 73"), state.summary)
+        XCTAssertEqual(state.visits.count, 2, state.summary)
+        XCTAssertTrue(state.visits[0].hasPrefix("read|pp. 73–74|n"), state.summary)
+        XCTAssertTrue(state.visits[1].hasPrefix("read|p. "), state.summary)
         XCTAssertEqual(state.located, 2, state.summary)
         XCTAssertEqual(state.background, 0, state.summary)
     }

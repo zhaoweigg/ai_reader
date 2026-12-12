@@ -256,11 +256,11 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(other.locator.requests.count, 2, "Reading on from there is checked like any other stretch")
         other.capture.stop()
         XCTAssertEqual(spans(other.journal.visits(for: "ferry")), ["49.4–50.2 place"], "In the same place, the same visit, now from further back")
-        // Reading on further, still there, and paging back before leaving: the same visit.
+        // Further on in the book, and paging back before leaving.
         read(other, from: 0.70, pages: 2)
         other.clock.now += 20; other.capture.activity(edition: "ferry", mode: .read, at: at(0.69))
         other.capture.stop()
-        XCTAssertEqual(spans(other.journal.visits(for: "ferry")), ["49.4–70.2 place"])
+        XCTAssertEqual(spans(other.journal.visits(for: "ferry")), ["49.4–50.2 place", "70.0–70.2 place"], "Another part of the book is a row of its own")
     }
 
     /// The owner's three identical rows, "Bothell, Dec 11 · Ch. 1, 0% · Read": the book opened,
@@ -305,33 +305,35 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         rig.capture.stop()
         XCTAssertEqual(rig.journal.visits(for: "ferry").count, 3)
     }
-    /// Wherever the book opens (where it was left, Read from here, another device's place, a
-    /// jump), and however long its pages, every sitting in one place on one day is one visit,
-    /// from the earliest page read to the furthest.
-    func testEverySittingInOnePlaceOnOneDayIsOneVisitWhereverTheBookOpened() throws {
+    /// Every sitting in one part of the book, in one place on one day, is one visit, wherever in
+    /// that part the book opened. A jump or Read from here to another part is a row of its own,
+    /// so no visit claims chapters that were not read; coming back later joins the first again.
+    func testSittingsInOnePartOfTheBookInOnePlaceOnOneDayAreOneVisit() throws {
         let rig = rig()
         func sitting(turnedTo fraction: Double) {
             rig.capture.activity(edition: "ferry", mode: .read, at: at(fraction))
             rig.capture.stop()
             rig.clock.now += 120
         }
-        sitting(turnedTo: 0.17)
-        sitting(turnedTo: 0.26)
-        sitting(turnedTo: 0.34)
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place"])
+        sitting(turnedTo: 0.170)
+        sitting(turnedTo: 0.175)
+        sitting(turnedTo: 0.185)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–18.5 place"])
+        // Read from here in chapter 5, then a jump to chapter 6: rows of their own.
         sitting(turnedTo: 0.43)
         rig.capture.jump()
         sitting(turnedTo: 0.52)
-        // Half an hour on, so the five-a-half-hour budget answers again: back to an earlier page.
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–18.5 place", "43.0–43.0 place", "52.0–52.0 place"])
+        // Half an hour on (the five-a-half-hour budget answers again), back in chapter 2: the first visit.
         rig.clock.now += 1_800
-        sitting(turnedTo: 0.05)
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["5.0–52.0 place"])
-        // A named visit keeps itself, and the next sitting starts a visit of its own.
+        sitting(turnedTo: 0.12)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["12.0–18.5 place", "43.0–43.0 place", "52.0–52.0 place"])
+        // A named visit keeps itself, and a sitting there starts a visit of its own.
         let named = try XCTUnwrap(rig.journal.visits(for: "ferry").first)
         rig.journal.setLabel("Porch", visit: named.id)
-        sitting(turnedTo: 0.60)
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["5.0–52.0 place", "60.0–60.0 place"])
-        XCTAssertEqual(rig.journal.visits(for: "ferry").map(\.label), ["Porch", nil])
+        sitting(turnedTo: 0.125)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["12.0–18.5 place", "43.0–43.0 place", "52.0–52.0 place", "12.5–12.5 place"])
+        XCTAssertEqual(rig.journal.visits(for: "ferry").map(\.label), ["Porch", nil, nil, nil])
     }
     /// Journals written before this kept every opening as its own visit; they merge when the
     /// journal opens, by the same rule, and a named visit is never merged away.
@@ -679,7 +681,7 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         // Denied later: recording stops, and what was recorded stays.
         rig.locator.setAuthorization(.denied)
         let kept = rig.journal.contents
-        XCTAssertEqual(kept.visits.count, 2)
+        XCTAssertEqual(kept.visits.count, 1)
         rig.clock.now += 600
         read(rig, from: 0.20, pages: 3)
         XCTAssertEqual(rig.locator.requests.count, 1)

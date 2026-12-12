@@ -13,7 +13,7 @@ struct ReadingPlacesKeptApartView: View {
                 LabeledContent("Folded together on opening", value: "\(journal.foldedOnOpening)")
                     .accessibilityIdentifier("keptApartFolded")
             } footer: {
-                Text("Where I read keeps one visit per book, per place and per day for reading and another for listening, unless a visit at another place or a visit you named comes between them. The journal applies this each time it opens.")
+                Text("Where I read keeps one visit per book, per place, per day and per part of the book, for reading and for listening, unless a visit at another place or a visit you named comes between them. The journal applies this each time it opens.")
             }
             if groups.isEmpty {
                 Section { Text("No book has separate visits at one place on the same day.").accessibilityIdentifier("keptApartNone") }
@@ -41,6 +41,7 @@ struct ReadingPlacesKeptApartView: View {
         case .named: String(localized: "You named one of them")
         case .anotherPlace: String(localized: "A visit at another place came between")
         case .namedBetween: String(localized: "A visit you named came between")
+        case .elsewhereInBook: String(localized: "Read in different parts of the book")
         case .areasNamedDifferently: String(localized: "You gave the two areas different names")
         case .apart(let metres): String(localized: "The areas are \(Measurement(value: Double(metres), unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))) apart, in no named town together")
         case .none: String(localized: "Nothing: they join the next time Leaf opens")
