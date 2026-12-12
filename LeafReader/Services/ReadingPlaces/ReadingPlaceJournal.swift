@@ -441,6 +441,11 @@ extension PlaceVisit {
         let chapters = Set([range.chapterID, range.endChapterID]).subtracting([""])
         return !chapters.isDisjoint(with: [other.range.chapterID, other.range.endChapterID])
     }
+    /// Whether this visit ends at `fraction`, the saved place a book opened at.
+    func endsWhere(_ fraction: Double?) -> Bool {
+        guard let fraction else { return false }
+        return abs(max(range.startFraction, range.endFraction) - fraction) <= Self.slack
+    }
     /// Whether this stretch, read with no place, is the rest of the sitting of `mapped`, read after
     /// its last fix: it starts where that visit ends, in the same book, day and mode, neither named.
     func isRemainder(of mapped: PlaceVisit) -> Bool {
@@ -489,7 +494,10 @@ extension ReadingPlaceJournal.Contents {
     /// the same place elsewhere in the book. Stretches read with no place between them join when
     /// they are near too. A stretch with no place joins the visit whose sitting it ends (it starts
     /// where that visit ends), or the stretch with no place it reads on from.
-    func joinTarget(for later: PlaceVisit, among book: [PlaceVisit]) -> (target: PlaceVisit, between: [PlaceVisit])? {
+    /// `resumedAt`: the saved place the book opened at, when the sitting read on from it. A visit
+    /// ending there is near however long the book's pages are (a page of a short book is a
+    /// tenth of it).
+    func joinTarget(for later: PlaceVisit, among book: [PlaceVisit], resumedAt: Double? = nil) -> (target: PlaceVisit, between: [PlaceVisit])? {
         guard later.areaID != nil else {
             guard let latest = book.last, latest.areaID == nil ? latest.readsOn(into: later) : later.isRemainder(of: latest) else { return nil }
             return (latest, [])
@@ -501,7 +509,7 @@ extension ReadingPlaceJournal.Contents {
             if visit.areaID != nil, !samePlace(visit.areaID, later.areaID) { return nil }
             if visit.mode != later.mode { continue }
             guard visit.areaID != nil else { placeless.insert(visit, at: 0); continue }
-            guard visit.isNear(later) else { continue }
+            guard visit.isNear(later) || visit.endsWhere(resumedAt) else { continue }
             let joined = visit.joined(with: later)
             return (visit, placeless.filter { $0.isNear(joined) })
         }

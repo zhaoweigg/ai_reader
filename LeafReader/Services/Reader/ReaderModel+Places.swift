@@ -20,12 +20,14 @@ extension ReaderModel {
     func notePlaceReading(finishing: Bool) {
         guard !isPreview, let places = library.places, places.isRecording, !isListening, let book, let position = placePosition else { return }
         notePlaceEdition(book)
-        places.activity(edition: book.fingerprint, mode: .read, at: position, finishing: finishing)
+        places.activity(edition: book.fingerprint, mode: .read, at: position, finishing: finishing, resumedAt: placeResumedAt)
+        placeResumedAt = nil
     }
 
     /// A sentence was spoken: the place is the spoken passage, wherever the page is.
     func notePlaceListening(_ spoken: ReadAloudSpokenPosition) {
         guard !isPreview, let places = library.places, places.isRecording, let book else { return }
+        placeResumedAt = nil
         let passage = spoken.passage
         let position: CapturePosition
         if let cursor = PDFLocator.cursor(passage.locator) {
@@ -54,6 +56,7 @@ extension ReaderModel {
     /// While narration plays the page moves by itself, and only the narration's own jumps count.
     func notePlaceJump() {
         guard !isListening, !isPreview else { return }
+        placeResumedAt = nil
         library.places?.jump()
     }
 

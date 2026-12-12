@@ -335,6 +335,27 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["12.0–18.5 place", "43.0–43.0 place", "52.0–52.0 place", "12.5–12.5 place"])
         XCTAssertEqual(rig.journal.visits(for: "ferry").map(\.label), ["Porch", nil, nil, nil])
     }
+    /// In a short book a page is a tenth of it: a book opened where its visit ended goes on with
+    /// that visit however far the first page turned goes. Opened somewhere else (Read from here,
+    /// another device's place) it is that part of the book's own row.
+    func testABookOpenedWhereItsVisitEndedGoesOnWithItHoweverLongItsPages() throws {
+        let rig = rig()
+        func sitting(opened: Double?, turnedTo fraction: Double) {
+            rig.capture.activity(edition: "ferry", mode: .read, at: at(fraction), resumedAt: opened)
+            rig.capture.stop()
+            rig.clock.now += 120
+        }
+        sitting(opened: nil, turnedTo: 0.17)
+        sitting(opened: 0.17, turnedTo: 0.26)
+        sitting(opened: 0.26, turnedTo: 0.34)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place"])
+        sitting(opened: 0.05, turnedTo: 0.43)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place", "43.0–43.0 place"])
+        // A jump before the first page turned: not reading on from where it opened.
+        rig.capture.jump()
+        sitting(opened: nil, turnedTo: 0.62)
+        XCTAssertEqual(rig.journal.visits(for: "ferry").count, 3)
+    }
     /// Journals written before this kept every opening as its own visit; they merge when the
     /// journal opens, by the same rule, and a named visit is never merged away.
     func testRepeatedOpeningsAlreadyInTheJournalMergeWhenItOpens() throws {

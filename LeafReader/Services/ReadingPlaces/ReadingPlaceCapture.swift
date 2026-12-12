@@ -147,6 +147,8 @@ final class ReadingPlaceCapture: ObservableObject {
         var range: Range?
         var lastSavedAt = Date.distantPast
         var isDirty = false
+        /// The saved place the book opened at, when this sitting began by reading on from it.
+        var resumedAt: Double?
     }
     private struct Range {
         var start: CapturePosition
@@ -224,14 +226,15 @@ final class ReadingPlaceCapture: ObservableObject {
     /// An ordinary page turn or scroll settled here, a PDF page changed by reading, or a
     /// sentence was spoken. `finishing` is true when this reading reached the book's end
     /// for the first time.
-    func activity(edition: String, mode: PlaceVisit.Mode, at position: CapturePosition, finishing: Bool = false) {
+    /// `resumedAt`: the saved place the book opened at, with the first reading after opening.
+    func activity(edition: String, mode: PlaceVisit.Mode, at position: CapturePosition, finishing: Bool = false, resumedAt: Double? = nil) {
         guard isRecording, position.fraction.isFinite else { endSession(); return }
         let now = clock()
         if let current = session, current.edition != edition || current.mode != mode || now.timeIntervalSince(current.lastProgressAt) > schedule.idle {
             endSession()
         }
         // A new session's first write waits for its first checkpoint, or half a minute.
-        var session = self.session ?? Session(edition: edition, mode: mode, day: LocalDay(now), lastProgressAt: now, lastSavedAt: now)
+        var session = self.session ?? Session(edition: edition, mode: mode, day: LocalDay(now), lastProgressAt: now, lastSavedAt: now, resumedAt: resumedAt)
         session.lastProgressAt = now
         if var range = session.range {
             if position.fraction >= range.reached.fraction {
@@ -267,6 +270,7 @@ final class ReadingPlaceCapture: ObservableObject {
     /// A search or contents jump, a seek, a link: the stretch being read ends here. Reading
     /// on from the destination starts another.
     func jump() {
+        session?.resumedAt = nil
         guard session?.range != nil else { return }
         closeRange()
     }
@@ -387,7 +391,8 @@ final class ReadingPlaceCapture: ObservableObject {
             mapped.range = visitRange(from: range.mappedStart ?? here, to: here)
             range.mapped = mapped
             if let tail = range.tail { journal.delete(visit: tail.id) }
-        } else if range.mapped == nil, let found = continued(by: opening(range, at: here, in: area, session), excluding: range.tail?.id, in: area) {
+        } else if range.mapped == nil, let found = continued(by: opening(range, at: here, in: area, session), excluding: range.tail?.id,
+                                                             in: area, resumedAt: session.resumedAt) {
             // A first checkpoint, in a place the book was read at earlier the same day with only
             // stretches with no place since: that visit goes on, with those stretches and what
             // was read in this sitting before this one.
@@ -438,11 +443,11 @@ final class ReadingPlaceCapture: ObservableObject {
     }
     /// The visit a sitting's first checkpoint goes on with, and the stretches with no place
     /// between them that it takes in.
-    private func continued(by fresh: PlaceVisit, excluding own: UUID?, in area: ReadingArea) -> (PlaceVisit, [PlaceVisit])? {
+    private func continued(by fresh: PlaceVisit, excluding own: UUID?, in area: ReadingArea, resumedAt: Double?) -> (PlaceVisit, [PlaceVisit])? {
         var contents = journal.contents
         if contents.areas[area.id] == nil { contents.areas[area.id] = area }
         let book = contents.visits.filter { $0.edition == fresh.edition && $0.id != own }.sorted { $0.order < $1.order }
-        return contents.joinTarget(for: fresh, among: book).map { ($0.target, $0.between) }
+        return contents.joinTarget(for: fresh, among: book, resumedAt: resumedAt).map { ($0.target, $0.between) }
     }
 
     // MARK: Writing
