@@ -480,9 +480,12 @@ extension ReadingPlaceJournal.Contents {
     /// book opened again and again in Bothell gave a row each time: a sitting's one fix
     /// places its first page, the next page has no place, and that stretch was the latest
     /// visit, which the next opening in Bothell could not go on with.
-    func continuation(after latest: PlaceVisit, before: PlaceVisit?, into later: PlaceVisit, resumedAt: Double?) -> Continuation? {
+    /// `opened`: a sitting under way, which goes on across that stretch only when the book
+    /// opened where it ended (`resumedAt`); a sitting that read on in a book left open is its
+    /// own visit. Without it (the journal opening), within a page or two of it is enough.
+    func continuation(after latest: PlaceVisit, before: PlaceVisit?, into later: PlaceVisit, resumedAt: Double?, opened: Bool = false) -> Continuation? {
         if latest.continues(into: later, resumedAt: resumedAt, samePlace: samePlace) { return .latest }
-        if later.areaID != nil, let before, latest.isRemainder(of: before), samePlace(before.areaID, later.areaID),
+        if later.areaID != nil, !opened || resumedAt != nil, let before, latest.isRemainder(of: before), samePlace(before.areaID, later.areaID),
            latest.readsOn(into: later, resumedAt: resumedAt) { return .acrossRemainder }
         return nil
     }

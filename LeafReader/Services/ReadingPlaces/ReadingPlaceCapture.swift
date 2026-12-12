@@ -446,7 +446,7 @@ final class ReadingPlaceCapture: ObservableObject {
         let book = contents.visits.filter { $0.edition == fresh.edition && $0.id != own }.sorted { $0.order < $1.order }
         guard let latest = book.last else { return nil }
         let before = book.dropLast().last
-        switch contents.continuation(after: latest, before: before, into: fresh, resumedAt: resumedAt) {
+        switch contents.continuation(after: latest, before: before, into: fresh, resumedAt: resumedAt, opened: true) {
         case .latest: return (latest, nil)
         case .acrossRemainder: return before.map { ($0, latest) }
         case nil: return nil
