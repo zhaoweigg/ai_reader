@@ -151,7 +151,11 @@ final class LibraryLayoutUITests: XCTestCase {
         assertOnScreen(field, in: app, "Search field while typing")
         let typed = tabs(app).frame.minY
         capture("Searching")
-        tapVisibleCentre(of: app.buttons["libraryClearSearch"], in: app)
+        // The clear button is a 19 pt glyph, under tapVisibleCentre's 20 pt floor.
+        let clear = app.buttons["libraryClearSearch"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: clear.frame.midX - app.frame.minX, dy: clear.frame.midY - app.frame.minY)).tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 5), "Search cleared")
         let track = trackTabs(app)
         for y in track { XCTAssertEqual(y, typed, accuracy: 2, "Tabs stay put after clearing: \(track)") }
         XCTAssertEqual(visibleFrame(of: app.buttons["featuredBook"], in: app).height, 0, "Continue reading stays out of view")

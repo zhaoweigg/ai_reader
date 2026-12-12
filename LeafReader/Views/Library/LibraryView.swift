@@ -68,6 +68,12 @@ struct LibraryView: View {
     }
     /// Changed by hand a moment ago, with the way back.
     @State private var undo: ContinueReadingUndo?
+    /// The Library's visible height, and how far the footer ends below "Your library": with
+    /// room added under a short grid, a tab or search never shortens the page enough to move it.
+    @State private var viewportHeight: CGFloat = 0
+    @State private var libraryHeaderY: CGFloat = 0
+    @State private var libraryFooterY: CGFloat = 0
+    private static let contentSpace = "libraryContent"
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -78,7 +84,9 @@ struct LibraryView: View {
                         Text("Your books. Your pace.").font(.subheadline).foregroundStyle(.secondary)
                     }.padding(.top, 8)
                     libraryTiles
-                    if query.isEmpty, filter == .all, format == nil {
+                    // The shelves stay for every tab, format and search, so switching changes only
+                    // the grid below the tabs and nothing above them moves.
+                    do {
                         let reading = library.continueReading
                         if !reading.isEmpty {
                             continueReadingShelf(Array(reading.prefix(ContinueReadingRules.shelfLimit)), total: reading.count, proxy: proxy)
@@ -87,10 +95,10 @@ struct LibraryView: View {
                             continueReadingShelf([book], total: 1, proxy: proxy)
                         }
                     }
-                    if (!shelf.isEmpty || catalog.shelfLoading || catalog.shelfError != nil || (catalog.connected || catalog.hasCurrentRecommendations) && catalog.shelf.isEmpty), query.isEmpty, filter == .all, format == nil {
+                    if (!shelf.isEmpty || catalog.shelfLoading || catalog.shelfError != nil || (catalog.connected || catalog.hasCurrentRecommendations) && catalog.shelf.isEmpty) {
                         discoverShelf
                     }
-                    if discovery.allowsAutomaticShelf, query.isEmpty, filter == .all, format == nil {
+                    if discovery.allowsAutomaticShelf {
                         bestsellerShelf
                     }
                     VStack(alignment: .leading, spacing: 16) {
@@ -109,6 +117,7 @@ struct LibraryView: View {
                                     .font(.title3).frame(width: 44, height: 44)
                             }.accessibilityLabel("Sort and filter books")
                         }
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).minY } action: { libraryHeaderY = $0 }
                         HStack(spacing: 9) {
                             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                             TextField("Find a title, author or series", text: $query).focused($searchFocused).accessibilityIdentifier("librarySearch")
@@ -193,10 +202,14 @@ struct LibraryView: View {
                         Image(systemName: "iphone")
                         Text("At home on your device. Available offline.")
                     }.font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).maxY } action: { libraryFooterY = $0 }
+                    .padding(.bottom, max(0, viewportHeight - (libraryFooterY - libraryHeaderY)))
                 }
+                .coordinateSpace(.named(Self.contentSpace))
                 .padding(.horizontal, 24).padding(.bottom, 20).frame(maxWidth: 960, alignment: .leading).frame(maxWidth: .infinity)
             }
-            // Searching hides the featured book and shelf; keep the search field in view.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+            // Searching keeps the search field in view.
             .onChange(of: query.isEmpty) { _, empty in if !empty { proxy.scrollTo("libraryHeader", anchor: .top) } }
             .refreshable {
                 async let catalogRefresh: Void = catalog.loadShelf(force: true)
