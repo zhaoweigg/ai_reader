@@ -268,16 +268,24 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         }
         XCTAssertEqual(rig.locator.requests.count, 3, "Each opening is its own sitting with its own fix")
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.0 place"])
+        // A sitting starts on the first page turned: opened again and read a page on, three times.
+        rig.clock.now += 600
+        for opening in 1...3 {
+            read(rig, from: 0.002 * Double(opening), pages: 1)
+            rig.capture.stop()
+            rig.clock.now += 120
+        }
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.6 place"], "Page by page, one visit")
         // Reading on from there, later the same day: still that visit, now longer.
         rig.clock.now += 3_600
-        read(rig, from: 0.0, pages: 11)
+        read(rig, from: 0.006, pages: 11)
         rig.capture.stop()
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.8 place", "0.8–2.0 no place"])
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–1.4 place", "1.4–2.6 no place"])
         // Back to the start of it: reading the same pages again is another visit.
         rig.clock.now += 600
         read(rig, from: 0.0, pages: 1)
         rig.capture.stop()
-        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.8 place", "0.8–2.0 no place", "0.0–0.0 place"])
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–1.4 place", "1.4–2.6 no place", "0.0–0.0 place"])
         // So is the next day, and so is another place.
         rig.clock.now += 86_400
         read(rig, from: 0.0, pages: 1)

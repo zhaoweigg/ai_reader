@@ -419,14 +419,24 @@ extension ReadingPlaceJournal.Contents {
 
 extension PlaceVisit {
     /// Whether `later` goes on with this visit: the same book, day, mode and place, neither
-    /// named by the reader, and `later` starting where this one ended. Opening a book again
-    /// where it was left, in the same place on the same day, is one visit, not another
-    /// identical row. Starting anywhere else, even inside this stretch, is another visit.
+    /// named by the reader, and `later` starting where this one ended or a page or two on.
+    /// A sitting starts at the first page turned, so a book opened again where it was left
+    /// and read on starts one page past the last visit; each was a row of its own that read
+    /// the same ("Ch. 1, 0%"). Starting before this one's end is reading it again, and
+    /// starting further on skipped pages: both are other visits.
     func continues(into later: PlaceVisit) -> Bool {
-        edition == later.edition && day == later.day && mode == later.mode && areaID == later.areaID
-            && label == nil && later.label == nil
-            && abs(later.range.startFraction - max(range.startFraction, range.endFraction)) <= 0.000_5
+        guard edition == later.edition, day == later.day, mode == later.mode, areaID == later.areaID,
+              label == nil, later.label == nil else { return false }
+        if let pages = range.pages, let next = later.range.pages {
+            return (pages.upperBound...pages.upperBound + 2).contains(next.lowerBound)
+        }
+        let end = max(range.startFraction, range.endFraction), gap = later.range.startFraction - end
+        return gap >= -Self.slack && gap <= Self.pageGap
     }
+    private static let slack = 0.000_5
+    /// How far past a visit's end the next sitting may start and still go on with it: a page or
+    /// two of an ordinary book.
+    static let pageGap = 0.01
     /// This visit gone on with `later`: one stretch, both visits' highlights, Finished here from either.
     func joined(with later: PlaceVisit) -> PlaceVisit {
         var joined = self

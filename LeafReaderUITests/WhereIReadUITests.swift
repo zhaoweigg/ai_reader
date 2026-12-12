@@ -105,10 +105,12 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         // The whole row on screen first, so a sideways drag lands on it.
         reveal(row, app, down: row.frame.midY > app.frame.midY)
-        for _ in 0..<6 where shown(cell, app).width < 40 {
-            let left = cell.frame.midX < app.frame.midX
+        // All of the cell: at the largest text a cell is wider than a nudge brings in.
+        for _ in 0..<8 where shown(cell, app).width < cell.frame.width - 1 {
+            let left = cell.frame.midX < app.frame.midX, seen = shown(cell, app).width
+            let distance = seen > 0 ? min(180, cell.frame.width - seen + 24) : 180
             let from = row.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.2 : 0.8, dy: 0.4))
-            from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: left ? 180 : -180, dy: 0)), withVelocity: .default, thenHoldForDuration: 0.1)
+            from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: left ? distance : -distance, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         return cell
     }
@@ -124,8 +126,12 @@ final class WhereIReadUITests: XCTestCase {
     }
     @MainActor private func closeVisit(_ app: XCUIApplication) {
         let detail = app.descendants(matching: .any)["visitDetail"].firstMatch
-        let top = detail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
-        top.press(forDuration: 0, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast, thenHoldForDuration: 0)
+        // A sheet scrolled down (the largest text) first scrolls back to its top, then goes.
+        for _ in 0..<4 where detail.exists {
+            let top = detail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
+            top.press(forDuration: 0, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast, thenHoldForDuration: 0)
+            _ = detail.waitForNonExistence(timeout: 2)
+        }
         XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
     }
     @MainActor private func preview(_ app: XCUIApplication, pdf: Bool = false) {
