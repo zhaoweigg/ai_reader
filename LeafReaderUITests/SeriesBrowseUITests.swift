@@ -32,8 +32,9 @@ final class SeriesBrowseUITests: XCTestCase {
         XCTAssertTrue(element.exists, element.identifier)
     }
     @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication) {
-        reveal(element, in: app)
+        // A tile past the side edge has no visible height: slide the row before scrolling the page.
         if ["openSeries", "openReadingPlaces"].contains(element.identifier) { revealTile(element, in: app) }
+        reveal(element, in: app)
         tapVisibleCentre(of: element, in: app)
     }
     @MainActor private func openSeries(_ app: XCUIApplication, id: String = "5E81E5F1-0000-4000-8000-000000000010") {

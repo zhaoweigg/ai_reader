@@ -358,8 +358,9 @@ struct LibraryView: View {
             }
             .padding(.horizontal, 24)
         }
-        .padding(.horizontal, -24)
+        // The scroll view's own width, edge to edge, before the negative padding shrinks its frame.
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tileRowWidth = $0 }
+        .padding(.horizontal, -24)
         .accessibilityIdentifier("libraryTiles")
     }
     private func libraryTile(_ title: LocalizedStringKey, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
