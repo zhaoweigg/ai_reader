@@ -218,12 +218,11 @@ final class ReadingPlacesUITests: XCTestCase {
             waitForBook(app)
         }
         // Opening is not reading; each sitting starts on its first page turned, a page on from the last.
-        var located = 0
+        // Openings inside a minute lean on the last fix instead of asking again.
         for opening in 1...3 {
             open()
             turnPage(app)
-            let state = expectProbe(app, "opening \(opening) is placed") { $0.located == located + 1 && !$0.visits.isEmpty }
-            located = state.located
+            _ = expectProbe(app, "opening \(opening) is placed") { $0.located >= 1 && !$0.visits.isEmpty }
             closeBook(app)
         }
         let state = probe(app)
@@ -392,8 +391,11 @@ final class ReadingPlacesUITests: XCTestCase {
         XCTAssertEqual(state.visits, before.visits, state.summary)
         XCTAssertEqual(state.located, 2, state.summary)
         XCTAssertFalse(state.recording, state.summary)
-        XCTAssertEqual(app.switches["placesPaused"].value as? String, "1")
         XCTAssertEqual(app.switches["placesEnabled"].value as? String, "1")
+        // Below the fold, and a Form makes its rows as they come near.
+        let paused = app.switches["placesPaused"]
+        for _ in 0..<4 where !paused.waitForExistence(timeout: 1) { app.swipeUp() }
+        XCTAssertEqual(paused.value as? String, "1")
     }
 
     /// Scroll, with Nearby spot: screens read at the café join the spot already called

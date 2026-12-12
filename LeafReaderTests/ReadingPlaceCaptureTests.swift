@@ -144,7 +144,10 @@ final class ReadingPlaceCaptureTests: XCTestCase {
             other.clock.now += 20
         }
         XCTAssertEqual(other.locator.requests.count, 3, "Three minutes of switching: one request a minute, not one a switch")
-        XCTAssertEqual(other.journal.contents.visits.filter { $0.areaID != nil }.count, 9)
+        // Each return picks up a page on from where that book was left, in the same place:
+        // one visit a book, every stretch of it placed.
+        XCTAssertEqual(other.journal.contents.visits.filter { $0.areaID != nil }.count, 2)
+        XCTAssertEqual(other.journal.visits(for: "ferry").count, 1)
     }
 
     // MARK: Evidence and continuity
@@ -269,7 +272,8 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(rig.locator.requests.count, 3, "Each opening is its own sitting with its own fix")
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.0 place"])
         // A sitting starts on the first page turned: opened again and read a page on, three times.
-        rig.clock.now += 600
+        // (Half an hour on, so the five-a-half-hour budget answers each of them.)
+        rig.clock.now += 1_800
         for opening in 1...3 {
             read(rig, from: 0.002 * Double(opening), pages: 1)
             rig.capture.stop()

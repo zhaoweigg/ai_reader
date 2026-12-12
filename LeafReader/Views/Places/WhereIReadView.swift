@@ -375,7 +375,9 @@ struct TimelineCellView: View {
                     TimelineSwatch(state: cell.state)
                     if let badge = cell.visitBadge {
                         // How many visits, marked as a count: "3×".
-                        Text(badge).font(.caption2.weight(.bold))
+                        // Inside a fixed tile: capped so "12×" fits rather than turning into "…".
+                        Text(badge).font(.caption2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
                             .foregroundStyle(cell.state == .mapped ? theme.onAccent : theme.foreground)
                     }
                 }
@@ -387,7 +389,10 @@ struct TimelineCellView: View {
                     }
                 }
                 // The chapter or page, named as one: "Ch. 4", "p. 12".
+                // Capped so the captions of neighbouring cells never run together ("Ch. 3Ch. 4").
                 Text(cell.caption).font(.caption.weight(selected ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.6)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .padding(.horizontal, 3)
                 if cell.isCurrent {
                     // At the largest sizes the words would not fit under one cell; VoiceOver still says them.
                     Text(typeSize.isAccessibilitySize ? "▲" : "▲ you are here").font(.caption2).foregroundStyle(theme.accent).fixedSize()
