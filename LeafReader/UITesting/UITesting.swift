@@ -81,6 +81,8 @@ enum UITestFlag: String, CaseIterable {
     case placesPrivacyFixture = "LEAF_UI_PLACES_PRIVACY_FIXTURE"
     // A journal as Leaf 1.61 left it around Seattle: every area named by its country only.
     case placesSeattle161 = "LEAF_UI_PLACES_SEATTLE_161"
+    // Library: two stand-in tiles after Series, so the shortcut row overflows at any text size
+    case libraryExtraTiles = "LEAF_UI_LIBRARY_EXTRA_TILES"
     // Recap
     case recapUnsourcedFirst = "LEAF_UI_RECAP_UNSOURCED_FIRST"
     // Saved
@@ -131,6 +133,8 @@ enum UITestValue: String, CaseIterable {
     case seriesBrowseFixture = "LEAF_UI_SERIES_BROWSE_FIXTURE"
     // Continue reading: how many books are in progress (1–9), the second almost done
     case shelfBooks = "LEAF_UI_SHELF_BOOKS"
+    // Library tabs: this many books (up to 16), four in progress, two finished, one favourite
+    case libraryBooks = "LEAF_UI_LIBRARY_BOOKS"
     // Series management: ungrouped suggestions, or two same-name UUIDs and one ungrouped book.
     case seriesManagement = "LEAF_UI_SERIES_MANAGEMENT"
     // Offline map

@@ -11,7 +11,6 @@ struct LibraryView: View {
     @EnvironmentObject private var discovery: BestsellerStore
     @EnvironmentObject private var sync: ICloudSync
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dynamicTypeSize) private var typeSize
     let onImport: () -> Void
     let onOpen: (UUID) -> Void
     let onDiscover: (ZLibraryFeed) -> Void
@@ -69,6 +68,14 @@ struct LibraryView: View {
     }
     /// Changed by hand a moment ago, with the way back.
     @State private var undo: ContinueReadingUndo?
+    /// The Library's visible height, and how far the footer ends below "Your library": with
+    /// room added under a short grid, a tab or search never shortens the page enough to move it.
+    @State private var viewportHeight: CGFloat = 0
+    @State private var libraryHeaderY: CGFloat = 0
+    @State private var libraryFooterY: CGFloat = 0
+    private static let contentSpace = "libraryContent"
+    /// The width of the shortcut row on screen, edge to edge.
+    @State private var tileRowWidth: CGFloat = 0
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -79,7 +86,9 @@ struct LibraryView: View {
                         Text("Your books. Your pace.").font(.subheadline).foregroundStyle(.secondary)
                     }.padding(.top, 8)
                     libraryTiles
-                    if query.isEmpty, filter == .all, format == nil {
+                    // The shelves stay for every tab, format and search, so switching changes only
+                    // the grid below the tabs and nothing above them moves.
+                    do {
                         let reading = library.continueReading
                         if !reading.isEmpty {
                             continueReadingShelf(Array(reading.prefix(ContinueReadingRules.shelfLimit)), total: reading.count, proxy: proxy)
@@ -88,10 +97,10 @@ struct LibraryView: View {
                             continueReadingShelf([book], total: 1, proxy: proxy)
                         }
                     }
-                    if (!shelf.isEmpty || catalog.shelfLoading || catalog.shelfError != nil || (catalog.connected || catalog.hasCurrentRecommendations) && catalog.shelf.isEmpty), query.isEmpty, filter == .all, format == nil {
+                    if (!shelf.isEmpty || catalog.shelfLoading || catalog.shelfError != nil || (catalog.connected || catalog.hasCurrentRecommendations) && catalog.shelf.isEmpty) {
                         discoverShelf
                     }
-                    if discovery.allowsAutomaticShelf, query.isEmpty, filter == .all, format == nil {
+                    if discovery.allowsAutomaticShelf {
                         bestsellerShelf
                     }
                     VStack(alignment: .leading, spacing: 16) {
@@ -110,6 +119,7 @@ struct LibraryView: View {
                                     .font(.title3).frame(width: 44, height: 44)
                             }.accessibilityLabel("Sort and filter books")
                         }
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).minY } action: { libraryHeaderY = $0 }
                         HStack(spacing: 9) {
                             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                             TextField("Find a title, author or series", text: $query).focused($searchFocused).accessibilityIdentifier("librarySearch")
@@ -117,7 +127,7 @@ struct LibraryView: View {
                         }.padding(13).background(theme.surface, in: .rect(cornerRadius: 12))
                         Picker("Library filter", selection: $filter) {
                             ForEach(LibraryFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }.pickerStyle(.segmented)
+                        }.pickerStyle(.segmented).accessibilityIdentifier("libraryFilter")
                         if let format {
                             Button { self.format = nil } label: { Label("\(format.label) only", systemImage: "xmark.circle.fill").font(.caption) }
                         }
@@ -194,10 +204,14 @@ struct LibraryView: View {
                         Image(systemName: "iphone")
                         Text("At home on your device. Available offline.")
                     }.font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).maxY } action: { libraryFooterY = $0 }
+                    .padding(.bottom, max(0, viewportHeight - (libraryFooterY - libraryHeaderY)))
                 }
+                .coordinateSpace(.named(Self.contentSpace))
                 .padding(.horizontal, 24).padding(.bottom, 20).frame(maxWidth: 960, alignment: .leading).frame(maxWidth: .infinity)
             }
-            // Searching hides the featured book and shelf; keep the search field in view.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+            // Searching keeps the search field in view.
             .onChange(of: query.isEmpty) { _, empty in if !empty { proxy.scrollTo("libraryHeader", anchor: .top) } }
             .refreshable {
                 async let catalogRefresh: Void = catalog.loadShelf(force: true)
@@ -321,26 +335,43 @@ struct LibraryView: View {
             })
         }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingSeries))
     }
+    /// Shortcuts above Continue reading, in one row that slides sideways. Every tile keeps its
+    /// label on one line at any text size and the row runs to the screen edge; when the tiles
+    /// do not all fit, a tile is always cut by the edge (see `LibraryTileRow`).
     private var libraryTiles: some View {
-        let layout = typeSize >= .xxxLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            libraryTile("Reading places", icon: "map", identifier: "openReadingPlaces") {
-                searchFocused = false; chat.close(); chat.isMoving = false; showingReadingPlaces = true
+        ScrollView(.horizontal, showsIndicators: false) {
+            LibraryTileRow(visibleWidth: tileRowWidth, leading: 24, spacing: 12) {
+                libraryTile("Reading places", icon: "map", identifier: "openReadingPlaces") {
+                    searchFocused = false; chat.close(); chat.isMoving = false; showingReadingPlaces = true
+                }
+                libraryTile("Series · \(library.seriesCount)", icon: "books.vertical", identifier: "openSeries") {
+                    openSeries(nil)
+                }
+                #if DEBUG
+                if UITesting.flag(.libraryExtraTiles) {
+                    // Stand-ins for tiles to come, so tests can scroll the row at any text size.
+                    ForEach(1..<3) { n in
+                        libraryTile(LocalizedStringKey("Sample tile \(n)"), icon: "square.dashed", identifier: "libraryExtraTile-\(n)") {}
+                    }
+                }
+                #endif
             }
-            libraryTile("Series · \(library.seriesCount)", icon: "books.vertical", identifier: "openSeries") {
-                openSeries(nil)
-            }
+            .padding(.horizontal, 24)
         }
+        // The scroll view's own width, edge to edge, before the negative padding shrinks its frame.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tileRowWidth = $0 }
+        .padding(.horizontal, -24)
+        .accessibilityIdentifier("libraryTiles")
     }
     private func libraryTile(_ title: LocalizedStringKey, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Label(title, systemImage: icon).font(.subheadline.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                    .lineLimit(1).fixedSize()
+                Spacer(minLength: 12)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
             }
-            .padding(13).frame(maxWidth: .infinity, minHeight: 44)
+            .padding(13).frame(minHeight: 44).frame(maxHeight: .infinity)
             .background(theme.surface, in: .rect(cornerRadius: 12))
             .contentShape(.rect(cornerRadius: 12))
         }
@@ -509,6 +540,54 @@ struct LibraryView: View {
             .padding(.horizontal, 16).padding(.top, 8)
             .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityElement(children: .contain).accessibilityIdentifier("continueReadingUndo")
+        }
+    }
+}
+
+/// The Library shortcut tiles side by side at their own widths and one common height. When they
+/// overflow and the screen edge would fall in a gap, or show only a sliver of the next tile, the
+/// last whole tile grows to run `peek` past the edge, so the row always looks cut and scrollable.
+struct LibraryTileRow: Layout {
+    var visibleWidth: CGFloat
+    var leading: CGFloat
+    var spacing: CGFloat
+    var peek: CGFloat = 32
+
+    /// Which tile grows, and by how much, for natural `widths` starting `leading` from the edge.
+    static func stretch(_ widths: [CGFloat], visible: CGFloat, leading: CGFloat, spacing: CGFloat, peek: CGFloat) -> (index: Int, extra: CGFloat)? {
+        guard visible > 0 else { return nil }
+        var x = leading
+        for index in widths.indices {
+            let end = x + widths[index]
+            if end >= visible + peek { return nil }                       // clearly cut by the edge
+            let isLast = index == widths.count - 1
+            if isLast { return end <= visible ? nil : (index, visible + peek - end) }
+            let next = end + spacing
+            if next > visible - peek { return (index, visible + peek - end) } // the next one would barely show
+            x = next
+        }
+        return nil
+    }
+    private func widths(_ subviews: Subviews) -> [CGFloat] {
+        var widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        if let grow = Self.stretch(widths, visible: visibleWidth, leading: leading, spacing: spacing, peek: peek) {
+            widths[grow.index] += grow.extra
+        }
+        return widths
+    }
+    private func height(_ subviews: Subviews, _ widths: [CGFloat]) -> CGFloat {
+        zip(subviews, widths).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let widths = widths(subviews)
+        return CGSize(width: widths.reduce(0, +) + spacing * CGFloat(max(0, widths.count - 1)), height: height(subviews, widths))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = widths(subviews), height = height(subviews, widths)
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: height))
+            x += width + spacing
         }
     }
 }

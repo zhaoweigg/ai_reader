@@ -32,6 +32,8 @@ final class SeriesBrowseUITests: XCTestCase {
         XCTAssertTrue(element.exists, element.identifier)
     }
     @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication) {
+        // A tile past the side edge has no visible height: slide the row before scrolling the page.
+        if ["openSeries", "openReadingPlaces"].contains(element.identifier) { revealTile(element, in: app) }
         reveal(element, in: app)
         tapVisibleCentre(of: element, in: app)
     }
@@ -70,9 +72,13 @@ final class SeriesBrowseUITests: XCTestCase {
         let app = launch(largest: true)
         let tile = app.buttons["openSeries"], places = app.buttons["openReadingPlaces"]
         XCTAssertEqual(tile.label, "Series · 1")
-        XCTAssertGreaterThanOrEqual(tile.frame.minY, places.frame.maxY, "Large text stacks the two tiles")
-        assertOnScreen(tile, in: app, "Series tile at largest text")
+        XCTAssertEqual(tile.frame.midY, places.frame.midY, accuracy: 1, "Large text keeps the tiles in one row")
+        XCTAssertEqual(tile.frame.height, places.frame.height, accuracy: 1)
+        XCTAssertGreaterThan(tile.frame.minX, places.frame.maxX)
         capture("Day largest Library tiles")
+        revealTile(tile, in: app)
+        assertOnScreen(tile, in: app, "Series tile at largest text after sliding the row")
+        capture("Day largest Library tiles slid to Series")
         openSeries(app)
         XCTAssertEqual(app.staticTexts["seriesReadingActionKind"].label, "Continue")
         XCTAssertTrue(app.buttons["seriesOpenPrimary-Harbour, Vol. 3"].exists)
@@ -89,6 +95,7 @@ final class SeriesBrowseUITests: XCTestCase {
     @MainActor func testLargestNightChineseTileListPageStatusesAndEdit() {
         let app = launch(theme: "night", largest: true, chinese: true)
         XCTAssertEqual(app.buttons["openSeries"].label, "系列 · 1")
+        XCTAssertEqual(app.buttons["openSeries"].frame.midY, app.buttons["openReadingPlaces"].frame.midY, accuracy: 1)
         capture("Night Chinese largest tiles")
         openSeries(app)
         XCTAssertEqual(app.staticTexts["seriesReadingActionKind"].label, "继续阅读")

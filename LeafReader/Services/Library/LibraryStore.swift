@@ -168,6 +168,9 @@ final class LibraryStore: ObservableObject {
         if let count = UITesting.value(.shelfBooks).flatMap(Int.init) {
             books = try UITestShelfFixture.books(books, count: count, disk: disk)
         }
+        if let count = UITesting.value(.libraryBooks).flatMap(Int.init) {
+            books = try UITestShelfFixture.library(books, count: count, disk: disk)
+        }
         if UITesting.flag(.placesFixture) { books = try UITestPlacesFixture.books(books, disk: disk) }
         #endif
     }
