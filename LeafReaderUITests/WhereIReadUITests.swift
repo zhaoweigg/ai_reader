@@ -159,7 +159,7 @@ final class WhereIReadUITests: XCTestCase {
 
         // A chapter lights its places: chapter 4 was read in Kyoto, and on the train with no place.
         let four = cell("4", app)
-        XCTAssertTrue(four.label.hasPrefix("Chapter 4, mapped"), four.label)
+        XCTAssertTrue(four.label.hasPrefix("Chapter 4, 3 visits, mapped"), four.label)
         four.leafTapVisible(in: app)
         XCTAssertTrue(app.staticTexts["Chapter 4 selected"].waitForExistence(timeout: 5))
         XCTAssertTrue(four.isSelected)
@@ -169,6 +169,8 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertFalse(visitRow("Tokyo", app).exists, "Tokyo was chapter 3: \(visitRows(app))")
         let cafe = visitRow("Café by the river", app).label
         XCTAssertTrue(cafe.contains("Kyoto") && cafe.contains("Ch. 4, 31–35%") && cafe.contains("Read") && cafe.contains("2 highlights"), cafe)
+        // Where the place is in the world: Kyoto's region is Kyoto, so the country alone.
+        XCTAssertTrue(cafe.contains("Kyoto · Japan"), cafe)
         capture("Where I read, chapter 4 selected")
 
         // A place lights its chapters, chosen from the Places list (the map's VoiceOver alternative).
@@ -178,6 +180,9 @@ final class WhereIReadUITests: XCTestCase {
         let kyotoRow = app.buttons["placeRow-Kyoto"]
         XCTAssertTrue(kyotoRow.waitForExistence(timeout: 5))
         XCTAssertTrue(kyotoRow.label.contains("Ch. 4"), kyotoRow.label)
+        XCTAssertTrue(kyotoRow.label.contains("Japan"), kyotoRow.label)
+        let homeRow = app.buttons["placeRow-Home"]
+        XCTAssertTrue(homeRow.label.contains("Portland, Oregon, United States"), homeRow.label)
         kyotoRow.leafTapVisible(in: app)
         XCTAssertTrue(app.staticTexts["Kyoto selected"].waitForExistence(timeout: 5))
         XCTAssertTrue(kyotoRow.isSelected)
@@ -286,7 +291,7 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(cafe.label.contains("Café by the river") && cafe.label.contains("1 highlight"), cafe.label)
         XCTAssertTrue(visitRow("pp. 60–72", app).label.contains("Train"))
         let band = cell("49", app)
-        XCTAssertTrue(band.label.hasPrefix("Pages 49 to 52, mapped"), band.label)
+        XCTAssertTrue(band.label.hasPrefix("Pages 49 to 52, 1 visit, mapped"), band.label)
         capture("Where I read, Garden Notes from About")
         openVisit("pp. 48–51", app)
         preview(app, pdf: true)
@@ -306,6 +311,7 @@ final class WhereIReadUITests: XCTestCase {
         let cafe = visitRow("鸭川边的咖啡馆", app)
         reveal(cafe, app)
         XCTAssertTrue(cafe.label.contains("京都") && cafe.label.contains("11月12日"), cafe.label)
+        XCTAssertTrue(cafe.label.contains("日本"), "The country in the system language: \(cafe.label)")
         XCTAssertTrue(visitRow("去大阪的火车", app).exists)
         capture("Where I read, Chinese")
         cell("4", app).leafTapVisible(in: app)

@@ -256,6 +256,69 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(other.journal.visits(for: "ferry").count, 5)
     }
 
+    /// The owner's three identical rows, "Bothell, Dec 11 · Ch. 1, 0% · Read": the book opened,
+    /// closed and opened again in one place without reading on. Each opening is its own sitting
+    /// with its own first fix; picking up where the last visit there ended goes on with it.
+    func testReopeningWhereTheLastVisitEndedInTheSamePlaceGoesOnWithThatVisit() throws {
+        let rig = rig()
+        for _ in 0..<3 {
+            read(rig, from: 0.0, pages: 1)
+            rig.capture.stop()
+            rig.clock.now += 120
+        }
+        XCTAssertEqual(rig.locator.requests.count, 3, "Each opening is its own sitting with its own fix")
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.0 place"])
+        // Reading on from there, later the same day: still that visit, now longer.
+        rig.clock.now += 3_600
+        read(rig, from: 0.0, pages: 11)
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.8 place", "0.8–2.0 no place"])
+        // Back to the start of it: reading the same pages again is another visit.
+        rig.clock.now += 600
+        read(rig, from: 0.0, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.0–0.8 place", "0.8–2.0 no place", "0.0–0.0 place"])
+        // So is the next day, and so is another place.
+        rig.clock.now += 86_400
+        read(rig, from: 0.0, pages: 1)
+        rig.capture.stop()
+        rig.clock.now += 120
+        rig.locator.answer = { self.fix(rig, Self.tokyo) }
+        read(rig, from: 0.0, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(rig.journal.visits(for: "ferry").count, 5)
+    }
+    /// Journals written before this kept every opening as its own visit; they merge when the
+    /// journal opens, by the same rule, and a named visit is never merged away.
+    func testRepeatedOpeningsAlreadyInTheJournalMergeWhenItOpens() throws {
+        let directory = ReadingPlaceJournal.directory(in: try temporaryFolder("LeafPlaces"))
+        let day = LocalDay(year: 2026, month: 12, day: 11)
+        func visit(_ start: Double, _ end: Double, order: Int, area: String? = "home", label: String? = nil, day: LocalDay = day,
+                   highlight: UUID? = nil) -> PlaceVisit {
+            PlaceVisit(edition: "ferry", day: day, order: order, mode: .read,
+                       range: VisitRange(start: "s\(start)", end: "e\(end)", startFraction: start, endFraction: end,
+                                         chapterID: "c0", endChapterID: "c0", chapter: "Chapter 1"),
+                       areaID: area, label: label, highlightIDs: highlight.map { [$0] } ?? [])
+        }
+        let mark = UUID()
+        var contents = ReadingPlaceJournal.Contents()
+        contents.areas["home"] = ReadingArea(id: "home", latitude: 47.76, longitude: -122.2, radius: 750, precision: .neighbourhood,
+                                             label: AreaLabel(city: "Bothell", region: "Washington", country: "United States", countryCode: "US"))
+        contents.visits = [visit(0, 0, order: 1), visit(0, 0, order: 2), visit(0, 0.02, order: 3, highlight: mark),
+                           visit(0.02, 0.02, order: 4, label: "Train"), visit(0.02, 0.02, order: 5),
+                           visit(0.02, 0.02, order: 6, area: nil), visit(0.02, 0.02, order: 7, day: LocalDay(year: 2026, month: 12, day: 12))]
+        contents.nextOrder = 8
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(contents).write(to: directory.appendingPathComponent("journal.json"))
+        let journal = ReadingPlaceJournal(directory: directory)
+        let visits = journal.visits(for: "ferry")
+        XCTAssertEqual(visits.map(\.order), [1, 4, 5, 6, 7])
+        XCTAssertEqual(visits[0].range.endFraction, 0.02)
+        XCTAssertEqual(visits[0].highlightIDs, [mark])
+        XCTAssertEqual(visits[1].label, "Train", "A named visit stays itself")
+        // Read again from disk: the merge was written, and opening again changes nothing.
+        XCTAssertEqual(ReadingPlaceJournal(directory: directory).visits(for: "ferry").map(\.order), [1, 4, 5, 6, 7])
+    }
     func testAReturnVisitLandsOnTheSameAreaAndAHiddenAreaKeepsItsLaterVisits() throws {
         let rig = rig()
         read(rig, from: 0.10, pages: 2)

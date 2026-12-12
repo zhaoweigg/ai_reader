@@ -35,6 +35,33 @@ final class BookPlacesTests: XCTestCase {
         XCTAssertEqual(nightFerry.countsLabel, "2 places · 7 visits")
     }
 
+    /// The owner read a tile showing "3" over "1" as two unexplained numbers. The chapter is
+    /// named under the tile ("Ch. 4", "p. 12"), the visits in it are counted as visits, and
+    /// VoiceOver says which is which.
+    func testATimelineCellNamesItsChapterAndCountsItsVisitsUnmistakably() {
+        let cells = nightFerry.timeline
+        XCTAssertEqual(cells[3].caption, "Ch. 4")
+        XCTAssertEqual(cells[3].visitBadge, "3×")
+        XCTAssertNil(cells[1].visitBadge, "One visit needs no count")
+        XCTAssertEqual(cells[3].accessibilityLabel, "Chapter 4, 3 visits, mapped")
+        XCTAssertEqual(cells[8].accessibilityLabel, "Chapter 9, 1 visit, mapped, you are here")
+        XCTAssertEqual(cells[5].accessibilityLabel, "Chapter 6, no reading record")
+        let pdf = BookPlaces(places: [home], visits: [visit("p", day: 1, place: "home", unit: 11)], units: .pages(20), current: 0)
+        XCTAssertEqual(pdf.timeline[11].caption, "p. 12")
+        let long = BookPlaces(places: [home], visits: [], units: .pages(80), current: 0)
+        XCTAssertEqual(long.timeline[1].caption, "p. 5", "A band is named by its first page")
+    }
+
+    /// The owner's "ou are here": the words were centred under the first tile and ran off the row.
+    func testYouAreHereReachesInwardsAtEitherEndOfTheRow() {
+        let cells = nightFerry.timeline
+        XCTAssertEqual(TimelineCell.hereEdge(of: 0, in: cells), .leading)
+        XCTAssertEqual(TimelineCell.hereEdge(of: 5, in: cells), .centre)
+        XCTAssertEqual(TimelineCell.hereEdge(of: 11, in: cells), .trailing)
+        let single = BookPlaces(places: [home], visits: [visit("a", day: 1, place: "home", unit: 0)], units: .chapters(["Chapter 1"]), current: 0).timeline
+        XCTAssertEqual(TimelineCell.hereEdge(of: 0, in: single), .leading, "One chapter, as in the owner's screenshot")
+    }
+
     func testAHiddenOrUnknownPlaceCountsAsNoPlace() {
         var places = nightFerry
         places.places = [home] // Kyoto hidden: the journal leaves it out
@@ -83,6 +110,9 @@ final class BookPlacesTests: XCTestCase {
         let places = try XCTUnwrap(BookPlaces.load(edition: ferry.fingerprint, journal: journal, library: library))
         XCTAssertEqual(places.title, "Night Ferry")
         XCTAssertEqual(places.places.map(\.title), ["Home", "Tokyo", "Kyoto"])
+        // Each place says where in the world it is; a region named like its city is said once.
+        XCTAssertEqual(places.places.map(\.wider), ["Oregon, United States", "Japan", "Japan"])
+        XCTAssertEqual(places.places.first?.areaLabel, "Portland")
         XCTAssertEqual(places.countsLabel, "3 places · 7 visits")
         let kyoto = try XCTUnwrap(places.places.first { $0.title == "Kyoto" })
         XCTAssertEqual(Set(kyoto.areaIDs), [UITestPlacesFixture.kyotoCafe, UITestPlacesFixture.kyotoHotel])

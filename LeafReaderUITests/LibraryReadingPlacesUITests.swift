@@ -179,7 +179,8 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         let list = app.buttons["Places list"]
         list.tap()
         XCTAssertTrue(list.isSelected)
-        let kyotoRow = app.buttons.matching(NSPredicate(format: "label == %@", "Kyoto")).firstMatch
+        // The row says where the town is: Kyoto's region is Kyoto, so the country alone.
+        let kyotoRow = app.buttons.matching(NSPredicate(format: "label == %@", "Kyoto, Japan")).firstMatch
         XCTAssertTrue(kyotoRow.waitForExistence(timeout: 6))
         XCTAssertEqual(kyotoRow.value as? String, "2 books")
         try audit(app)
@@ -263,16 +264,20 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         openPlaces(app)
         let list = app.buttons["Places list"]
         list.tap()
-        func row(_ label: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch }
+        // Each town says where it is, after its name; no place is named by its country.
+        func row(_ town: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label == %@", town + ", Washington, United States")).firstMatch
+        }
         for town in ["Bothell", "Redmond", "Seattle"] { XCTAssertTrue(row(town).waitForExistence(timeout: 6), town) }
         XCTAssertEqual(row("Redmond").value as? String, "1 book")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "United States")).firstMatch.exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "United States")).firstMatch.exists)
         capture("Seattle-area places named by town, from a 1.61 journal")
 
         row("Seattle").tap()
         let title = app.staticTexts["readingPlaceSheetTitle"]
         XCTAssertTrue(title.waitForExistence(timeout: 6))
         XCTAssertEqual(title.label, "Seattle")
+        XCTAssertEqual(app.staticTexts["readingPlaceSheetWhere"].label, "Washington, United States")
         let area = app.buttons["readingPlaceSheetArea"]
         XCTAssertTrue(area.waitForExistence(timeout: 5))
         area.tap()
@@ -301,11 +306,17 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         let app = launch(chinese: true, seattle161: true)
         openPlaces(app, chinese: true)
         app.buttons["Places list"].tap()
-        func row(_ label: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch }
+        // The region and country in Chinese too: 美国华盛顿州. No place is named by its country.
+        func row(_ town: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", town + ", 美国华盛顿州")).firstMatch }
         XCTAssertTrue(row("西雅图").waitForExistence(timeout: 6))
         XCTAssertTrue(row("雷德蒙德").exists)
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "美国")).firstMatch.exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "美国")).firstMatch.exists)
         let search = app.textFields["readingPlacesSearch"]
+        search.tap()
+        search.typeText("华盛顿")
+        app.buttons["readingPlacesSearchDone"].tap()
+        XCTAssertTrue(row("西雅图").waitForExistence(timeout: 6), "The region finds its towns")
+        app.buttons["Clear search"].tap()
         search.tap()
         search.typeText("Redmond")
         app.buttons["readingPlacesSearchDone"].tap()

@@ -17,6 +17,8 @@ final class ReadingPlacesUITests: XCTestCase {
     static let kyoto = CLLocation(latitude: 35.0052, longitude: 135.7716)
     /// The centre of the fixture's Tokyo neighbourhood.
     static let tokyo = CLLocation(latitude: 35.681, longitude: 139.767)
+    /// Bothell, Washington, where the owner opened a book three times without reading on.
+    static let bothell = CLLocation(latitude: 47.7601, longitude: -122.2054)
     /// The fixture seeds nine visits.
     static let seeded = 9
 
@@ -79,7 +81,13 @@ final class ReadingPlacesUITests: XCTestCase {
     /// The line under the switch that says what is happening now.
     @MainActor private func expectStatus(_ app: XCUIApplication, _ beginning: String, file: StaticString = #filePath, line: UInt = #line) {
         let status = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", beginning)).firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 8), "The setup screen should say \"\(beginning)…\"", file: file, line: line)
+        // The status is the footer under the main switch. `flip` may have scrolled the Form to reach a
+        // lower switch, and a Form drops rows it has scrolled away from: reveal it from either side.
+        if !status.waitForExistence(timeout: 3) {
+            for _ in 0..<4 where !status.exists { app.swipeDown(); _ = status.waitForExistence(timeout: 1) }
+            for _ in 0..<6 where !status.exists { app.swipeUp(); _ = status.waitForExistence(timeout: 1) }
+        }
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "The setup screen should say \"\(beginning)…\"", file: file, line: line)
     }
     @MainActor private func readingSurface(_ app: XCUIApplication) -> XCUIElement {
         let web = app.webViews["bookWebView"]
@@ -186,6 +194,53 @@ final class ReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(allow.waitForNonExistence(timeout: 10))
         expectProbe(app, "recording after allowing") { $0.recording }
         expectStatus(app, "On.")
+    }
+
+    /// The owner's screenshot: a book opened, closed and opened again at its start, in one place,
+    /// showed three identical rows ("Bothell, Dec 11 · Ch. 1, 0% · Read"), a "3" over a "1" on the
+    /// chapter tile, and "ou are here" cut off. Now it is one visit, the place says where it is,
+    /// and the tile names its chapter.
+    @MainActor func testOpeningABookAgainInOnePlaceIsOneVisitThatSaysWhereItIs() {
+        continueAfterFailure = false
+        let app = launch(at: Self.bothell)
+        turnOn(app)
+        let book = "The Art of Noticing"
+        func open() {
+            app.selectTab("Library")
+            let card = app.buttons["book-\(book)"]
+            for _ in 0..<4 where !card.waitForExistence(timeout: 2) { app.swipeUp() }
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            tapVisibleCentre(of: card, in: app)
+            waitForBook(app)
+        }
+        var located = 0
+        for opening in 1...3 {
+            open()
+            let state = expectProbe(app, "opening \(opening) is placed") { $0.located == located + 1 && !$0.visits.isEmpty }
+            located = state.located
+            closeBook(app)
+        }
+        let state = probe(app)
+        XCTAssertEqual(state.visits.count, 1, "Three openings at the start, in one place, the same day: one visit. \(state.summary)")
+        XCTAssertTrue(state.visits.first?.contains("Bothell") == true, state.summary)
+
+        // Where I read, from the reader's toolbar.
+        open()
+        showReaderControls(app)
+        let places = app.buttons["readerPlaces"]
+        XCTAssertTrue(places.waitForExistence(timeout: 5))
+        places.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["whereIRead"].firstMatch.waitForExistence(timeout: 10))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'visitRow-'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !rows.firstMatch.isHittable { app.swipeUp() }
+        XCTAssertEqual(rows.count, 1, rows.allElementsBoundByIndex.map(\.label).joined(separator: " / "))
+        let row = rows.firstMatch.label
+        XCTAssertTrue(row.contains("Bothell") && row.contains("Washington, United States") && row.contains("Ch. 1, 0%"), row)
+        let chapter = app.buttons["timelineCell-1"]
+        XCTAssertTrue(chapter.exists)
+        XCTAssertEqual(chapter.label, "Chapter 1, 1 visit, mapped, you are here")
+        capture("Where I read after three openings in Bothell")
     }
 
     @MainActor func testSetupShowsPrivateRecoveryAndDeletionWithoutEnablingCapture() {

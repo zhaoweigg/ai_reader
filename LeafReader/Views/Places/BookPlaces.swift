@@ -11,6 +11,8 @@ struct BookPlaces: Equatable {
         let title: String
         /// The label under a personal name: "Portland" under "Home". Nil when the title is the label.
         let areaLabel: String?
+        /// Where it is: "Oregon, United States", 美国俄勒冈州. Nil when unknown.
+        var wider: String? = nil
         let latitude: Double
         let longitude: Double
         let radius: Double
@@ -79,6 +81,31 @@ struct TimelineCell: Identifiable, Equatable {
     let visits: Int
     let placeIDs: [String]
     let isCurrent: Bool
+    enum Edge: Equatable { case leading, centre, trailing }
+    /// "▲ you are here" is wider than a tile. Centred under the first tile it ran off the
+    /// row's leading edge ("ou are here"); at either end of the row it reaches inwards.
+    static func hereEdge(of id: Int, in cells: [TimelineCell]) -> Edge {
+        id == cells.first?.id ? .leading : id == cells.last?.id ? .trailing : .centre
+    }
+    /// Pages or chapters: how the caption names the cell.
+    var isPage = false
+
+    /// Under the tile: "Ch. 4", "p. 12" (a band by its first page), so the number is plainly the chapter.
+    var caption: String { isPage ? String(localized: "p. \(number)") : String(localized: "Ch. \(number)") }
+    /// On the tile: "3×" when the part was read more than once; one visit needs no count.
+    var visitBadge: String? { visits > 1 ? "\(visits)×" : nil }
+    /// What VoiceOver says: "Chapter 4, 3 visits, mapped, you are here".
+    var accessibilityLabel: String {
+        var parts = [title]
+        if visits > 0 { parts.append(BookPlaces.count(visits, "visit")) }
+        switch state {
+        case .mapped: parts.append(String(localized: "mapped"))
+        case .noPlace: parts.append(String(localized: "read or listened, no place recorded"))
+        case .noRecord: parts.append(String(localized: "no reading record"))
+        }
+        if isCurrent { parts.append(String(localized: "you are here")) }
+        return parts.joined(separator: ", ")
+    }
 }
 
 extension BookPlaces {
@@ -110,8 +137,10 @@ extension BookPlaces {
             var placeIDs: [String] = []
             for visit in inside { if let id = visit.placeID, place(id) != nil, !placeIDs.contains(id) { placeIDs.append(id) } }
             let state: TimelineCell.State = !placeIDs.isEmpty ? .mapped : inside.isEmpty ? .noRecord : .noPlace
+            var isPage = false
+            if case .pages = units { isPage = true }
             return TimelineCell(id: index, number: number, title: title, units: span, state: state, visits: inside.count,
-                                placeIDs: placeIDs, isCurrent: current.map(span.contains) ?? false)
+                                placeIDs: placeIDs, isCurrent: current.map(span.contains) ?? false, isPage: isPage)
         }
     }
 

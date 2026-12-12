@@ -74,6 +74,9 @@ struct VisitDetailView: View {
                 .font(.caption.weight(.medium)).tracking(0.6).foregroundStyle(.secondary)
             let name = visit.label ?? visit.areaTitle ?? place?.title ?? String(localized: "No place recorded")
             Text(name).font(.title.weight(.bold))
+            if let wider = place?.wider {
+                Text(wider).font(.headline).foregroundStyle(.secondary).accessibilityIdentifier("visitWhere")
+            }
             Text(([place.flatMap { VisitText.broader(visit, $0, name: name) }, visit.areaPrecision, VisitText.longDay(visit.day)] as [String?])
                     .compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(.secondary)

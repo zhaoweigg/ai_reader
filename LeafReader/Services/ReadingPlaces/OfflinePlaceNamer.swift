@@ -200,7 +200,7 @@ enum OfflinePlaceNamer {
             neighbourhood = section.place.name(in: locale)
         }
         return AreaLabel(neighbourhood: neighbourhood, city: town.name(in: locale), region: town.region.isEmpty ? nil : town.region,
-                         country: locale.localizedString(forRegionCode: town.country) ?? town.country)
+                         country: locale.localizedString(forRegionCode: town.country) ?? town.country, countryCode: town.country)
     }
 
     private static func town(among towns: [(place: PlaceNameData.Place, distance: Double)], uncertainty: Double) -> PlaceNameData.Place? {

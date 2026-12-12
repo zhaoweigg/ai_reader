@@ -26,10 +26,15 @@ struct AreaLabel: Codable, Hashable {
     /// A part of the town, such as "Capitol Hill", when the area is small enough to sit in one.
     var neighbourhood: String?
     var city: String?
+    /// The first-level division (state, province) in English, as the bundled data keeps it.
     var region: String?
+    /// The country in the language the area was named in.
     var country: String?
-    init(neighbourhood: String? = nil, city: String? = nil, region: String? = nil, country: String? = nil) {
-        self.neighbourhood = neighbourhood; self.city = city; self.region = region; self.country = country
+    /// ISO 3166-1 alpha-2, so the country can be said in the reader's language. Nil for areas
+    /// named before Leaf 1.64, until the journal names them again.
+    var countryCode: String?
+    init(neighbourhood: String? = nil, city: String? = nil, region: String? = nil, country: String? = nil, countryCode: String? = nil) {
+        self.neighbourhood = neighbourhood; self.city = city; self.region = region; self.country = country; self.countryCode = countryCode
     }
     /// The narrowest name there is: "Capitol Hill, Seattle", else the town, else the region.
     /// Never just the country, which says too little to be a place; nil then.
@@ -37,7 +42,71 @@ struct AreaLabel: Codable, Hashable {
         guard let city else { return neighbourhood ?? region }
         guard let neighbourhood else { return city }
         // Chinese puts the larger place first, with no separator.
-        return city.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } ? city + neighbourhood : "\(neighbourhood), \(city)"
+        return Self.isChinese(city) ? city + neighbourhood : "\(neighbourhood), \(city)"
+    }
+
+    /// Where in the world the place is, after its name: "Washington, United States", or
+    /// 美国华盛顿州 in Chinese. The region is left out when the place is named after it
+    /// (Kyoto in Kyoto), so the line can be the country alone; nil when nothing is known.
+    func wider(in locale: Locale = OfflineMapLanguage.preferred.locale, regions: PlaceRegionNames = .bundled) -> String? {
+        let chinese = locale.language.languageCode?.identifier == "zh"
+        let countryName = countryCode.flatMap { locale.localizedString(forRegionCode: $0) } ?? country
+        var regionName = region.map { regions.name(of: $0, country: countryCode, in: locale) }
+        if let named = regionName, let region,
+           named == countryName || [city, name].contains(where: { Self.repeats(named, $0) || Self.repeats(region, $0) }) {
+            regionName = nil
+        }
+        guard regionName != nil || countryName != nil else { return nil }
+        if chinese {
+            // Larger first, run together when both are Chinese: 美国华盛顿州.
+            let parts = [countryName, regionName].compactMap { $0 }
+            return parts.allSatisfy(Self.isChinese) ? parts.joined() : parts.joined(separator: " ")
+        }
+        return [regionName, countryName].compactMap { $0 }.joined(separator: ", ")
+    }
+    /// The name and where it is on one line: "Capitol Hill, Seattle · Washington, United States".
+    func line(in locale: Locale = OfflineMapLanguage.preferred.locale) -> String? {
+        let parts = [name, wider(in: locale)].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    /// Every way the region and country can be written, for search in either language.
+    var searchTerms: [String] {
+        let locales = ["en", "zh-Hans", "zh-Hant"].map(Locale.init(identifier:))
+        var terms = [region, country].compactMap { $0 }
+        for locale in locales {
+            if let region { terms.append(PlaceRegionNames.bundled.name(of: region, country: countryCode, in: locale)) }
+            if let code = countryCode, let name = locale.localizedString(forRegionCode: code) { terms.append(name) }
+        }
+        var seen = Set<String>()
+        return terms.filter { seen.insert($0).inserted }
+    }
+
+    /// The region carries the town's own name: Kyoto and Kyoto Prefecture, 东京 and 东京都.
+    private static func repeats(_ region: String, _ name: String?) -> Bool {
+        guard let name, !name.isEmpty else { return false }
+        return region.localizedCaseInsensitiveCompare(name) == .orderedSame
+            || (isChinese(region) && (region.hasPrefix(name) || name.hasPrefix(region)))
+    }
+    static func isChinese(_ text: String) -> Bool { text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } }
+}
+
+/// The Chinese names of states and provinces, which the bundled place names keep in English:
+/// Wikidata labels of the GeoNames first-level divisions, built by `scripts/make_place_names.py
+/// regions` into Places/regions.json, keyed "US|Washington", each [Simplified, Traditional].
+final class PlaceRegionNames: @unchecked Sendable {
+    static let bundled = PlaceRegionNames(url: Bundle.main.url(forResource: "regions", withExtension: "json", subdirectory: "Places"))
+    private let table: [String: [String]]
+
+    init(url: URL?) {
+        table = url.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
+    }
+    var isEmpty: Bool { table.isEmpty }
+
+    /// The region in `locale`'s language: Chinese from the table, English otherwise or when the
+    /// table has no Chinese name.
+    func name(of region: String, country code: String?, in locale: Locale) -> String {
+        guard locale.language.languageCode?.identifier == "zh", let code, let names = table["\(code)|\(region)"], names.count == 2 else { return region }
+        return locale.language.script?.identifier == "Hant" ? names[1] : names[0]
     }
 }
 

@@ -23,6 +23,13 @@ u32 compressed length, u32 raw length.
   python3 scripts/make_place_names.py fetch-chinese --selection selection.tsv --out chinese.json
   python3 scripts/make_place_names.py build --selection selection.tsv --admin1 admin1CodesASCII.txt \\
       --chinese chinese.json --out LeafReader/Resources/Places/places.bin
+
+The Chinese names of the first-level divisions (states, provinces), which places.bin keeps in
+English, are a separate small table: Wikidata labels (CC0) of the GeoNames admin1 ids, keyed
+"country code|English name" as places.bin stores them, each [Simplified, Traditional]:
+
+  python3 scripts/make_place_names.py regions --admin1 admin1CodesASCII.txt \\
+      --out LeafReader/Resources/Places/regions.json
 """
 
 import argparse
@@ -112,6 +119,45 @@ def fetch_chinese(args):
         time.sleep(1)
 
 
+def sparql(query):
+    for attempt in range(5):
+        try:
+            request = urllib.request.Request(
+                "https://query.wikidata.org/sparql",
+                data=urllib.parse.urlencode({"query": query, "format": "json"}).encode(),
+                headers={"User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded"})
+            return json.load(urllib.request.urlopen(request, timeout=180))
+        except Exception as error:  # noqa: BLE001 - retry any network failure
+            print("retry", error, file=sys.stderr, flush=True)
+            time.sleep(15 * (attempt + 1))
+    sys.exit("Wikidata failed")
+
+
+def regions(args):
+    rows = [line.rstrip("\n").split("\t") for line in open(args.admin1, encoding="utf-8")]
+    rows = [row for row in rows if len(row) >= 4 and row[3].isdigit()]
+    found = {}
+    for start in range(0, len(rows), 500):
+        batch = rows[start:start + 500]
+        query = ('SELECT ?g ?hans ?hant ?zh WHERE { VALUES ?g { %s } ?i wdt:P1566 ?g . '
+                 'OPTIONAL{?i rdfs:label ?hans FILTER(lang(?hans)="zh-hans")} '
+                 'OPTIONAL{?i rdfs:label ?hant FILTER(lang(?hant)="zh-hant")} '
+                 'OPTIONAL{?i rdfs:label ?zh FILTER(lang(?zh)="zh")} }') % " ".join('"%s"' % row[3] for row in batch)
+        for binding in sparql(query)["results"]["bindings"]:
+            values = {key: binding[key]["value"] for key in ("hans", "hant", "zh") if key in binding}
+            if values:
+                found.setdefault(binding["g"]["value"], {}).update(values)
+        print(start + len(batch), "of", len(rows), file=sys.stderr, flush=True)
+        time.sleep(1)
+    table = {}
+    for code, name, _, identifier in (row[:4] for row in rows):
+        simplified, traditional = chinese_names(found.get(identifier))
+        if simplified or traditional:
+            table[f"{code.split('.')[0]}|{name}"] = [simplified or traditional, traditional or simplified]
+    Path(args.out).write_text(json.dumps(table, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(f"{len(table)} of {len(rows)} regions have Chinese names", file=sys.stderr)
+
+
 def chinese_names(entry):
     if not entry:
         return "", ""
@@ -198,8 +244,11 @@ def main():
     three.add_argument("--admin1", required=True)
     three.add_argument("--chinese")
     three.add_argument("--out", required=True)
+    four = commands.add_parser("regions")
+    four.add_argument("--admin1", required=True)
+    four.add_argument("--out", required=True)
     args = parser.parse_args()
-    {"select": select, "fetch-chinese": fetch_chinese, "build": build}[args.command](args)
+    {"select": select, "fetch-chinese": fetch_chinese, "build": build, "regions": regions}[args.command](args)
 
 
 if __name__ == "__main__":
