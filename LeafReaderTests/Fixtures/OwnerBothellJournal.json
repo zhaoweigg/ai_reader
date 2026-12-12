@@ -1,0 +1,560 @@
+{
+ "areas": {
+  "n5316_-9146": {
+   "id": "n5316_-9146",
+   "isHidden": false,
+   "label": {
+    "city": "Bothell",
+    "country": "United States",
+    "region": "Washington"
+   },
+   "latitude": 47.758713618397415,
+   "longitude": -122.2083034877544,
+   "precision": "neighbourhood",
+   "radius": 750
+  },
+  "n5318_-9146": {
+   "id": "n5318_-9146",
+   "isHidden": false,
+   "label": {
+    "city": "Bothell",
+    "country": "United States",
+    "region": "Washington"
+   },
+   "latitude": 47.77871361839742,
+   "longitude": -122.2083034877544,
+   "precision": "neighbourhood",
+   "radius": 750
+  }
+ },
+ "editions": {
+  "02244507674ce548eb6950fe87137bfb4d7d01b60783a8407de73b46a33e1333": {
+   "author": "叶舟",
+   "chapters": [
+    {
+     "depth": 0,
+     "id": "0",
+     "label": "正文",
+     "start": 0.00042726075293985185
+    },
+    {
+     "depth": 1,
+     "id": "1",
+     "label": "第1章 渡劫之前",
+     "start": 0.00042726075293985185
+    },
+    {
+     "depth": 1,
+     "id": "2",
+     "label": "第2章 渡劫之前",
+     "start": 0.017071047479878095
+    },
+    {
+     "depth": 1,
+     "id": "3",
+     "label": "第3章 渡劫之前",
+     "start": 0.03373758773803798
+    },
+    {
+     "depth": 1,
+     "id": "4",
+     "label": "第4章 渡劫之前",
+     "start": 0.050351036423347366
+    },
+    {
+     "depth": 1,
+     "id": "5",
+     "label": "第5章 渡劫之前",
+     "start": 0.06701252034123577
+    },
+    {
+     "depth": 1,
+     "id": "6",
+     "label": "第6章 渡劫之前",
+     "start": 0.08368664510980287
+    },
+    {
+     "depth": 1,
+     "id": "7",
+     "label": "第7章 渡劫之前",
+     "start": 0.10033801634714833
+    },
+    {
+     "depth": 1,
+     "id": "8",
+     "label": "第8章 渡劫之前",
+     "start": 0.11704247915734427
+    },
+    {
+     "depth": 1,
+     "id": "9",
+     "label": "第9章 渡劫之前",
+     "start": 0.13369890673496118
+    },
+    {
+     "depth": 1,
+     "id": "10",
+     "label": "第10章 渡劫之前",
+     "start": 0.15034269346189943
+    },
+    {
+     "depth": 1,
+     "id": "11",
+     "label": "第11章 渡劫之前",
+     "start": 0.16701091916681648
+    },
+    {
+     "depth": 1,
+     "id": "12",
+     "label": "第12章 渡劫之前",
+     "start": 0.183626053298883
+    },
+    {
+     "depth": 1,
+     "id": "13",
+     "label": "第13章 渡劫之前",
+     "start": 0.20028922266352858
+    },
+    {
+     "depth": 1,
+     "id": "14",
+     "label": "第14章 渡劫之前",
+     "start": 0.21696503287885283
+    },
+    {
+     "depth": 1,
+     "id": "15",
+     "label": "第15章 渡劫之前",
+     "start": 0.23361808956295546
+    },
+    {
+     "depth": 1,
+     "id": "16",
+     "label": "第16章 渡劫之前",
+     "start": 0.25032423781990853
+    },
+    {
+     "depth": 1,
+     "id": "17",
+     "label": "第17章 渡劫之前",
+     "start": 0.2669823508442826
+    },
+    {
+     "depth": 1,
+     "id": "18",
+     "label": "第18章 渡劫之前",
+     "start": 0.28362782301797806
+    },
+    {
+     "depth": 1,
+     "id": "19",
+     "label": "第19章 渡劫之前",
+     "start": 0.30029604872289506
+    },
+    {
+     "depth": 1,
+     "id": "20",
+     "label": "第20章 渡劫之前",
+     "start": 0.3169111828549616
+    },
+    {
+     "depth": 1,
+     "id": "21",
+     "label": "第21章 渡劫之前",
+     "start": 0.3335743522196072
+    },
+    {
+     "depth": 1,
+     "id": "22",
+     "label": "第22章 渡劫之前",
+     "start": 0.35025016243493146
+    },
+    {
+     "depth": 1,
+     "id": "23",
+     "label": "第23章 渡劫之前",
+     "start": 0.36690321911903406
+    },
+    {
+     "depth": 1,
+     "id": "24",
+     "label": "第24章 渡劫之前",
+     "start": 0.38360936737598716
+    },
+    {
+     "depth": 1,
+     "id": "25",
+     "label": "第25章 渡劫之前",
+     "start": 0.40026748040036125
+    },
+    {
+     "depth": 1,
+     "id": "26",
+     "label": "第26章 渡劫之前",
+     "start": 0.41691295257405664
+    },
+    {
+     "depth": 1,
+     "id": "27",
+     "label": "第27章 渡劫之前",
+     "start": 0.4335811782789737
+    },
+    {
+     "depth": 1,
+     "id": "28",
+     "label": "第28章 渡劫之前",
+     "start": 0.45019631241104024
+    },
+    {
+     "depth": 1,
+     "id": "29",
+     "label": "第29章 渡劫之前",
+     "start": 0.4668594817756858
+    },
+    {
+     "depth": 1,
+     "id": "30",
+     "label": "第30章 渡劫之前",
+     "start": 0.48353529199101003
+    },
+    {
+     "depth": 1,
+     "id": "31",
+     "label": "第31章 渡劫之前",
+     "start": 0.5001883486751126
+    },
+    {
+     "depth": 1,
+     "id": "32",
+     "label": "第32章 渡劫之前",
+     "start": 0.5168944969320658
+    },
+    {
+     "depth": 1,
+     "id": "33",
+     "label": "第33章 渡劫之前",
+     "start": 0.5335526099564398
+    },
+    {
+     "depth": 1,
+     "id": "34",
+     "label": "第34章 渡劫之前",
+     "start": 0.5501980821301352
+    },
+    {
+     "depth": 1,
+     "id": "35",
+     "label": "第35章 渡劫之前",
+     "start": 0.5668663078350523
+    },
+    {
+     "depth": 1,
+     "id": "36",
+     "label": "第36章 渡劫之前",
+     "start": 0.5834814419671188
+    },
+    {
+     "depth": 1,
+     "id": "37",
+     "label": "第37章 渡劫之前",
+     "start": 0.6001446113317644
+    },
+    {
+     "depth": 1,
+     "id": "38",
+     "label": "第38章 渡劫之前",
+     "start": 0.6168204215470886
+    },
+    {
+     "depth": 1,
+     "id": "39",
+     "label": "第39章 渡劫之前",
+     "start": 0.6334734782311913
+    },
+    {
+     "depth": 1,
+     "id": "40",
+     "label": "第40章 渡劫之前",
+     "start": 0.6501796264881443
+    },
+    {
+     "depth": 1,
+     "id": "41",
+     "label": "第41章 渡劫之前",
+     "start": 0.6668377395125185
+    },
+    {
+     "depth": 1,
+     "id": "42",
+     "label": "第42章 渡劫之前",
+     "start": 0.6834832116862138
+    },
+    {
+     "depth": 1,
+     "id": "43",
+     "label": "第43章 渡劫之前",
+     "start": 0.700151437391131
+    },
+    {
+     "depth": 1,
+     "id": "44",
+     "label": "第44章 渡劫之前",
+     "start": 0.7167665715231974
+    },
+    {
+     "depth": 1,
+     "id": "45",
+     "label": "第45章 渡劫之前",
+     "start": 0.733429740887843
+    },
+    {
+     "depth": 1,
+     "id": "46",
+     "label": "第46章 渡劫之前",
+     "start": 0.7501055511031672
+    },
+    {
+     "depth": 1,
+     "id": "47",
+     "label": "第47章 渡劫之前",
+     "start": 0.7667586077872699
+    },
+    {
+     "depth": 1,
+     "id": "48",
+     "label": "第48章 渡劫之前",
+     "start": 0.7834647560442229
+    },
+    {
+     "depth": 1,
+     "id": "49",
+     "label": "第49章 渡劫之前",
+     "start": 0.8001228690685971
+    },
+    {
+     "depth": 1,
+     "id": "50",
+     "label": "第50章 渡劫之前",
+     "start": 0.8167683412422925
+    },
+    {
+     "depth": 1,
+     "id": "51",
+     "label": "第51章 渡劫之前",
+     "start": 0.8334365669472095
+    },
+    {
+     "depth": 1,
+     "id": "52",
+     "label": "第52章 渡劫之前",
+     "start": 0.8500517010792761
+    },
+    {
+     "depth": 1,
+     "id": "53",
+     "label": "第53章 渡劫之前",
+     "start": 0.8667148704439216
+    },
+    {
+     "depth": 1,
+     "id": "54",
+     "label": "第54章 渡劫之前",
+     "start": 0.8833906806592459
+    },
+    {
+     "depth": 1,
+     "id": "55",
+     "label": "第55章 渡劫之前",
+     "start": 0.9000437373433485
+    },
+    {
+     "depth": 1,
+     "id": "56",
+     "label": "第56章 渡劫之前",
+     "start": 0.9167498856003016
+    },
+    {
+     "depth": 1,
+     "id": "57",
+     "label": "第57章 渡劫之前",
+     "start": 0.9334079986246757
+    },
+    {
+     "depth": 1,
+     "id": "58",
+     "label": "第58章 渡劫之前",
+     "start": 0.9500534707983711
+    },
+    {
+     "depth": 1,
+     "id": "59",
+     "label": "第59章 渡劫之前",
+     "start": 0.9667216965032881
+    },
+    {
+     "depth": 1,
+     "id": "60",
+     "label": "第60章 渡劫之前",
+     "start": 0.9833368306353547
+    }
+   ],
+   "fingerprint": "02244507674ce548eb6950fe87137bfb4d7d01b60783a8407de73b46a33e1333",
+   "format": "epub",
+   "title": "请勿考试时渡劫"
+  }
+ },
+ "nextOrder": 7,
+ "placeNames": 1,
+ "recovery": {
+  "erasedVisits": [],
+  "lastDeletionRevision": 0,
+  "resetVersion": 0,
+  "restored": [],
+  "revision": 15
+ },
+ "version": 1,
+ "visits": [
+  {
+   "areaID": "n5316_-9146",
+   "day": {
+    "day": 11,
+    "month": 12,
+    "year": 2026
+   },
+   "edition": "02244507674ce548eb6950fe87137bfb4d7d01b60783a8407de73b46a33e1333",
+   "finishedHere": false,
+   "highlightIDs": [],
+   "id": "C1E43CBE-7DA6-4139-AB95-B8E5F0F30B7C",
+   "mode": "read",
+   "order": 1,
+   "range": {
+    "chapter": "",
+    "chapterID": "",
+    "end": "epubcfi(/6/4!/4,/2,/6/1:20)",
+    "endChapterID": "",
+    "endFraction": 0.0004272607529396298,
+    "isApproximate": false,
+    "start": "epubcfi(/6/4!/4,/2,/6/1:20)",
+    "startFraction": 0.0004272607529396298
+   }
+  },
+  {
+   "day": {
+    "day": 11,
+    "month": 12,
+    "year": 2026
+   },
+   "edition": "02244507674ce548eb6950fe87137bfb4d7d01b60783a8407de73b46a33e1333",
+   "finishedHere": false,
+   "highlightIDs": [],
+   "id": "4E51CC5C-382C-4372-A823-329B9907C9C6",
+   "mode": "read",
+   "order": 2,
+   "range": {
+    "chapter": "",
+    "chapterID": "",
+    "end": "epubcfi(/6/6!/4,/2,/10/1:19)",
+    "endChapterID": "1",
+    "endFraction": 0.0013519155711028655,
+    "isApproximate": false,
+    "start": "epubcfi(/6/4!/4,/2,/6/1:20)",
+    "startFraction": 0.0004272607529396298
+   }
+  },
+  {
+   "areaID": "n5318_-9146",
+   "day": {
+    "day": 11,
+    "month": 12,
+    "year": 2026
+   },
+   "edition": "02244507674ce548eb6950fe87137bfb4d7d01b60783a8407de73b46a33e1333",
+   "finishedHere": false,
+   "highlightIDs": [],
+   "id": "7D5387DD-5B82-4311-AEC3-5315D0A536BF",
+   "mode": "read",
+   "order": 3,
+   "range": {
+    "chapter": "第1章 渡劫之前",
+    "chapterID": "1",
+    "end": "epubcfi(/6/6!/4,/10/1:19,/16/1:76)",
+    "endChapterID": "1",
+    "endFraction": 0.002276570389266101,
+    "isApproximate": false,
+    "start": "epubcfi(/6/6!/4,/10/1:19,/16/1:76)",
+    "startFraction": 0.002276570389266101
+   }
+  },
+  {
+   "areaID": "n5316_-9146",
+   "day": {
+    "day": 11,
+    "month": 12,
+    "year": 2026
+   },
+   "edition": "02244507674ce548eb6950fe87137bfb4d7d01b60783a8407de73b46a33e1333",
+   "finishedHere": false,
+   "highlightIDs": [],
+   "id": "D8D62E5D-A3BD-4DBA-BA47-11A00AE8D722",
+   "mode": "read",
+   "order": 4,
+   "range": {
+    "chapter": "第1章 渡劫之前",
+    "chapterID": "1",
+    "end": "epubcfi(/6/6!/4,/16/1:76,/24/1:38)",
+    "endChapterID": "1",
+    "endFraction": 0.003201225207429337,
+    "isApproximate": false,
+    "start": "epubcfi(/6/6!/4,/16/1:76,/24/1:38)",
+    "startFraction": 0.003201225207429337
+   }
+  },
+  {
+   "areaID": "n5316_-9146",
+   "day": {
+    "day": 11,
+    "month": 12,
+    "year": 2026
+   },
+   "edition": "02244507674ce548eb6950fe87137bfb4d7d01b60783a8407de73b46a33e1333",
+   "finishedHere": false,
+   "highlightIDs": [],
+   "id": "C9C8D688-7052-4A6D-A052-42BF8914FC49",
+   "mode": "read",
+   "order": 5,
+   "range": {
+    "chapter": "第1章 渡劫之前",
+    "chapterID": "1",
+    "end": "epubcfi(/6/6!/4,/24/1:38,/30/1:95)",
+    "endChapterID": "1",
+    "endFraction": 0.0041258800255925725,
+    "isApproximate": false,
+    "start": "epubcfi(/6/6!/4,/24/1:38,/30/1:95)",
+    "startFraction": 0.0041258800255925725
+   }
+  },
+  {
+   "day": {
+    "day": 11,
+    "month": 12,
+    "year": 2026
+   },
+   "edition": "02244507674ce548eb6950fe87137bfb4d7d01b60783a8407de73b46a33e1333",
+   "finishedHere": false,
+   "highlightIDs": [],
+   "id": "995080DA-B708-48D8-B58B-B03C300D744A",
+   "mode": "read",
+   "order": 6,
+   "range": {
+    "chapter": "第1章 渡劫之前",
+    "chapterID": "1",
+    "end": "epubcfi(/6/6!/4,/38/1:38,/44/1:95)",
+    "endChapterID": "1",
+    "endFraction": 0.005975189661919044,
+    "isApproximate": false,
+    "start": "epubcfi(/6/6!/4,/24/1:38,/30/1:95)",
+    "startFraction": 0.0041258800255925725
+   }
+  }
+ ]
+}

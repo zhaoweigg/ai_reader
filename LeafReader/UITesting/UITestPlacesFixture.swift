@@ -144,9 +144,10 @@ enum UITestPlacesFixture {
     /// Writes Night Ferry's journal as the owner's book had it on 1.64.0 (2026-12-11): one
     /// chapter in its outline, opened again and again near its start in Bothell the same day.
     /// Each opening's one fix placed its first page and the page after had no place; GPS drift
-    /// put two of the fixes in a neighbouring and a coarser area. The first two openings were
-    /// written by 1.63 (place names revision 1). Opening it merges them into one Bothell visit
-    /// and the last page read, with no place. Only when there is no journal yet.
+    /// put one fix two kilometres north, in an area that touches none of the others but is still
+    /// Bothell (as on 1.64.1), and another in a coarser area. The first two openings were
+    /// written by 1.63 (place names revision 1). Opening it merges them, and the last page read,
+    /// into one Bothell visit. Only when there is no journal yet.
     static func writeBothell(to directory: URL, books: [Book]) {
         let file = directory.appendingPathComponent("journal.json")
         guard !FileManager.default.fileExists(atPath: file.path), let ferry = books.first(where: { $0.title == nightFerry }) else { return }
@@ -156,11 +157,11 @@ enum UITestPlacesFixture {
                                                             chapters: [PlaceChapter(id: "0", label: "Chapter 1", start: 0)])
         let label = AreaLabel(city: "Bothell", region: "Washington", country: "United States", countryCode: "US")
         for (id, latitude, longitude, precision) in [("n-home", 47.7623, -122.2054, ReadingArea.Precision.neighbourhood),
-                                                     ("n-next", 47.7623, -122.1924, .neighbourhood), ("c-bothell", 47.75, -122.21, .city)] {
+                                                     ("n-north", 47.7823, -122.2054, .neighbourhood), ("c-bothell", 47.75, -122.21, .city)] {
             contents.areas[id] = ReadingArea(id: id, latitude: latitude, longitude: longitude, radius: PlaceAreaGrid.radius(precision),
                                              precision: precision, label: label)
         }
-        let stretches: [(Double, Double, String?)] = [(0.001, 0.001, "n-home"), (0.001, 0.002, nil), (0.003, 0.003, "n-next"), (0.003, 0.004, nil),
+        let stretches: [(Double, Double, String?)] = [(0.001, 0.001, "n-home"), (0.001, 0.002, nil), (0.003, 0.003, "n-north"), (0.003, 0.004, nil),
                                                       (0.005, 0.005, "c-bothell"), (0.005, 0.006, nil), (0.007, 0.007, "n-home"), (0.007, 0.008, nil)]
         for (index, (from, to, area)) in stretches.enumerated() {
             let range = VisitRange(start: locator(at: from), end: locator(at: to), startFraction: from, endFraction: to,

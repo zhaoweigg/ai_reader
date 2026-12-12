@@ -112,30 +112,6 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["closeBook"].exists)
     }
 
-    /// Bring a settings row on screen with short drags. Whole-form swipes jump
-    /// past rows; a held press can scroll a Form 0 pt, so swap gesture kinds
-    /// when one does not move the row.
-    @MainActor private func revealSettingsRow(_ row: XCUIElement, app: XCUIApplication) {
-        var held = false, last: CGRect?
-        // Fixed margins clear the navigation bar and the floating tab bar.
-        let top = app.frame.minY + app.frame.height * 0.12, bottom = app.frame.maxY - app.frame.height * 0.12
-        for _ in 0..<20 {
-            // Geometry, not isHittable: iOS 27.2 reports visible Form rows as unhittable.
-            if row.exists, row.frame.height > 0, row.frame.minY >= top, row.frame.maxY <= bottom { return }
-            // The last rows of a form cannot scroll into the margins; fully visible
-            // below the navigation bar and above the tab bar is on screen too.
-            if row.exists, row.frame.height > 0, visibleFrame(of: row, in: app).height >= row.frame.height - 1 { return }
-            let up = !row.exists || row.frame.maxY > bottom
-            if row.exists, row.frame == last { held.toggle() }
-            last = row.exists ? row.frame : nil
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.62 : 0.4))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.4 : 0.62))
-            if held { start.press(forDuration: 0.15, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2) }
-            else { start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0) }
-        }
-        XCTAssertTrue(row.exists && (row.frame.minY >= top && row.frame.maxY <= bottom || visibleFrame(of: row, in: app).height >= row.frame.height - 1), "Could not reveal \(row.identifier): \(row.exists ? "\(row.frame)" : "absent") within \(top)...\(bottom)")
-    }
-
     @MainActor private func revealAppearanceControl(_ app: XCUIApplication, _ control: XCUIElement) {
         let form = app.descendants(matching: .any)["appearanceForm"].firstMatch
         XCTAssertTrue(form.waitForExistence(timeout: 5))

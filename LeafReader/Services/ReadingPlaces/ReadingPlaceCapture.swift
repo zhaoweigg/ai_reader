@@ -92,8 +92,6 @@ final class ReadingPlaceCapture: ObservableObject {
         var second: TimeInterval = 120
         /// Between later requests.
         var spacing: TimeInterval = 600
-        /// How far apart two checkpoints may be and still prove the stretch between them.
-        var proving: TimeInterval = 720
         /// Without progress for this long, the session is over.
         var idle: TimeInterval = 300
         /// How old a fix may be.
@@ -385,20 +383,22 @@ final class ReadingPlaceCapture: ObservableObject {
         guard var session, var range = session.range else { return }
         let here = range.reached
         materialize(&range, session)
-        if var mapped = range.mapped, mapped.areaID == area.id, let last = range.checkpointAt, observed.timeIntervalSince(last) <= schedule.proving {
-            // The same area again, soon enough: everything read since the last checkpoint
-            // was read here. The stretch that had no place joins the mapped visit.
+        var known = journal.contents
+        if known.areas[area.id] == nil { known.areas[area.id] = area }
+        if var mapped = range.mapped, known.samePlace(mapped.areaID, area.id) {
+            // The same place again: everything read since the last checkpoint is part of this
+            // visit (one visit per place a day). The stretch that had no place joins it.
             mapped.range = visitRange(from: range.mappedStart ?? here, to: here)
             range.mapped = mapped
             if let tail = range.tail { journal.delete(visit: tail.id) }
         } else if range.mapped == nil, let found = continued(by: opening(range, at: here, in: area, session), excluding: range.tail?.id,
                                                              in: area, resumedAt: session.resumedAt) {
-            // A first checkpoint: the book opened again where it was left, in the same place, the
-            // same day. That visit goes on, with what was read after its last fix and what was
-            // read in this sitting before this one.
-            let (previous, remainder) = found
+            // A first checkpoint, in a place the book was read at earlier the same day with only
+            // stretches with no place since: that visit goes on, with those stretches and what
+            // was read in this sitting before this one.
+            let (previous, between) = found
             var joined = previous
-            if let remainder { joined = joined.joined(with: remainder); journal.delete(visit: remainder.id) }
+            for stretch in between { joined = joined.joined(with: stretch); journal.delete(visit: stretch.id) }
             let carried = joined.highlightIDs
             if let tail = range.tail {
                 journal.delete(visit: tail.id)
@@ -411,13 +411,16 @@ final class ReadingPlaceCapture: ObservableObject {
                                                 chapter: earlier.chapter, page: earlier.pages?.lowerBound, isApproximate: earlier.isApproximate)
             range.carriedHighlights = carried
         } else {
-            // A first checkpoint, another area, or too long since the last one. What was
-            // read in between keeps no place, and a new visit starts on this page.
+            // A first checkpoint, or another place. What was read since the last fix belongs to
+            // the visit of that fix; before a sitting's first fix it keeps no place. A new visit
+            // starts on this page.
+            var finished = range.mapped
             if let tail = range.tail {
                 if range.tailStart.fraction == here.fraction { journal.delete(visit: tail.id) }
+                else if let mapped = finished { finished = mapped.joined(with: tail) }
                 else { journal.record(tail); range.highlights.removeAll { tail.highlightIDs.contains($0.id) } }
             }
-            if let mapped = range.mapped { journal.record(mapped); range.highlights.removeAll { mapped.highlightIDs.contains($0.id) } }
+            if let mapped = finished { journal.record(mapped); range.highlights.removeAll { mapped.highlightIDs.contains($0.id) } }
             range.mapped = PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: here, to: here), areaID: area.id)
             range.mappedStart = here
             range.carriedHighlights = []
@@ -438,19 +441,13 @@ final class ReadingPlaceCapture: ObservableObject {
         let start = range.tail != nil && range.tailStart.fraction != here.fraction ? range.tailStart : here
         return PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: start, to: here), areaID: area.id)
     }
-    /// The visit a sitting's first checkpoint goes on with, and the stretch with no place
+    /// The visit a sitting's first checkpoint goes on with, and the stretches with no place
     /// between them that it takes in.
-    private func continued(by fresh: PlaceVisit, excluding own: UUID?, in area: ReadingArea, resumedAt: Double?) -> (PlaceVisit, PlaceVisit?)? {
+    private func continued(by fresh: PlaceVisit, excluding own: UUID?, in area: ReadingArea, resumedAt: Double?) -> (PlaceVisit, [PlaceVisit])? {
         var contents = journal.contents
         if contents.areas[area.id] == nil { contents.areas[area.id] = area }
         let book = contents.visits.filter { $0.edition == fresh.edition && $0.id != own }.sorted { $0.order < $1.order }
-        guard let latest = book.last else { return nil }
-        let before = book.dropLast().last
-        switch contents.continuation(after: latest, before: before, into: fresh, resumedAt: resumedAt, opened: true) {
-        case .latest: return (latest, nil)
-        case .acrossRemainder: return before.map { ($0, latest) }
-        case nil: return nil
-        }
+        return contents.joinTarget(for: fresh, among: book, resumedAt: resumedAt).map { ($0.target, $0.between) }
     }
 
     // MARK: Writing
@@ -482,8 +479,10 @@ final class ReadingPlaceCapture: ObservableObject {
         guard var session, var range = session.range else { return }
         if let edition = editions[session.edition], journal.contents.editions[session.edition] != edition { journal.save(edition) }
         materialize(&range, session)
-        if let mapped = range.mapped { journal.record(mapped) }
-        if let tail = range.tail { journal.record(tail) }
+        // What was read after the sitting's last fix is part of its visit there, unless a later
+        // fix somewhere else ends that visit first (the checkpoint then writes it with no place).
+        if let mapped = range.mapped { journal.record(range.tail.map { mapped.joined(with: $0) } ?? mapped) }
+        else if let tail = range.tail { journal.record(tail) }
         session.range = range
         session.lastSavedAt = now
         session.isDirty = false
