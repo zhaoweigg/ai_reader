@@ -92,11 +92,19 @@ struct TimelineCell: Identifiable, Equatable {
 
     /// Under the tile: "Ch. 4", "p. 12" (a band by its first page), so the number is plainly the chapter.
     var caption: String { isPage ? String(localized: "p. \(number)") : String(localized: "Ch. \(number)") }
+    /// The visits counted on the tile for what is selected.
+    func visitCount(for selection: PlacesSelection) -> Int { visits }
     /// On the tile: "3×" when the part was read more than once; one visit needs no count.
-    var visitBadge: String? { visits > 1 ? "\(visits)×" : nil }
+    var visitBadge: String? { visitBadge(for: .none) }
+    func visitBadge(for selection: PlacesSelection) -> String? {
+        let count = visitCount(for: selection)
+        return count > 1 ? "\(count)×" : nil
+    }
     /// What VoiceOver says: "Chapter 4, 3 visits, mapped, you are here".
-    var accessibilityLabel: String {
+    var accessibilityLabel: String { accessibilityLabel(for: .none) }
+    func accessibilityLabel(for selection: PlacesSelection) -> String {
         var parts = [title]
+        let visits = visitCount(for: selection)
         if visits > 0 { parts.append(BookPlaces.count(visits, "visit")) }
         switch state {
         case .mapped: parts.append(String(localized: "mapped"))

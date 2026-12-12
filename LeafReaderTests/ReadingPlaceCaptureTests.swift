@@ -352,6 +352,85 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         // Read again from disk: the merge was written, and opening again changes nothing.
         XCTAssertEqual(ReadingPlaceJournal(directory: directory).visits(for: "ferry").map(\.order), [1, 4, 5, 6, 7])
     }
+    static let bothell = (latitude: 47.7623, longitude: -122.2054)
+
+    /// The owner's journal on 1.64.0: one book opened again and again near the start of
+    /// chapter 1, at home in Bothell, the same day, a page or two turned each time. A
+    /// sitting's one fix places its first page; the page after it is read with no place.
+    /// That stretch was the book's latest visit, so the next opening, in the same place
+    /// where it ended, started a visit of its own: identical rows. GPS drift at one spot can
+    /// also give the next fix a neighbouring or coarser area.
+    func testOpeningsThatEachTurnAPageOrTwoInOnePlaceAreOneVisit() throws {
+        let rig = rig(at: Self.bothell)
+        let fixes: [(latitude: Double, longitude: Double, accuracy: Double)] = [
+            (Self.bothell.latitude, Self.bothell.longitude, 20),
+            (Self.bothell.latitude + 0.003, Self.bothell.longitude, 900),      // uncertain: a city-wide area
+            (Self.bothell.latitude, Self.bothell.longitude + 0.013, 30),       // the next neighbourhood cell
+            (Self.bothell.latitude, Self.bothell.longitude, 20)
+        ]
+        var opened: Double?
+        var page = 0.001
+        for fix in fixes {
+            rig.locator.answer = { PlaceFix(latitude: fix.latitude, longitude: fix.longitude, accuracy: fix.accuracy, timestamp: rig.clock.now) }
+            rig.capture.activity(edition: "ferry", mode: .read, at: at(page), resumedAt: opened)
+            rig.clock.now += 5
+            page += 0.001
+            rig.capture.activity(edition: "ferry", mode: .read, at: at(page))
+            rig.capture.stop()
+            opened = page
+            page += 0.001
+            rig.clock.now += 420
+        }
+        XCTAssertEqual(rig.locator.requests.count, 4, "Each opening asked once")
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.7 place", "0.7–0.8 no place"],
+                       "One visit in Bothell; only the last page, read after the last fix, has no place")
+        let visits = rig.journal.visits(for: "ferry")
+        XCTAssertEqual(Set(visits.compactMap(\.areaID)).count, 1, "The visit keeps its first area")
+        // Somewhere else, opened where it was left: not that visit.
+        rig.locator.answer = { self.fix(rig, Self.kyoto) }
+        rig.capture.activity(edition: "ferry", mode: .read, at: at(page), resumedAt: opened)
+        rig.capture.stop()
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["0.1–0.7 place", "0.7–0.8 no place", "0.9–0.9 place"])
+    }
+
+    /// The same journal as the owner's, part written by 1.63 (place names revision 1, each
+    /// opening its own visit) and part by 1.64.0, merges when it opens and is saved merged.
+    func testTheOwnersRepeatedOpeningsMergeWhenTheJournalOpens() throws {
+        let directory = ReadingPlaceJournal.directory(in: try temporaryFolder("LeafPlaces"))
+        let day = LocalDay(year: 2026, month: 12, day: 11)
+        func visit(_ start: Double, _ end: Double, order: Int, area: String?) -> PlaceVisit {
+            PlaceVisit(edition: "ferry", day: day, order: order, mode: .read,
+                       range: VisitRange(start: "s\(start)", end: "e\(end)", startFraction: start, endFraction: end,
+                                         chapterID: "c0", endChapterID: "c0", chapter: "Chapter 1"),
+                       areaID: area)
+        }
+        let label = AreaLabel(city: "Bothell", region: "Washington", country: "United States", countryCode: "US")
+        var contents = ReadingPlaceJournal.Contents()
+        contents.placeNames = 1
+        contents.areas["n1"] = ReadingArea(id: "n1", latitude: 47.7623, longitude: -122.2054, radius: 750, precision: .neighbourhood, label: label)
+        contents.areas["n2"] = ReadingArea(id: "n2", latitude: 47.7623, longitude: -122.1924, radius: 750, precision: .neighbourhood, label: label)
+        contents.areas["c1"] = ReadingArea(id: "c1", latitude: 47.75, longitude: -122.21, radius: 5_000, precision: .city, label: label)
+        contents.areas["far"] = ReadingArea(id: "far", latitude: 47.61, longitude: -122.33, radius: 750, precision: .neighbourhood,
+                                            label: AreaLabel(city: "Seattle", region: "Washington", country: "United States", countryCode: "US"))
+        contents.visits = [
+            visit(0.001, 0.001, order: 1, area: "n1"), visit(0.001, 0.002, order: 2, area: nil),   // 1.63
+            visit(0.003, 0.003, order: 3, area: "n2"), visit(0.003, 0.004, order: 4, area: nil),   // 1.63, the next cell
+            visit(0.005, 0.005, order: 5, area: "c1"), visit(0.005, 0.006, order: 6, area: nil),   // 1.64.0, an uncertain fix
+            visit(0.007, 0.007, order: 7, area: "n1"),                                             // 1.64.0
+            visit(0.007, 0.008, order: 8, area: nil), visit(0.009, 0.009, order: 9, area: "far")     // then Seattle
+        ]
+        contents.nextOrder = 10
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(contents).write(to: directory.appendingPathComponent("journal.json"))
+        let journal = ReadingPlaceJournal(directory: directory)
+        XCTAssertEqual(spans(journal.visits(for: "ferry")), ["0.1–0.7 place", "0.7–0.8 no place", "0.9–0.9 place"])
+        XCTAssertEqual(journal.visits(for: "ferry").map(\.areaID), ["n1", nil, "far"])
+        XCTAssertEqual(journal.contents.placeNames, ReadingPlaceJournal.placeNamesRevision)
+        // Saved merged, not only merged in memory.
+        let stored = try JSONDecoder().decode(ReadingPlaceJournal.Contents.self, from: Data(contentsOf: directory.appendingPathComponent("journal.json")))
+        XCTAssertEqual(stored.visits.map(\.order).sorted(), [1, 8, 9])
+    }
+
     func testAReturnVisitLandsOnTheSameAreaAndAHiddenAreaKeepsItsLaterVisits() throws {
         let rig = rig()
         read(rig, from: 0.10, pages: 2)
