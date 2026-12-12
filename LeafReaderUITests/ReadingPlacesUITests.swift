@@ -225,7 +225,9 @@ final class ReadingPlacesUITests: XCTestCase {
             _ = expectProbe(app, "opening \(opening) is placed") { $0.located >= 1 && !$0.visits.isEmpty }
             closeBook(app)
         }
-        let state = probe(app)
+        // The probe is on the setup screen as well as in the reader.
+        openSetup(app)
+        let state = expectProbe(app, "the sittings are written") { !$0.visits.isEmpty }
         XCTAssertEqual(state.visits.count, 1, "Three sittings a page apart, in one place, the same day: one visit. \(state.summary)")
         XCTAssertTrue(state.visits.first?.contains("Bothell") == true, state.summary)
 
