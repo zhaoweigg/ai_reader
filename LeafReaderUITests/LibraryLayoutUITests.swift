@@ -165,14 +165,25 @@ final class LibraryLayoutUITests: XCTestCase {
 }
 
 extension XCTestCase {
-    /// Slides the Library shortcut row until `tile` is fully on screen.
+    /// Slides the Library shortcut row until `tile` is on screen: all of it, or as much as the
+    /// screen holds less its margins for a tile wider than that. Each drag moves the row only as
+    /// far as needed and holds before lifting, so the row does not coast past the tile.
     @MainActor func revealTile(_ tile: XCUIElement, in app: XCUIApplication) {
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
         let row = app.scrollViews["libraryTiles"]
-        for _ in 0..<8 where visibleFrame(of: tile, in: app).width < min(tile.frame.width, app.frame.width - 48) - 1 {
-            let leftward = tile.frame.minX > app.frame.midX
-            let from = row.coordinate(withNormalizedOffset: CGVector(dx: leftward ? 0.85 : 0.15, dy: 0.5))
-            from.press(forDuration: 0, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: leftward ? 0.15 : 0.85, dy: 0.5)))
+        let margin: CGFloat = 16
+        for _ in 0..<8 {
+            let frame = tile.frame, screen = app.frame
+            let shift: CGFloat
+            if frame.width > screen.width - 2 * margin { shift = frame.minX - margin }          // wide: bring its start in
+            else if frame.maxX > screen.maxX - 1 { shift = frame.maxX - (screen.maxX - margin) }
+            else if frame.minX < screen.minX + 1 { shift = frame.minX - margin }
+            else { return }
+            if abs(shift) < 2 { return }
+            let step = max(-screen.width * 0.6, min(screen.width * 0.6, shift))
+            let start = row.coordinate(withNormalizedOffset: CGVector(dx: step > 0 ? 0.8 : 0.2, dy: 0.5))
+            start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: -step, dy: 0)),
+                        withVelocity: XCUIGestureVelocity(300), thenHoldForDuration: 0.4)
         }
     }
 }

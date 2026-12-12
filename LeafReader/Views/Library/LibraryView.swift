@@ -74,6 +74,8 @@ struct LibraryView: View {
     @State private var libraryHeaderY: CGFloat = 0
     @State private var libraryFooterY: CGFloat = 0
     private static let contentSpace = "libraryContent"
+    /// The width of the shortcut row on screen, edge to edge.
+    @State private var tileRowWidth: CGFloat = 0
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -334,11 +336,11 @@ struct LibraryView: View {
         }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingSeries))
     }
     /// Shortcuts above Continue reading, in one row that slides sideways. Every tile keeps its
-    /// label on one line at any text size and the row runs to the screen edge, so the next
-    /// tile peeks in when they do not all fit.
+    /// label on one line at any text size and the row runs to the screen edge; when the tiles
+    /// do not all fit, a tile is always cut by the edge (see `LibraryTileRow`).
     private var libraryTiles: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
+            LibraryTileRow(visibleWidth: tileRowWidth, leading: 24, spacing: 12) {
                 libraryTile("Reading places", icon: "map", identifier: "openReadingPlaces") {
                     searchFocused = false; chat.close(); chat.isMoving = false; showingReadingPlaces = true
                 }
@@ -354,10 +356,10 @@ struct LibraryView: View {
                 }
                 #endif
             }
-            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 24)
         }
         .padding(.horizontal, -24)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tileRowWidth = $0 }
         .accessibilityIdentifier("libraryTiles")
     }
     private func libraryTile(_ title: LocalizedStringKey, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
@@ -537,6 +539,54 @@ struct LibraryView: View {
             .padding(.horizontal, 16).padding(.top, 8)
             .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityElement(children: .contain).accessibilityIdentifier("continueReadingUndo")
+        }
+    }
+}
+
+/// The Library shortcut tiles side by side at their own widths and one common height. When they
+/// overflow and the screen edge would fall in a gap, or show only a sliver of the next tile, the
+/// last whole tile grows to run `peek` past the edge, so the row always looks cut and scrollable.
+struct LibraryTileRow: Layout {
+    var visibleWidth: CGFloat
+    var leading: CGFloat
+    var spacing: CGFloat
+    var peek: CGFloat = 32
+
+    /// Which tile grows, and by how much, for natural `widths` starting `leading` from the edge.
+    static func stretch(_ widths: [CGFloat], visible: CGFloat, leading: CGFloat, spacing: CGFloat, peek: CGFloat) -> (index: Int, extra: CGFloat)? {
+        guard visible > 0 else { return nil }
+        var x = leading
+        for index in widths.indices {
+            let end = x + widths[index]
+            if end >= visible + peek { return nil }                       // clearly cut by the edge
+            let isLast = index == widths.count - 1
+            if isLast { return end <= visible ? nil : (index, visible + peek - end) }
+            let next = end + spacing
+            if next > visible - peek { return (index, visible + peek - end) } // the next one would barely show
+            x = next
+        }
+        return nil
+    }
+    private func widths(_ subviews: Subviews) -> [CGFloat] {
+        var widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        if let grow = Self.stretch(widths, visible: visibleWidth, leading: leading, spacing: spacing, peek: peek) {
+            widths[grow.index] += grow.extra
+        }
+        return widths
+    }
+    private func height(_ subviews: Subviews, _ widths: [CGFloat]) -> CGFloat {
+        zip(subviews, widths).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let widths = widths(subviews)
+        return CGSize(width: widths.reduce(0, +) + spacing * CGFloat(max(0, widths.count - 1)), height: height(subviews, widths))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = widths(subviews), height = height(subviews, widths)
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: height))
+            x += width + spacing
         }
     }
 }

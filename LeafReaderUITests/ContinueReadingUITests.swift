@@ -99,7 +99,9 @@ final class ContinueReadingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Reading"].waitForExistence(timeout: 5))
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: app.buttons["Reading"])
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, "See all opens the books in progress")
-        XCTAssertFalse(app.scrollViews["continueReadingShelf"].exists)
+        // The shelf stays above the tabs (switching a tab moves nothing above them); See all
+        // scrolls the tabs into view instead.
+        assertOnScreen(app.segmentedControls["libraryFilter"], in: app, "See all brings the Library tabs into view")
         XCTAssertTrue(app.buttons["book-Shelf Book 3"].waitForExistence(timeout: 5), "The seventh book is under Reading")
     }
 

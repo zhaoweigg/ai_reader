@@ -1364,7 +1364,7 @@ final class ZLibraryUITests: XCTestCase {
         let field = app.textFields["librarySearch"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap(); field.typeText("Coast tides")
-        // Typing hides the featured book and shelf; the field must stay on screen.
+        // Typing keeps the field on screen; the shelves stay above it.
         assertOnScreen(field, in: app, "The library search field stays on screen while typing")
         XCTAssertGreaterThan(field.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         let fallback = app.buttons["librarySearchZLibrary"]
@@ -1393,8 +1393,10 @@ final class ZLibraryUITests: XCTestCase {
         XCTAssertTrue(recommended.waitForExistence(timeout: 5))
         let library = app.scrollViews.firstMatch
         // Geometry, not isHittable: a fully shown shelf card can report unhittable on iOS 27.2.
-        for _ in 0..<6 where visibleFrame(of: recommended, in: app).height < 44 {
-            library.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0, thenDragTo: library.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        // Clearing the search leaves the page where it was, so the shelf may be above or below.
+        for _ in 0..<8 where visibleFrame(of: recommended, in: app).height < 44 {
+            let up = recommended.frame.midY < app.frame.midY
+            library.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.45 : 0.7)).press(forDuration: 0, thenDragTo: library.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.45)))
         }
         let shown = visibleFrame(of: recommended, in: app)
         XCTAssertTrue(shown.width >= 44 && shown.height >= 44, "The recommended shelf book is on screen in landscape: \(recommended.frame), visible \(shown)")
