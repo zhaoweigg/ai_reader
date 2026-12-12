@@ -417,11 +417,11 @@ final class WhereIReadUITests: XCTestCase {
             let name = "\(sizeName), \(theme)"
             let app = launch(textSize: size, theme: theme, bothell: true)
             openFromShelf("Night Ferry", app)
-            XCTAssertTrue(header(app).contains("1 place · 2 visits"), "\(name): \(header(app))")
-            XCTAssertEqual(visitRows(app).count, 2, "One Bothell visit and the last page, with no place: \(visitRows(app))")
+            XCTAssertTrue(header(app).contains("1 place · 1 visit"), "\(name): \(header(app))")
+            XCTAssertEqual(visitRows(app).count, 1, "One Bothell visit, with the last page: \(visitRows(app))")
             XCTAssertEqual(visitRows(app).filter { $0.contains("Bothell") }.count, 1, visitRows(app).joined(separator: " | "))
             let tile = cell("1", app)
-            XCTAssertTrue(tile.label.hasPrefix("Chapter 1, 2 visits, mapped"), tile.label)
+            XCTAssertTrue(tile.label.hasPrefix("Chapter 1, 1 visit, mapped"), tile.label)
             XCTAssertTrue(tile.label.contains("you are here"), tile.label)
             assertWhole(tile, app, "The chapter tile, \(name)")
             capture("Bothell, tile, \(name)")
@@ -436,13 +436,13 @@ final class WhereIReadUITests: XCTestCase {
             assertWhole(ringed, app, "The ringed tile, \(name)")
             capture("Bothell selected, tile ringed, \(name)")
 
-            // The chapter selected: its outline, and both rows.
+            // The chapter selected: its outline, and its one row.
             ringed.leafTapVisible(in: app)
             XCTAssertTrue(app.staticTexts["Chapter 1 selected"].waitForExistence(timeout: 5))
             let selected = cell("1", app)
             XCTAssertTrue(selected.isSelected)
-            XCTAssertTrue(selected.label.hasPrefix("Chapter 1, 2 visits"), selected.label)
-            XCTAssertEqual(visitRows(app).count, 2)
+            XCTAssertTrue(selected.label.hasPrefix("Chapter 1, 1 visit"), selected.label)
+            XCTAssertEqual(visitRows(app).count, 1)
             assertWhole(selected, app, "The selected tile, \(name)")
             capture("Bothell, chapter 1 selected, \(name)")
             app.terminate()
@@ -452,7 +452,7 @@ final class WhereIReadUITests: XCTestCase {
     /// The owner's book on 1.64.1 (2026-12-11, default text size): three Bothell rows of
     /// "Dec 11 · Ch. 1, 0%" because one fix drifted two kilometres, into an area that does not
     /// touch the others, still in Bothell. One visit per book, place (as its pin shows it), day
-    /// and mode: one Bothell row and "1 visit". Settings › Diagnostics says what the journal
+    /// and mode, with the pages read after the last fix: header, tile, callout and rows all say 1. Settings › Diagnostics says what the journal
     /// folded when it opened, and that nothing at one place on one day stayed apart.
     @MainActor func testDriftedBothellFixesAreOneVisitAndDiagnosticsSaySo() {
         let app = launch(bothell: true)
@@ -462,12 +462,14 @@ final class WhereIReadUITests: XCTestCase {
         link.tap()
         XCTAssertTrue(app.staticTexts["keptApartNone"].waitForExistence(timeout: 5))
         let folded = app.descendants(matching: .any)["keptApartFolded"].firstMatch
-        XCTAssertTrue(folded.label.contains("6") || (folded.value as? String)?.contains("6") == true, "Eight visits folded into two: \(folded.label)")
+        XCTAssertTrue(folded.label.contains("7") || (folded.value as? String)?.contains("7") == true, "Eight visits folded into one: \(folded.label)")
         capture("Diagnostics, visits kept apart")
         app.selectTab("Library")
         openFromShelf("Night Ferry", app)
-        XCTAssertTrue(header(app).contains("1 place · 2 visits"), header(app))
+        XCTAssertTrue(header(app).contains("1 place · 1 visit"), header(app))
+        XCTAssertEqual(visitRows(app).count, 1, visitRows(app).joined(separator: " | "))
         XCTAssertEqual(visitRows(app).filter { $0.contains("Bothell") }.count, 1, visitRows(app).joined(separator: " | "))
+        XCTAssertTrue(cell("1", app).label.hasPrefix("Chapter 1, 1 visit, mapped"), cell("1", app).label)
         capture("Bothell, one visit")
         selectPlace("Bothell", app)
         XCTAssertTrue(app.buttons["placeRow-Bothell"].label.contains("1 visit"), app.buttons["placeRow-Bothell"].label)

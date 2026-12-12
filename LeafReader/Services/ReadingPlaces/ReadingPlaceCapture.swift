@@ -406,13 +406,16 @@ final class ReadingPlaceCapture: ObservableObject {
                                                 chapter: earlier.chapter, page: earlier.pages?.lowerBound, isApproximate: earlier.isApproximate)
             range.carriedHighlights = carried
         } else {
-            // A first checkpoint, another area, or too long since the last one. What was
-            // read in between keeps no place, and a new visit starts on this page.
+            // A first checkpoint, or another place. What was read since the last fix belongs to
+            // the visit of that fix; before a sitting's first fix it keeps no place. A new visit
+            // starts on this page.
+            var finished = range.mapped
             if let tail = range.tail {
                 if range.tailStart.fraction == here.fraction { journal.delete(visit: tail.id) }
+                else if let mapped = finished { finished = mapped.joined(with: tail) }
                 else { journal.record(tail); range.highlights.removeAll { tail.highlightIDs.contains($0.id) } }
             }
-            if let mapped = range.mapped { journal.record(mapped); range.highlights.removeAll { mapped.highlightIDs.contains($0.id) } }
+            if let mapped = finished { journal.record(mapped); range.highlights.removeAll { mapped.highlightIDs.contains($0.id) } }
             range.mapped = PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: here, to: here), areaID: area.id)
             range.mappedStart = here
             range.carriedHighlights = []
@@ -471,8 +474,10 @@ final class ReadingPlaceCapture: ObservableObject {
         guard var session, var range = session.range else { return }
         if let edition = editions[session.edition], journal.contents.editions[session.edition] != edition { journal.save(edition) }
         materialize(&range, session)
-        if let mapped = range.mapped { journal.record(mapped) }
-        if let tail = range.tail { journal.record(tail) }
+        // What was read after the sitting's last fix is part of its visit there, unless a later
+        // fix somewhere else ends that visit first (the checkpoint then writes it with no place).
+        if let mapped = range.mapped { journal.record(range.tail.map { mapped.joined(with: $0) } ?? mapped) }
+        else if let tail = range.tail { journal.record(tail) }
         session.range = range
         session.lastSavedAt = now
         session.isDirty = false

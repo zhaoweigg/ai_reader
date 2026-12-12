@@ -233,7 +233,7 @@ final class ReadingPlacesUITests: XCTestCase {
         let state = expectProbe(app, "the sittings are written") { !$0.visits.isEmpty }
         XCTAssertEqual(state.visits.filter { $0.contains("Bothell") }.count, 1,
                        "Three sittings of two pages, in one place, the same day: one visit. \(state.summary)")
-        XCTAssertEqual(state.visits.count, 2, "And the last page read, after the last fix, with no place. \(state.summary)")
+        XCTAssertEqual(state.visits.count, 1, "The last page, read after the last fix, is part of it. \(state.summary)")
 
         // Where I read, from the reader's toolbar.
         open()
@@ -245,7 +245,7 @@ final class ReadingPlacesUITests: XCTestCase {
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'visitRow-'"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         for _ in 0..<3 where !rows.firstMatch.isHittable { app.swipeUp() }
-        XCTAssertEqual(rows.count, 2, rows.allElementsBoundByIndex.map(\.label).joined(separator: " / "))
+        XCTAssertEqual(rows.count, 1, rows.allElementsBoundByIndex.map(\.label).joined(separator: " / "))
         let row = rows.allElementsBoundByIndex.map(\.label).first { $0.contains("Bothell") } ?? ""
         XCTAssertTrue(row.contains("Bothell") && row.contains("Washington, United States") && row.contains("Ch. "), row)
         // The tiles count the rows: the Bothell visit and the last pages, wherever its chapters end.
@@ -253,7 +253,7 @@ final class ReadingPlacesUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(tiles.count, 1)
         let here = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'timelineCell-' AND label CONTAINS 'you are here'")).firstMatch
         XCTAssertTrue(here.exists)
-        XCTAssertFalse(here.label.contains("3 visits") || here.label.contains("4 visits"), here.label)
+        XCTAssertFalse(here.label.contains("2 visits") || here.label.contains("3 visits") || here.label.contains("4 visits"), here.label)
         capture("Where I read after three openings in Bothell")
     }
 
@@ -377,12 +377,14 @@ final class ReadingPlacesUITests: XCTestCase {
         closeBook(app)
         openSetup(app)
         state = expectProbe(app, "the page after the jump is its own visit") { $0.visits.contains { $0.hasPrefix("read|Chapter 12, ") } }
-        XCTAssertEqual(state.visits.first, proven, state.summary)
+        // The page read after the last checkpoint, before the jump, is part of the Home visit.
+        XCTAssertTrue(state.visits.first?.hasPrefix("read|Chapter 9, ") == true && state.visits.first?.contains("|fixture-home|Home|") == true, state.summary)
+        XCTAssertNotEqual(state.visits.first, proven, "The Home visit takes in the third page: \(state.summary)")
         XCTAssertFalse(state.visits.contains { $0.hasPrefix("read|Chapter 10") || $0.hasPrefix("read|Chapter 11") }, "Nothing is filled in across the jump: \(state.summary)")
         XCTAssertFalse(state.visits.contains { $0.hasSuffix("|finished") }, state.summary)
-        XCTAssertTrue(state.visits.dropFirst().contains { $0.hasPrefix("read|Chapter 9, ") && $0.contains("|-|-|") },
-                      "The page after the last checkpoint was read, with no place: \(state.summary)")
-        XCTAssertEqual(state.visits.count, 3, state.summary)
+        XCTAssertFalse(state.visits.contains { $0.hasPrefix("read|Chapter 9, ") && $0.contains("|-|-|") },
+                       "No row of its own for the page after the last checkpoint: \(state.summary)")
+        XCTAssertEqual(state.visits.count, 2, state.summary)
         XCTAssertEqual(state.located, 2, "A jump asks for nothing: \(state.summary)")
         XCTAssertEqual(state.background, 0, state.summary)
         XCTAssertEqual(state.budget, 2, state.summary)

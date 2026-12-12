@@ -428,6 +428,13 @@ extension PlaceVisit {
         }
         return gap >= -Self.slack && gap <= Self.pageGap
     }
+    /// Whether this stretch, read with no place, is the rest of the sitting of `mapped`, read after
+    /// its last fix: it starts where that visit ends, in the same book, day and mode, neither named.
+    func isRemainder(of mapped: PlaceVisit) -> Bool {
+        guard areaID == nil, mapped.areaID != nil, edition == mapped.edition, day == mapped.day, mode == mapped.mode,
+              label == nil, mapped.label == nil else { return false }
+        return abs(min(range.startFraction, range.endFraction) - max(mapped.range.startFraction, mapped.range.endFraction)) <= Self.slack
+    }
     private static let slack = 0.000_5
     /// How far past the end of a stretch with no place the next one may start and still go on
     /// with it: a page or two of an ordinary book.
@@ -466,10 +473,11 @@ extension ReadingPlaceJournal.Contents {
     /// place's visit or a named visit between them keeps them apart; stretches read with no
     /// place between them become part of it, and listening between reading (or the other way
     /// round) at the same place or with no place is passed over. A stretch with no place joins
-    /// only the stretch with no place it reads on from.
+    /// the visit whose sitting it ends (it starts where that visit ends), or the stretch with no
+    /// place it reads on from.
     func joinTarget(for later: PlaceVisit, among book: [PlaceVisit]) -> (target: PlaceVisit, between: [PlaceVisit])? {
         guard later.areaID != nil else {
-            guard let latest = book.last, latest.areaID == nil, latest.readsOn(into: later) else { return nil }
+            guard let latest = book.last, latest.areaID == nil ? latest.readsOn(into: later) : later.isRemainder(of: latest) else { return nil }
             return (latest, [])
         }
         guard later.label == nil else { return nil }

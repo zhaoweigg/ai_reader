@@ -146,8 +146,8 @@ enum UITestPlacesFixture {
     /// Each opening's one fix placed its first page and the page after had no place; GPS drift
     /// put one fix two kilometres north, in an area that touches none of the others but is still
     /// Bothell (as on 1.64.1), and another in a coarser area. The first two openings were
-    /// written by 1.63 (place names revision 1). Opening it merges them into one Bothell visit
-    /// and the last page read, with no place. Only when there is no journal yet.
+    /// written by 1.63 (place names revision 1). Opening it merges them, and the last page read,
+    /// into one Bothell visit. Only when there is no journal yet.
     static func writeBothell(to directory: URL, books: [Book]) {
         let file = directory.appendingPathComponent("journal.json")
         guard !FileManager.default.fileExists(atPath: file.path), let ferry = books.first(where: { $0.title == nightFerry }) else { return }

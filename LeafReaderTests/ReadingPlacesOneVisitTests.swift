@@ -34,14 +34,14 @@ final class ReadingPlacesOneVisitTests: XCTestCase {
         let journal = ReadingPlaceJournal(directory: directory)
         let visits = journal.visits(for: Self.book)
         XCTAssertEqual(visits.filter { $0.areaID != nil }.count, 1, "One Bothell visit: \(visits.map { ($0.order, $0.areaID ?? "-") })")
-        XCTAssertEqual(visits.map { $0.areaID == nil }, [false, true], "The Bothell visit, then the last page with no place")
+        XCTAssertEqual(visits.count, 1, "The last page, read after the last fix, is part of it")
         let bothell = try XCTUnwrap(visits.first)
         XCTAssertEqual(bothell.range.startFraction, 0.000_427, accuracy: 0.000_001, "From the title page where the first opening began")
-        XCTAssertEqual(bothell.range.endFraction, 0.004_126, accuracy: 0.000_001)
+        XCTAssertEqual(bothell.range.endFraction, 0.005_975, accuracy: 0.000_001)
         XCTAssertEqual(journal.contents.placeNames, ReadingPlaceJournal.placeNamesRevision)
         // Saved merged: the file says so, and opening it again changes nothing.
         let stored = try JSONDecoder().decode(ReadingPlaceJournal.Contents.self, from: Data(contentsOf: directory.appendingPathComponent("journal.json")))
-        XCTAssertEqual(stored.visits.count, 2)
+        XCTAssertEqual(stored.visits.count, 1)
         XCTAssertEqual(ReadingPlaceJournal(directory: directory).contents, journal.contents)
     }
 
