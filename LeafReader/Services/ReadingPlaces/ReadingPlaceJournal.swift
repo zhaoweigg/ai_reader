@@ -419,23 +419,26 @@ extension ReadingPlaceJournal.Contents {
 
 extension PlaceVisit {
     /// Whether `later` goes on with this visit: the same book, day, mode and place, neither
-    /// named by the reader, and `later` starting where this one ended or a page or two on.
-    /// A sitting starts at the first page turned, so a book opened again where it was left
-    /// and read on starts one page past the last visit; each was a row of its own that read
-    /// the same ("Ch. 1, 0%"). Starting before this one's end is reading it again, and
-    /// starting further on skipped pages: both are other visits.
-    func continues(into later: PlaceVisit) -> Bool {
+    /// named by the reader, and `later` reading on from where this one ended. A sitting starts
+    /// at the first page turned, so a book opened again where it was left starts a page past
+    /// this visit's end; each such sitting used to be a row of its own that read the same
+    /// ("Ch. 1, 0%"). With `resumedAt`, the saved place the book opened at, that place must be
+    /// this visit's end, however long a page is. Without it (journals written before this),
+    /// `later` must start within a page or two of it. Reading the same pages again, or
+    /// starting further on, is another visit.
+    func continues(into later: PlaceVisit, resumedAt: Double? = nil) -> Bool {
         guard edition == later.edition, day == later.day, mode == later.mode, areaID == later.areaID,
               label == nil, later.label == nil else { return false }
+        let end = max(range.startFraction, range.endFraction), gap = later.range.startFraction - end
+        if let resumedAt { return abs(resumedAt - end) <= Self.slack && gap >= -Self.slack }
         if let pages = range.pages, let next = later.range.pages {
             return (pages.upperBound...pages.upperBound + 2).contains(next.lowerBound)
         }
-        let end = max(range.startFraction, range.endFraction), gap = later.range.startFraction - end
         return gap >= -Self.slack && gap <= Self.pageGap
     }
     private static let slack = 0.000_5
-    /// How far past a visit's end the next sitting may start and still go on with it: a page or
-    /// two of an ordinary book.
+    /// How far past a visit's end the next sitting may start and still go on with it, when
+    /// where the book opened is not known: a page or two of an ordinary book.
     static let pageGap = 0.01
     /// This visit gone on with `later`: one stretch, both visits' highlights, Finished here from either.
     func joined(with later: PlaceVisit) -> PlaceVisit {

@@ -300,6 +300,27 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         rig.capture.stop()
         XCTAssertEqual(rig.journal.visits(for: "ferry").count, 5)
     }
+    /// In a short book a page is a tenth of it: what matters is that the book opened where the
+    /// last visit ended, however far the first page turned then goes.
+    func testABookOpenedWhereTheLastVisitEndedGoesOnWithItHoweverLongItsPages() throws {
+        let rig = rig()
+        func sitting(opened: Double?, turnedTo fraction: Double) {
+            rig.capture.activity(edition: "ferry", mode: .read, at: at(fraction), resumedAt: opened)
+            rig.capture.stop()
+            rig.clock.now += 120
+        }
+        sitting(opened: nil, turnedTo: 0.17)
+        sitting(opened: 0.17, turnedTo: 0.26)
+        sitting(opened: 0.26, turnedTo: 0.34)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place"])
+        // Opened somewhere else (Read from here, another device's place): another visit.
+        sitting(opened: 0.05, turnedTo: 0.43)
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["17.0–34.0 place", "43.0–43.0 place"])
+        // A jump before the first page turned: not reading on from where it opened.
+        rig.capture.jump()
+        sitting(opened: nil, turnedTo: 0.52)
+        XCTAssertEqual(rig.journal.visits(for: "ferry").count, 3)
+    }
     /// Journals written before this kept every opening as its own visit; they merge when the
     /// journal opens, by the same rule, and a named visit is never merged away.
     func testRepeatedOpeningsAlreadyInTheJournalMergeWhenItOpens() throws {
