@@ -29,6 +29,35 @@ enum UITestShelfFixture {
         }
         return books
     }
+    /// A Library as the owner's: `count` books (4–16), the first four in progress, the last two
+    /// finished, the fifth a favourite, so each tab shows a different, mostly short grid.
+    static func library(_ samples: [Book], count: Int, disk: LibraryDisk) throws -> [Book] {
+        var books = samples
+        let wanted = max(4, min(16, count))
+        let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        for index in 0..<max(0, wanted - books.count) {
+            let title = chinese ? "书架书 \(index + 1)" : "Library Book \(index + 1)"
+            let url = disk.root.appendingPathComponent("Library Book \(index + 1).txt")
+            try Data("\(title)\n\nA book made up for the Library tabs test, number \(index + 1).".utf8).write(to: url)
+            defer { try? FileManager.default.removeItem(at: url) }
+            var book = try disk.prepareImport(url, existing: Set(books.map(\.fingerprint)))
+            book.title = title; book.author = chinese ? "叶子编辑部" : "Leaf Fixtures"
+            books.append(book)
+        }
+        let now = Date()
+        for index in books.indices.prefix(4) {
+            let when = now.addingTimeInterval(-Double(index) * 26 * 3600 - 600)
+            books[index].lastOpenedAt = when; books[index].lastReadAt = when; books[index].positionUpdatedAt = when
+            books[index].progress = [0.42, 0.6, 0.18, 0.3][index]
+        }
+        if books.count > 4 { books[4].isFavorite = true }
+        for index in books.indices.suffix(2) where index >= 4 {
+            let when = now.addingTimeInterval(-Double(index) * 3600)
+            books[index].lastOpenedAt = when; books[index].lastReadAt = when; books[index].progress = 1
+            books[index].finishedAt = when
+        }
+        return books
+    }
     @MainActor static func seedSeries(_ library: LibraryStore, state: String) throws {
         guard let disk = library.disk, !library.books.contains(where: { $0.series != nil }) else { return }
         let group = UUID(uuidString: "5E81E5F1-0000-4000-8000-000000000010")!

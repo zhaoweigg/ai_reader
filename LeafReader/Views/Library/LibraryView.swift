@@ -11,7 +11,6 @@ struct LibraryView: View {
     @EnvironmentObject private var discovery: BestsellerStore
     @EnvironmentObject private var sync: ICloudSync
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dynamicTypeSize) private var typeSize
     let onImport: () -> Void
     let onOpen: (UUID) -> Void
     let onDiscover: (ZLibraryFeed) -> Void
@@ -117,7 +116,7 @@ struct LibraryView: View {
                         }.padding(13).background(theme.surface, in: .rect(cornerRadius: 12))
                         Picker("Library filter", selection: $filter) {
                             ForEach(LibraryFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }.pickerStyle(.segmented)
+                        }.pickerStyle(.segmented).accessibilityIdentifier("libraryFilter")
                         if let format {
                             Button { self.format = nil } label: { Label("\(format.label) only", systemImage: "xmark.circle.fill").font(.caption) }
                         }
@@ -321,26 +320,42 @@ struct LibraryView: View {
             })
         }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingSeries))
     }
+    /// Shortcuts above Continue reading, in one row that slides sideways. Every tile keeps its
+    /// label on one line at any text size and the row runs to the screen edge, so the next
+    /// tile peeks in when they do not all fit.
     private var libraryTiles: some View {
-        let layout = typeSize >= .xxxLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            libraryTile("Reading places", icon: "map", identifier: "openReadingPlaces") {
-                searchFocused = false; chat.close(); chat.isMoving = false; showingReadingPlaces = true
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                libraryTile("Reading places", icon: "map", identifier: "openReadingPlaces") {
+                    searchFocused = false; chat.close(); chat.isMoving = false; showingReadingPlaces = true
+                }
+                libraryTile("Series · \(library.seriesCount)", icon: "books.vertical", identifier: "openSeries") {
+                    openSeries(nil)
+                }
+                #if DEBUG
+                if UITesting.flag(.libraryExtraTiles) {
+                    // Stand-ins for tiles to come, so tests can scroll the row at any text size.
+                    ForEach(1..<3) { n in
+                        libraryTile(LocalizedStringKey("Sample tile \(n)"), icon: "square.dashed", identifier: "libraryExtraTile-\(n)") {}
+                    }
+                }
+                #endif
             }
-            libraryTile("Series · \(library.seriesCount)", icon: "books.vertical", identifier: "openSeries") {
-                openSeries(nil)
-            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24)
         }
+        .padding(.horizontal, -24)
+        .accessibilityIdentifier("libraryTiles")
     }
     private func libraryTile(_ title: LocalizedStringKey, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Label(title, systemImage: icon).font(.subheadline.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                    .lineLimit(1).fixedSize()
+                Spacer(minLength: 12)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
             }
-            .padding(13).frame(maxWidth: .infinity, minHeight: 44)
+            .padding(13).frame(minHeight: 44).frame(maxHeight: .infinity)
             .background(theme.surface, in: .rect(cornerRadius: 12))
             .contentShape(.rect(cornerRadius: 12))
         }
