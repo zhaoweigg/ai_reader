@@ -61,7 +61,26 @@ final class WhereIReadUITests: XCTestCase {
         pressVisibleCentre(of: book, in: app, duration: 1.2)
     }
 
-    @MainActor private func checkBookMenu(_ context: String, title: String, visits: Bool, chinese: Bool, app: XCUIApplication) {
+    /// The native menu is scrollable when its largest accessibility labels fill the viewport.
+    @MainActor private func revealMenuActions(_ about: XCUIElement, next: XCUIElement, app: XCUIApplication) {
+        let menu = app.collectionViews.containing(.button, identifier: "info.circle").firstMatch
+        XCTAssertTrue(menu.exists)
+        for _ in 0..<6 {
+            let visible = menu.frame.intersection(app.frame)
+            let adjacent = about.frame.union(next.frame)
+            let target = adjacent.height <= visible.height ? adjacent : next.frame
+            if visible.contains(target) { return }
+            let offset = target.midY - visible.midY
+            let travel = min(abs(offset), visible.height * 0.65)
+            if travel < 8 { return }
+            let start = menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: offset > 0 ? 0.83 : 0.17))
+            let end = start.withOffset(CGVector(dx: 0, dy: offset > 0 ? -travel : travel))
+            start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+        }
+    }
+
+    @MainActor private func checkBookMenu(_ context: String, title: String, visits: Bool, chinese: Bool,
+                                         largest: Bool = false, app: XCUIApplication) {
         let about = app.buttons["About this book"]
         XCTAssertTrue(about.waitForExistence(timeout: 5))
         capture("\(context) menu, \(title)")
@@ -76,6 +95,10 @@ final class WhereIReadUITests: XCTestCase {
             XCTAssertLessThan(places.frame.midY, series.frame.midY)
         } else {
             XCTAssertFalse(places.exists)
+        }
+        if largest {
+            revealMenuActions(about, next: visits ? places : about, app: app)
+            capture("\(context) menu scrolled, \(title)")
         }
         if visits {
             places.tap()
@@ -100,14 +123,14 @@ final class WhereIReadUITests: XCTestCase {
         let book = app.buttons["book-\(title)"]
         let otherBook = app.buttons["book-Garden Notes"]
         menu(title, app)
-        checkBookMenu("Continue reading", title: title, visits: true, chinese: chinese, app: app)
+        checkBookMenu("Continue reading", title: title, visits: true, chinese: chinese, largest: largest, app: app)
         menu("Garden Notes", app)
-        checkBookMenu("Continue reading", title: "Garden Notes", visits: false, chinese: chinese, app: app)
+        checkBookMenu("Continue reading", title: "Garden Notes", visits: false, chinese: chinese, largest: largest, app: app)
 
         openGridMenu(book, app)
-        checkBookMenu("Library grid", title: title, visits: true, chinese: chinese, app: app)
+        checkBookMenu("Library grid", title: title, visits: true, chinese: chinese, largest: largest, app: app)
         openGridMenu(otherBook, app)
-        checkBookMenu("Library grid", title: "Garden Notes", visits: false, chinese: chinese, app: app)
+        checkBookMenu("Library grid", title: "Garden Notes", visits: false, chinese: chinese, largest: largest, app: app)
 
         if !chinese && !largest {
             let search = app.textFields["librarySearch"]

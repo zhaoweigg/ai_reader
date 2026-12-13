@@ -41,7 +41,7 @@ enum UITestPlacesFixture {
             prepare(&book)
             books.append(book)
         }
-        try add("Night Ferry.epub", nightFerryEPUB(), title: ferryTitle, author: "Aiko Maren") { book in
+        try add("Night Ferry.epub", nightFerryEPUB(title: ferryTitle), title: ferryTitle, author: "Aiko Maren") { book in
             book.progress = 0.64
             book.locator = locator(at: 0.64)
             book.lastOpenedAt = now.addingTimeInterval(-900); book.lastReadAt = now.addingTimeInterval(-900); book.positionUpdatedAt = book.lastReadAt
@@ -243,14 +243,14 @@ enum UITestPlacesFixture {
         return BookAnnotation(text: text, locator: "epubcfi(\(path(spot)),/1:0,/1:\((text as NSString).length))",
                               chapter: outline[spot.chapter].label, fraction: fraction, color: color)
     }
-    static func nightFerryEPUB() -> Data {
+    private static func nightFerryEPUB(title: String) -> Data {
         let items = chapterFiles.indices.map { "<item id=\"c\($0 + 1)\" href=\"chapter\($0 + 1).xhtml\" media-type=\"application/xhtml+xml\"/>" }.joined()
         let spine = chapterFiles.indices.map { "<itemref idref=\"c\($0 + 1)\"/>" }.joined()
         let contents = chapterFiles.indices.map { "<li><a href=\"chapter\($0 + 1).xhtml\">Chapter \($0 + 1)</a></li>" }.joined()
         var files: [(String, Data)] = [
             ("mimetype", Data("application/epub+zip".utf8)),
             ("META-INF/container.xml", Data("<?xml version=\"1.0\"?><container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>".utf8)),
-            ("OEBPS/content.opf", Data("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"uid\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"uid\">urn:leaf:night-ferry</dc:identifier><dc:title>Night Ferry</dc:title><dc:creator>Aiko Maren</dc:creator><dc:language>en</dc:language><meta property=\"dcterms:modified\">2026-11-01T00:00:00Z</meta></metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\(items)</manifest><spine>\(spine)</spine></package>".utf8)),
+            ("OEBPS/content.opf", Data("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"uid\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"uid\">urn:leaf:night-ferry</dc:identifier><dc:title>\(title)</dc:title><dc:creator>Aiko Maren</dc:creator><dc:language>en</dc:language><meta property=\"dcterms:modified\">2026-11-01T00:00:00Z</meta></metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\(items)</manifest><spine>\(spine)</spine></package>".utf8)),
             ("OEBPS/nav.xhtml", Data("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>Contents</title></head><body><nav epub:type=\"toc\"><ol>\(contents)</ol></nav></body></html>".utf8))
         ]
         files += chapterFiles.enumerated().map { ("OEBPS/chapter\($0 + 1).xhtml", $1) }
