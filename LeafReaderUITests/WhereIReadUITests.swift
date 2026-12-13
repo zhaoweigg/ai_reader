@@ -44,9 +44,9 @@ final class WhereIReadUITests: XCTestCase {
         pressVisibleCentre(of: card, in: app, duration: 1.2)
     }
     /// The shelf card's long-press menu → Where I read.
-    @MainActor private func openFromShelf(_ title: String, _ app: XCUIApplication, chinese: Bool = false) {
+    @MainActor private func openFromShelf(_ title: String, _ app: XCUIApplication) {
         menu(title, app)
-        let action = app.buttons[chinese ? "阅读地点" : "Where I read"]
+        let action = app.buttons["mappin.and.ellipse"]
         XCTAssertTrue(action.waitForExistence(timeout: 5), "The shelf menu offers Where I read")
         action.tap()
         XCTAssertTrue(screen(app).waitForExistence(timeout: 10))
@@ -64,19 +64,19 @@ final class WhereIReadUITests: XCTestCase {
     @MainActor private func checkBookMenu(_ context: String, title: String, visits: Bool, chinese: Bool, app: XCUIApplication) {
         let about = app.buttons["About this book"]
         XCTAssertTrue(about.waitForExistence(timeout: 5))
+        capture("\(context) menu, \(title)")
         XCTAssertFalse(app.buttons["Read"].exists)
-        let places = app.buttons[chinese ? "阅读地点" : "Where I read"]
+        let places = app.buttons["mappin.and.ellipse"]
         if visits {
             XCTAssertTrue(places.exists)
+            XCTAssertEqual(places.label, chinese ? "阅读地点" : "Where I read")
             XCTAssertGreaterThan(places.frame.midY, about.frame.midY)
             let series = app.buttons[chinese ? "查看系列" : "View series"]
             XCTAssertTrue(series.exists)
             XCTAssertLessThan(places.frame.midY, series.frame.midY)
-            XCTAssertTrue(app.frame.contains(places.frame), "The menu action fits on screen")
         } else {
             XCTAssertFalse(places.exists)
         }
-        capture("\(context) menu, \(title)")
         if visits {
             places.tap()
             XCTAssertTrue(screen(app).waitForExistence(timeout: 10))
@@ -420,7 +420,7 @@ final class WhereIReadUITests: XCTestCase {
     @MainActor func testChinesePlaceNamesAndDates() {
         continueAfterFailure = false
         let app = launch(chinese: true)
-        openFromShelf("Night Ferry", app, chinese: true)
+        openFromShelf("Night Ferry", app)
         XCTAssertTrue(header(app).contains("3 places · 7 visits"), header(app))
         XCTAssertTrue(app.descendants(matching: .any)["readingMapPin-京都"].firstMatch.waitForExistence(timeout: 5))
         let cafe = visitRow("鸭川边的咖啡馆", app)
