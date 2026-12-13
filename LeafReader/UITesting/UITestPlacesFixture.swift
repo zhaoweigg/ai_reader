@@ -22,6 +22,10 @@ enum UITestPlacesFixture {
     static let home = "fixture-home", tokyo = "fixture-tokyo", kyotoCafe = "fixture-kyoto-cafe", kyotoHotel = "fixture-kyoto-hotel"
     static let gardenPages = 80
 
+    private static var ferryTitle: String {
+        UITesting.flag(.placesMenuFixture) && UITesting.value(.placesLanguage) == "zh" ? "夜渡" : nightFerry
+    }
+
     // MARK: Library
 
     /// The library's books with the two fixture books added, already read as described.
@@ -37,11 +41,14 @@ enum UITestPlacesFixture {
             prepare(&book)
             books.append(book)
         }
-        try add("Night Ferry.epub", nightFerryEPUB(), title: nightFerry, author: "Aiko Maren") { book in
+        try add("Night Ferry.epub", nightFerryEPUB(title: ferryTitle), title: ferryTitle, author: "Aiko Maren") { book in
             book.progress = 0.64
             book.locator = locator(at: 0.64)
             book.lastOpenedAt = now.addingTimeInterval(-900); book.lastReadAt = now.addingTimeInterval(-900); book.positionUpdatedAt = book.lastReadAt
             book.annotations = [highlight(at: 0.32, length: 62, color: .yellow), highlight(at: 0.34, length: 48, color: .green)]
+            if UITesting.flag(.placesMenuFixture) {
+                book.series = BookSeries(id: book.id, name: "Ferry Tales", position: 1)
+            }
         }
         try add("Garden Notes.pdf", gardenNotesPDF(), title: gardenNotes, author: "Tomas Reed") { book in
             book.progress = Double(71) / Double(gardenPages - 1)
@@ -60,7 +67,7 @@ enum UITestPlacesFixture {
     @MainActor
     static func seed(_ journal: ReadingPlaceJournal, books: [Book]) {
         guard journal.contents.visits.isEmpty,
-              let ferry = books.first(where: { $0.title == nightFerry }), let garden = books.first(where: { $0.title == gardenNotes }) else { return }
+              let ferry = books.first(where: { $0.title == ferryTitle }), let garden = books.first(where: { $0.title == gardenNotes }) else { return }
         // `LEAF_UI_PLACES_LANGUAGE=zh`: the same places with Chinese names.
         let zh = UITesting.value(.placesLanguage) == "zh"
         func name(_ en: String, _ chinese: String) -> String { zh ? chinese : en }
@@ -83,6 +90,7 @@ enum UITestPlacesFixture {
             journal.record(PlaceVisit(edition: ferry.fingerprint, day: day, mode: mode, range: range(from, to), areaID: area, label: label, highlightIDs: highlights))
         }
         func pages(_ day: LocalDay, _ pages: ClosedRange<Int>, area: String, label: String? = nil, highlights: [UUID] = []) {
+            guard !UITesting.flag(.placesMenuFixture) else { return }
             let first = pages.lowerBound - 1, last = pages.upperBound - 1, count = Double(gardenPages - 1)
             let range = VisitRange(start: PDFLocator.page(first), end: PDFLocator.page(last), startFraction: Double(first) / count, endFraction: Double(last) / count,
                                    chapterID: PDFLocator.page(first), endChapterID: PDFLocator.page(last), chapter: "Page \(pages.lowerBound)", pages: pages)
@@ -235,14 +243,14 @@ enum UITestPlacesFixture {
         return BookAnnotation(text: text, locator: "epubcfi(\(path(spot)),/1:0,/1:\((text as NSString).length))",
                               chapter: outline[spot.chapter].label, fraction: fraction, color: color)
     }
-    static func nightFerryEPUB() -> Data {
+    private static func nightFerryEPUB(title: String) -> Data {
         let items = chapterFiles.indices.map { "<item id=\"c\($0 + 1)\" href=\"chapter\($0 + 1).xhtml\" media-type=\"application/xhtml+xml\"/>" }.joined()
         let spine = chapterFiles.indices.map { "<itemref idref=\"c\($0 + 1)\"/>" }.joined()
         let contents = chapterFiles.indices.map { "<li><a href=\"chapter\($0 + 1).xhtml\">Chapter \($0 + 1)</a></li>" }.joined()
         var files: [(String, Data)] = [
             ("mimetype", Data("application/epub+zip".utf8)),
             ("META-INF/container.xml", Data("<?xml version=\"1.0\"?><container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>".utf8)),
-            ("OEBPS/content.opf", Data("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"uid\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"uid\">urn:leaf:night-ferry</dc:identifier><dc:title>Night Ferry</dc:title><dc:creator>Aiko Maren</dc:creator><dc:language>en</dc:language><meta property=\"dcterms:modified\">2026-11-01T00:00:00Z</meta></metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\(items)</manifest><spine>\(spine)</spine></package>".utf8)),
+            ("OEBPS/content.opf", Data("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"uid\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"uid\">urn:leaf:night-ferry</dc:identifier><dc:title>\(title)</dc:title><dc:creator>Aiko Maren</dc:creator><dc:language>en</dc:language><meta property=\"dcterms:modified\">2026-11-01T00:00:00Z</meta></metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\(items)</manifest><spine>\(spine)</spine></package>".utf8)),
             ("OEBPS/nav.xhtml", Data("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>Contents</title></head><body><nav epub:type=\"toc\"><ol>\(contents)</ol></nav></body></html>".utf8))
         ]
         files += chapterFiles.enumerated().map { ("OEBPS/chapter\($0 + 1).xhtml", $1) }

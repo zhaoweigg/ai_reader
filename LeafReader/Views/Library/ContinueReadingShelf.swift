@@ -97,11 +97,12 @@ struct ContinueReadingShelf: View {
                 Button("Remove from Continue reading", systemImage: "minus.circle") { onRemove(book) }
             }
             Button("About this book", systemImage: "info.circle") { onAbout(book) }
+            if let onWhereIRead, journal.hasPlaces(book) {
+                Button(String(localized: "bookMenu.whereIRead", defaultValue: "Where I read"),
+                       systemImage: "mappin.and.ellipse") { onWhereIRead(book) }
+            }
             if book.series != nil, let onSeries {
                 Button("View series", systemImage: "books.vertical") { onSeries(book) }
-            }
-            if let onWhereIRead, journal.hasPlaces(book) {
-                Button("Where I read", systemImage: "map") { onWhereIRead(book) }
             }
         }
     }
