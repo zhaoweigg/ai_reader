@@ -15,7 +15,7 @@ struct ReaderView: View {
     }
 }
 
-private enum ReaderPanel: String, Identifiable { case contents, appearance, search, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote, earlierMentions, places; var id: String { rawValue } }
+private enum ReaderPanel: String, Identifiable { case contents, appearance, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote, earlierMentions, places; var id: String { rawValue } }
 
 struct ReaderContent: View {
     let book: Book
@@ -358,7 +358,6 @@ struct ReaderContent: View {
                                 onEdit: { model.editAnnotation($0.id) }, onDelete: { try model.removeAnnotation($0) },
                                 onRemoveBookmark: { library.removeBookmark(book.id, bookmarkID: $0) })
                         }
-                    case .search: ReaderSearchView(model: model) { self.panel = nil; model.hideControls() }
                     case .footnote:
                         if let note = model.footnote {
                             FootnotePeekView(note: note) { self.panel = nil; model.showFootnoteInBook() }.id(note.id)
@@ -494,20 +493,14 @@ struct ReaderContent: View {
                     Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33).accessibilityIdentifier("readerProgressLabel")
                     Button { model.send("next") } label: { Image(systemName: "chevron.right").frame(width: 44, height: 40) }.accessibilityLabel("Next page").accessibilityIdentifier("nextPage")
                 }
-                // The gaps may close up: with Places, six items share a 390 pt screen.
+                // Give each item equal space, with or without Places.
                 HStack(spacing: 0) {
                     panelButton("Contents", "list.bullet", .contents)
-                    Spacer(minLength: 0)
-                    panelButton("Search", "magnifyingglass", .search)
-                    Spacer(minLength: 0)
                     panelButton("Saved", "bookmark", .bookmarks)
-                    Spacer(minLength: 0)
                     if showsPlaces {
                         panelButton("Places", "mappin.and.ellipse", .places, keepsControls: true).accessibilityIdentifier("readerPlaces")
-                        Spacer(minLength: 0)
                     }
                     panelButton("Listen", "headphones", .audio)
-                    Spacer(minLength: 0)
                     panelButton("Appearance", "textformat.size", .appearance)
                 }.padding(.horizontal, 16)
             }.padding(.horizontal, 12).padding(.bottom, 8).disabled(!model.isReady)
@@ -533,7 +526,7 @@ struct ReaderContent: View {
         }
     }
     /// This book's Where I read page is offered while the feature is on and the book has
-    /// places to show. Otherwise the toolbar keeps its five items.
+    /// places to show.
     private var showsPlaces: Bool {
         placeCapture.isEnabled && !placeJournal.visits(for: book.fingerprint).isEmpty
     }
@@ -542,7 +535,9 @@ struct ReaderContent: View {
             // One height for every symbol (the map pin is the tallest), so the labels share a line.
             Image(systemName: image).font(.system(size: 18)).frame(height: 22)
             Text(title).font(.system(size: 10))
-        }.frame(minWidth: 48, minHeight: 44) }.accessibilityLabel(title)
+        }.frame(minWidth: 48, maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }.accessibilityLabel(title)
     }
 }
 
@@ -594,8 +589,29 @@ struct ReaderContentsView: View {
     @ObservedObject var model: ReaderModel
     var seriesID: UUID? = nil
     let onNavigate: () -> Void
+    @State private var query = ""
+    @State private var submittedSearch = false
 
     var body: some View {
+        Group {
+            if submittedSearch && model.hasSearched { searchResults }
+            else { chapters }
+        }
+        .navigationTitle("Contents")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search this book")
+        .onSubmit(of: .search) {
+            submittedSearch = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            model.search(query)
+        }
+        .onChange(of: query) { _, value in
+            if value.isEmpty, submittedSearch {
+                submittedSearch = false
+                model.search("")
+            }
+        }
+    }
+
+    private var chapters: some View {
         ScrollViewReader { proxy in
             List(model.chapters) { chapter in
                 let current = chapter.id == model.currentChapterID
@@ -674,32 +690,24 @@ struct ReaderContentsView: View {
                 .background(theme.canvas)
             }
         }
-        .navigationTitle("Contents")
     }
-}
 
-struct ReaderSearchView: View {
-    @Environment(\.leafTheme) private var theme
-    @ObservedObject var model: ReaderModel
-    let onNavigate: () -> Void
-    @State private var query = ""
-    var body: some View {
+    private var searchResults: some View {
         List(model.searchResults) { result in
             Button { model.send("navigate", value: result.locator); onNavigate() } label: {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(result.label).font(.caption.weight(.semibold)).foregroundStyle(theme.accent)
                     Text(result.excerpt).font(.subheadline).foregroundStyle(.primary)
                 }.padding(.vertical, 4)
-            }.listRowBackground(theme.surface)
+            }
+            .accessibilityIdentifier("contentsSearchResult")
+            .listRowBackground(theme.surface)
         }.leafFormStyle()
         .overlay {
             if model.isSearching { ProgressView("Searching…") }
             else if model.searchResults.isEmpty {
-                ContentUnavailableView(model.hasSearched ? "No matching passages" : "Find a passage", systemImage: "magnifyingglass", description: Text(model.hasSearched ? "Try a different word or phrase." : "Search the text of this book. Image-only PDFs and comics do not contain searchable text."))
+                ContentUnavailableView("No matching passages", systemImage: "magnifyingglass", description: Text("Try a different word or phrase."))
             }
         }
-        .searchable(text: $query, prompt: "Search this book")
-        .onSubmit(of: .search) { model.search(query) }
-        .navigationTitle("Search")
     }
 }
