@@ -671,6 +671,120 @@ final class LeafReaderUITests: XCTestCase {
     @MainActor func testContentsRevealsCurrentChapterInScroll() { verifyContentsLocation(flow: "Scroll") }
     @MainActor func testContentsRevealsCurrentPageInPDF() { verifyContentsLocation(flow: "PDF") }
 
+    @MainActor func testSearchFromContentsInPages() {
+        verifyContentsSearch(flow: "Pages", fixture: "AboutBook", query: "Three paragraph 1",
+                             destination: "Chapter Three", checkReset: true)
+    }
+
+    @MainActor func testSearchFromContentsInScroll() {
+        verifyContentsSearch(flow: "Scroll", fixture: "AboutBook", query: "Three paragraph 1",
+                             destination: "Chapter Three")
+    }
+
+    @MainActor func testSearchChineseEPUBFromContentsAtLargestType() {
+        verifyContentsSearch(flow: "Pages", fixture: "ContentsLocation", query: "第7章的阅读位置",
+                             destination: "第7章 归途", largestType: true)
+    }
+
+    @MainActor func testSearchFromContentsInPDFWithoutAnOutline() {
+        let passage = "The catalogue is on the third page."
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { context in
+            for line in ["Front page", "Second page", passage] {
+                context.beginPage()
+                (line as NSString).draw(at: CGPoint(x: 72, y: 140), withAttributes: [.font: UIFont.systemFont(ofSize: 25)])
+            }
+        }
+        verifyContentsSearch(flow: "PDF", query: "catalogue", destination: "Page 3 of 3", pdf: pdf)
+    }
+
+    @MainActor func testSearchFromContentsWithoutChapterRows() {
+        verifyContentsSearch(flow: "Pages", fixture: "SeriesWithoutContents", query: "Three paragraph 1",
+                             destination: nil)
+    }
+
+    @MainActor private func verifyContentsSearch(flow: String, fixture: String = "", query: String, destination: String?,
+                                                checkReset: Bool = false, largestType: Bool = false, pdf: Data? = nil) {
+        continueAfterFailure = false
+        var arguments = ["-reader.scrolling", flow == "Scroll" ? "YES" : "NO", "-reader.theme", largestType ? "night" : "day"]
+        if largestType {
+            arguments += ["-reader.fontSize", "32", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        let app = launchApp(contentsFixture: pdf == nil, contentsBook: fixture, contentsLocator: "section:0",
+                            contentsPDF: pdf, extraArguments: arguments)
+        let card = app.buttons.matching(NSPredicate(format: "identifier IN %@", [
+            "book-Contents Location", "book-The Keeper's Log", "book-Harbour Without Contents"
+        ])).firstMatch
+        tapVisibleLibraryCard(card, app: app)
+        showReaderControls(app)
+        let originalChapter = app.staticTexts["readerChapterTitle"].label
+        if largestType { capture("Chinese EPUB, Night toolbar at 32 pt and largest Dynamic Type") }
+
+        func openContents() -> XCUIElement {
+            app.buttons["Contents"].tap()
+            let field = app.searchFields["Search this book"]
+            XCTAssertTrue(field.waitForExistence(timeout: 8))
+            XCTAssertTrue(field.isHittable)
+            return field
+        }
+        func submit(_ text: String, into field: XCUIElement) {
+            field.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Search uses the software keyboard")
+            field.typeText(text + "\n")
+        }
+
+        let field = openContents()
+        assertOnScreen(field, in: app, overBars: true, "\(flow) Contents search field")
+        if largestType { capture("Chinese EPUB Contents search at largest Dynamic Type") }
+        if destination == nil { XCTAssertTrue(app.staticTexts["No table of contents"].exists) }
+        else { XCTAssertTrue(app.buttons["currentContentsChapter"].waitForExistence(timeout: 5)) }
+        let noResults = app.staticTexts["No matching passages"]
+        XCTAssertFalse(noResults.exists)
+
+        if checkReset {
+            submit("zzqxunmatchedword", into: field)
+            XCTAssertTrue(noResults.waitForExistence(timeout: 10))
+            XCTAssertFalse(app.buttons["currentContentsChapter"].exists)
+            capture("Contents no matching passages")
+            field.tap()
+            let clear = field.buttons["Clear text"]
+            XCTAssertTrue(clear.waitForExistence(timeout: 5))
+            clear.tap()
+            XCTAssertTrue(app.buttons["currentContentsChapter"].waitForExistence(timeout: 5))
+            XCTAssertFalse(noResults.exists)
+            submit(query, into: field)
+            XCTAssertTrue(app.buttons["contentsSearchResult"].firstMatch.waitForExistence(timeout: 10))
+            field.tap()
+            let cancel = app.buttons["Cancel"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5)); cancel.tap()
+            XCTAssertTrue(app.buttons["currentContentsChapter"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["contentsSearchResult"].firstMatch.exists)
+            capture("Contents restored after cancelling search")
+        }
+
+        submit(query, into: field)
+        let match = app.buttons.matching(identifier: "contentsSearchResult")
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", query)).firstMatch
+        XCTAssertTrue(match.waitForExistence(timeout: 15), "The results include the requested text")
+        XCTAssertFalse(app.buttons["currentContentsChapter"].exists)
+        XCTAssertFalse(app.staticTexts["No table of contents"].exists)
+        capture("\(flow) Contents search result for \(query)")
+        match.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["closeBook"].waitForNonExistence(timeout: 5), "The result closes the sheet and hides reader controls")
+
+        if let destination {
+            showReaderControls(app)
+            let title = app.staticTexts["readerChapterTitle"]
+            let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", destination), object: title)
+            XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed, "Expected \(destination), found \(title.label)")
+            XCTAssertNotEqual(title.label, originalChapter)
+            capture("\(flow) navigated to \(destination)")
+            let reopened = openContents()
+            XCTAssertEqual(reopened.value as? String, "Search this book")
+            XCTAssertFalse(match.exists, "A fresh Contents sheet starts at the chapters")
+        }
+    }
+
     @MainActor func testFastBookSwipesAfterDistantChapterJumpInScroll() { verifyFastBookSwipes(flow: "Scroll") }
     @MainActor func testFastBookSwipesAfterDistantChapterJumpInPages() { verifyFastBookSwipes(flow: "Pages") }
 

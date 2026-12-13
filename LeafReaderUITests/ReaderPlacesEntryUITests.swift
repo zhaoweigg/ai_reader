@@ -1,6 +1,6 @@
 import XCTest
 
-/// The reader's own way to this book's Where I read page: a sixth toolbar item, Places, on
+/// The reader's own way to this book's Where I read page: the Places toolbar item on
 /// `LEAF_UI_PLACES_FIXTURE` (see `UITestPlacesFixture`): Night Ferry, an EPUB read to 64 % in
 /// chapter 9 with seven visits, and Garden Notes, an 80-page PDF on page 72 with two visits.
 /// Where I read is turned on and paused, so it is on without a location prompt.
@@ -85,9 +85,10 @@ final class ReaderPlacesEntryUITests: XCTestCase {
     /// neighbours; the floating Ask Leaf button and its palette button rest clear of all of them.
     @MainActor private func checkToolbar(_ app: XCUIApplication, _ note: String, places: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         showReaderControls(app)
-        let names = ["Contents", "Search", "Saved"] + (places ? ["Places"] : []) + ["Listen", "Appearance"]
+        let names = ["Contents", "Saved"] + (places ? ["Places"] : []) + ["Listen", "Appearance"]
         let slider = app.sliders["readingProgress"]
         XCTAssertTrue(slider.waitForExistence(timeout: 5), file: file, line: line)
+        XCTAssertFalse(app.buttons["Search"].exists, "\(note): Search lives in Contents", file: file, line: line)
         XCTAssertEqual(app.buttons["readerPlaces"].exists, places, "\(note): Places is \(places ? "offered" : "left out")", file: file, line: line)
         var frames: [CGRect] = []
         for name in names {
@@ -111,10 +112,12 @@ final class ReaderPlacesEntryUITests: XCTestCase {
                 XCTAssertFalse(floating.frame.intersects(frame), "\(note): \(floating.identifier) rests clear of \(name)", file: file, line: line)
             }
         }
-        for index in frames.indices.dropLast() {
-            XCTAssertLessThanOrEqual(frames[index].maxX, frames[index + 1].minX + 0.5,
-                                     "\(note): \(names[index]) and \(names[index + 1]) do not overlap", file: file, line: line)
+        let step = frames[1].midX - frames[0].midX
+        for (first, second) in zip(frames, frames.dropFirst()) {
+            XCTAssertLessThanOrEqual(first.maxX, second.minX + 0.5, "\(note): items do not overlap", file: file, line: line)
+            XCTAssertEqual(second.midX - first.midX, step, accuracy: 1, "\(note): items have equal spacing", file: file, line: line)
         }
+        XCTAssertLessThanOrEqual(slider.frame.maxY, frames[0].minY, "\(note): toolbar clears the progress row", file: file, line: line)
         // The outer items sit the same distance from the two edges.
         XCTAssertEqual(frames[0].minX - app.frame.minX, app.frame.maxX - frames[frames.count - 1].maxX, accuracy: 2, "\(note): centred", file: file, line: line)
     }
@@ -152,11 +155,13 @@ final class ReaderPlacesEntryUITests: XCTestCase {
         let opened = place(app)
         if title == nightFerry { XCTAssertEqual(opened.chapter, "Chapter 9") }
         checkToolbar(app, "\(flow) portrait")
+        capture("\(flow) portrait toolbar")
         roundTrip(app, title: title, "\(flow) portrait")
         if swipeAway { roundTrip(app, title: title, "\(flow) portrait, swiped away", swipeAway: true) }
 
         setReaderOrientation(.landscapeLeft, app: app)
         checkToolbar(app, "\(flow) landscape")
+        capture("\(flow) landscape toolbar")
         roundTrip(app, title: title, "\(flow) landscape")
 
         setReaderOrientation(.portrait, app: app)
@@ -183,30 +188,41 @@ final class ReaderPlacesEntryUITests: XCTestCase {
     @MainActor func testPlacesOpensFromTheToolbarInAPDFInNight() {
         checkEntry(title: gardenNotes, scrolling: false, theme: "night", flow: "PDF Night")
     }
-    /// 32 pt book text and the largest Dynamic Type size: the six items still fit.
-    @MainActor func testSixItemsFitAtTheLargestTextSize() {
-        checkEntry(title: nightFerry, scrolling: false, theme: "black", flow: "Largest text Black", largestText: true)
+    /// 32 pt book text and the largest Dynamic Type size.
+    @MainActor func testFiveItemsFitAtTheLargestTextSize() {
+        checkEntry(title: nightFerry, scrolling: false, theme: "night", flow: "Largest text Night", largestText: true)
     }
 
-    /// Off, or a book with no places: the toolbar keeps its five items.
+    /// Off, or a book with no places: the toolbar shows four items.
     @MainActor func testPlacesIsLeftOutWhenWhereIReadIsOffOrTheBookHasNoPlaces() {
         continueAfterFailure = false
         var app = launch(on: false)
         open(nightFerry, app)
         checkToolbar(app, "Where I read off", places: false)
-        capture("Where I read off: five items")
+        capture("Pages Day, Where I read off")
         app.terminate()
 
         app = launch()
         open("The Art of Noticing", app)
         checkToolbar(app, "A book with no places", places: false)
-        capture("A book with no places: five items")
+        capture("A book with no places: four items")
         closeBook(app)
         open(nightFerry, app)
         checkToolbar(app, "A book with places")
     }
 
-    /// Ask Leaf's panel docks over the toolbar, as it does over the other five items. Where
+    @MainActor func testFourItemsFitInScrollAndPDFAtTheLargestTextSize() {
+        continueAfterFailure = false
+        for (title, scroll, theme, note) in [(nightFerry, true, "night", "Scroll Night"), (gardenNotes, false, "day", "PDF Day")] {
+            let app = launch(scrolling: scroll, theme: theme, on: false, largestText: true)
+            open(title, app)
+            checkToolbar(app, note, places: false)
+            capture("\(note), 32 pt and Where I read off")
+            app.terminate()
+        }
+    }
+
+    /// Ask Leaf's panel docks over the toolbar. Where
     /// Places can still be reached the round trip keeps Ask Leaf open; where it cannot, Ask Leaf
     /// stays open, and Places works again as soon as it is closed.
     @MainActor func testAskLeafStaysOpenAroundPlaces() {
