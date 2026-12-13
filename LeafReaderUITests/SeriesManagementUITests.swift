@@ -139,19 +139,21 @@ final class SeriesManagementUITests: XCTestCase {
         return String(label[range.upperBound...])
     }
 
-    /// Removes a row with its edit-mode delete control, then the trailing Delete button.
+    /// Removes a row with its edit-mode delete control, then the trailing Delete button. The control is
+    /// merged into the row's element ("Remove, Volume 2, …"), so it is tapped at the row's leading edge.
     @MainActor private func removeVolume(_ title: String, app: XCUIApplication) {
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Delete")).firstMatch
         if !confirm.exists {
-            let control = app.buttons.matching(NSPredicate(format: "(label BEGINSWITH %@ OR label BEGINSWITH %@) AND label CONTAINS %@",
-                                                           "Delete ", "Remove ", title)).firstMatch
-            if !control.waitForExistence(timeout: 5) {
-                let tree = XCTAttachment(string: app.debugDescription); tree.lifetime = .keepAlways; add(tree)
-                XCTFail("No delete control for \(title)")
-            }
-            control.tap()
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label ENDSWITH %@",
+                                                                             "seriesVolume-", ", " + title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "No row for \(title)")
+            XCTAssertTrue(row.label.hasPrefix("Remove, "), row.label)
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 26, dy: 0)).tap()
         }
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        if !confirm.waitForExistence(timeout: 5) {
+            let tree = XCTAttachment(string: app.debugDescription); tree.lifetime = .keepAlways; add(tree)
+            XCTFail("No Delete button for \(title)")
+        }
         confirm.tap()
     }
 
