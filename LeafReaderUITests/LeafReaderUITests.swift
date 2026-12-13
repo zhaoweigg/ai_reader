@@ -754,9 +754,12 @@ final class LeafReaderUITests: XCTestCase {
             submit(query, into: field)
             XCTAssertTrue(app.buttons["contentsSearchResult"].firstMatch.waitForExistence(timeout: 10))
             field.tap()
-            let cancel = app.buttons["Cancel"]
-            XCTAssertTrue(cancel.waitForExistence(timeout: 5)); cancel.tap()
+            let cancel = app.navigationBars["Contents"].buttons
+                .matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5), "The search bar can be dismissed")
+            cancel.tap()
             XCTAssertTrue(app.buttons["currentContentsChapter"].waitForExistence(timeout: 5))
+            XCTAssertEqual(field.value as? String, "Search this book")
             XCTAssertFalse(app.buttons["contentsSearchResult"].firstMatch.exists)
             capture("Contents restored after cancelling search")
         }
