@@ -121,4 +121,154 @@ final class SeriesManagementUITests: XCTestCase {
         XCTAssertTrue(created.waitForExistence(timeout: 5))
         capture("Suggestion explicitly saved as a series")
     }
+
+    // MARK: The Series list's options button
+
+    @MainActor private func openOptions(_ id: String, app: XCUIApplication) {
+        let button = app.buttons["seriesOptions-\(id)"]
+        XCTAssertTrue(button.waitForExistence(timeout: 8))
+        tapVisibleCentre(of: button, in: app)
+        XCTAssertTrue(app.buttons["Edit series"].waitForExistence(timeout: 5), "The options button opens its menu")
+        XCTAssertFalse(app.staticTexts["seriesPageName"].exists, "The options button does not open the series page")
+    }
+
+    /// The title after "Volume N, " in a reading-order row.
+    @MainActor private func volumeTitle(_ place: Int, app: XCUIApplication) -> String {
+        let label = app.descendants(matching: .any)["seriesVolume-\(place)"].label
+        guard let range = label.range(of: "Volume \(place), ") else { XCTFail(label); return "" }
+        return String(label[range.upperBound...])
+    }
+
+    /// Removes a row with its edit-mode delete control, then the trailing Delete button. The control is
+    /// merged into the row's element ("Remove, Volume 2, …"), so it is tapped at the row's leading edge.
+    @MainActor private func removeVolume(_ title: String, app: XCUIApplication) {
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Delete")).firstMatch
+        if !confirm.exists {
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label ENDSWITH %@",
+                                                                             "seriesVolume-", ", " + title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "No row for \(title)")
+            XCTAssertTrue(row.label.hasPrefix("Remove, "), row.label)
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 26, dy: 0)).tap()
+        }
+        if !confirm.waitForExistence(timeout: 5) {
+            let tree = XCTAttachment(string: app.debugDescription); tree.lifetime = .keepAlways; add(tree)
+            XCTFail("No Delete button for \(title)")
+        }
+        confirm.tap()
+    }
+
+    @MainActor func testOptionsButtonEditsRenameAddRemoveAndReorderWhileTheCardStillOpensThePage() {
+        let app = launch()
+        app.buttons["openSeries"].tap()
+        let card = app.buttons["series-\(source)"], options = app.buttons["seriesOptions-\(source)"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["seriesOptions-\(destination)"].exists, "Every card has its options button")
+        XCTAssertEqual(options.label, "Series options for Harbour")
+        XCTAssertTrue(card.frame.contains(options.frame), "The button sits on its own card: \(card.frame) \(options.frame)")
+        XCTAssertGreaterThanOrEqual(options.frame.width, 44); XCTAssertGreaterThanOrEqual(options.frame.height, 44)
+        capture("Day two same-named series with options buttons")
+        openOptions(source, app: app)
+        XCTAssertTrue(app.buttons["Merge series…"].exists, "A same-named series can be merged")
+        XCTAssertTrue(app.buttons["End series"].exists)
+        capture("Day options menu with Merge")
+        app.buttons["Edit series"].tap()
+
+        let name = app.textFields["seriesName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Harbour")
+        name.tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12)); name.typeText("Harbour Shelf")
+        XCTAssertEqual(name.value as? String, "Harbour Shelf")
+        name.typeText("\n")
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        let second = volumeTitle(2, app: app)
+        app.buttons["addToSeries-A Field Guide to Slow Days"].tap()
+        let third = app.descendants(matching: .any)["seriesVolume-3"]
+        XCTAssertTrue(third.waitForExistence(timeout: 3))
+        XCTAssertTrue(third.label.hasSuffix("Volume 3, A Field Guide to Slow Days"), third.label)
+        removeVolume(second, app: app)
+        XCTAssertTrue(third.waitForNonExistence(timeout: 5), "Removing a volume renumbers the rest")
+        XCTAssertTrue(app.descendants(matching: .any)["seriesVolume-2"].label.hasSuffix("Volume 2, A Field Guide to Slow Days"))
+        let handle = app.buttons["Reorder Volume 2, A Field Guide to Slow Days"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 5), "Rows show their reorder control")
+        handle.press(forDuration: 0.6, thenDragTo: app.descendants(matching: .any)["seriesVolume-1"], withVelocity: .slow, thenHoldForDuration: 0.4)
+        expectation(for: NSPredicate(format: "label ENDSWITH %@", "Volume 1, A Field Guide to Slow Days"),
+                    evaluatedWith: app.descendants(matching: .any)["seriesVolume-1"])
+        waitForExpectations(timeout: 3)
+        capture("Editor from the options button after rename, add, remove and reorder")
+        app.buttons["saveSeries"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.label.contains("Harbour Shelf"), card.label)
+        XCTAssertFalse(app.staticTexts["seriesPageName"].exists, "Saving returns to the Series list")
+        capture("Renamed series on the Series list")
+        tapVisibleCentre(of: card, in: app)
+        XCTAssertTrue(app.staticTexts["seriesPageName"].waitForExistence(timeout: 8), "Tapping the card still opens the page")
+        XCTAssertEqual(app.staticTexts["seriesPageName"].label, "Harbour Shelf")
+        let guide = app.buttons["seriesOpenRow-A Field Guide to Slow Days"], first = app.buttons["seriesOpenRow-Harbour Vol. 1"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 5) && first.exists)
+        XCTAssertLessThan(guide.frame.minY, first.frame.minY, "The saved order puts the moved book first")
+        XCTAssertFalse(app.buttons["seriesOpenRow-\(second)"].exists, "The removed book left the series")
+        capture("Series page in the edited order")
+    }
+
+    @MainActor func testLongPressAndOptionsEndTheSeriesAndRemoveTheLastMemberOnlyAfterConfirming() {
+        let app = launch()
+        app.buttons["openSeries"].tap()
+        let sourceCard = app.buttons["series-\(source)"], destinationCard = app.buttons["series-\(destination)"]
+        XCTAssertTrue(sourceCard.waitForExistence(timeout: 8))
+
+        // Long-press keeps working as a shortcut with the same items.
+        pressVisibleCentre(of: sourceCard, in: app, duration: 1.2)
+        XCTAssertTrue(app.buttons["Edit series"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Merge series…"].exists)
+        XCTAssertTrue(app.buttons["End series"].exists)
+        capture("Long-press menu has the same items")
+        app.buttons["Edit series"].tap()
+        XCTAssertTrue(app.textFields["seriesName"].waitForExistence(timeout: 5))
+        app.buttons["cancelSeries"].tap()
+        XCTAssertTrue(app.textFields["seriesName"].waitForNonExistence(timeout: 5))
+
+        // End series: Cancel keeps it, End series removes only the group.
+        openOptions(destination, app: app)
+        app.buttons["End series"].tap()
+        let end = app.alerts["End series?"]
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        capture("End series confirmation")
+        end.buttons["Cancel"].tap()
+        XCTAssertTrue(end.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(destinationCard.exists, "Cancel keeps the series")
+        openOptions(destination, app: app)
+        app.buttons["End series"].tap()
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        end.buttons["End series"].tap()
+        XCTAssertTrue(destinationCard.waitForNonExistence(timeout: 5), "Confirming ends the series")
+        XCTAssertTrue(sourceCard.exists)
+
+        // With one series left there is nothing to merge with.
+        openOptions(source, app: app)
+        XCTAssertFalse(app.buttons["Merge series…"].exists)
+        capture("One series: options without Merge")
+        app.buttons["Edit series"].tap()
+        XCTAssertTrue(app.textFields["seriesName"].waitForExistence(timeout: 5))
+        let first = volumeTitle(1, app: app), second = volumeTitle(2, app: app)
+        removeVolume(second, app: app)
+        XCTAssertTrue(app.descendants(matching: .any)["seriesVolume-2"].waitForNonExistence(timeout: 5))
+        removeVolume(first, app: app)
+        let last = app.alerts["Remove the last member?"]
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        capture("Remove the last member confirmation")
+        last.buttons["Cancel"].tap()
+        XCTAssertTrue(last.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["seriesVolume-1"].exists, "Cancel keeps the last member")
+        removeVolume(first, app: app)
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        last.buttons["Remove"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["seriesVolume-1"].waitForNonExistence(timeout: 5))
+        app.buttons["saveSeries"].tap()
+        XCTAssertTrue(sourceCard.waitForNonExistence(timeout: 5), "Saving without members ends the series")
+        XCTAssertTrue(app.buttons["createSeries"].waitForExistence(timeout: 5), "The books stay; the list offers a new series")
+        capture("Last series ended")
+    }
 }

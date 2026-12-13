@@ -52,8 +52,8 @@ struct SeriesEditorView: View {
                     HStack(spacing: 12) {
                         Text("\(place)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(theme.accent).frame(minWidth: 22)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(volume?.title ?? "Removed book").font(.subheadline).lineLimit(2)
-                            Text(volume.map { $0.isFinished ? "Finished" : $0.lastOpenedAt == nil ? $0.author : $0.progressLabel } ?? "")
+                            Text(volume?.title ?? String(localized: "Removed book")).font(.subheadline).lineLimit(2)
+                            Text(volume.map { $0.isFinished ? String(localized: "Finished") : $0.lastOpenedAt == nil ? $0.author : $0.progressLabel } ?? "")
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -139,7 +139,7 @@ struct SeriesEditorView: View {
                 Image(systemName: "plus.circle").foregroundStyle(theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(candidate.title).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
-                    Text(candidate.series.map { "In \($0.name)" } ?? candidate.author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(candidate.series.map { String(localized: "In \($0.name)") } ?? candidate.author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }
