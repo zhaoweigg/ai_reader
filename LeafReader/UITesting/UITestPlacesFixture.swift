@@ -22,6 +22,10 @@ enum UITestPlacesFixture {
     static let home = "fixture-home", tokyo = "fixture-tokyo", kyotoCafe = "fixture-kyoto-cafe", kyotoHotel = "fixture-kyoto-hotel"
     static let gardenPages = 80
 
+    private static var ferryTitle: String {
+        UITesting.flag(.placesMenuFixture) && UITesting.value(.placesLanguage) == "zh" ? "夜渡" : nightFerry
+    }
+
     // MARK: Library
 
     /// The library's books with the two fixture books added, already read as described.
@@ -37,11 +41,14 @@ enum UITestPlacesFixture {
             prepare(&book)
             books.append(book)
         }
-        try add("Night Ferry.epub", nightFerryEPUB(), title: nightFerry, author: "Aiko Maren") { book in
+        try add("Night Ferry.epub", nightFerryEPUB(), title: ferryTitle, author: "Aiko Maren") { book in
             book.progress = 0.64
             book.locator = locator(at: 0.64)
             book.lastOpenedAt = now.addingTimeInterval(-900); book.lastReadAt = now.addingTimeInterval(-900); book.positionUpdatedAt = book.lastReadAt
             book.annotations = [highlight(at: 0.32, length: 62, color: .yellow), highlight(at: 0.34, length: 48, color: .green)]
+            if UITesting.flag(.placesMenuFixture) {
+                book.series = BookSeries(id: book.id, name: "Ferry Tales", position: 1)
+            }
         }
         try add("Garden Notes.pdf", gardenNotesPDF(), title: gardenNotes, author: "Tomas Reed") { book in
             book.progress = Double(71) / Double(gardenPages - 1)
@@ -60,7 +67,7 @@ enum UITestPlacesFixture {
     @MainActor
     static func seed(_ journal: ReadingPlaceJournal, books: [Book]) {
         guard journal.contents.visits.isEmpty,
-              let ferry = books.first(where: { $0.title == nightFerry }), let garden = books.first(where: { $0.title == gardenNotes }) else { return }
+              let ferry = books.first(where: { $0.title == ferryTitle }), let garden = books.first(where: { $0.title == gardenNotes }) else { return }
         // `LEAF_UI_PLACES_LANGUAGE=zh`: the same places with Chinese names.
         let zh = UITesting.value(.placesLanguage) == "zh"
         func name(_ en: String, _ chinese: String) -> String { zh ? chinese : en }
@@ -83,6 +90,7 @@ enum UITestPlacesFixture {
             journal.record(PlaceVisit(edition: ferry.fingerprint, day: day, mode: mode, range: range(from, to), areaID: area, label: label, highlightIDs: highlights))
         }
         func pages(_ day: LocalDay, _ pages: ClosedRange<Int>, area: String, label: String? = nil, highlights: [UUID] = []) {
+            guard !UITesting.flag(.placesMenuFixture) else { return }
             let first = pages.lowerBound - 1, last = pages.upperBound - 1, count = Double(gardenPages - 1)
             let range = VisitRange(start: PDFLocator.page(first), end: PDFLocator.page(last), startFraction: Double(first) / count, endFraction: Double(last) / count,
                                    chapterID: PDFLocator.page(first), endChapterID: PDFLocator.page(last), chapter: "Page \(pages.lowerBound)", pages: pages)

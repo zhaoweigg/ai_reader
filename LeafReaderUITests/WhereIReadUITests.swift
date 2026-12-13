@@ -6,7 +6,7 @@ import XCTest
 /// Preview passage shows the book without moving the saved place, and only Read from here opens it.
 final class WhereIReadUITests: XCTestCase {
     @MainActor private func launch(chinese: Bool = false, largestText: Bool = false, textSize: String? = nil, theme: String? = nil,
-                                   bothell: Bool = false) -> XCUIApplication {
+                                   bothell: Bool = false, menuFixture: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
@@ -18,6 +18,7 @@ final class WhereIReadUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = "1"
+        if menuFixture { app.launchEnvironment["LEAF_UI_PLACES_MENU_FIXTURE"] = "1" }
         if chinese { app.launchEnvironment["LEAF_UI_PLACES_LANGUAGE"] = "zh" }
         app.launch()
         setReaderOrientation(.portrait, app: app)
@@ -27,12 +28,15 @@ final class WhereIReadUITests: XCTestCase {
     }
 
     @MainActor private func shelfButton(_ title: String, _ app: XCUIApplication) -> XCUIElement {
-        title == "Night Ferry" ? app.buttons["featuredBook"] : app.buttons["continueReading-\(title)"]
+        title == "Garden Notes" ? app.buttons["continueReading-\(title)"] : app.buttons["featuredBook"]
     }
     @MainActor private func menu(_ title: String, _ app: XCUIApplication) {
         let card = shelfButton(title, app)
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         let shelf = app.scrollViews["continueReadingShelf"]
+        for _ in 0..<4 where visibleFrame(of: shelf, in: app).height < 100 && shelf.frame.midY > app.frame.midY {
+            app.scrollViews.firstMatch.swipeUp()
+        }
         for _ in 0..<4 where visibleFrame(of: card, in: app).width < card.frame.width - 1 {
             let from = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.3))
             from.press(forDuration: 0, thenDragTo: shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3)))
@@ -40,15 +44,97 @@ final class WhereIReadUITests: XCTestCase {
         pressVisibleCentre(of: card, in: app, duration: 1.2)
     }
     /// The shelf card's long-press menu → Where I read.
-    @MainActor private func openFromShelf(_ title: String, _ app: XCUIApplication) {
+    @MainActor private func openFromShelf(_ title: String, _ app: XCUIApplication, chinese: Bool = false) {
         menu(title, app)
-        let action = app.buttons["Where I read"]
+        let action = app.buttons[chinese ? "阅读地点" : "Where I read"]
         XCTAssertTrue(action.waitForExistence(timeout: 5), "The shelf menu offers Where I read")
         action.tap()
         XCTAssertTrue(screen(app).waitForExistence(timeout: 10))
     }
     @MainActor private func screen(_ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)["whereIRead"].firstMatch }
     @MainActor private func header(_ app: XCUIApplication) -> String { app.descendants(matching: .any)["whereIReadHeader"].firstMatch.label }
+
+    @MainActor private func openGridMenu(_ book: XCUIElement, _ app: XCUIApplication) {
+        for _ in 0..<6 where visibleLibraryCardFrame(book, app: app).height < 85 {
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        pressVisibleCentre(of: book, in: app, duration: 1.2)
+    }
+
+    @MainActor private func checkBookMenu(_ context: String, title: String, visits: Bool, chinese: Bool, app: XCUIApplication) {
+        let about = app.buttons["About this book"]
+        XCTAssertTrue(about.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Read"].exists)
+        let places = app.buttons[chinese ? "阅读地点" : "Where I read"]
+        if visits {
+            XCTAssertTrue(places.exists)
+            XCTAssertGreaterThan(places.frame.midY, about.frame.midY)
+            let series = app.buttons[chinese ? "查看系列" : "View series"]
+            XCTAssertTrue(series.exists)
+            XCTAssertLessThan(places.frame.midY, series.frame.midY)
+            XCTAssertTrue(app.frame.contains(places.frame), "The menu action fits on screen")
+        } else {
+            XCTAssertFalse(places.exists)
+        }
+        capture("\(context) menu, \(title)")
+        if visits {
+            places.tap()
+            XCTAssertTrue(screen(app).waitForExistence(timeout: 10))
+            XCTAssertTrue(header(app).contains(title), header(app))
+            capture("\(context) opens reading places, \(title)")
+            app.buttons["closeWhereIRead"].tap()
+            XCTAssertTrue(screen(app).waitForNonExistence(timeout: 5))
+        } else {
+            about.tap()
+            let close = app.buttons["closeBookAbout"]
+            XCTAssertTrue(close.waitForExistence(timeout: 5))
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        }
+    }
+
+    @MainActor private func checkLibraryBookMenus(chinese: Bool = false, largest: Bool = false) {
+        continueAfterFailure = false
+        let app = launch(chinese: chinese, largestText: largest, menuFixture: true)
+        let title = chinese ? "夜渡" : "Night Ferry"
+        let book = app.buttons["book-\(title)"]
+        let otherBook = app.buttons["book-Garden Notes"]
+        menu(title, app)
+        checkBookMenu("Continue reading", title: title, visits: true, chinese: chinese, app: app)
+        menu("Garden Notes", app)
+        checkBookMenu("Continue reading", title: "Garden Notes", visits: false, chinese: chinese, app: app)
+
+        openGridMenu(book, app)
+        checkBookMenu("Library grid", title: title, visits: true, chinese: chinese, app: app)
+        openGridMenu(otherBook, app)
+        checkBookMenu("Library grid", title: "Garden Notes", visits: false, chinese: chinese, app: app)
+
+        if !chinese && !largest {
+            let search = app.textFields["librarySearch"]
+            for _ in 0..<5 where visibleFrame(of: search, in: app).height < 24 { app.scrollViews.firstMatch.swipeDown() }
+            tapVisibleCentre(of: search, in: app)
+            search.typeText(title)
+            XCTAssertTrue(otherBook.waitForNonExistence(timeout: 5))
+            openGridMenu(book, app)
+            checkBookMenu("Library search", title: title, visits: true, chinese: false, app: app)
+            XCTAssertTrue(app.buttons["libraryClearSearch"].exists)
+            XCTAssertTrue(book.exists)
+
+            tapVisibleLibraryCard(book, app: app)
+            let web = app.webViews["bookWebView"]
+            XCTAssertTrue(web.waitForExistence(timeout: 15))
+            XCTAssertTrue(app.staticTexts["Opening your book…"].waitForNonExistence(timeout: 30))
+            XCTAssertTrue(web.staticTexts.firstMatch.waitForExistence(timeout: 10))
+            if !app.buttons["closeBook"].exists { web.tap() }
+            XCTAssertTrue(app.staticTexts["readerBookTitle"].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts["readerBookTitle"].label, title)
+        }
+    }
+
+    @MainActor func testLibraryBookMenusInEnglish() { checkLibraryBookMenus() }
+    @MainActor func testLibraryBookMenusInEnglishAtLargestText() { checkLibraryBookMenus(largest: true) }
+    @MainActor func testLibraryBookMenusInChinese() { checkLibraryBookMenus(chinese: true) }
+    @MainActor func testLibraryBookMenusInChineseAtLargestText() { checkLibraryBookMenus(chinese: true, largest: true) }
     @MainActor private func visitRow(_ text: String, _ app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'visitRow-' AND label CONTAINS %@", text)).firstMatch
     }
@@ -334,7 +420,7 @@ final class WhereIReadUITests: XCTestCase {
     @MainActor func testChinesePlaceNamesAndDates() {
         continueAfterFailure = false
         let app = launch(chinese: true)
-        openFromShelf("Night Ferry", app)
+        openFromShelf("Night Ferry", app, chinese: true)
         XCTAssertTrue(header(app).contains("3 places · 7 visits"), header(app))
         XCTAssertTrue(app.descendants(matching: .any)["readingMapPin-京都"].firstMatch.waitForExistence(timeout: 5))
         let cafe = visitRow("鸭川边的咖啡馆", app)

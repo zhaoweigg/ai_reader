@@ -29,7 +29,7 @@ struct LibraryView: View {
     @State private var catalogMatches: [ZLibraryBook] = []
     @State private var aboutBook: Book?
     @State private var pendingAboutOpen: UUID?
-    /// Where I read opened straight from the Continue reading menu.
+    /// Where I read opened from a book's context menu.
     @State private var placesBook: Book?
     /// Read from here inside a sheet: the sheet closes first, then the reader opens.
     @State private var pendingRead: (book: UUID, locator: String)?
@@ -174,8 +174,11 @@ struct LibraryView: View {
                                 .accessibilityValue(book.isFinished ? Text("Finished") : Text(""))
                                 .accessibilityIdentifier("book-\(book.title)")
                                 .contextMenu {
-                                    Button("Read", systemImage: "book") { openBook(book.id) }
                                     Button("About this book", systemImage: "info.circle") { searchFocused = false; aboutBook = book }
+                                    if readingPlaces.hasPlaces(book) {
+                                        Button(String(localized: "bookMenu.whereIRead", defaultValue: "Where I read"),
+                                               systemImage: "mappin.and.ellipse") { openWhereIRead(book) }
+                                    }
                                     if book.isFinished {
                                         Button("Mark as unfinished", systemImage: "arrow.uturn.backward.circle") { library.markUnfinished(book.id) }
                                         Button("Read again", systemImage: "arrow.counterclockwise") { library.readAgain(book.id) }
@@ -510,9 +513,13 @@ struct LibraryView: View {
         ContinueReadingShelf(books: books, total: total, onOpen: openBook, onMarkFinished: markFinished,
                              onRemove: { book in withAnimation { undo = library.removeFromContinueReading(book.id) } },
                              onAbout: { book in searchFocused = false; aboutBook = book },
-                             onWhereIRead: { book in searchFocused = false; placesBook = book },
+                             onWhereIRead: openWhereIRead,
                              onSeries: { book in if let id = book.series?.id { openSeries(id) } },
                              onSeeAll: { filter = .reading; withAnimation { proxy.scrollTo("libraryHeader", anchor: .top) } })
+    }
+    private func openWhereIRead(_ book: Book) {
+        searchFocused = false
+        placesBook = book
     }
     private func openAfterAbout() {
         if let id = pendingAboutOpen {
