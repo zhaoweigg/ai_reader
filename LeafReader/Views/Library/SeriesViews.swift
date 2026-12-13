@@ -13,6 +13,9 @@ struct SeriesListView: View {
     @State private var loaded = false
     @State private var creating = false
     @State private var merging: SeriesRoute?
+    @State private var editing: Book?
+    @State private var ending: SeriesRoute?
+    @ScaledMetric(relativeTo: .body) private var optionsSize: CGFloat = 44
 
     var body: some View {
         let groups = library.seriesGroups
@@ -42,15 +45,25 @@ struct SeriesListView: View {
                     .padding(.vertical, 30)
                 } else {
                     ForEach(groups) { group in
-                        Button { route = SeriesRoute(id: group.id) } label: {
-                            card(group, needsFirstTitle: (byName[group.name.lowercased()]?.count ?? 0) > 1)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("series-\(group.id.uuidString)")
-                        .contextMenu {
-                            if !library.matchingSeries(to: group.id).isEmpty {
-                                Button("Merge series…", systemImage: "arrow.triangle.merge") { merging = SeriesRoute(id: group.id) }
+                        // The options button is its own control over the card, so tapping it never opens the page.
+                        ZStack(alignment: .topTrailing) {
+                            Button { route = SeriesRoute(id: group.id) } label: {
+                                card(group, needsFirstTitle: (byName[group.name.lowercased()]?.count ?? 0) > 1)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("series-\(group.id.uuidString)")
+                            .contextMenu { seriesActions(group) }
+                            Menu { seriesActions(group) } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.system(size: menuSide * 0.42, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: menuSide, height: menuSide)
+                                    .background(.white.opacity(0.16), in: Circle())
+                                    .contentShape(Circle())
+                            }
+                            .padding(12)
+                            .accessibilityLabel(String(localized: "Series options for \(group.name)"))
+                            .accessibilityIdentifier("seriesOptions-\(group.id.uuidString)")
                         }
                     }
                 }
@@ -70,6 +83,17 @@ struct SeriesListView: View {
             NavigationStack { SeriesMergeView(sourceID: selection.id, close: { merging = nil }) }
                 .environment(\.leafTheme, theme).tint(theme.accent)
         }
+        .sheet(item: $editing) { book in
+            NavigationStack { SeriesEditorView(bookID: book.id, close: { editing = nil }) }
+                .environment(\.leafTheme, theme).tint(theme.accent)
+        }
+        .alert("End series?", isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), presenting: ending) { selection in
+            Button("Cancel", role: .cancel) { ending = nil }
+            Button("End series", role: .destructive) {
+                library.setSeries(selection.id, name: library.seriesName(for: selection.id), members: [])
+                ending = nil
+            }
+        } message: { _ in Text("Books, notes and reading positions stay in your library.") }
         .onAppear {
             guard !loaded else { return }
             loaded = true
@@ -77,9 +101,25 @@ struct SeriesListView: View {
         }
     }
 
+    /// The same items behind the card's options button and its long-press menu.
+    @ViewBuilder private func seriesActions(_ group: LibrarySeries) -> some View {
+        Button("Edit series", systemImage: "pencil") { editing = group.volumes.first }
+            .accessibilityIdentifier("seriesMenuEdit")
+        if library.seriesGroupIDs.count > 1 {
+            Button("Merge series…", systemImage: "arrow.triangle.merge") { merging = SeriesRoute(id: group.id) }
+                .accessibilityIdentifier("seriesMenuMerge")
+        }
+        Button("End series", systemImage: "xmark.circle", role: .destructive) { ending = SeriesRoute(id: group.id) }
+            .accessibilityIdentifier("seriesMenuEnd")
+    }
+
+    /// Large enough to hit at default text, and grows with text size without crowding the name.
+    private var menuSide: CGFloat { min(max(optionsSize, 44), 64) }
+
     private func card(_ group: LibrarySeries, needsFirstTitle: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(group.name).font(.system(.title2, design: .serif)).fixedSize(horizontal: false, vertical: true)
+                .padding(.trailing, menuSide) // keeps the name clear of the options button
             if needsFirstTitle, let first = group.volumes.first {
                 Text(first.title).font(.subheadline).foregroundStyle(.white.opacity(0.8))
             }

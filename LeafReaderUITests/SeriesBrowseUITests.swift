@@ -260,4 +260,48 @@ final class SeriesBrowseUITests: XCTestCase {
         tap(open, in: app)
         assertReader("A Second Field Guide", in: app)
     }
+
+    // MARK: The Series list's options button
+
+    /// The options button and its menu, the editor it opens, and the page's own Edit, in one appearance.
+    @MainActor private func checkOptions(theme: String, largest: Bool, chinese: Bool) {
+        let app = launch(theme: theme, largest: largest, chinese: chinese)
+        let look = "\(theme) \(largest ? "largest" : "default") \(chinese ? "Chinese" : "English")"
+        let id = "5E81E5F1-0000-4000-8000-000000000010", name = chinese ? "港湾故事" : "Harbour Tales"
+        tap(app.buttons["openSeries"], in: app)
+        let card = app.buttons["series-\(id)"], options = app.buttons["seriesOptions-\(id)"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertTrue(options.exists)
+        XCTAssertEqual(options.label, chinese ? "“港湾故事”的系列选项" : "Series options for Harbour Tales")
+        assertOnScreen(options, in: app, "Options button " + look)
+        XCTAssertTrue(card.frame.contains(options.frame), "\(card.frame) \(options.frame)")
+        XCTAssertGreaterThanOrEqual(options.frame.width, 44)
+        capture("Series list options button " + look)
+        tapVisibleCentre(of: options, in: app)
+        let edit = app.buttons[chinese ? "编辑系列" : "Edit series"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[chinese ? "结束系列" : "End series"].exists)
+        XCTAssertFalse(app.buttons[chinese ? "合并系列…" : "Merge series…"].exists, "One series has nothing to merge with")
+        XCTAssertFalse(app.staticTexts["seriesPageName"].exists)
+        capture("Series options menu " + look)
+        edit.tap()
+        XCTAssertTrue(app.textFields["seriesName"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["seriesName"].value as? String, name)
+        if chinese { XCTAssertTrue(app.staticTexts["阅读顺序"].exists, "The editor is in Chinese") }
+        capture("Series editor from options " + look)
+        app.buttons["cancelSeries"].tap()
+        XCTAssertTrue(app.textFields["seriesName"].waitForNonExistence(timeout: 5))
+        tapVisibleCentre(of: card, in: app)
+        XCTAssertTrue(app.staticTexts["seriesPageName"].waitForExistence(timeout: 8))
+        let pageEdit = app.buttons["editSeries"]
+        XCTAssertTrue(pageEdit.exists)
+        XCTAssertEqual(pageEdit.label, chinese ? "编辑" : "Edit")
+        assertOnScreen(pageEdit, in: app, overBars: true, "Series page Edit " + look)
+        capture("Series page Edit button " + look)
+    }
+
+    @MainActor func testOptionsButtonDayDefaultEnglish() { checkOptions(theme: "day", largest: false, chinese: false) }
+    @MainActor func testOptionsButtonNightDefaultEnglish() { checkOptions(theme: "night", largest: false, chinese: false) }
+    @MainActor func testOptionsButtonDayLargestChinese() { checkOptions(theme: "day", largest: true, chinese: true) }
+    @MainActor func testOptionsButtonNightLargestChinese() { checkOptions(theme: "night", largest: true, chinese: true) }
 }

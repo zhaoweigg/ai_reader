@@ -114,7 +114,7 @@ struct SeriesMergeView: View {
                     ForEach(Array(preview.members.enumerated()), id: \.element) { index, id in
                         HStack {
                             Text("\(index + 1)").monospacedDigit().foregroundStyle(.secondary)
-                            Text(library.book(id)?.title ?? "Removed book")
+                            Text(library.book(id)?.title ?? String(localized: "Removed book"))
                         }
                     }
                 } header: { Text("\(preview.name) · Order in your library") }
@@ -155,9 +155,10 @@ struct SeriesMergeView: View {
 func seriesReviewMessage(_ review: SeriesEditReview, destination: String) -> String {
     var lines = review.moves.map { move in
         let oldGroup = move.oldGroupFirstTitle.map { "\(move.oldGroupName) · \($0)" } ?? move.oldGroupName
-        return "Move \(move.title) from \(oldGroup) to \(destination)." + (move.endsOldGroup ? " This ends \(oldGroup) because no books remain." : "")
+        return String(localized: "Move \(move.title) from \(oldGroup) to \(destination).")
+            + (move.endsOldGroup ? " " + String(localized: "This ends \(oldGroup) because no books remain.") : "")
     }
-    if review.endsSeries { lines.append("Removing the last member ends this series.") }
-    lines.append("Books, notes and reading positions stay in your library.")
+    if review.endsSeries { lines.append(String(localized: "Removing the last member ends this series.")) }
+    lines.append(String(localized: "Books, notes and reading positions stay in your library."))
     return lines.joined(separator: "\n\n")
 }
