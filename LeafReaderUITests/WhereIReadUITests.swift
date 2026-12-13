@@ -62,21 +62,21 @@ final class WhereIReadUITests: XCTestCase {
     }
 
     /// The native menu is scrollable when its largest accessibility labels fill the viewport.
-    @MainActor private func revealMenuActions(_ about: XCUIElement, next: XCUIElement, app: XCUIApplication) {
+    @MainActor private func revealMenuAction(_ action: XCUIElement, app: XCUIApplication) {
         let menu = app.collectionViews.containing(.button, identifier: "info.circle").firstMatch
         XCTAssertTrue(menu.exists)
-        for _ in 0..<6 {
-            let visible = menu.frame.intersection(app.frame)
-            let adjacent = about.frame.union(next.frame)
-            let target = adjacent.height <= visible.height ? adjacent : next.frame
-            if visible.contains(target) { return }
-            let offset = target.midY - visible.midY
-            let travel = min(abs(offset), visible.height * 0.65)
-            if travel < 8 { return }
-            let start = menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: offset > 0 ? 0.83 : 0.17))
-            let end = start.withOffset(CGVector(dx: 0, dy: offset > 0 ? -travel : travel))
+        // The collection's accessibility frame includes content below the popup.
+        // Start the drag in the first row's visible portion instead.
+        let first = menu.buttons.firstMatch.frame
+        let travel = min(135, first.height * 0.75)
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: first.midX - app.frame.minX,
+                                 dy: first.minY - app.frame.minY + travel + 12))
+        let end = start.withOffset(CGVector(dx: 0, dy: -travel))
+        for _ in 0..<6 where !action.isHittable {
             start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
         }
+        XCTAssertTrue(action.isHittable, "The menu action becomes tappable after scrolling")
     }
 
     @MainActor private func checkBookMenu(_ context: String, title: String, visits: Bool, chinese: Bool,
@@ -97,8 +97,8 @@ final class WhereIReadUITests: XCTestCase {
             XCTAssertFalse(places.exists)
         }
         if largest {
-            revealMenuActions(about, next: visits ? places : about, app: app)
-            capture("\(context) menu scrolled, \(title)")
+            revealMenuAction(visits ? places : about, app: app)
+            capture("\(context) menu action visible, \(title)")
         }
         if visits {
             places.tap()
