@@ -214,6 +214,7 @@ final class SeriesBrowseUITests: XCTestCase {
         XCTAssertEqual(app.buttons["openSeries"].label, "Series · 0")
         tap(app.buttons["openSeries"], in: app)
         XCTAssertTrue(app.buttons["seriesImportBooks"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.navigationBars.buttons["newSeries"].exists)
         capture("No books Series guidance")
         app.terminate()
         app = launch(nil, theme: "night", largest: true)

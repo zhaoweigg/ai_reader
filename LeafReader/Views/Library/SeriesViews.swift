@@ -72,6 +72,15 @@ struct SeriesListView: View {
         .background(theme.canvas.ignoresSafeArea())
         .tint(theme.seriesAccent)
         .navigationTitle("Series")
+        .toolbar {
+            if !library.books.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("New series", systemImage: "plus") { creating = true }
+                        .labelStyle(.iconOnly)
+                        .accessibilityIdentifier("newSeries")
+                }
+            }
+        }
         .navigationDestination(item: $route) { selection in
             SeriesPageView(seriesID: selection.id, onOpen: onOpen)
         }
