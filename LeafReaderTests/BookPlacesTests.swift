@@ -105,7 +105,7 @@ final class BookPlacesTests: XCTestCase {
         XCTAssertEqual(places.ringedCells(for: .place("kyoto"), cells: cells), [3, 8], "The return visit in chapter 9 too")
         XCTAssertEqual(places.visits(for: .place("kyoto"), cells: cells).map(\.id), ["d", "e", "g"])
         XCTAssertEqual(places.visits(for: .none, cells: cells).count, 7)
-        XCTAssertEqual(places.announcement(for: .place("kyoto"), cells: cells), "Café by the river: chapter 4 and chapter 9")
+        XCTAssertEqual(places.announcement(for: .place("kyoto"), cells: cells), "Café by the river: Chapter 4 and Chapter 9")
     }
 
     func testAShortPDFHasACellPerPageAndALongOneHasBands() {

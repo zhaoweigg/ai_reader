@@ -217,10 +217,12 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         // The whole row on screen first, so a sideways drag lands on it.
         reveal(row, app, down: row.frame.midY > app.frame.midY)
-        // All of the cell: at the largest text a cell is wider than a nudge brings in.
-        for _ in 0..<8 where shown(cell, app).width < cell.frame.width - 1 {
+        // All of the cell, inside the row too (the row starts in from the screen's edge): at the
+        // largest text a cell is wider than a nudge brings in.
+        func outside() -> CGFloat { max(0, row.frame.minX - cell.frame.minX) + max(0, cell.frame.maxX - row.frame.maxX) }
+        for _ in 0..<8 where shown(cell, app).width < cell.frame.width - 1 || outside() > 0.5 {
             let left = cell.frame.midX < app.frame.midX, seen = shown(cell, app).width
-            let distance = seen > 0 ? min(180, cell.frame.width - seen + 24) : 180
+            let distance = seen > 0 ? min(180, max(cell.frame.width - seen, outside()) + 24) : 180
             let from = row.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.2 : 0.8, dy: 0.4))
             from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: left ? distance : -distance, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }

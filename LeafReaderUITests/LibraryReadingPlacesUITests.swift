@@ -27,13 +27,14 @@ final class LibraryReadingPlacesUITests: XCTestCase {
     }
 
     /// Since Series (#196) the entry and the screen title are localized.
-    @MainActor private func openPlaces(_ app: XCUIApplication, chinese: Bool = false) {
+    @MainActor private func openPlaces(_ app: XCUIApplication, chinese: Bool = false, largestText: Bool = false) {
         let title = chinese ? "阅读地点" : "Reading places"
         let entry = app.buttons["openReadingPlaces"]
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
         XCTAssertEqual(entry.label, title)
         XCTAssertFalse(app.buttons["readingMapPin-Kyoto"].exists)
-        entry.tap()
+        // At the largest text the tile is wider than the screen and XCUITest calls it not hittable.
+        if largestText { entry.leafTapVisible(in: app) } else { entry.tap() }
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["openLibraryChat"].exists)
     }
@@ -426,7 +427,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         for (chinese, largest) in [(false, false), (false, true), (true, false), (true, true)] {
             let name = "\(chinese ? "Chinese" : "English"), \(largest ? "largest" : "default")"
             let app = launch(chinese: chinese, frontMatter: true, largestText: largest)
-            openPlaces(app, chinese: chinese)
+            openPlaces(app, chinese: chinese, largestText: largest)
             let pin = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'readingMapPin-'")).firstMatch
             XCTAssertTrue(pin.waitForExistence(timeout: 8), name)
             capture("Reading places, a town's pin, \(name)")
