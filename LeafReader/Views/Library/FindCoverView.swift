@@ -216,7 +216,6 @@ struct FindCoverView: View {
                     .labelStyle(.iconOnly).accessibilityIdentifier("closeFindCover")
             }
         }
-        .accessibilityIdentifier("findCover")
         .onAppear {
             guard !loaded else { return }
             title = originalTitle; author = originalAuthor; loaded = true
@@ -370,17 +369,10 @@ struct FindCoverView: View {
         let selected = choice == .result(result.id)
         let candidate = result.candidate
         return Button {
-            withAnimation(.easeInOut(duration: 0.15)) { choice = selected ? nil : .result(result.id) }
+            choice = selected ? nil : .result(result.id)
         } label: {
             VStack(spacing: 6) {
-                coverImage(result.image)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? theme.accent : .clear, lineWidth: 3))
-                    .overlay(alignment: .topTrailing) {
-                        if selected {
-                            Image(systemName: "checkmark.circle.fill").font(.title3).symbolRenderingMode(.palette)
-                                .foregroundStyle(theme.onAccent, theme.accent).offset(x: 8, y: -8)
-                        }
-                    }
+                coverImage(result.image, selected: selected)
                 Text([candidate.title, candidate.author].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.footnote.weight(.medium)).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.center)
                 Text([candidate.site.title, candidate.year].compactMap { $0 }.joined(separator: " · "))
@@ -410,17 +402,25 @@ struct FindCoverView: View {
         return parts.joined(separator: ", ")
     }
 
-    private func coverImage(_ data: Data) -> some View {
+    /// The cover at its own shape; a selected one is outlined at its edge, with a check in its corner.
+    private func coverImage(_ data: Data, selected: Bool) -> some View {
         Group {
             if let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFit()
+                    .clipShape(.rect(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? theme.accent : .clear, lineWidth: 3))
+                    .overlay(alignment: .topTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill").font(.title3).symbolRenderingMode(.palette)
+                                .foregroundStyle(theme.onAccent, theme.accent).offset(x: 9, y: -9)
+                        }
+                    }
+                    .shadow(color: .black.opacity(0.15), radius: 5, x: 1, y: 4)
             } else {
-                Color.secondary.opacity(0.2)
+                RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.2))
             }
         }
         .frame(maxWidth: .infinity).frame(height: 190)
-        .clipShape(.rect(cornerRadius: 6))
-        .shadow(color: .black.opacity(0.15), radius: 5, x: 1, y: 4)
     }
 
     private var noMatches: some View {
@@ -454,7 +454,6 @@ struct FindCoverView: View {
                     ProgressView("Asking \(lookup.site.title) again…").font(.footnote)
                 }
             }
-            .accessibilityIdentifier("coverFailures")
         }
     }
 
@@ -486,9 +485,7 @@ struct FindCoverView: View {
 
     private func photoPreview(_ data: Data) -> some View {
         VStack(spacing: 6) {
-            coverImage(data)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.accent, lineWidth: 3))
-                .frame(maxWidth: 170)
+            coverImage(data, selected: true).frame(maxWidth: 170)
             Text("From Photos").font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
