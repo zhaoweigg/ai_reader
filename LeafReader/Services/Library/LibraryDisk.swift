@@ -6,6 +6,8 @@ struct LibraryDisk {
     let root: URL
     var booksDirectory: URL { root.appendingPathComponent("Books", isDirectory: true) }
     var coversDirectory: URL { root.appendingPathComponent("Covers", isDirectory: true) }
+    /// Covers the reader chose, kept apart from the art read out of the book files.
+    var customCoversDirectory: URL { root.appendingPathComponent("CustomCovers", isDirectory: true) }
     var voiceNotesDirectory: URL { root.appendingPathComponent("VoiceNotes", isDirectory: true) }
     var manifest: URL { root.appendingPathComponent("library.json") }
 
@@ -15,6 +17,7 @@ struct LibraryDisk {
         try FileManager.default.createDirectory(at: booksDirectory, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: coversDirectory, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: voiceNotesDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: customCoversDirectory, withIntermediateDirectories: true)
     }
 
     func load() throws -> [Book]? {
@@ -67,5 +70,6 @@ struct LibraryDisk {
         let file = fileURL(book)
         if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         if let name = book.coverFileName { try? FileManager.default.removeItem(at: coversDirectory.appendingPathComponent(name)) }
+        CustomCoverFiles(directory: customCoversDirectory).removeAll(fingerprint: book.fingerprint)
     }
 }

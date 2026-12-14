@@ -63,6 +63,14 @@ enum UITestFlag: String, CaseIterable {
     case chatScrollStream = "LEAF_UI_CHAT_SCROLL_STREAM"
     case chatSlow = "LEAF_UI_CHAT_SLOW"
     case chatSlowStart = "LEAF_UI_CHAT_SLOW_START"
+    // Find cover: a Chinese TXT, 城南旧事, with no author, joins the samples
+    case coverFixture = "LEAF_UI_COVER_FIXTURE"
+    // Find cover: every site fails once, then answers on Retry
+    case coverSearchFailure = "LEAF_UI_COVER_SEARCH_FAILURE"
+    // Find cover: no site answers at all, as when the phone is offline
+    case coverOffline = "LEAF_UI_COVER_OFFLINE"
+    // Find cover: Choose from Photos hands over a fixture photo instead of the system picker
+    case coverPhotoFixture = "LEAF_UI_COVER_PHOTO_FIXTURE"
     // Dictation
     case dictationMock = "LEAF_UI_DICTATION_MOCK"
     // Empty
@@ -103,6 +111,8 @@ enum UITestFlag: String, CaseIterable {
     // Sync
     case syncFixture = "LEAF_UI_SYNC_FIXTURE"
     case syncOtherDevice = "LEAF_UI_SYNC_OTHER_DEVICE"
+    // With the sync fixture: another device chose a cover from Photos for the synced sample
+    case syncCover = "LEAF_UI_SYNC_COVER"
     // Voice
     case voiceNotes = "LEAF_UI_VOICE_NOTES"
     // Web novels

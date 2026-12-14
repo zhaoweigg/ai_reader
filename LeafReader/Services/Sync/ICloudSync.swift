@@ -122,16 +122,19 @@ final class ICloudSync: ObservableObject {
         let chatDirectory = library.disk?.root.appendingPathComponent("ChatHistory", isDirectory: true)
         let archive = chatDirectory.flatMap { try? ChatHistoryStore(directory: $0, conversation: "") }
         let chats = (try? archive?.conversations().map { try archive!.export($0) }) ?? []
-        let localCovers = Dictionary(uniqueKeysWithValues: local.compactMap { book in library.coverURL(book).map { (book.fingerprint, $0) } })
+        // The one-time cover copy carries the book file's own art; chosen covers travel apart.
+        let localCovers = Dictionary(uniqueKeysWithValues: local.compactMap { book in library.originalCoverURL(book).map { (book.fingerprint, $0) } })
         let localFiles = Dictionary(uniqueKeysWithValues: local.compactMap { book in
             library.isDownloaded(book) ? library.fileURL(book).map { (book.fingerprint, $0) } : nil })
         let coversDirectory = library.disk?.coversDirectory
         let voiceNotesDirectory = library.disk?.voiceNotesDirectory
+        let customCoversDirectory = library.disk?.customCoversDirectory
         do {
             let result = try await Task.detached(priority: .utility) {
                 try Self.exchange(folder: folder, local: local, baseline: baseline, localFiles: localFiles,
                                   localCovers: localCovers, coversDirectory: coversDirectory,
-                                  settings: settings, chats: archive == nil ? nil : chats, voiceNotesDirectory: voiceNotesDirectory)
+                                  settings: settings, chats: archive == nil ? nil : chats, voiceNotesDirectory: voiceNotesDirectory,
+                                  customCoversDirectory: customCoversDirectory)
             }.value
             adopt(result)
             for conversation in result.chats { try archive?.adopt(conversation) }
@@ -157,7 +160,8 @@ final class ICloudSync: ObservableObject {
     /// coordination may wait for iCloud downloads.
     nonisolated static func exchange(folder: SyncFolder, local: [Book], baseline: SyncBaseline, localFiles: [String: URL],
                                      localCovers: [String: URL], coversDirectory: URL?, settings: SyncedSettings,
-                                     chats: [SyncedConversation]?, voiceNotesDirectory: URL? = nil, now: Date = Date()) throws -> Exchange {
+                                     chats: [SyncedConversation]?, voiceNotesDirectory: URL? = nil, customCoversDirectory: URL? = nil,
+                                     now: Date = Date()) throws -> Exchange {
         try folder.prepare()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let decoder = JSONDecoder()
@@ -167,6 +171,8 @@ final class ICloudSync: ObservableObject {
         var newCovers: [String: String] = [:]
         var nextBaseline = SyncBaseline()
         var removedVoiceNotes: Set<UUID> = []
+        let cloudCustomCovers = Dictionary(grouping: folder.names(in: folder.customCovers).filter { CustomCoverFiles.fingerprint(of: $0) != nil },
+                                           by: { String($0.prefix(64)) })
 
         for fingerprint in fingerprints.sorted() {
             let url = folder.library.appendingPathComponent(fingerprint + ".json")
@@ -227,6 +233,21 @@ final class ICloudSync: ObservableObject {
             }
             merged.deletedVoiceNotes = deletedAudio.isEmpty ? nil : deletedAudio
             removedVoiceNotes.formUnion((merged.deletedVoiceNotes ?? [:]).keys)
+            let chosenCover = merged.isRemoved ? nil : merged.coverChoice?.image.flatMap { CustomCoverFiles.isValid($0, fingerprint: fingerprint) ? $0 : nil }
+            if let chosenCover, let customCoversDirectory {
+                // Upload a chosen cover before the record that names it; fetch one chosen elsewhere.
+                // A failed copy is tried again on the next pass and never blocks the rest.
+                let local = customCoversDirectory.appendingPathComponent(chosenCover), cloud = folder.customCovers.appendingPathComponent(chosenCover)
+                let haveLocal = FileManager.default.fileExists(atPath: local.path)
+                if haveLocal, !folder.exists(cloud) { try? folder.upload(local, to: cloud) }
+                if !haveLocal, folder.exists(cloud) { Self.downloadCustomCover(cloud, to: local, folder: folder) }
+            }
+            // Replaced, reset and removed covers leave iCloud Drive. A device whose newer upload
+            // is caught here uploads it again on its next pass, since its record still names it.
+            // A record an older Leaf rewrote carries no choice at all, and deletes nothing.
+            for name in cloudCustomCovers[fingerprint] ?? [] where name != chosenCover && (merged.isRemoved || merged.coverChoice != nil) {
+                try? folder.remove(folder.customCovers.appendingPathComponent(name))
+            }
             if merged != remote || versions.count > 1 {
                 try folder.write(encoder.encode(merged), to: url)
                 folder.resolveConflicts(url)
@@ -283,7 +304,17 @@ final class ICloudSync: ObservableObject {
             folder.resolveConflicts(folder.settings)
         }
         return Exchange(records: records, newCovers: newCovers, settings: mergedSettings, chats: mergedChats, baseline: nextBaseline,
-                        cloudBytes: folder.size(of: folder.books) + folder.size(of: folder.covers) + folder.size(of: folder.voiceNotes))
+                        cloudBytes: folder.size(of: folder.books) + folder.size(of: folder.covers) + folder.size(of: folder.voiceNotes)
+                            + folder.size(of: folder.customCovers))
+    }
+
+    /// Fetches a chosen cover into place only when it is an image this app could have stored.
+    nonisolated private static func downloadCustomCover(_ cloud: URL, to local: URL, folder: SyncFolder) {
+        let staging = local.deletingLastPathComponent().appendingPathComponent("." + UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try? FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard (try? folder.download(cloud, to: staging)) != nil, CustomCoverFiles.isAcceptable(staging) else { return }
+        try? FileManager.default.moveItem(at: staging, to: local)
     }
 
     nonisolated static func chatFileName(_ conversation: String) -> String {

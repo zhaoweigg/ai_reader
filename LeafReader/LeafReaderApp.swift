@@ -191,6 +191,7 @@ struct LeafReaderApp: App {
     private var libraryView: some View {
         AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
+            .environment(\.coverSearch, UITesting.isActive ? UITestCoverSearchClient() as any CoverSearching : CoverSearchClient())
             .background(UITestSceneGeometryBridge())
             .background(UITestScrollTouchProbe())
             #endif
