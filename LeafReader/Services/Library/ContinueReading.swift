@@ -21,7 +21,7 @@ struct ReadingStatus: Equatable {
 
     init(_ book: Book) {
         if book.isFinished { kind = .finished; return }
-        let percent = min(99, Int(book.progress * 100))
+        let percent = min(99, Self.wholePercent(book.progress))
         if book.progress >= ContinueReadingRules.almostDone { kind = .almostDone }
         else if percent <= 0 { kind = .justStarted }
         else { kind = .reading(percent) }
@@ -39,8 +39,13 @@ struct ReadingStatus: Equatable {
 
     /// The reader's own percentage: at most 99% until the book is finished.
     static func percent(_ fraction: Double, finished: Bool) -> Int {
-        let whole = Int(min(1, max(0, fraction.isFinite ? fraction : 0)) * 100)
+        let whole = wholePercent(fraction)
         return finished ? whole : min(99, whole)
+    }
+    /// Whole percent, rounded down, as every screen counts it (the reader, Library, Where I read):
+    /// a place is not called 6% before it is. The nudge keeps 0.29 from reading as 28%.
+    static func wholePercent(_ fraction: Double) -> Int {
+        Int(min(1, max(0, fraction.isFinite ? fraction : 0)) * 100 + 1e-9)
     }
 }
 

@@ -42,8 +42,10 @@ enum UITestPlacesFixture {
             books.append(book)
         }
         try add("Night Ferry.epub", nightFerryEPUB(title: ferryTitle), title: ferryTitle, author: "Aiko Maren") { book in
-            book.progress = 0.64
-            book.locator = locator(at: 0.64)
+            // With the front-matter journal, barely started: 5.8 % in, which the reader calls 5 %.
+            let progress = UITesting.flag(.placesFrontMatter) ? frontMatterProgress : 0.64
+            book.progress = progress
+            book.locator = locator(at: progress)
             book.lastOpenedAt = now.addingTimeInterval(-900); book.lastReadAt = now.addingTimeInterval(-900); book.positionUpdatedAt = book.lastReadAt
             book.annotations = [highlight(at: 0.32, length: 62, color: .yellow), highlight(at: 0.34, length: 48, color: .green)]
             if UITesting.flag(.placesMenuFixture) {
@@ -178,6 +180,45 @@ enum UITestPlacesFixture {
                                               mode: .read, range: range, areaID: area))
         }
         contents.nextOrder = stretches.count + 1
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(contents).write(to: file)
+    }
+
+    // MARK: Front matter, as the owner's memoir had it
+
+    /// Where the front-matter book's saved place is: just into Chapter 1.
+    static let frontMatterProgress = 0.058
+    /// A memoir's contents as the reader reports them: six entries of front matter, then the
+    /// chapters. Chapter 1 is the seventh entry, which 1.65 numbered "Ch. 7".
+    static func frontMatterOutline(chinese: Bool) -> [PlaceChapter] {
+        let front = chinese ? ["封面", "书名页", "版权页", "献词", "题记", "目录"] : ["Cover", "Title Page", "Copyright", "Dedication", "Epigraph", "Contents"]
+        let chapters = chinese ? ["第一章", "第二章", "第三章", "第四章", "第五章", "第六章"] : (1...6).map { "Chapter \($0)" }
+        let starts = [0, 0.004, 0.008, 0.012, 0.016, 0.02, 0.05, 0.2, 0.35, 0.5, 0.65, 0.8]
+        return (front + chapters).enumerated().map { index, label in
+            PlaceChapter(id: index < front.count ? "front\(index)" : "chapter\(index - front.count + 1)", label: label, start: starts[index])
+        }
+    }
+
+    /// Writes Night Ferry's journal as the owner's memoir had it on 1.65.2 (2026-12-13): opened
+    /// at its text start and read for a page or two at the start of Chapter 1 in Bothell. Only
+    /// when there is no journal yet.
+    static func writeFrontMatter(to directory: URL, books: [Book]) {
+        let file = directory.appendingPathComponent("journal.json")
+        let chinese = UITesting.value(.placesLanguage) == "zh"
+        guard !FileManager.default.fileExists(atPath: file.path), let ferry = books.first(where: { $0.title == ferryTitle }) else { return }
+        var contents = ReadingPlaceJournal.Contents()
+        let outline = frontMatterOutline(chinese: chinese)
+        contents.editions[ferry.fingerprint] = PlaceEdition(fingerprint: ferry.fingerprint, title: ferry.title, author: ferry.author, format: .epub,
+                                                            chapters: outline)
+        let label = AreaLabel(city: chinese ? "博塞尔" : "Bothell", region: "Washington", country: chinese ? "美国" : "United States", countryCode: "US")
+        contents.areas["n-bothell"] = ReadingArea(id: "n-bothell", latitude: 47.7623, longitude: -122.2054, radius: PlaceAreaGrid.radius(.neighbourhood),
+                                                  precision: .neighbourhood, label: label)
+        let chapter = outline[6]
+        let range = VisitRange(start: locator(at: 0.0565), end: locator(at: frontMatterProgress), startFraction: 0.0565, endFraction: frontMatterProgress,
+                               chapterID: chapter.id, endChapterID: chapter.id, chapter: chapter.label)
+        contents.visits.append(PlaceVisit(edition: ferry.fingerprint, day: LocalDay(year: 2026, month: 12, day: 13), order: 1,
+                                          mode: .read, range: range, areaID: "n-bothell"))
+        contents.nextOrder = 2
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? JSONEncoder().encode(contents).write(to: file)
     }

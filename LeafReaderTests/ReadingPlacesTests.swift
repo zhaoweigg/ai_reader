@@ -279,15 +279,22 @@ final class ReadingPlacesTests: XCTestCase {
 
     // MARK: What is displayed
 
-    func testRangesReadAsChapterAndRoundedPercentOrAsPDFPages() {
+    func testRangesReadAsChapterAndPercentRoundedDownAsTheReaderCountsOrAsPDFPages() {
         var range = VisitRange(start: "a", end: "b", startFraction: 0.306, endFraction: 0.354, chapterID: "3", endChapterID: "3", chapter: "Chapter 4")
-        XCTAssertEqual(range.display, "Chapter 4, 31–35%")
+        XCTAssertEqual(range.display, "Chapter 4, 30–35%")
         range.chapter = "第四回"
-        XCTAssertEqual(range.display, "第四回, 31–35%")
+        XCTAssertEqual(range.display, "第四回, 30–35%")
         range.isApproximate = true
-        XCTAssertEqual(range.display, "第四回, about 31–35%")
+        XCTAssertEqual(range.display, "第四回, about 30–35%")
         range.chapter = ""; range.isApproximate = false; range.endFraction = 0.308
-        XCTAssertEqual(range.display, "31%")
+        XCTAssertEqual(range.display, "30%")
+        // The owner's The Steps: the book at 5.8% read "5% read"; its visit there said "6%".
+        range.startFraction = 0.0565; range.endFraction = 0.058
+        XCTAssertEqual(range.display, "5%")
+        XCTAssertEqual(ReadingStatus.percent(0.058, finished: false), 5)
+        // Exact hundredths are not one less (0.29 × 100 is 28.999…).
+        range.startFraction = 0.29; range.endFraction = 0.57
+        XCTAssertEqual(range.display, "29–57%")
         range.pages = 48...51
         XCTAssertEqual(range.display, "pp. 48–51")
         range.pages = 7...7

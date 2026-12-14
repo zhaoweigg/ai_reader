@@ -151,7 +151,7 @@ final class BookPlacesTests: XCTestCase {
         let cafe = try XCTUnwrap(places.orderedVisits.first { $0.areaTitle == "Café by the river" })
         XCTAssertEqual(cafe.placeID, kyoto.id)
         XCTAssertEqual(cafe.highlightIDs.count, 2)
-        XCTAssertTrue(cafe.range.hasPrefix("Ch. 4, "), cafe.range)
+        XCTAssertTrue(cafe.range.hasPrefix("Chapter 4, "), cafe.range)
         XCTAssertTrue(cafe.range.hasSuffix("31–35%"), cafe.range)
         let train = try XCTUnwrap(places.orderedVisits.first { $0.label == "Train to Osaka" })
         XCTAssertNil(train.placeID)
@@ -174,5 +174,73 @@ final class BookPlacesTests: XCTestCase {
         XCTAssertEqual(pdf.orderedVisits.map(\.range), ["pp. 48–51", "pp. 60–72"])
         XCTAssertEqual(pdf.current, 71)
         XCTAssertEqual(pdf.places.map(\.title), ["Kyoto"])
+    }
+
+    // MARK: Chapters as the book names them
+
+    /// A visit at one place in a journal with `outline`, read from `from` to `to` (entry ids).
+    @MainActor private func memoir(_ outline: [PlaceChapter], from: (String, Double), to: (String, Double)) throws -> BookPlaces {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let library = LibraryStore(root: root, seedSamples: false)
+        let journal = ReadingPlaceJournal()
+        let label = AreaLabel(city: "Bothell", region: "Washington", country: "United States", countryCode: "US")
+        journal.save(ReadingArea(id: "bothell", latitude: 47.7623, longitude: -122.2054, radius: 750, precision: .neighbourhood, label: label))
+        journal.save(PlaceEdition(fingerprint: "memoir", title: "Twelve Flights", author: "A. Writer", format: .epub, chapters: outline))
+        let first = outline.first { $0.id == from.0 }?.label ?? ""
+        journal.record(PlaceVisit(edition: "memoir", day: LocalDay(year: 2026, month: 12, day: 13), mode: .read,
+                                  range: VisitRange(start: "a", end: "b", startFraction: from.1, endFraction: to.1, chapterID: from.0,
+                                                    endChapterID: to.0, chapter: first),
+                                  areaID: "bothell"))
+        return try XCTUnwrap(BookPlaces.load(edition: "memoir", journal: journal, library: library))
+    }
+
+    /// The owner's The Steps (1.65.2): the start of Chapter 1 read as "Ch. 7", because the cover,
+    /// title page, copyright, dedication, epigraph and contents are contents entries too. Tiles,
+    /// rows, the place list and VoiceOver now use the book's own names; the front matter's tiles
+    /// say what they are, with no record.
+    @MainActor func testAMemoirsFrontMatterIsNamedNotCountedAsChapters() throws {
+        let places = try memoir(UITestPlacesFixture.frontMatterOutline(chinese: false), from: ("chapter1", 0.0565), to: ("chapter1", 0.058))
+        let cells = places.timeline
+        XCTAssertEqual(cells.map(\.caption), ["Cover", "Title Page", "Copyright", "Dedication", "Epigraph", "Contents",
+                                               "Ch. 1", "Ch. 2", "Ch. 3", "Ch. 4", "Ch. 5", "Ch. 6"])
+        XCTAssertEqual(cells[6].title, "Chapter 1")
+        XCTAssertEqual(cells[6].accessibilityLabel, "Chapter 1, 1 visit, mapped")
+        XCTAssertEqual(cells[0].accessibilityLabel, "Cover, no reading record")
+        XCTAssertEqual(cells.filter { $0.state != .noRecord }.map(\.caption), ["Ch. 1"], "Nothing before Chapter 1 was read")
+        let visit = try XCTUnwrap(places.orderedVisits.first)
+        XCTAssertEqual(visit.range, "Chapter 1, 5%", "The chapter as the reader named it, and the percent as the reader counts it")
+        XCTAssertEqual(visit.chapterLabel, "Chapter 1")
+        let bothell = try XCTUnwrap(places.places.first)
+        XCTAssertEqual(bothell.title, "Bothell")
+        XCTAssertFalse(bothell.isPersonalName, "A town's name: the map prints it already")
+        XCTAssertEqual(places.announcement(for: .place(bothell.id), cells: cells), "Bothell: Chapter 1")
+        XCTAssertEqual(places.announcement(for: .cell(0), cells: cells), "Cover: 0 places, 0 visits")
+
+        let chinese = try memoir(UITestPlacesFixture.frontMatterOutline(chinese: true), from: ("chapter1", 0.0565), to: ("chapter2", 0.21))
+        XCTAssertEqual(chinese.timeline.map(\.caption), ["封面", "书名页", "版权页", "献词", "题记", "目录", "第一章", "第二章", "第三章", "第四章", "第五章", "第六章"])
+        XCTAssertEqual(chinese.orderedVisits.first?.range, "第一章 – 第二章, 5–21%")
+    }
+
+    /// Parts at the top of the contents with chapters inside: the tile is the part, the row the
+    /// chapters the reader saw named on the page.
+    @MainActor func testChaptersInsidePartsAreNamedOnTheRowAndThePartOnTheTile() throws {
+        let outline = [PlaceChapter(id: "cover", label: "Cover", start: 0), PlaceChapter(id: "prologue", label: "Prologue", start: 0.02),
+                       PlaceChapter(id: "one", label: "Part One", start: 0.05), PlaceChapter(id: "c1", label: "CHAPTER ONE: The Kid", depth: 1, start: 0.05),
+                       PlaceChapter(id: "c2", label: "CHAPTER TWO: Ma", depth: 1, start: 0.12), PlaceChapter(id: "two", label: "Part Two", start: 0.5)]
+        let places = try memoir(outline, from: ("c1", 0.07), to: ("c2", 0.13))
+        XCTAssertEqual(places.timeline.map(\.caption), ["Cover", "Prologue", "Part One", "Part Two"])
+        XCTAssertEqual(places.timeline.filter { $0.state == .mapped }.map(\.title), ["Part One"])
+        XCTAssertEqual(places.orderedVisits.first?.range, "CHAPTER ONE: The Kid – CHAPTER TWO: Ma, 7–13%")
+        XCTAssertEqual(places.orderedVisits.first?.chapterLabel, "CHAPTER ONE: The Kid")
+    }
+
+    /// A tile's caption, in the book's words, as short as it can be.
+    func testAChapterCaptionKeepsTheBooksOwnNumberOrName() {
+        let cases = ["Chapter 7": "Ch. 7", "CHAPTER SEVEN": "Ch. Seven", "Chapter One: The Kid": "Ch. One", "CHAPTER IV": "Ch. IV",
+                     "chapter 12 — Rocky": "Ch. 12", "Ch. 4": "Ch. 4", "Chapter4": "Ch. 4", "7": "Ch. 7", "7. The Kid": "Ch. 7",
+                     "Chapter Twenty-One": "Ch. Twenty-One", "Prologue": "Prologue", "Part One": "Part One", "第七章": "第七章",
+                     "Chapterhouse": "Chapterhouse", "  Epilogue ": "Epilogue"]
+        for (label, caption) in cases { XCTAssertEqual(BookPlaces.shortChapterName(label), caption, label) }
     }
 }
