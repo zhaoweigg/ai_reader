@@ -26,12 +26,15 @@ struct SeriesEditorView: View {
     private var book: Book? { bookID.flatMap { library.book($0) } }
     private var existingSeries: Bool { !library.volumes(inSeries: seriesID).isEmpty }
     private var suggestions: [Book] { book.map { library.seriesSuggestions(for: $0, excluding: Set(members)) } ?? [] }
-    /// Everything else in the library, the same author first.
+    /// Lead with ungrouped books when there is no starting book, or with the starting book's author.
     private var others: [Book] {
         let suggested = Set(suggestions.map(\.id))
         let author = book?.author ?? ""
         return library.books.filter { !members.contains($0.id) && !suggested.contains($0.id) }
             .sorted { lhs, rhs in
+                if bookID == nil, (lhs.series == nil) != (rhs.series == nil) {
+                    return lhs.series == nil
+                }
                 let left = lhs.author == author, right = rhs.author == author
                 return left != right ? left : lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
             }

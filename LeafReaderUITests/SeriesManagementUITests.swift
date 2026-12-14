@@ -4,13 +4,17 @@ final class SeriesManagementUITests: XCTestCase {
     private let source = "11111111-1111-1111-1111-111111111111"
     private let destination = "22222222-2222-2222-2222-222222222222"
 
-    @MainActor private func launch(_ fixture: String = "groups") -> XCUIApplication {
+    @MainActor private func launch(_ fixture: String = "groups", arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
+        app.launchArguments = ["--ui-testing"] + arguments
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
-        app.launchEnvironment["LEAF_UI_SERIES_MANAGEMENT"] = fixture
+        if fixture == "single" {
+            app.launchEnvironment["LEAF_UI_SERIES_BROWSE_FIXTURE"] = fixture
+        } else {
+            app.launchEnvironment["LEAF_UI_SERIES_MANAGEMENT"] = fixture
+        }
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launch()
         setReaderOrientation(.portrait, app: app)
@@ -92,6 +96,7 @@ final class SeriesManagementUITests: XCTestCase {
     @MainActor func testEmptyStateCreatesSeriesOnlyAfterEditorSave() {
         let app = launch("ungrouped")
         app.buttons["openSeries"].tap()
+        XCTAssertTrue(app.navigationBars.buttons["newSeries"].waitForExistence(timeout: 5))
         app.buttons["createSeries"].tap()
         let name = app.textFields["seriesName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -102,6 +107,107 @@ final class SeriesManagementUITests: XCTestCase {
         app.buttons["saveSeries"].tap()
         let created = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "series-", "My shelf")).firstMatch
         XCTAssertTrue(created.waitForExistence(timeout: 5))
+    }
+
+    // MARK: Creating a series from the navigation bar
+
+    @MainActor private func openPopulatedSeries(theme: String, largest: Bool = false, chinese: Bool = false) -> XCUIApplication {
+        var arguments = ["-reader.theme", theme]
+        if largest { arguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        arguments += ["-AppleLanguages", chinese ? "(zh-Hans)" : "(en)", "-AppleLocale", chinese ? "zh_CN" : "en_US"]
+        let app = launch("single", arguments: arguments)
+        let tile = app.buttons["openSeries"]
+        revealTile(tile, in: app)
+        tapVisibleCentre(of: tile, in: app)
+
+        let id = "5E81E5F1-0000-4000-8000-000000000010"
+        let card = app.buttons["series-\(id)"], options = app.buttons["seriesOptions-\(id)"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertTrue(card.label.contains(chinese ? "港湾故事" : "Harbour Tales"), card.label)
+        XCTAssertTrue(options.exists)
+        XCTAssertEqual(options.label, chinese ? "“港湾故事”的系列选项" : "Series options for Harbour Tales")
+        XCTAssertTrue(card.frame.contains(options.frame))
+        XCTAssertGreaterThanOrEqual(options.frame.width, 44)
+        let title = chinese ? "系列" : "Series"
+        let navigationBar = app.navigationBars[title]
+        let create = navigationBar.buttons["newSeries"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        XCTAssertEqual(create.label, chinese ? "新建系列" : "New series")
+        XCTAssertGreaterThan(create.frame.midX, navigationBar.frame.midX)
+        XCTAssertFalse(create.frame.intersects(navigationBar.staticTexts[title].frame))
+        let look = "\(theme) \(largest ? "largest" : "default") \(chinese ? "Chinese" : "English")"
+        assertOnScreen(create, in: app, overBars: true, "New series button " + look)
+        capture("Series plus button " + look)
+        return app
+    }
+
+    @MainActor func testNewSeriesFromPopulatedListSavesOrderAndCancels() {
+        let app = openPopulatedSeries(theme: "day")
+        let create = app.navigationBars.buttons["newSeries"]
+        let name = app.textFields["seriesName"]
+        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "series-"))
+        XCTAssertEqual(cards.count, 1)
+        create.tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["saveSeries"].isEnabled)
+        let guide = app.buttons["addToSeries-A Field Guide to Slow Days"]
+        let art = app.buttons["addToSeries-The Art of Noticing"]
+        let grouped = app.buttons["addToSeries-Harbour, Vol. 1"]
+        XCTAssertTrue(art.exists && grouped.exists)
+        XCTAssertLessThan(art.frame.midY, grouped.frame.midY, "Ungrouped books precede the already-grouped Harbour volume")
+        capture("New series sheet shows ungrouped books first")
+
+        name.tap()
+        name.typeText("Cancelled shelf\n")
+        guide.tap()
+        XCTAssertTrue(app.buttons["saveSeries"].isEnabled)
+        app.buttons["cancelSeries"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(cards.count, 1)
+
+        create.tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["saveSeries"].isEnabled, "Cancel discarded the draft")
+        name.tap()
+        name.typeText("Weekend Reads\n")
+        guide.tap()
+        art.tap()
+        let firstRow = app.descendants(matching: .any)["seriesVolume-1"]
+        let handle = app.buttons["Reorder Volume 2, The Art of Noticing"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 5))
+        handle.press(forDuration: 0.6, thenDragTo: firstRow, withVelocity: .slow, thenHoldForDuration: 0.4)
+        expectation(for: NSPredicate(format: "label ENDSWITH %@", "Volume 1, The Art of Noticing"), evaluatedWith: firstRow)
+        waitForExpectations(timeout: 3)
+        app.buttons["saveSeries"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        let created = cards.matching(NSPredicate(format: "label CONTAINS %@", "Weekend Reads")).firstMatch
+        XCTAssertTrue(created.waitForExistence(timeout: 5))
+        XCTAssertTrue(created.label.contains("0 of 2 books finished"), created.label)
+        XCTAssertTrue(cards.matching(NSPredicate(format: "label CONTAINS %@", "Harbour Tales")).firstMatch.exists)
+        capture("Both series on the same page immediately after Done")
+        tapVisibleCentre(of: created, in: app)
+        XCTAssertTrue(app.staticTexts["seriesCounts"].waitForExistence(timeout: 5))
+        let first = app.buttons["seriesOpenRow-The Art of Noticing"], second = app.buttons["seriesOpenRow-A Field Guide to Slow Days"]
+        XCTAssertTrue(first.exists && second.exists)
+        XCTAssertLessThan(first.frame.midY, second.frame.midY, "The saved series keeps the reordered volumes")
+        app.terminate()
+
+        _ = openPopulatedSeries(theme: "night")
+    }
+
+    @MainActor func testNewSeriesButtonEnglishLargest() {
+        openPopulatedSeries(theme: "day", largest: true).terminate()
+        _ = openPopulatedSeries(theme: "night", largest: true)
+    }
+
+    @MainActor func testNewSeriesButtonChineseDefault() {
+        openPopulatedSeries(theme: "day", chinese: true).terminate()
+        _ = openPopulatedSeries(theme: "night", chinese: true)
+    }
+
+    @MainActor func testNewSeriesButtonChineseLargest() {
+        openPopulatedSeries(theme: "day", largest: true, chinese: true).terminate()
+        _ = openPopulatedSeries(theme: "night", largest: true, chinese: true)
     }
 
     @MainActor func testGroupingSuggestionsRemainOptionalAndConfirmedInEditor() {
