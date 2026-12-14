@@ -461,14 +461,15 @@ struct FindCoverView: View {
     @ViewBuilder private var failures: some View {
         if !finder.failed.isEmpty || !finder.retrying.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(finder.failed, id: \.self) { lookup in
+                let failed = finder.failed
+                ForEach(CoverFailureText.ordered(failed), id: \.self) { lookup in
                     let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
                     layout {
-                        note("\(lookup.site.title) didn’t answer.")
+                        note(CoverFailureText.note(lookup, among: failed))
                         if !large { Spacer() }
                         Button("Retry") { finder.retry(lookup, service: service) }
                             .font(.subheadline.weight(.semibold))
-                            .accessibilityLabel("Retry \(lookup.site.title)")
+                            .accessibilityLabel(CoverFailureText.retryLabel(lookup, among: failed))
                             .accessibilityIdentifier("coverRetry-\(lookup.site.rawValue)-\(lookup.kind == .isbn ? "isbn" : "title")")
                     }
                 }

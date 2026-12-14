@@ -91,6 +91,27 @@ struct CoverLookup: Hashable, Sendable {
     }
 }
 
+/// How the sheet names failed lookups: ISBN lookups first, then by site; the search is named
+/// only when the same site failed twice, so two rows never read alike.
+enum CoverFailureText {
+    static func ordered(_ failed: [CoverLookup]) -> [CoverLookup] {
+        failed.sorted {
+            if ($0.kind == .isbn) != ($1.kind == .isbn) { return $0.kind == .isbn }
+            return CoverSite.allCases.firstIndex(of: $0.site)! < CoverSite.allCases.firstIndex(of: $1.site)!
+        }
+    }
+    private static func twice(_ lookup: CoverLookup, in failed: [CoverLookup]) -> Bool {
+        failed.contains { $0.site == lookup.site && $0.kind != lookup.kind }
+    }
+    private static func search(_ lookup: CoverLookup) -> String { lookup.kind == .isbn ? "ISBN" : "title" }
+    static func note(_ lookup: CoverLookup, among failed: [CoverLookup]) -> String {
+        twice(lookup, in: failed) ? "\(lookup.site.title) didn’t answer the \(search(lookup)) search." : "\(lookup.site.title) didn’t answer."
+    }
+    static func retryLabel(_ lookup: CoverLookup, among failed: [CoverLookup]) -> String {
+        twice(lookup, in: failed) ? "Retry the \(search(lookup)) search on \(lookup.site.title)" : "Retry \(lookup.site.title)"
+    }
+}
+
 /// A cover a site offered, before its image is checked.
 struct CoverCandidate: Hashable, Sendable, Identifiable {
     let site: CoverSite

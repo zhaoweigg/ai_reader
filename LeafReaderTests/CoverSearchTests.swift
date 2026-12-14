@@ -140,6 +140,18 @@ final class CoverSearchTests: XCTestCase {
 
     // MARK: The finder
 
+    func testFailedLookupsReadApartWhenOneSiteFailsTwice() {
+        let olTitle = CoverLookup(site: .openLibrary, kind: .titleAndAuthor), olISBN = CoverLookup(site: .openLibrary, kind: .isbn)
+        let doubanISBN = CoverLookup(site: .douban, kind: .isbn), weread = CoverLookup(site: .weread, kind: .titleAndAuthor)
+        let offline = [olTitle, doubanISBN, olISBN]
+        XCTAssertEqual(CoverFailureText.ordered(offline), [doubanISBN, olISBN, olTitle])
+        XCTAssertEqual(CoverFailureText.ordered(offline).map { CoverFailureText.note($0, among: offline) },
+                       ["Douban didn’t answer.", "Open Library didn’t answer the ISBN search.", "Open Library didn’t answer the title search."])
+        XCTAssertEqual(CoverFailureText.retryLabel(olTitle, among: offline), "Retry the title search on Open Library")
+        XCTAssertEqual(CoverFailureText.retryLabel(doubanISBN, among: offline), "Retry Douban")
+        XCTAssertEqual(CoverFailureText.note(weread, among: [weread]), "WeRead didn’t answer.")
+    }
+
     func testISBNHitOffersOtherEditionsAndKeepsDistinctWideCoversOnly() async throws {
         let isbn = CoverLookup(site: .openLibrary, kind: .isbn), douban = CoverLookup(site: .douban, kind: .isbn)
         let title = CoverLookup(site: .openLibrary, kind: .titleAndAuthor)

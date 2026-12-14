@@ -286,6 +286,9 @@ final class FindCoverUITests: XCTestCase {
             XCTAssertTrue(app.buttons[id].exists, "\(id) is offered")
             revealClearOfBar(app.buttons[id], app: app)
         }
+        for text in ["Douban didn’t answer.", "Open Library didn’t answer the ISBN search.", "Open Library didn’t answer the title search."] {
+            XCTAssertTrue(app.staticTexts[text].exists, "Each failed lookup reads apart: \(text)")
+        }
         capture("Find cover, Night, offline, every Retry clear of the bar")
         app.buttons["coverChoosePhoto"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["coverPhotoPreview"].waitForExistence(timeout: 5))
