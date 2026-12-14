@@ -17,13 +17,13 @@ The user requires at most one worktree per worker.
 
 # Generated artifact retention
 
-The user requires generated test data, proofs and artifacts to expire after 72 hours.
+The user requires generated test data, proofs and artifacts to expire after 24 hours (86,400 seconds; shortened from 72 hours on 2026-12-13).
 
 - Apply this limit to all workers and archived outputs: test results, screenshots/videos, logs, exported attachments, build products, compiler caches and generated verification/proof records. Retention follows original output timestamps; moving or copying old evidence does not renew its age. Do not create replacement local archives or Trash copies to evade expiry.
 - Before cleanup, read current simulator/phone state and check actual processes. Build a fresh, exact active-path keep file from the canonical registry, the Git worktrees and those processes; do not wait for an inventory message from the coordinator. Temporarily protect only files still consumed by a running job, actionable handoff or pending installation, then expire them when that use ends. Historical references or failures do not create perpetual retention holds.
 - Preserve application source, Git history/source recovery bundles, reusable model/license assets, user books, credentials and live control state. The mailbox is legacy (see **Orca orchestration**): what remains in `build/agent-mailbox/` is historical and expires like other generated output. Do not protect mailbox directories.
 - Use `scripts/artifact_retention.py` (dry-run by default). Applying requires a keep file collected within 15 minutes. Inspect the plan, delete complete expired artifact units, and keep one replaceable cleanup receipt. Do not mutate canonical simulator or phone ownership as part of cleanup; tell the coordinator which historical references expired.
-- The hourly check is the Orca automation `Leaf artifact retention`, which runs while this Mac and Orca are available: a fresh Claude Sonnet 5.5 medium-effort session each hour in the main checkout, with a precheck that closes the previous run's session. It builds its own fresh keep file from the registry, worktrees and actual processes, and messages the coordinator only when something expired. Do not create a second retention job.
+- The scheduled check is the Orca automation `Leaf artifact retention`, which runs daily at 09:00 America/Los_Angeles while this Mac and Orca are available: a fresh session in the main checkout, with a precheck that closes the previous run's session. Because it runs once a day, an artifact can wait up to about 48 hours in total before the next run removes it. It builds its own fresh keep file from the registry, worktrees and actual processes, and messages the coordinator only when something expired. Do not create a second retention job.
 - Also run a retention check before/after generating new test/build artifacts. Expiry takes precedence over earlier historical-proof preservation instructions.
 
 # Simulator coordination

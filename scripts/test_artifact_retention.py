@@ -23,7 +23,7 @@ class RetentionTests(unittest.TestCase):
         os.utime(path, (self.cutoff - age, self.cutoff - age))
         return path
 
-    def test_dry_run_and_exact_72_hour_boundary(self):
+    def test_dry_run_and_exact_24_hour_boundary(self):
         expired = self.file("old.json")
         boundary = self.file("boundary.json", 0)
         recent = self.file("recent.log", -1)
@@ -33,6 +33,14 @@ class RetentionTests(unittest.TestCase):
         sweep([self.build], now=self.now, apply=True)
         self.assertFalse(expired.exists())
         self.assertTrue(boundary.exists())
+
+    def test_window_is_24_hours(self):
+        self.assertEqual(RETENTION_SECONDS, 86_400)
+        day_old = self.file("day-old.xcresult/Info.plist", 3600)  # 25 h old
+        fresh = self.file("fresh.xcresult/Info.plist", -3600)  # 23 h old
+        report = sweep([self.build], now=self.now, apply=True)
+        self.assertEqual([e["path"] for e in report["expired"]], [str(day_old.parent)])
+        self.assertTrue(fresh.exists())
 
     def test_whole_bundle_with_recent_file_stays_intact(self):
         old = self.file("Current.app/library")
