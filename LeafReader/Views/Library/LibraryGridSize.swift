@@ -33,7 +33,7 @@ enum LibraryGridSize: String, CaseIterable {
         switch self {
         case .large: 145
         case .medium: 98
-        case .small: 72
+        case .small: 74
         }
     }
 

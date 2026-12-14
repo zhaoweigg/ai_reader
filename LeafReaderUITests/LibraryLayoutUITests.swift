@@ -239,7 +239,7 @@ final class LibraryLayoutUITests: XCTestCase {
         scrollLibrary(app, by: 275)
         for (choice, columns) in [("Medium covers", 3), ("Small covers", 4)] {
             let first = try XCTUnwrap(onscreenCards(app).first?.element)
-            chooseCovers(choice, in: app)
+            chooseCovers(choice, in: app, captureMenu: columns == 3 ? "Layout menu past Sort and Filter" : nil)
             XCTAssertGreaterThan(visibleFrame(of: first, in: app).height, 0, "Preserves \(first.identifier)")
             try assertColumns(columns, in: app)
         }
@@ -284,15 +284,14 @@ final class LibraryLayoutUITests: XCTestCase {
         chooseCovers("Medium covers", in: app)
         XCTAssertGreaterThan(visibleFrame(of: first, in: app).height, 0)
         try assertColumns(3, in: app)
+        let titles = onscreenCards(app).map { $0.element.identifier }
+        XCTAssertEqual(titles, titles.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
 
         for _ in 0..<10 where visibleFrame(of: search, in: app).height < 25 {
             scrollLibrary(app, by: -140)
         }
         XCTAssertEqual(search.value as? String, "Library Book")
         XCTAssertTrue(app.buttons["TXT only"].exists)
-        tapVisibleCentre(of: sort, in: app)
-        XCTAssertEqual(titleSort.value as? String, "Selected")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.23)).tap()
 
         tapVisibleCentre(of: search, in: app)
         search.typeText(" impossible query")
@@ -315,13 +314,13 @@ final class LibraryLayoutUITests: XCTestCase {
             chooseCovers(choice, in: app, captureMenu: columns == 3 ? "Layout menu \(theme) \(language)" : nil)
             showGrid(app)
             try assertColumns(columns, in: app)
+            capture("\(choice) \(theme) \(language)")
             XCTAssertTrue(favorite.label.contains(chinese ? "已收藏" : "Favorite"))
             XCTAssertTrue(favorite.label.contains(chinese ? "日常之书" : "Everyday Library"))
             XCTAssertTrue(favorite.label.contains("EPUB"))
             XCTAssertTrue(favorite.label.contains("Leaf Editions"))
             XCTAssertTrue((favorite.value as? String)?.contains("42%") == true)
             XCTAssertEqual(cloud.value as? String, chinese ? "已读完, 在 iCloud 云盘中" : "Finished, In iCloud Drive")
-            capture("\(choice) \(theme) \(language)")
         }
         app.terminate()
     }

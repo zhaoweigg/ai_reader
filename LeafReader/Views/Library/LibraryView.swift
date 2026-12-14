@@ -207,10 +207,10 @@ struct LibraryView: View {
                 }
                 if allowsGridSizes {
                     if #available(iOS 26.0, *) {
-                        ToolbarItem(placement: .topBarTrailing) { gridSizeMenu }
+                        ToolbarItem(placement: .topBarTrailing) { gridSizeToolbarItem }
                             .sharedBackgroundVisibility(.hidden)
                     } else {
-                        ToolbarItem(placement: .topBarTrailing) { gridSizeMenu }
+                        ToolbarItem(placement: .topBarTrailing) { gridSizeToolbarItem }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -359,6 +359,16 @@ struct LibraryView: View {
         initialSeriesID = id; showingSeries = true
     }
 
+    private var gridSizeToolbarItem: some View {
+        // Keep this a custom toolbar view so the system doesn't shrink the menu to its standard glyph button.
+        ZStack {
+            Color.clear.accessibilityHidden(true)
+            gridSizeMenu
+        }
+        .frame(width: 44, height: 44)
+        .fixedSize()
+    }
+
     private var gridSizeMenu: some View {
         Menu {
             Section("Library layout") {
@@ -377,6 +387,8 @@ struct LibraryView: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .accessibilityLabel("Library layout")
         .accessibilityValue(Text(gridSize.title))
         .accessibilityIdentifier("libraryLayout")

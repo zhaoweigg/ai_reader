@@ -54,6 +54,8 @@ enum UITestShelfFixture {
         if UITesting.flag(.libraryGridFixture), !books.isEmpty {
             books[0].title = chinese ? "留意日常的艺术：从平凡生活里发现值得珍藏的细节"
                 : "The Art of Noticing: An Illustrated Guide to the Ordinary World"
+            // Keep the long fixture title when the app refreshes sample metadata.
+            books[0].metadataVersion = BookMetadataLoader.version
             books[0].series = BookSeries(id: UUID(), name: chinese ? "日常之书" : "Everyday Library", position: 1)
             books[0].isFavorite = true
         }
