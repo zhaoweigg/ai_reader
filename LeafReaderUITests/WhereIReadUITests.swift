@@ -6,12 +6,13 @@ import XCTest
 /// Preview passage shows the book without moving the saved place, and only Read from here opens it.
 final class WhereIReadUITests: XCTestCase {
     @MainActor private func launch(chinese: Bool = false, largestText: Bool = false, textSize: String? = nil, theme: String? = nil,
-                                   bothell: Bool = false, menuFixture: Bool = false) -> XCUIApplication {
+                                   bothell: Bool = false, frontMatter: Bool = false, menuFixture: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
         if let size = largestText ? "UICTContentSizeCategoryAccessibilityXXXL" : textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
         if bothell { app.launchEnvironment["LEAF_UI_PLACES_BOTHELL"] = "1" }
+        if frontMatter { app.launchEnvironment["LEAF_UI_PLACES_FRONT_MATTER"] = "1" }
         if let theme { app.launchArguments += ["-reader.theme", theme] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
@@ -216,10 +217,12 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         // The whole row on screen first, so a sideways drag lands on it.
         reveal(row, app, down: row.frame.midY > app.frame.midY)
-        // All of the cell: at the largest text a cell is wider than a nudge brings in.
-        for _ in 0..<8 where shown(cell, app).width < cell.frame.width - 1 {
+        // All of the cell, inside the row too (the row starts in from the screen's edge): at the
+        // largest text a cell is wider than a nudge brings in.
+        func outside() -> CGFloat { max(0, row.frame.minX - cell.frame.minX) + max(0, cell.frame.maxX - row.frame.maxX) }
+        for _ in 0..<8 where shown(cell, app).width < cell.frame.width - 1 || outside() > 0.5 {
             let left = cell.frame.midX < app.frame.midX, seen = shown(cell, app).width
-            let distance = seen > 0 ? min(180, cell.frame.width - seen + 24) : 180
+            let distance = seen > 0 ? min(180, max(cell.frame.width - seen, outside()) + 24) : 180
             let from = row.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.2 : 0.8, dy: 0.4))
             from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: left ? distance : -distance, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
@@ -306,7 +309,7 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(visitRow("no place", app).exists, "The train ride says it has no place: \(visitRows(app))")
         XCTAssertFalse(visitRow("Tokyo", app).exists, "Tokyo was chapter 3: \(visitRows(app))")
         let cafe = visitRow("Café by the river", app).label
-        XCTAssertTrue(cafe.contains("Kyoto") && cafe.contains("Ch. 4, 31–35%") && cafe.contains("Read") && cafe.contains("2 highlights"), cafe)
+        XCTAssertTrue(cafe.contains("Kyoto") && cafe.contains("Chapter 4, 31–35%") && cafe.contains("Read") && cafe.contains("2 highlights"), cafe)
         // Where the place is in the world: Kyoto's region is Kyoto, so the country alone.
         XCTAssertTrue(cafe.contains("Kyoto · Japan"), cafe)
         capture("Where I read, chapter 4 selected")
@@ -617,5 +620,46 @@ final class WhereIReadUITests: XCTestCase {
         capture("Long row, Kyoto selected")
         assertWhole(cell("1", app), app, "Chapter 1, back at the start")
         capture("Long row, back at the start, Kyoto selected")
+    }
+
+    /// The owner's memoir on 1.65.2 (2026-12-13): six contents entries of front matter before
+    /// Chapter 1, read a little at its start in Bothell, showed "Ch. 7" on the tile, the row and
+    /// the place list, and "6%" beside the header's "5% read". Every name is now the book's own
+    /// ("Cover", "Ch. 1", "Chapter 1, 5%"), in English and Chinese, at the default and the
+    /// largest text; the front matter's tiles say what they are, with no record.
+    @MainActor func testAMemoirsFrontMatterIsNamedNotCountedAsChapters() {
+        let runs: [(Bool, Bool)] = [(false, false), (false, true), (true, false), (true, true)]
+        for (chinese, largest) in runs {
+            let name = "\(chinese ? "Chinese" : "English"), \(largest ? "largest" : "default")"
+            let (cover, chapter, town) = chinese ? ("封面", "第一章", "博塞尔") : ("Cover", "Chapter 1", "Bothell")
+            let short = chinese ? "第一章" : "Ch. 1"
+            let app = launch(chinese: chinese, largestText: largest, frontMatter: true)
+            openFromShelf("Night Ferry", app)
+            XCTAssertTrue(header(app).contains("1 place · 1 visit"), "\(name): \(header(app))")
+            XCTAssertTrue(header(app).contains("5% read"), "\(name): \(header(app))")
+            let rows = visitRows(app)
+            XCTAssertEqual(rows.count, 1, rows.joined(separator: " | "))
+            XCTAssertTrue(rows.first?.contains("\(chapter), 5%") == true, "\(name): the reader's chapter and percent: \(rows)")
+            XCTAssertFalse(rows.first?.contains("Ch. 7") == true, "\(name): \(rows)")
+            capture("Front matter, \(name)")
+            let read = cell("7", app)
+            XCTAssertTrue(read.label.hasPrefix("\(chapter), 1 visit, mapped"), "\(name): \(read.label)")
+            XCTAssertTrue(read.label.contains("you are here"), read.label)
+            assertWhole(read, app, "Chapter 1's tile, \(name)")
+            capture("Front matter, Chapter 1's tile, \(name)")
+            let first = cell("1", app)
+            XCTAssertTrue(first.label.hasPrefix("\(cover), no reading record"), "\(name): \(first.label)")
+            assertWhole(first, app, "The cover's tile, \(name)")
+            capture("Front matter, the cover's tile, \(name)")
+            first.leafTapVisible(in: app)
+            XCTAssertTrue(app.staticTexts["\(cover) selected"].waitForExistence(timeout: 5), name)
+            XCTAssertEqual(visitRows(app).count, 0, "Nothing was read in the front matter")
+            app.buttons["whereIReadShowAll"].tap()
+            selectPlace(town, app)
+            let place = app.buttons["placeRow-\(town)"]
+            XCTAssertTrue(place.label.contains("\(short) · 1 visit"), "\(name): \(place.label)")
+            capture("Front matter, \(town) selected, \(name)")
+            app.terminate()
+        }
     }
 }

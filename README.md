@@ -478,6 +478,8 @@ The reader's `leaf-reader://` scheme serves only bundled reader resources and th
 | Highlights, finishing | A highlight joins the visit it was made in, and leaves it when removed. "Finished here" needs a fix taken on the last page. |
 | Pause, permission | Pausing, turning the feature off or losing location access stops requests and new entries at once, a request in flight included. What is recorded stays. |
 
+**What the book page shows.** The timeline has one tile per top-level contents entry, named in the book's own words under the tile: a numbered chapter by its own number ("Chapter 7" → "Ch. 7"), anything else as written ("Cover", "Prologue", "Part One", 第七章). Front matter is a contents entry too, so a tile is never named by its position. A visit row names the chapter the reader showed on the page ("Chapter 1, 5%"), with the percent rounded down as the reader counts it. A pin shows a town's or neighbourhood's name only while it is selected or lit, because Apple's map prints that name already; a name of your own always shows. `LEAF_UI_PLACES_FRONT_MATTER` gives Night Ferry a memoir's contents (six entries of front matter) and one Bothell visit at the start of Chapter 1.
+
 For tests, `LEAF_UI_PLACES_PROBE` shows the journal and the request counts as an accessibility value in the reader and on the setup screen, and `LEAF_UI_PLACES_SCHEDULE` ("3,600") shortens the wait before the second and later requests. Both exist in Debug builds only.
 
 ## Tests

@@ -150,7 +150,8 @@ struct LibraryReadingPlacesView: View {
         let count = ReadingPlacesText.count(place.books.count, "book")
         let detail = [place.wider, count].compactMap { $0 }.joined(separator: " · ")
         return ReadingMapPin(id: place.id, coordinate: center, radius: radius, title: place.title,
-                             subtitle: detail, accessibilityValue: count)
+                             subtitle: detail, accessibilityValue: count,
+                             titleIsMapName: !place.areas.contains { $0.hasPersonalName && $0.title == place.title })
     }
 
     private func placeRow(_ place: ReadingPlacesIndex.Place, child: Bool = false) -> some View {

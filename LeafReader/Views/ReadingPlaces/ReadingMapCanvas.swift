@@ -169,6 +169,7 @@ struct ReadingMapCanvas: UIViewRepresentable {
         private(set) var subtitle: String?
         private(set) var accessibilityText = ""
         private(set) var accessibilityDetail = ""
+        private(set) var titleIsMapName = false
         private(set) var style = Style()
 
         init(_ pin: ReadingMapPin, style: Style) {
@@ -184,6 +185,7 @@ struct ReadingMapCanvas: UIViewRepresentable {
             accessibilityText = pin.accessibilityValue == nil
                 ? [pin.title, pin.subtitle].compactMap { $0 }.joined(separator: ", ") : pin.title
             accessibilityDetail = pin.accessibilityValue ?? ""
+            titleIsMapName = pin.titleIsMapName
             self.style = style
         }
     }
@@ -197,8 +199,9 @@ struct ReadingMapCanvas: UIViewRepresentable {
             let highlighted = style.selected || style.emphasis
             markerTintColor = style.dimmed ? parent.accent.withAlphaComponent(0.45) : parent.accent
             glyphImage = UIImage(systemName: "book.fill")
-            // MapKit places the title under the marker and hides it where it would collide.
-            titleVisibility = highlighted ? .visible : .adaptive
+            // MapKit places the title under the marker and hides it where it would collide. A town's
+            // name is on Apple's map already, so at rest the pin does not print it a second time.
+            titleVisibility = highlighted ? .visible : pin.titleIsMapName ? .hidden : .adaptive
             subtitleVisibility = highlighted ? .visible : .hidden
             // Every reading place stays on the map; only titles give way where they collide.
             displayPriority = .required

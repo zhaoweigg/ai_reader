@@ -18,6 +18,8 @@ struct BookPlaces: Equatable {
         let radius: Double
         /// The journal areas this pin stands for.
         var areaIDs: [String] = []
+        /// The title is the reader's own name for the place, not a town or neighbourhood name.
+        var isPersonalName = false
     }
     enum Mode: String, Equatable { case read, listened }
     struct Visit: Identifiable, Equatable {
@@ -71,9 +73,10 @@ struct BookPlaces: Equatable {
 struct TimelineCell: Identifiable, Equatable {
     enum State: Equatable { case mapped, noPlace, noRecord }
     let id: Int
-    /// "4", or a band's first page.
+    /// The cell's place in the row from 1 ("7"), or a band's first page: its identifier, never
+    /// shown for a chapter, which the book names itself.
     let number: String
-    /// "Chapter 4", "Page 12", "Pages 41 to 60".
+    /// The book's own name for the chapter ("Prologue", "Chapter 1"), "Page 12", "Pages 41 to 60".
     let title: String
     /// Unit indexes this cell covers.
     let units: ClosedRange<Int>
@@ -91,9 +94,12 @@ struct TimelineCell: Identifiable, Equatable {
     }
     /// Pages or chapters: how the caption names the cell.
     var isPage = false
+    /// Under a chapter's tile: its name, short ("Ch. 1", "Prologue", "Cover").
+    var chapterCaption: String? = nil
 
-    /// Under the tile: "Ch. 4", "p. 12" (a band by its first page), so the number is plainly the chapter.
-    var caption: String { isPage ? String(localized: "p. \(number)") : String(localized: "Ch. \(number)") }
+    /// Under the tile: the chapter as the book names it ("Ch. 1", "Prologue"), or "p. 12" (a band
+    /// by its first page). Never the cell's position: front matter counts as contents entries.
+    var caption: String { isPage ? String(localized: "p. \(number)") : chapterCaption ?? String(localized: "Ch. \(number)") }
     /// The visits counted on the tile: with a place selected, those made there, which are the
     /// rows the list shows; otherwise all of them, those with no place included.
     func visitCount(for selection: PlacesSelection) -> Int {
@@ -130,10 +136,16 @@ extension BookPlaces {
     /// The timeline: every unit, recorded or not. A PDF over 40 pages is shown in about 20 bands.
     var timeline: [TimelineCell] {
         let ranges: [(ClosedRange<Int>, String, String)]
+        var captions: [String] = []
         switch units {
         case .chapters(let labels):
             let count = max(labels.count, (visits.map(\.unit).max() ?? -1) + 1)
-            ranges = (0..<count).map { ($0...$0, "\($0 + 1)", String(localized: "Chapter \($0 + 1)")) }
+            let names = (0..<count).map { index in
+                let label = labels.indices.contains(index) ? labels[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+                return label.isEmpty ? String(localized: "Chapter \(index + 1)") : label
+            }
+            captions = names.map(Self.shortChapterName)
+            ranges = (0..<count).map { ($0...$0, "\($0 + 1)", names[$0]) }
         case .pages(let count):
             if count <= Self.pagesPerCellLimit {
                 ranges = (0..<max(count, 1)).map { ($0...$0, "\($0 + 1)", String(localized: "Page \($0 + 1)")) }
@@ -156,7 +168,8 @@ extension BookPlaces {
             var atPlace: [String: Int] = [:]
             for visit in inside { if let id = visit.placeID { atPlace[id, default: 0] += 1 } }
             return TimelineCell(id: index, number: number, title: title, units: span, state: state, visits: inside.count,
-                                placeIDs: placeIDs, isCurrent: current.map(span.contains) ?? false, visitsAtPlace: atPlace, isPage: isPage)
+                                placeIDs: placeIDs, isCurrent: current.map(span.contains) ?? false, visitsAtPlace: atPlace, isPage: isPage,
+                                chapterCaption: captions.indices.contains(index) ? captions[index] : nil)
         }
     }
 
@@ -167,6 +180,29 @@ extension BookPlaces {
         orderedVisits.filter { cell.units.overlaps($0.unit...($0.lastUnit ?? $0.unit)) }
     }
     func visits(at placeID: String) -> [Visit] { orderedVisits.filter { $0.placeID == placeID } }
+
+    /// A chapter's name as short as a tile caption allows, still in the book's words: a numbered
+    /// chapter by its own number ("Chapter 7", "CHAPTER SEVEN: The Kid", "7. The Kid" → "Ch. 7",
+    /// "Ch. Seven"), anything else as written ("Prologue", "Part One", 第七章).
+    static func shortChapterName(_ label: String) -> String {
+        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let separators = CharacterSet.whitespaces.union(CharacterSet(charactersIn: ":.,;–—"))
+        func firstWord(_ text: Substring) -> String? {
+            let word = text.drop { separators.contains($0.unicodeScalars.first!) }.prefix { !separators.contains($0.unicodeScalars.first!) }
+            return word.isEmpty ? nil : String(word)
+        }
+        func styled(_ word: String) -> String {
+            // "SEVEN" reads as "Seven"; Roman numerals stay as they are ("IV").
+            let roman = word.allSatisfy { "IVXLCDMivxlcdm".contains($0) }
+            return !roman && word.count > 1 && word == word.uppercased() ? word.capitalized : word
+        }
+        if let prefix = name.range(of: #"^(chapter\s+|chapter(?=\d)|chap\.\s*|ch\.\s*)"#, options: [.regularExpression, .caseInsensitive]),
+           let word = firstWord(name[prefix.upperBound...]) {
+            return String(localized: "Ch. \(styled(word))")
+        }
+        if let digits = name.range(of: #"^\d+(?=$|[\s:.,;–—-])"#, options: .regularExpression) { return String(localized: "Ch. \(String(name[digits]))") }
+        return name
+    }
 
     /// "3 places · 7 visits".
     var countsLabel: String {
@@ -214,10 +250,9 @@ extension BookPlaces {
             guard let cell = cells.first(where: { $0.id == index }) else { return "" }
             return "\(cell.title): \(Self.count(cell.placeIDs.count, "place")), \(Self.count(cell.visits, "visit"))"
         case .place(let id):
-            let titles = cells.filter { $0.placeIDs.contains(id) }.map(\.number)
-            return "\(place(id)?.title ?? ""): " + ListFormatter.localizedString(byJoining: titles.map {
-                if case .pages = units { return String(localized: "page \($0)") }
-                return String(localized: "chapter \($0)")
+            let read = cells.filter { $0.placeIDs.contains(id) }
+            return "\(place(id)?.title ?? ""): " + ListFormatter.localizedString(byJoining: read.map {
+                $0.isPage ? String(localized: "page \($0.number)") : $0.title
             })
         }
     }

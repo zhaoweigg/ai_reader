@@ -135,6 +135,8 @@ struct ReadingArea: Identifiable, Codable, Equatable {
     /// Hidden areas, and the visits made there, are left out of every query.
     var isHidden = false
 
+    /// Whether the reader gave it a name of their own.
+    var hasPersonalName: Bool { personalName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
     /// The reader's own name for it, else the offline label's.
     var title: String? {
         if let name = personalName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return name }
@@ -206,8 +208,10 @@ struct VisitRange: Codable, Equatable {
         let name = chapter.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? percent : "\(name), \(percent)"
     }
+    /// Rounded down as the reader and the book's "5% read" count it, so a visit never reads
+    /// ahead of the book ("6%" beside "5% read").
     private static func rounded(_ fraction: Double) -> Int {
-        Int(((fraction.isFinite ? min(1, max(0, fraction)) : 0) * 100).rounded())
+        ReadingStatus.wholePercent(fraction)
     }
 }
 

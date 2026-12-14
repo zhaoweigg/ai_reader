@@ -103,6 +103,7 @@ struct LeafReaderApp: App {
         #if DEBUG
         if UITesting.flag(.placesSeattle161) { UITestPlacesFixture.writeSeattle161(to: ReadingPlaceJournal.directory(in: root)) }
         if UITesting.flag(.placesBothell) { UITestPlacesFixture.writeBothell(to: ReadingPlaceJournal.directory(in: root), books: libraryStore.books) }
+        if UITesting.flag(.placesFrontMatter) { UITestPlacesFixture.writeFrontMatter(to: ReadingPlaceJournal.directory(in: root), books: libraryStore.books) }
         #endif
         let journal = ReadingPlaceJournal(directory: ReadingPlaceJournal.directory(in: root))
         #if DEBUG

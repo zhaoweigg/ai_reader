@@ -132,7 +132,7 @@ private struct WhereIReadContent: View {
         return ReadingMapView(pins: places.places.map { place in
             ReadingMapPin(id: place.id, coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
                           radius: place.radius, title: place.title, subtitle: [location(place), subtitle(place)].compactMap { $0 }.joined(separator: " · "),
-                          emphasis: emphasized.contains(place.id))
+                          emphasis: emphasized.contains(place.id), titleIsMapName: !place.isPersonalName)
         }, selectedID: selectedPlace, initialViewport: initialViewport, savedCamera: $mapCamera) { id in select(.place(id)) }
         .frame(height: verticalSizeClass == .compact ? 240 : 300)
         .clipShape(.rect(cornerRadius: 22))
@@ -144,13 +144,13 @@ private struct WhereIReadContent: View {
     /// name "Portland, Oregon, United States" (in Chinese 美国俄勒冈州波特兰).
     private func location(_ place: BookPlaces.Place) -> String? { VisitText.location(place) }
 
-    /// "Ch. 4 · 2 visits" or "pp. 48–51, pp. 60–72 · 2 visits".
+    /// "Prologue, Ch. 1 · 2 visits" (the tiles' captions) or "pp. 48–51, pp. 60–72 · 2 visits".
     private func subtitle(_ place: BookPlaces.Place) -> String {
         let visits = places.visits(at: place.id)
         // A PDF names the pages read there, not the timeline's bands.
         let parts = isPDF
             ? visits.map(\.range).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
-            : "Ch. " + cells.filter { $0.placeIDs.contains(place.id) }.map(\.number).joined(separator: ", ")
+            : cells.filter { $0.placeIDs.contains(place.id) }.map(\.caption).joined(separator: ", ")
         return "\(parts) · \(BookPlaces.count(visits.count, "visit"))"
     }
 

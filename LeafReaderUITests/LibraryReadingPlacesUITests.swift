@@ -1,7 +1,7 @@
 import XCTest
 
 final class LibraryReadingPlacesUITests: XCTestCase {
-    @MainActor private func launch(chinese: Bool = false, seattle161: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(chinese: Bool = false, seattle161: Bool = false, frontMatter: Bool = false, largestText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
@@ -11,6 +11,11 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = "1"
         if chinese { app.launchEnvironment["LEAF_UI_PLACES_LIBRARY_FIXTURE"] = "1" }
+        if frontMatter {
+            app.launchEnvironment["LEAF_UI_PLACES_FRONT_MATTER"] = "1"
+            if chinese { app.launchEnvironment["LEAF_UI_PLACES_LANGUAGE"] = "zh" }
+        }
+        if largestText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if seattle161 {
             app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = nil
             app.launchEnvironment["LEAF_UI_PLACES_SEATTLE_161"] = "1"
@@ -22,13 +27,14 @@ final class LibraryReadingPlacesUITests: XCTestCase {
     }
 
     /// Since Series (#196) the entry and the screen title are localized.
-    @MainActor private func openPlaces(_ app: XCUIApplication, chinese: Bool = false) {
+    @MainActor private func openPlaces(_ app: XCUIApplication, chinese: Bool = false, largestText: Bool = false) {
         let title = chinese ? "阅读地点" : "Reading places"
         let entry = app.buttons["openReadingPlaces"]
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
         XCTAssertEqual(entry.label, title)
         XCTAssertFalse(app.buttons["readingMapPin-Kyoto"].exists)
-        entry.tap()
+        // At the largest text the tile is wider than the screen and XCUITest calls it not hittable.
+        if largestText { entry.leafTapVisible(in: app) } else { entry.tap() }
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["openLibraryChat"].exists)
     }
@@ -412,5 +418,26 @@ final class LibraryReadingPlacesUITests: XCTestCase {
                         withVelocity: .slow, thenHoldForDuration: 0)
         }
         element.leafTapVisible(in: app)
+    }
+
+    /// The owner's memoir (1.65.2): its one Bothell visit, at the start of Chapter 1 after six
+    /// entries of front matter, reads in the place's sheet as the reader names it, with the
+    /// percent as the reader counts it, in English and Chinese, at the default and the largest text.
+    @MainActor func testAMemoirsVisitReadsAsTheReaderNamesItsChapter() throws {
+        for (chinese, largest) in [(false, false), (false, true), (true, false), (true, true)] {
+            let name = "\(chinese ? "Chinese" : "English"), \(largest ? "largest" : "default")"
+            let app = launch(chinese: chinese, frontMatter: true, largestText: largest)
+            openPlaces(app, chinese: chinese, largestText: largest)
+            let pin = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'readingMapPin-'")).firstMatch
+            XCTAssertTrue(pin.waitForExistence(timeout: 8), name)
+            capture("Reading places, a town's pin, \(name)")
+            pin.tap()
+            let book = app.buttons["readingPlaceBook-Night Ferry"]
+            XCTAssertTrue(book.waitForExistence(timeout: 6), name)
+            let value = try XCTUnwrap(book.value as? String)
+            XCTAssertTrue(value.contains(chinese ? "第一章, 5%" : "Chapter 1, 5%"), "\(name): \(value)")
+            capture("Reading places, the memoir's visit, \(name)")
+            app.terminate()
+        }
     }
 }

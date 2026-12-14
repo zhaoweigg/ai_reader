@@ -31,7 +31,8 @@ extension BookPlaces {
             let label = area.label?.name
             let title = group.count > 1 ? (area.label?.city ?? label ?? "") : (area.title ?? label ?? String(localized: "Unnamed place"))
             places.append(Place(id: id, title: title, areaLabel: title == label ? nil : label, wider: area.label?.wider(),
-                                latitude: latitude, longitude: longitude, radius: spread, areaIDs: group.map(\.id)))
+                                latitude: latitude, longitude: longitude, radius: spread, areaIDs: group.map(\.id),
+                                isPersonalName: group.count == 1 && area.hasPersonalName))
         }
         func area(_ visit: PlaceVisit) -> ReadingArea? { visit.areaID.flatMap(journal.area) }
 
@@ -68,8 +69,18 @@ extension BookPlaces {
             let first = unit(range.chapterID, min(range.startFraction, range.endFraction))
             let last = max(first, unit(range.endChapterID, max(range.startFraction, range.endFraction)))
             let percent = range.isApproximate ? String(localized: "about \(range.percent)") : range.percent
-            let chapters = top.isEmpty ? nil : first == last ? "Ch. \(first + 1)" : "Ch. \(first + 1)–\(last + 1)"
-            let label = top.isEmpty ? range.chapter : top[first].label
+            // The chapter as the reader named it on the page, in the book's own words ("Prologue",
+            // "Chapter 1"), never its position among the contents, where front matter counts.
+            func name(_ id: String, _ fallback: String) -> String {
+                let named = (outline.first { $0.id == id }?.label ?? fallback).trimmingCharacters(in: .whitespacesAndNewlines)
+                return named.isEmpty ? fallback.trimmingCharacters(in: .whitespacesAndNewlines) : named
+            }
+            let from = top.isEmpty ? range.chapter.trimmingCharacters(in: .whitespacesAndNewlines)
+                : name(range.chapterID, range.chapter.isEmpty ? top[first].label : range.chapter)
+            let to = top.isEmpty ? from : name(range.endChapterID, first == last ? from : top[last].label)
+            let names = [from, to].reduce(into: [String]()) { if !$1.isEmpty, !$0.contains($1) { $0.append($1) } }
+            let chapters = names.isEmpty ? nil : names.joined(separator: " – ")
+            let label = from.isEmpty ? (top.isEmpty ? "" : top[first].label) : from
             return Visit(id: visit.id.uuidString, day: date(visit.day), order: visit.order, mode: mode(visit.mode),
                          placeID: area(visit).flatMap { pinOfArea[$0.id] }, areaTitle: area(visit)?.title,
                          areaPrecision: area(visit).map { precisionWord($0.precision) }, unit: first, lastUnit: last,

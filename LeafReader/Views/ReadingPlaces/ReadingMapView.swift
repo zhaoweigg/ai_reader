@@ -9,6 +9,10 @@ struct ReadingMapPin: Identifiable {
     var subtitle: String? = nil
     var emphasis = false
     var accessibilityValue: String? = nil
+    /// The title is a place name ("Bothell") that Apple's map prints itself, near but never on
+    /// the pin. It shows only while the pin is selected or lit; a reader's own name ("Home")
+    /// always shows. The pin is still announced and found by its title.
+    var titleIsMapName = false
 }
 
 enum ReadingMapViewport: Equatable {
