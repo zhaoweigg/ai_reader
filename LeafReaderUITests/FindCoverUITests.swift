@@ -17,7 +17,11 @@ final class FindCoverUITests: XCTestCase {
         static let largestText = Options(rawValue: 1 << 8)
     }
 
+    /// The running app uses the largest text: Find cover's buttons then scroll with the sheet.
+    private var largest = false
+
     @MainActor private func launch(_ options: Options, theme: String? = nil, testID: String = UUID().uuidString) -> XCUIApplication {
+        largest = options.contains(.largestText)
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if options.contains(.largestText) { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -85,6 +89,7 @@ final class FindCoverUITests: XCTestCase {
 
     @MainActor private func useCover(_ app: XCUIApplication) {
         let use = app.buttons["coverUse"]
+        reveal(use, app: app)
         XCTAssertTrue(use.isEnabled)
         use.tap()
         XCTAssertTrue(app.buttons["closeFindCover"].waitForNonExistence(timeout: 8), "Use cover saves and closes the sheet")
@@ -94,10 +99,30 @@ final class FindCoverUITests: XCTestCase {
     /// Brings an element fully on screen with short drags.
     @MainActor private func reveal(_ element: XCUIElement, app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing \(element.identifier)")
-        for _ in 0..<8 where visibleFrame(of: element, in: app).height < min(element.frame.height, 30) {
+        for _ in 0..<12 where visibleFrame(of: element, in: app).height < min(element.frame.height, 30) {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
             start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)), withVelocity: .default, thenHoldForDuration: 0.1)
         }
+    }
+
+    /// Where the sheet's content stops being readable: the top of the pinned bar, or the
+    /// window's bottom (less the home indicator) when the buttons scroll at the largest sizes.
+    @MainActor private func clearLine(_ app: XCUIApplication) -> CGFloat {
+        if largest { return app.windows.firstMatch.frame.maxY - 34 }
+        return min(app.buttons["coverUse"].frame.minY, app.buttons["coverChoosePhoto"].frame.minY) - 10
+    }
+
+    /// Scrolls the sheet as a reader would until the element sits fully above the bottom bar,
+    /// and checks that it does.
+    @MainActor private func revealClearOfBar(_ element: XCUIElement, app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing \(element.identifier)")
+        for _ in 0..<12 where element.frame.maxY > clearLine(app) {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)), withVelocity: .default, thenHoldForDuration: 0.1)
+        }
+        let top = app.navigationBars.firstMatch.frame.maxY
+        XCTAssertLessThanOrEqual(element.frame.maxY, clearLine(app), "\(element.identifier) scrolls fully clear of the bottom bar")
+        XCTAssertGreaterThanOrEqual(element.frame.minY, top, "\(element.identifier) is below the title bar")
     }
 
     @MainActor private func type(_ text: String, into identifier: String, app: XCUIApplication) {
@@ -239,9 +264,12 @@ final class FindCoverUITests: XCTestCase {
         XCTAssertTrue(weread.exists)
         XCTAssertTrue(app.descendants(matching: .any)["coverNoMatches"].exists)
         capture("Find cover, Night, both sites failed")
+        revealClearOfBar(douban, app: app)
         douban.tap()
         XCTAssertTrue(result(0, app).waitForExistence(timeout: 10), "Douban answers on Retry")
         XCTAssertTrue(weread.exists, "WeRead can still be retried")
+        revealClearOfBar(weread, app: app)
+        capture("Find cover, Night, WeRead Retry scrolled clear of the bar")
         weread.tap()
         XCTAssertTrue(result(3, app).waitForExistence(timeout: 10))
         XCTAssertFalse(douban.exists)
@@ -256,7 +284,9 @@ final class FindCoverUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["coverNoMatches"].waitForExistence(timeout: 10))
         for id in ["coverRetry-douban-isbn", "coverRetry-openLibrary-isbn", "coverRetry-openLibrary-title"] {
             XCTAssertTrue(app.buttons[id].exists, "\(id) is offered")
+            revealClearOfBar(app.buttons[id], app: app)
         }
+        capture("Find cover, Night, offline, every Retry clear of the bar")
         app.buttons["coverChoosePhoto"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["coverPhotoPreview"].waitForExistence(timeout: 5))
         capture("Find cover, Night, offline with a photo")
@@ -337,6 +367,46 @@ final class FindCoverUITests: XCTestCase {
         result(0, app).tap()
         useCover(app)
         capture("About, English, Night, largest text, chosen cover")
+    }
+
+    /// At the largest text the buttons scroll with the sheet rather than pinning a bar over half
+    /// of it, so every Retry row and both buttons can be read and tapped.
+    @MainActor func testRetryRowsAndButtonsAtTheLargestText() {
+        continueAfterFailure = false
+        var app = launch([.chineseTXT, .failOnce, .largestText])
+        openAbout("城南旧事", app: app)
+        openFindCover(app, change: false)
+        searchOnline(app)
+        let douban = app.buttons["coverRetry-douban-title"], weread = app.buttons["coverRetry-weread-title"]
+        XCTAssertTrue(douban.waitForExistence(timeout: 10))
+        revealClearOfBar(weread, app: app)
+        revealClearOfBar(douban, app: app)
+        XCTAssertGreaterThan(app.buttons["coverUse"].frame.minY, weread.frame.maxY, "Use cover follows the Retry rows instead of covering them")
+        capture("Find cover, largest text, both Retry rows clear")
+        douban.tap()
+        XCTAssertTrue(result(0, app).waitForExistence(timeout: 10), "Douban answers on Retry")
+        revealClearOfBar(weread, app: app)
+        capture("Find cover, largest text, WeRead Retry after Douban's covers")
+        weread.tap()
+        XCTAssertTrue(result(3, app).waitForExistence(timeout: 10))
+        XCTAssertFalse(weread.exists)
+        app.terminate()
+
+        app = launch([.aboutBook, .offline, .photo, .largestText])
+        openAbout("The Keeper's Log", app: app)
+        openFindCover(app, change: false)
+        searchOnline(app)
+        XCTAssertTrue(app.descendants(matching: .any)["coverNoMatches"].waitForExistence(timeout: 10))
+        for id in ["coverRetry-douban-isbn", "coverRetry-openLibrary-isbn", "coverRetry-openLibrary-title"] {
+            revealClearOfBar(app.buttons[id], app: app)
+        }
+        capture("Find cover, largest text, offline, every Retry clear")
+        let photos = app.buttons["coverChoosePhoto"]
+        revealClearOfBar(photos, app: app)
+        capture("Find cover, largest text, buttons at the end of the sheet")
+        photos.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["coverPhotoPreview"].waitForExistence(timeout: 5))
+        useCover(app)
     }
 
     /// A cover chosen on another device arrives with the synced book.

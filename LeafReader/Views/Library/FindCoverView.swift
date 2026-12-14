@@ -146,6 +146,7 @@ struct FindCoverView: View {
     @Environment(\.leafTheme) private var theme
     @Environment(\.coverSearch) private var service
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var finder = CoverFinder()
 
     private enum Choice: Equatable {
@@ -202,11 +203,21 @@ struct FindCoverView: View {
                 failures
                 if case .photo(let data) = choice { photoPreview(data) }
                 if let photoError { note(photoError).accessibilityIdentifier("coverPhotoError") }
+                // At the largest sizes a pinned bar would cover half the sheet; its buttons
+                // scroll with the sheet instead, after everything else.
+                if large { actions.padding(.top, 8) }
             }
             .padding(.horizontal, 20).padding(.vertical, 16).frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) { bottomBar }
+        .hidesBottomScrollEdgeCopy()
+        .safeAreaInset(edge: .bottom) {
+            if !large {
+                actions.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+                    .frame(maxWidth: 720).frame(maxWidth: .infinity)
+                    .background(theme.canvas.ignoresSafeArea(edges: .bottom))
+            }
+        }
         .background(theme.canvas.ignoresSafeArea())
         .navigationTitle(library.hasArtwork(book ?? placeholderBook) ? "Change cover" : "Find cover")
         .navigationBarTitleDisplayMode(.inline)
@@ -227,6 +238,8 @@ struct FindCoverView: View {
         .interactiveDismissDisabled(saving)
     }
 
+    private var large: Bool { typeSize.isAccessibilitySize }
+
     private var placeholderBook: Book { Book(id: bookID, title: "", author: "", fileName: "", format: .epub, fingerprint: "") }
 
     // MARK: Search field
@@ -240,10 +253,11 @@ struct FindCoverView: View {
                     labeledField("Author", text: $author, field: .author).accessibilityIdentifier("coverSearchAuthor")
                 }
                 .background(theme.surface, in: .rect(cornerRadius: 14))
-                HStack {
+                let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+                layout {
                     Text("Changes here only search; the book keeps its own title and author.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
+                    if !large { Spacer(minLength: 8) }
                     if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Button("Done") { focusedField = nil; withAnimation(.easeInOut(duration: 0.2)) { editing = false } }
                             .font(.subheadline.weight(.semibold)).accessibilityIdentifier("coverSearchDone")
@@ -252,7 +266,7 @@ struct FindCoverView: View {
             } else {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    Text(summary).font(.body).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(summary).font(.body).lineLimit(large ? 4 : 2).frame(maxWidth: .infinity, alignment: .leading)
                     Button("Edit") { withAnimation(.easeInOut(duration: 0.2)) { editing = true }; focusedField = .title }
                         .font(.subheadline.weight(.semibold))
                         .accessibilityLabel("Edit the title and author to search for")
@@ -332,8 +346,15 @@ struct FindCoverView: View {
 
     private var results: some View {
         VStack(alignment: .leading, spacing: 12) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)], spacing: 18) {
-                ForEach(Array(finder.shown.enumerated()), id: \.element.id) { index, result in tile(result, index: index) }
+            // At most four covers, so every tile exists at once; one column at the largest sizes.
+            let shown = Array(finder.shown.enumerated()), columns = large ? 1 : 2
+            VStack(spacing: 18) {
+                ForEach(Array(stride(from: 0, to: shown.count, by: columns)), id: \.self) { start in
+                    HStack(alignment: .top, spacing: 16) {
+                        ForEach(shown[start..<min(start + columns, shown.count)], id: \.element.id) { index, result in tile(result, index: index) }
+                        if start + columns > shown.count { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                    }
+                }
             }
             if let selected = selectedResult {
                 VStack(alignment: .leading, spacing: 4) {
@@ -374,7 +395,7 @@ struct FindCoverView: View {
             VStack(spacing: 6) {
                 coverImage(result.image, selected: selected)
                 Text([candidate.title, candidate.author].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.footnote.weight(.medium)).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.center)
+                    .font(.footnote.weight(.medium)).foregroundStyle(.primary).lineLimit(large ? 4 : 2).multilineTextAlignment(.center)
                 Text([candidate.site.title, candidate.year].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
                 if result.match == .isbn {
@@ -441,9 +462,10 @@ struct FindCoverView: View {
         if !finder.failed.isEmpty || !finder.retrying.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(finder.failed, id: \.self) { lookup in
-                    HStack {
+                    let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+                    layout {
                         note("\(lookup.site.title) didn’t answer.")
-                        Spacer()
+                        if !large { Spacer() }
                         Button("Retry") { finder.retry(lookup, service: service) }
                             .font(.subheadline.weight(.semibold))
                             .accessibilityLabel("Retry \(lookup.site.title)")
@@ -508,23 +530,35 @@ struct FindCoverView: View {
 
     // MARK: Bottom bar
 
-    private var bottomBar: some View {
-        VStack(spacing: 6) {
+    /// Choose from Photos and Use cover: pinned in a bar, or stacked full width in the
+    /// scrolling sheet at the largest sizes.
+    private var actions: some View {
+        VStack(spacing: large ? 14 : 6) {
             if let saveError { note(saveError).accessibilityIdentifier("coverSaveError") }
-            HStack(spacing: 12) {
-                photosButton
-                Spacer(minLength: 8)
-                Button { save() } label: {
-                    if saving { ProgressView().tint(theme.onAccent).frame(minWidth: 96) }
-                    else { Text("Use cover").font(.body.weight(.semibold)).frame(minWidth: 96) }
+            if large {
+                useButton
+                photosButton.multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 12) {
+                    photosButton
+                    Spacer(minLength: 8)
+                    useButton
                 }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-                .disabled(chosenImage == nil || saving)
-                .accessibilityIdentifier("coverUse")
             }
         }
-        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
-        .background(theme.canvas.opacity(0.97).ignoresSafeArea(edges: .bottom))
+    }
+
+    private var useButton: some View {
+        Button { save() } label: {
+            Group {
+                if saving { ProgressView().tint(theme.onAccent) }
+                else { Text("Use cover").font(.body.weight(.semibold)) }
+            }
+            .frame(minWidth: 96, maxWidth: large ? .infinity : nil)
+        }
+        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+        .disabled(chosenImage == nil || saving)
+        .accessibilityIdentifier("coverUse")
     }
 
     @ViewBuilder private var photosButton: some View {
@@ -605,5 +639,13 @@ enum CoverDisclosure {
         }
         return query.hasAuthor ? "\(sites(steps)) gets the title and author, “\(query.title)” by \(query.author)."
             : "\(sites(steps)) gets the title, “\(query.title)”."
+    }
+}
+
+private extension View {
+    /// iOS 26 draws a soft copy of the scrolled text under a bottom inset; the bar has its own
+    /// solid backing, so the copy would only show through as ghost text.
+    @ViewBuilder func hidesBottomScrollEdgeCopy() -> some View {
+        if #available(iOS 26.0, *) { scrollEdgeEffectHidden(true, for: .bottom) } else { self }
     }
 }
