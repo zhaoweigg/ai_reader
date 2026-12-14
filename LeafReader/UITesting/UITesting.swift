@@ -99,6 +99,7 @@ enum UITestFlag: String, CaseIterable {
     case placesFrontMatter = "LEAF_UI_PLACES_FRONT_MATTER"
     // Library: two stand-in tiles after Series, so the shortcut row overflows at any text size
     case libraryExtraTiles = "LEAF_UI_LIBRARY_EXTRA_TILES"
+    case libraryGridFixture = "LEAF_UI_LIBRARY_GRID_FIXTURE"
     // Recap
     case recapUnsourcedFirst = "LEAF_UI_RECAP_UNSOURCED_FIRST"
     // Saved

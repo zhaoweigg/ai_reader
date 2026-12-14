@@ -5,6 +5,7 @@ private enum LibrarySort: String, CaseIterable { case recent = "Recently opened"
 
 struct LibraryView: View {
     @Environment(\.leafTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var readingPlaces: ReadingPlaceJournal
     @EnvironmentObject private var catalog: ZLibraryStore
@@ -21,6 +22,10 @@ struct LibraryView: View {
     @State private var filter: LibraryFilter = .all
     @State private var sort: LibrarySort = .recent
     @State private var format: BookFormat?
+    @AppStorage(LibraryGridSize.defaultsKey) private var savedGridSize: LibraryGridSize = .large
+    @State private var libraryWidth: CGFloat = 0
+    @State private var visibleBookIDs: Set<UUID> = []
+    @State private var pendingGridAnchor: UUID?
     @State private var deleting: Book?
     @State private var deletingWithPlaces: Book?
     @StateObject private var chat = TabChat()
@@ -38,6 +43,10 @@ struct LibraryView: View {
     @State private var showingReadingPlaces = false
     @State private var showingSeries = false
     @State private var initialSeriesID: UUID?
+
+    private var allowsGridSizes: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    private var gridSize: LibraryGridSize { allowsGridSizes ? savedGridSize : .large }
+    private var gridTextSize: DynamicTypeSize { allowsGridSizes ? dynamicTypeSize : .large }
 
     private var visible: [Book] {
         let matchingSeries = query.isEmpty ? Set<UUID>() : Set(library.seriesGroups.lazy
@@ -146,61 +155,7 @@ struct LibraryView: View {
                             if library.books.isEmpty { Button("Import books", action: onImport).buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent) }
                         }.padding(.vertical, 22)
                     } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145, maximum: 195), spacing: 24, alignment: .top)], alignment: .leading, spacing: 28) {
-                            ForEach(visible) { book in
-                                Button { openBook(book.id) } label: {
-                                    VStack(alignment: .leading, spacing: 9) {
-                                        BookCover(book: book, coverURL: library.coverURL(book))
-                                            .overlay(alignment: .top) { coverBadges(book) }
-                                        Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                                        Text(book.author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                        if let series = book.series {
-                                            Label("\(series.name) · \(library.volumeNumber(book.id) ?? series.position)", systemImage: "books.vertical").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                                                .accessibilityIdentifier("bookSeries-\(book.title)")
-                                        }
-                                        HStack {
-                                            Text(book.format.label).font(.system(size: 10, weight: .semibold)).padding(.horizontal, 6).padding(.vertical, 3)
-                                                .background(.quaternary, in: .rect(cornerRadius: 4))
-                                            Spacer(minLength: 2)
-                                            if book.isFavorite { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(theme.accent) }
-                                            if !book.isFinished, book.lastOpenedAt != nil {
-                                                Text(book.progressLabel).font(.caption2).foregroundStyle(.secondary)
-                                            }
-                                        }
-                                    }.contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("\(book.title), \(book.author), \(book.format.label)" + (book.series.map { ", volume \(library.volumeNumber(book.id) ?? $0.position) of \($0.name)" } ?? ""))
-                                .accessibilityValue(book.isFinished ? Text("Finished") : Text(""))
-                                .accessibilityIdentifier("book-\(book.title)")
-                                .contextMenu {
-                                    Button("About this book", systemImage: "info.circle") { searchFocused = false; aboutBook = book }
-                                    if readingPlaces.hasPlaces(book) {
-                                        Button(String(localized: "bookMenu.whereIRead", defaultValue: "Where I read"),
-                                               systemImage: "mappin.and.ellipse") { openWhereIRead(book) }
-                                    }
-                                    if book.isFinished {
-                                        Button("Mark as unfinished", systemImage: "arrow.uturn.backward.circle") { library.markUnfinished(book.id) }
-                                        Button("Read again", systemImage: "arrow.counterclockwise") { library.readAgain(book.id) }
-                                    } else {
-                                        Button("Mark as finished", systemImage: "checkmark.circle") { markFinished(book) }
-                                    }
-                                    Button(book.series == nil ? "Add to a series" : "View series", systemImage: "books.vertical") {
-                                        if let series = book.series { openSeries(series.id) }
-                                        else { searchFocused = false; seriesBook = book }
-                                    }
-                                    if book.series != nil {
-                                        Button("Move to a series…", systemImage: "arrow.right") {
-                                            searchFocused = false
-                                            seriesBook = book
-                                        }
-                                    }
-                                    Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
-                                    ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
-                                    Button("Remove book", systemImage: "trash", role: .destructive) { requestRemoval(book) }
-                                }
-                            }
-                        }
+                        bookGrid
                     }
                     if !query.isEmpty { catalogSearch }
                     HStack(spacing: 6) {
@@ -211,9 +166,18 @@ struct LibraryView: View {
                     .padding(.bottom, max(0, viewportHeight - (libraryFooterY - libraryHeaderY)))
                 }
                 .coordinateSpace(.named(Self.contentSpace))
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { libraryWidth = $0 }
                 .padding(.horizontal, 24).padding(.bottom, 20).frame(maxWidth: 960, alignment: .leading).frame(maxWidth: .infinity)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+            .onChange(of: gridSize) {
+                if let book = pendingGridAnchor {
+                    proxy.scrollTo(book, anchor: .top)
+                } else {
+                    proxy.scrollTo("libraryHeader", anchor: .top)
+                }
+                pendingGridAnchor = nil
+            }
             // Searching keeps the search field in view.
             .onChange(of: query.isEmpty) { _, empty in if !empty { proxy.scrollTo("libraryHeader", anchor: .top) } }
             .refreshable {
@@ -240,6 +204,14 @@ struct LibraryView: View {
                     .frame(height: 44)
                     .fixedSize(horizontal: true, vertical: false)
                     .accessibilityElement(children: .combine).accessibilityLabel("Leaf reader")
+                }
+                if allowsGridSizes {
+                    if #available(iOS 26.0, *) {
+                        ToolbarItem(placement: .topBarTrailing) { gridSizeMenu }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) { gridSizeMenu }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: onImport) { Label("Import", systemImage: "plus") }.buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent).clipShape(Capsule())
@@ -387,6 +359,155 @@ struct LibraryView: View {
         initialSeriesID = id; showingSeries = true
     }
 
+    private var gridSizeMenu: some View {
+        Menu {
+            Section("Library layout") {
+                ForEach(LibraryGridSize.allCases, id: \.self) { size in
+                    let count = size.columnCount(width: libraryWidth, textSize: gridTextSize)
+                    Toggle(isOn: Binding(get: { gridSize == size }, set: { _ in selectGridSize(size) })) {
+                        Text(size.title)
+                        Text("\(count) across")
+                    }
+                    .menuActionDismissBehavior(.enabled)
+                }
+            }
+        } label: {
+            Image(systemName: "square.grid.2x2")
+                .font(.title3)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Library layout")
+        .accessibilityValue(Text(gridSize.title))
+        .accessibilityIdentifier("libraryLayout")
+    }
+
+    private func selectGridSize(_ size: LibraryGridSize) {
+        guard size != gridSize else { return }
+        pendingGridAnchor = visible.first { visibleBookIDs.contains($0.id) }?.id
+        savedGridSize = size
+    }
+
+    private var bookGrid: some View {
+        let trackVisibility = allowsGridSizes
+        return LazyVGrid(columns: gridSize.columns(width: libraryWidth, textSize: gridTextSize),
+                  alignment: .leading, spacing: gridSize.rowSpacing) {
+            ForEach(visible) { book in
+                bookCard(book)
+                    .onGeometryChange(for: Bool.self) { geometry in
+                        let space = NamedCoordinateSpace.scrollView(axis: .vertical)
+                        guard trackVisibility, let bounds = geometry.bounds(of: space) else { return false }
+                        let intersection = geometry.frame(in: space).intersection(CGRect(origin: .zero, size: bounds.size))
+                        return intersection.height > 0
+                    } action: { visible in
+                        if visible { visibleBookIDs.insert(book.id) }
+                        else { visibleBookIDs.remove(book.id) }
+                    }
+                    .onDisappear { visibleBookIDs.remove(book.id) }
+                    .id(book.id)
+            }
+        }
+    }
+
+    private func bookCard(_ book: Book) -> some View {
+        let showsProgress = !book.isFinished && book.lastOpenedAt != nil
+        let showsCompactHeart = gridSize == .medium && book.isFavorite
+        return Button { openBook(book.id) } label: {
+            VStack(alignment: .leading, spacing: gridSize == .large ? 9 : 5) {
+                BookCover(book: book, coverURL: library.coverURL(book))
+                    .overlay(alignment: .top) { coverBadges(book) }
+                Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                if gridSize != .small {
+                    Text(book.author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if gridSize == .large, let series = book.series {
+                    Label("\(series.name) · \(library.volumeNumber(book.id) ?? series.position)", systemImage: "books.vertical")
+                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        .accessibilityIdentifier("bookSeries-\(book.title)")
+                }
+                if gridSize == .large {
+                    HStack {
+                        Text(book.format.label).font(.system(size: 10, weight: .semibold)).padding(.horizontal, 6).padding(.vertical, 3)
+                            .background(.quaternary, in: .rect(cornerRadius: 4))
+                        Spacer(minLength: 2)
+                        if book.isFavorite { favoriteHeart }
+                        if showsProgress {
+                            Text(book.progressLabel).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                } else if showsProgress || showsCompactHeart {
+                    HStack(spacing: 2) {
+                        if showsProgress {
+                            Text(ReadingStatus(book).localizedLabel).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        if showsCompactHeart {
+                            Spacer(minLength: 0)
+                            favoriteHeart
+                        }
+                    }
+                }
+            }.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(bookAccessibilityLabel(book))
+        .accessibilityValue(bookAccessibilityValue(book))
+        .accessibilityIdentifier("book-\(book.title)")
+        .contextMenu {
+            Button("About this book", systemImage: "info.circle") { searchFocused = false; aboutBook = book }
+            if readingPlaces.hasPlaces(book) {
+                Button(String(localized: "bookMenu.whereIRead", defaultValue: "Where I read"),
+                       systemImage: "mappin.and.ellipse") { openWhereIRead(book) }
+            }
+            if book.isFinished {
+                Button("Mark as unfinished", systemImage: "arrow.uturn.backward.circle") { library.markUnfinished(book.id) }
+                Button("Read again", systemImage: "arrow.counterclockwise") { library.readAgain(book.id) }
+            } else {
+                Button("Mark as finished", systemImage: "checkmark.circle") { markFinished(book) }
+            }
+            Button(book.series == nil ? "Add to a series" : "View series", systemImage: "books.vertical") {
+                if let series = book.series { openSeries(series.id) }
+                else { searchFocused = false; seriesBook = book }
+            }
+            if book.series != nil {
+                Button("Move to a series…", systemImage: "arrow.right") {
+                    searchFocused = false
+                    seriesBook = book
+                }
+            }
+            Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
+            ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
+            Button("Remove book", systemImage: "trash", role: .destructive) { requestRemoval(book) }
+        }
+    }
+
+    private var favoriteHeart: some View {
+        Image(systemName: "heart.fill").font(.caption2).foregroundStyle(theme.accent)
+    }
+
+    private func bookAccessibilityLabel(_ book: Book) -> Text {
+        if !allowsGridSizes {
+            return Text("\(book.title), \(book.author), \(book.format.label)" + (book.series.map {
+                ", volume \(library.volumeNumber(book.id) ?? $0.position) of \($0.name)"
+            } ?? ""))
+        }
+        var parts = [book.title, book.author, book.format.label]
+        if let series = book.series {
+            let number = library.volumeNumber(book.id) ?? series.position
+            parts.append(String(localized: "Volume \(number), \(series.name)"))
+        }
+        if book.isFavorite { parts.append(String(localized: "Favorite")) }
+        return Text(parts.filter { !$0.isEmpty }.joined(separator: ", "))
+    }
+
+    private func bookAccessibilityValue(_ book: Book) -> Text {
+        guard allowsGridSizes else { return book.isFinished ? Text("Finished") : Text("") }
+        var parts = [book.isFinished || book.lastOpenedAt != nil ? ReadingStatus(book).localizedLabel : String(localized: "Unread")]
+        if sync.downloading.contains(book.id) { parts.append(String(localized: "Downloading…")) }
+        else if sync.isConnected, !library.isDownloaded(book) { parts.append(String(localized: "In iCloud Drive")) }
+        return Text(parts.joined(separator: ", "))
+    }
+
     private func requestRemoval(_ book: Book) {
         if readingPlaces.hasHistory(edition: book.fingerprint) || !readingPlaces.isAvailable { deletingWithPlaces = book }
         else { deleting = book }
@@ -399,16 +520,26 @@ struct LibraryView: View {
             if book.isFinished {
                 cloudBadge(book)
                 Spacer(minLength: 0)
-                HStack(spacing: 4) {
+                if gridSize == .large {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark")
+                        Text("Finished").lineLimit(1).minimumScaleFactor(0.65)
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(theme.onAccent)
+                    .padding(.horizontal, 7).padding(.vertical, 5)
+                    .background(theme.accent, in: .capsule)
+                    .padding(6)
+                    .accessibilityHidden(true) // Announced as the book button's value.
+                } else {
                     Image(systemName: "checkmark")
-                    Text("Finished").lineLimit(1).minimumScaleFactor(0.65)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(theme.onAccent)
+                        .frame(width: 22, height: 22)
+                        .background(theme.accent, in: .circle)
+                        .padding(4)
+                        .accessibilityHidden(true)
                 }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(theme.onAccent)
-                .padding(.horizontal, 7).padding(.vertical, 5)
-                .background(theme.accent, in: .capsule)
-                .padding(6)
-                .accessibilityHidden(true) // Announced as the book button's value.
             } else {
                 Spacer(minLength: 0)
                 cloudBadge(book)
@@ -417,11 +548,16 @@ struct LibraryView: View {
     }
     /// Books synced from iCloud Drive whose files are not on this device yet.
     @ViewBuilder private func cloudBadge(_ book: Book) -> some View {
+        let compact = gridSize != .large
+        let innerPadding: CGFloat = compact ? 5 : 7
+        let inset: CGFloat = compact ? 4 : 6
         if sync.downloading.contains(book.id) {
-            ProgressView().padding(7).background(.thinMaterial, in: .circle).padding(6)
+            ProgressView().controlSize(compact ? .mini : .regular)
+                .padding(innerPadding).background(.thinMaterial, in: .circle).padding(inset)
         } else if sync.isConnected, !library.isDownloaded(book) {
-            Image(systemName: "icloud.and.arrow.down").font(.caption.weight(.semibold)).foregroundStyle(.blue)
-                .padding(7).background(.thinMaterial, in: .circle).padding(6)
+            Image(systemName: "icloud.and.arrow.down")
+                .font(compact ? .system(size: 12, weight: .semibold) : .caption.weight(.semibold)).foregroundStyle(.blue)
+                .padding(innerPadding).background(.thinMaterial, in: .circle).padding(inset)
                 .accessibilityLabel("In iCloud Drive").accessibilityIdentifier("cloudBadge-\(book.title)")
         }
     }

@@ -35,6 +35,14 @@ struct ReadingStatus: Equatable {
         case .reading(let percent): return "\(percent)% read"
         }
     }
+    var localizedLabel: String {
+        switch kind {
+        case .finished: return String(localized: "Finished")
+        case .almostDone: return String(localized: "Almost done")
+        case .justStarted: return String(localized: "Just started")
+        case .reading(let percent): return String(localized: "\(percent)% read")
+        }
+    }
     var isAlmostDone: Bool { kind == .almostDone }
 
     /// The reader's own percentage: at most 99% until the book is finished.

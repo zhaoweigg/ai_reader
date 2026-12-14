@@ -307,12 +307,7 @@ struct SeriesPageView: View {
 private func seriesStatus(_ book: Book) -> String {
     if book.isFinished { return String(localized: "Finished") }
     if book.lastOpenedAt == nil { return String(localized: "Unread") }
-    switch ReadingStatus(book).kind {
-    case .finished: return String(localized: "Finished")
-    case .almostDone: return String(localized: "Almost done")
-    case .justStarted: return String(localized: "Just started")
-    case .reading(let percent): return String(localized: "\(percent)% read")
-    }
+    return ReadingStatus(book).localizedLabel
 }
 
 extension ReadingTheme {
