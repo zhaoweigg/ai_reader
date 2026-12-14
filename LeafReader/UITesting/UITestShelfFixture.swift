@@ -51,6 +51,14 @@ enum UITestShelfFixture {
             books[index].progress = [0.42, 0.6, 0.18, 0.3][index]
         }
         if books.count > 4 { books[4].isFavorite = true }
+        if UITesting.flag(.libraryGridFixture), !books.isEmpty {
+            books[0].title = chinese ? "留意日常的艺术：从平凡生活里发现值得珍藏的细节"
+                : "The Art of Noticing: An Illustrated Guide to the Ordinary World"
+            // Keep the long fixture title when the app refreshes sample metadata.
+            books[0].metadataVersion = BookMetadataLoader.version
+            books[0].series = BookSeries(id: UUID(), name: chinese ? "日常之书" : "Everyday Library", position: 1)
+            books[0].isFavorite = true
+        }
         for index in books.indices.suffix(2) where index >= 4 {
             let when = now.addingTimeInterval(-Double(index) * 3600)
             books[index].lastOpenedAt = when; books[index].lastReadAt = when; books[index].progress = 1

@@ -74,3 +74,11 @@
 "The series changed. Review the refreshed preview before merging." = "系列已更改。请在合并前查看更新后的预览。";
 "This series is no longer available. Choose another destination." = "此系列已不存在。请选择其他目标系列。";
 "%@ · Order in your library" = "%@ · 书库中的顺序";
+
+/* Library grid sizes */
+"Library layout" = "书库布局";
+"Large covers" = "大封面";
+"Medium covers" = "中封面";
+"Small covers" = "小封面";
+"%lld across" = "每行 %lld 本";
+"Favorite" = "已收藏";

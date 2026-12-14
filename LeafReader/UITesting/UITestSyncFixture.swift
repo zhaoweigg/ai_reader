@@ -17,7 +17,9 @@ enum UITestSyncFixture {
             book.lastOpenedAt = Date(); book.progress = 0.4; book.positionUpdatedAt = Date()
             let destination = folder.books.appendingPathComponent(fingerprint + ".txt")
             if !FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.copyItem(at: source, to: destination) }
-            if UITesting.flag(.seriesFixture) { try seedSeries(after: &book, in: folder) }
+            if UITesting.flag(.seriesFixture) || UITesting.flag(.libraryGridFixture) {
+                try seedSeries(after: &book, in: folder)
+            }
             if UITesting.flag(.syncCover) {
                 // Chosen on the other device: the record names a versioned image in CustomCovers/.
                 let name = fingerprint + "-0123456789abcdef.jpg"
@@ -44,6 +46,14 @@ enum UITestSyncFixture {
         if !FileManager.default.fileExists(atPath: file.path) { try FileManager.default.copyItem(at: source, to: file) }
         var second = Book(id: UUID(), title: "A Second Field Guide", author: "Leaf Editions", fileName: "", format: .txt, fingerprint: fingerprint)
         second.series = BookSeries(id: series, name: "Slow Days", position: 2); second.seriesUpdatedAt = stamp
+        if UITesting.flag(.libraryGridFixture) {
+            let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+            second.title = chinese ? "城南旧事" : "Evening Light"
+            second.author = chinese ? "林海音" : "Leaf Editions"
+            second.lastOpenedAt = Date(timeIntervalSinceNow: -300)
+            second.finishedAt = second.lastOpenedAt
+            second.finishedUpdatedAt = second.lastOpenedAt
+        }
         try JSONEncoder().encode(SyncedBook(second)).write(to: folder.library.appendingPathComponent(fingerprint + ".json"))
     }
 

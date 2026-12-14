@@ -72,3 +72,11 @@
 "The series changed. Review the refreshed preview before merging." = "The series changed. Review the refreshed preview before merging.";
 "This series is no longer available. Choose another destination." = "This series is no longer available. Choose another destination.";
 "%@ · Order in your library" = "%@ · Order in your library";
+
+/* Library grid sizes */
+"Library layout" = "Library layout";
+"Large covers" = "Large covers";
+"Medium covers" = "Medium covers";
+"Small covers" = "Small covers";
+"%lld across" = "%lld across";
+"Favorite" = "Favorite";
