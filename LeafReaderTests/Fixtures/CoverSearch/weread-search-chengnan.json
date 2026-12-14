@@ -1,0 +1,100 @@
+{
+ "books": [
+  {
+   "bookInfo": {
+    "bookId": "40401040",
+    "title": "城南旧事（人文社·语文阅读推荐丛书）",
+    "author": "林海音",
+    "cover": "https://cdn.weread.qq.com/weread/cover/71/YueWen_40401040/s_YueWen_40401040.jpg",
+    "publisher": "人民文学出版社",
+    "format": "epub",
+    "type": 0,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=4b232610726878904b220c8"
+   }
+  },
+  {
+   "bookInfo": {
+    "bookId": "3300228765",
+    "title": "城南旧事",
+    "author": "林海音",
+    "cover": "https://cdn.weread.qq.com/weread/cover/6/cpplatform_wngdkmp68jpexrhrbzuz1t/s_cpplatform_wngdkmp68jpexrhrbzuz1t1788314583.jpg",
+    "publisher": "",
+    "format": "epub",
+    "type": 0,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=7d232900813abbfdcg015e37"
+   }
+  },
+  {
+   "bookInfo": {
+    "bookId": "25078013",
+    "title": "城南旧事：名家导读版（读客三个圈经典文库）",
+    "author": "林海音",
+    "cover": "https://cdn.weread.qq.com/weread/cover/72/yuewen_25078013/s_yuewen_250780131712142900.jpg",
+    "publisher": "文汇出版社",
+    "format": "epub",
+    "type": 0,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=5f1325e0717ea8fd5f16d6b"
+   }
+  },
+  {
+   "bookInfo": {
+    "bookId": "32858597",
+    "title": "城南旧事",
+    "author": "林海音",
+    "cover": "https://cdn.weread.qq.com/weread/cover/51/YueWen_32858597/s_YueWen_32858597.jpg",
+    "publisher": "吉林美术出版社",
+    "format": "epub",
+    "type": 0,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=eef325b071f561e5eefdc43"
+   }
+  },
+  {
+   "bookInfo": {
+    "bookId": "32492058",
+    "title": "城南旧事（部编版语文教材配套阅读名著书系）",
+    "author": "林海音",
+    "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/58/32492058/s_32492058.jpg",
+    "publisher": "四川人民出版社",
+    "format": "epub",
+    "type": 0,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=39f32e8071efca1a39fd215"
+   }
+  },
+  {
+   "bookInfo": {
+    "bookId": "35990192",
+    "title": "城南旧事",
+    "author": "林海音",
+    "cover": "https://cdn.weread.qq.com/weread/cover/8/YueWen_35990192/s_YueWen_35990192.jpg",
+    "publisher": "人民文学出版社",
+    "format": "epub",
+    "type": 0,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=5c432a5072252ab05c47658"
+   }
+  },
+  {
+   "bookInfo": {
+    "bookId": "25983095",
+    "title": "城南旧事（经典阅读，名家名译）",
+    "author": "林海音",
+    "cover": "https://cdn.weread.qq.com/weread/cover/47/YueWen_25983095/s_YueWen_25983095.jpg",
+    "publisher": "古吴轩出版社",
+    "format": "epub",
+    "type": 0,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=53d326e0718c787753da047"
+   }
+  },
+  {
+   "bookInfo": {
+    "bookId": "33239527",
+    "title": "城南旧事",
+    "author": "林海音",
+    "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_33239527/s_YueWen_33239527.jpg",
+    "publisher": "南京大学出版社",
+    "format": "epub",
+    "type": 0,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=93a32d3071fb31e793ac956"
+   }
+  }
+ ]
+}

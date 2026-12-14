@@ -24,6 +24,9 @@ struct SyncedBook: Codable, Equatable {
     var finishedUpdatedAt: Date?
     var shelfRemovedAt: Date?
     var shelfUpdatedAt: Date?
+    /// The reader's chosen cover or its reset. Older versions of Leaf leave it out and
+    /// keep showing the book's own cover.
+    var coverChoice: BookCoverChoice?
     var bookmarks: [BookBookmark]
     var annotations: [BookAnnotation]
     var deletedBookmarks: [UUID: Date] = [:]
@@ -42,6 +45,7 @@ struct SyncedBook: Codable, Equatable {
         lastReadAt = book.lastReadAt
         finishedAt = book.finishedAt; finishedUpdatedAt = book.finishedUpdatedAt
         shelfRemovedAt = book.shelfRemovedAt; shelfUpdatedAt = book.shelfUpdatedAt
+        coverChoice = book.coverChoice
         bookmarks = book.bookmarks; annotations = book.annotations
     }
 
@@ -69,6 +73,8 @@ struct SyncedBook: Codable, Equatable {
         if (other.shelfUpdatedAt ?? .distantPast) > (shelfUpdatedAt ?? .distantPast) {
             result.shelfRemovedAt = other.shelfRemovedAt; result.shelfUpdatedAt = other.shelfUpdatedAt
         }
+        // The latest cover edit wins, a reset included.
+        if (other.coverChoice?.updatedAt ?? .distantPast) > (coverChoice?.updatedAt ?? .distantPast) { result.coverChoice = other.coverChoice }
         result.lastReadAt = [lastReadAt, other.lastReadAt].compactMap { $0 }.max()
         result.lastOpenedAt = [lastOpenedAt, other.lastOpenedAt].compactMap { $0 }.max()
         result.importedAt = max(importedAt, other.importedAt)
@@ -108,6 +114,7 @@ struct SyncedBook: Codable, Equatable {
         book.lastReadAt = lastReadAt
         book.finishedAt = finishedAt; book.finishedUpdatedAt = finishedUpdatedAt
         book.shelfRemovedAt = shelfRemovedAt; book.shelfUpdatedAt = shelfUpdatedAt
+        book.coverChoice = coverChoice
         book.bookmarks = bookmarks; book.annotations = annotations
     }
 }

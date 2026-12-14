@@ -51,6 +51,18 @@ struct BookSeries: Codable, Equatable {
     var position: Int
 }
 
+/// A cover the reader chose for a book, from a lookup site or Photos, or a reset back to the
+/// book's own art (or Leaf's placeholder). The book file and its own art are never changed;
+/// the chosen picture is a separate image named after the book's fingerprint and a version.
+struct BookCoverChoice: Codable, Equatable {
+    /// The chosen image's file name, or nil for a reset to the book's own cover.
+    var image: String?
+    /// Where it came from, such as "Open Library" or "Photos".
+    var source: String?
+    /// When it was chosen or reset, so iCloud sync keeps the latest edit.
+    var updatedAt: Date
+}
+
 struct Book: Identifiable, Codable, Equatable {
     var id: UUID
     var title: String
@@ -88,6 +100,8 @@ struct Book: Identifiable, Codable, Equatable {
     var shelfRemovedAt: Date?
     /// When the shelf removal was last set or undone, so iCloud sync keeps the newer change.
     var shelfUpdatedAt: Date?
+    /// A cover chosen by the reader, shown in place of the book's own art.
+    var coverChoice: BookCoverChoice?
     var isFinished: Bool { finishedAt != nil }
     var progressLabel: String { ReadingStatus(self).label }
     var paletteIndex: Int { Int(fingerprint.prefix(4), radix: 16).map { $0 % 5 } ?? 0 }
@@ -99,7 +113,7 @@ extension Book {
         case id, title, author, fileName, format, fingerprint, importedAt, lastOpenedAt
         case progress, locator, coverFileName, metadataVersion, catalogSource, isFavorite, bookmarks, annotations
         case positionUpdatedAt, favoriteUpdatedAt, verdict, series, seriesUpdatedAt, readingMarker
-        case lastReadAt, finishedAt, finishedUpdatedAt, shelfRemovedAt, shelfUpdatedAt
+        case lastReadAt, finishedAt, finishedUpdatedAt, shelfRemovedAt, shelfUpdatedAt, coverChoice
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -131,6 +145,8 @@ extension Book {
         finishedUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .finishedUpdatedAt)
         shelfRemovedAt = try values.decodeIfPresent(Date.self, forKey: .shelfRemovedAt)
         shelfUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .shelfUpdatedAt)
+        // A choice that cannot be read is no choice; the book keeps its own cover.
+        coverChoice = (try? values.decodeIfPresent(BookCoverChoice.self, forKey: .coverChoice)) ?? nil
     }
 }
 

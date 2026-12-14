@@ -27,6 +27,7 @@ struct BookAboutView: View {
     @State private var expanded = false
     @State private var draft = ""
     @State private var draftLoaded = false
+    @State private var findingCover = false
     @FocusState private var verdictFocused: Bool
 
     private var book: Book? { library.book(bookID) }
@@ -74,17 +75,42 @@ struct BookAboutView: View {
     private func header(_ book: Book) -> some View {
         HStack(alignment: .top, spacing: 16) {
             BookCover(book: book, coverURL: library.coverURL(book)).frame(width: 78).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(book.title).font(.system(.title3, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(book.author).font(.subheadline).foregroundStyle(.secondary)
-                Text(book.lastOpenedAt == nil && !book.isFinished ? "Not started" : book.progressLabel)
-                    .font(.caption.weight(.semibold)).foregroundStyle(book.isFinished ? theme.accent : .secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(book.title).font(.system(.title3, design: .serif)).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(book.author).font(.subheadline).foregroundStyle(.secondary)
+                    Text(book.lastOpenedAt == nil && !book.isFinished ? "Not started" : book.progressLabel)
+                        .font(.caption.weight(.semibold)).foregroundStyle(book.isFinished ? theme.accent : .secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("aboutHeader")
+                coverAction(book)
             }
             Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("aboutHeader")
+        .sheet(isPresented: $findingCover) {
+            NavigationStack { FindCoverView(bookID: book.id, isbns: isbns) }
+                .environment(\.leafTheme, theme).tint(theme.accent)
+        }
+    }
+
+    /// Find cover for a book Leaf shows with its title-and-author placeholder; a quieter
+    /// Change cover once it has art, a PDF's first page or a chosen cover included.
+    @ViewBuilder private func coverAction(_ book: Book) -> some View {
+        if library.hasArtwork(book) {
+            Button("Change cover") { findingCover = true }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Change cover")
+                .accessibilityIdentifier("aboutChangeCover")
+        } else {
+            Button { findingCover = true } label: {
+                Label("Find cover", systemImage: "magnifyingglass").font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+            .accessibilityIdentifier("aboutFindCover")
+        }
     }
 
     /// Finished is set by hand here too, at any place in the book.

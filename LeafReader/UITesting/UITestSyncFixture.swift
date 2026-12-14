@@ -18,6 +18,13 @@ enum UITestSyncFixture {
             let destination = folder.books.appendingPathComponent(fingerprint + ".txt")
             if !FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.copyItem(at: source, to: destination) }
             if UITesting.flag(.seriesFixture) { try seedSeries(after: &book, in: folder) }
+            if UITesting.flag(.syncCover) {
+                // Chosen on the other device: the record names a versioned image in CustomCovers/.
+                let name = fingerprint + "-0123456789abcdef.jpg"
+                let image = try CustomCoverFiles.prepare(UITestCoverSearchClient.draw(label: "SYNCED\nfrom Photos", size: CGSize(width: 800, height: 1200), hue: 0.92))
+                try image.write(to: folder.customCovers.appendingPathComponent(name))
+                book.coverChoice = BookCoverChoice(image: name, source: "Photos", updatedAt: Date(timeIntervalSince1970: 1_700_000_000))
+            }
             try JSONEncoder().encode(SyncedBook(book)).write(to: folder.library.appendingPathComponent(fingerprint + ".json"))
             if UITesting.flag(.savedSearchFixture) { try seedSavedSearch(in: folder) }
             if UITesting.flag(.syncOtherDevice) { imitateOtherDevice(in: folder) }

@@ -1,0 +1,101 @@
+{
+    "numFound": 281,
+    "start": 0,
+    "numFoundExact": true,
+    "num_found": 281,
+    "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+    "q": "",
+    "offset": null,
+    "docs": [
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 14348537,
+            "first_publish_year": 1813,
+            "key": "/works/OL66554W",
+            "title": "Pride and Prejudice"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 13148521,
+            "first_publish_year": 1813,
+            "key": "/works/OL15165350W",
+            "title": "Pride and Prejudice"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 9276728,
+            "first_publish_year": 1818,
+            "key": "/works/OL66512W",
+            "title": "Novels (Emma / Mansfield Park / Northanger Abbey / Persuasion / Pride and Prejudice / Sense and Sensibility)"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 12728748,
+            "first_publish_year": 1949,
+            "key": "/works/OL66597W",
+            "title": "Novels (Pride and Prejudice / Sense and Sensibility)"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 9277892,
+            "first_publish_year": 1966,
+            "key": "/works/OL66542W",
+            "title": "Novels (Emma / Lady Susan / Mansfield Park / Northanger Abbey / Persuasion / Pride and Prejudice / Sense and Sensibility)"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 8094315,
+            "first_publish_year": 1984,
+            "key": "/works/OL17737918W",
+            "title": "Pride and Prejudice [adaptation]"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 9277764,
+            "first_publish_year": 1992,
+            "key": "/works/OL66518W",
+            "title": "Novels (Emma / Pride and Prejudice / Sense and Sensibility)"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 12603142,
+            "first_publish_year": 1844,
+            "key": "/works/OL27025377W",
+            "title": "Pride and Prejudice [1/2]"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 9278269,
+            "first_publish_year": 1861,
+            "key": "/works/OL66553W",
+            "title": "Novels (Northanger Abbey / Pride and Prejudice)"
+        },
+        {
+            "author_name": [
+                "Jane Austen"
+            ],
+            "cover_i": 9277885,
+            "first_publish_year": 1997,
+            "key": "/works/OL15080031W",
+            "title": "Novels (Emma / Persuasion / Pride and Prejudice / Sense and Sensibility)"
+        }
+    ]
+}

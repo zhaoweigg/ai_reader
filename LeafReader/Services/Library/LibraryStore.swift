@@ -46,7 +46,11 @@ final class LibraryStore: ObservableObject {
 
     func book(_ id: UUID) -> Book? { books.first { $0.id == id } }
     func fileURL(_ book: Book) -> URL? { disk?.fileURL(book) }
-    func coverURL(_ book: Book) -> URL? { book.coverFileName.flatMap { disk?.coversDirectory.appendingPathComponent($0) } }
+    /// The cover every screen shows: the reader's chosen cover once its image is on this
+    /// device, otherwise the art read out of the book file.
+    func coverURL(_ book: Book) -> URL? { customCoverURL(book) ?? originalCoverURL(book) }
+    /// The art read out of the book file, which a chosen cover never replaces.
+    func originalCoverURL(_ book: Book) -> URL? { book.coverFileName.flatMap { disk?.coversDirectory.appendingPathComponent($0) } }
     func voiceNoteURL(_ note: VoiceNote) -> URL? { disk.map { VoiceNoteFiles(directory: $0.voiceNotesDirectory).url(for: note) } }
     /// A synced book can be listed before its file has been downloaded to this device.
     func isDownloaded(_ book: Book) -> Bool { fileURL(book).map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
@@ -116,7 +120,7 @@ final class LibraryStore: ObservableObject {
 
     private func needsMetadata(_ book: Book) -> Bool {
         guard book.format.hasLibraryArtwork else { return false }
-        if let url = coverURL(book), FileManager.default.fileExists(atPath: url.path) { return false }
+        if let url = originalCoverURL(book), FileManager.default.fileExists(atPath: url.path) { return false }
         return book.metadataVersion != BookMetadataLoader.version || book.coverFileName != nil
     }
 
@@ -172,6 +176,12 @@ final class LibraryStore: ObservableObject {
             books = try UITestShelfFixture.library(books, count: count, disk: disk)
         }
         if UITesting.flag(.placesFixture) { books = try UITestPlacesFixture.books(books, disk: disk) }
+        if UITesting.flag(.coverFixture) {
+            let fixture = disk.root.appendingPathComponent("城南旧事.txt")
+            try Data("城南旧事\n\n惠安馆\n\n我常常想，那时候的北京城南，冬阳底下的骆驼队走过来，伴着叮当的铃声。\n".utf8).write(to: fixture)
+            defer { try? FileManager.default.removeItem(at: fixture) }
+            books.append(try disk.prepareImport(fixture, existing: Set(books.map(\.fingerprint))))
+        }
         #endif
     }
 
@@ -281,6 +291,15 @@ final class LibraryStore: ObservableObject {
         removeUnreferencedVoiceNotes(from: previousVoiceNotes)
         onSave?()
     }
+    /// Changes one book and saves the library at once. Nothing changes when the save fails.
+    func saveChange(_ id: UUID, _ change: (inout Book) -> Void) throws {
+        guard canSave, let disk, let index = books.firstIndex(where: { $0.id == id }) else { throw LibraryError.unavailable }
+        var updated = books
+        change(&updated[index])
+        try disk.save(updated)
+        books = updated
+        onSave?()
+    }
     func remove(_ id: UUID) {
         guard canSave, let disk, let book = book(id) else { return }
         let remaining = books.filter { $0.id != id }
@@ -306,6 +325,7 @@ final class LibraryStore: ObservableObject {
             books = updated
             removeUnreferencedVoiceNotes(from: previousVoiceNotes)
             for book in removed { metadataTasks.removeValue(forKey: book.id)?.cancel(); try? disk.removeFiles(book) }
+            removeUnusedCustomCovers()
         } catch { notice = LibraryNotice(title: "iCloud changes could not be saved", message: error.localizedDescription) }
     }
     private func removeUnreferencedVoiceNotes(from previous: [VoiceNote]) {
