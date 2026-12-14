@@ -13,7 +13,8 @@ final class LibraryGridSizeTests: XCTestCase {
     }
 
     func testAccessibilitySizesReflowWithAvailableWidth() {
-        XCTAssertEqual(counts(342, .accessibility1), [1, 2, 3])
+        XCTAssertEqual(counts(342, .accessibility1), [1, 2, 2])
+        XCTAssertEqual(counts(392, .accessibility1), [1, 2, 3])
         XCTAssertEqual(counts(342, .accessibility5), [1, 1, 2])
         XCTAssertEqual(counts(392, .accessibility5), [1, 1, 2])
         XCTAssertEqual(counts(740, .accessibility5), [2, 3, 4])

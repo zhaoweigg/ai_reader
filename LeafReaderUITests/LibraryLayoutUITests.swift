@@ -225,6 +225,17 @@ final class LibraryLayoutUITests: XCTestCase {
         XCTFail("Could not bring the Library cards into view")
     }
 
+    @MainActor private func showCoversForCapture(_ app: XCUIApplication) throws {
+        showGrid(app)
+        let top = app.navigationBars.firstMatch.frame.maxY
+        for _ in 0..<5 {
+            let first = try XCTUnwrap(onscreenCards(app).first)
+            let gap = first.frame.minY - top
+            if gap < 36 { return }
+            scrollLibrary(app, by: min(220, gap - 20))
+        }
+    }
+
     @MainActor func testGridSizeKeepsScrolledBookAndPersists() throws {
         let app = launch(books: 16)
         let menu = layoutMenu(app)
@@ -338,10 +349,11 @@ final class LibraryLayoutUITests: XCTestCase {
     @MainActor func testCoverSizesAtLargestTextAndInLandscape() throws {
         let largeText = launch(theme: "day", largest: true, books: 16, gridFixture: true)
         chooseCovers("Medium covers", in: largeText)
-        showGrid(largeText)
+        try showCoversForCapture(largeText)
         try assertColumns(1, in: largeText)
         capture("Medium at largest text")
         chooseCovers("Small covers", in: largeText)
+        try showCoversForCapture(largeText)
         try assertColumns(2, in: largeText)
         capture("Small at largest text")
         largeText.terminate()
@@ -349,10 +361,11 @@ final class LibraryLayoutUITests: XCTestCase {
         let app = launch(theme: "night", books: 16, gridFixture: true)
         chooseCovers("Medium covers", in: app)
         setReaderOrientation(.landscapeLeft, app: app)
-        showGrid(app)
+        try showCoversForCapture(app)
         XCTAssertGreaterThan(try firstVisibleRow(app).count, 3)
         capture("Medium landscape")
         chooseCovers("Small covers", in: app, captureMenu: "Layout menu landscape")
+        try showCoversForCapture(app)
         XCTAssertGreaterThan(try firstVisibleRow(app).count, 4)
         capture("Small landscape")
     }
