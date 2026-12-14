@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Expire generated Leaf artifacts after 72 hours. Dry-run unless --apply is set.
+"""Expire generated Leaf artifacts after 24 hours (86,400 seconds). Dry-run unless --apply is set.
 
 Use a fresh coordinator keep file: {"collected_at": <epoch>, "paths": [...] }.
 The keep file names artifacts currently consumed by jobs, pending handoffs or installs.
@@ -15,7 +15,7 @@ import stat
 import subprocess
 import time
 
-RETENTION_SECONDS = 72 * 3600
+RETENTION_SECONDS = 24 * 3600  # 86,400 s; the owner shortened the window from 72 h on 2026-12-13
 CONTROL_NAMES = {"simulator-coordination.json", "simulator-preferences.lock",
                  "retention-current-active-paths.json"}
 SOURCE_SUFFIXES = {".py", ".sh", ".js", ".swift", ".c", ".h", ".bundle", ".p12", ".p8",
