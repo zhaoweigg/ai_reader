@@ -144,7 +144,7 @@ final class LibraryPortionUITests: XCTestCase {
         XCTAssertTrue(day.waitForExistence(timeout: 5))
         day.adjust(toPickerWheelValue: "22")
         capture("Change date editor")
-        tapVisibleCentre(of: app.buttons["aboutPortionSaveDate"], in: app)
+        app.buttons["aboutPortionSaveDate"].tap()
         XCTAssertTrue(app.navigationBars["Change date"].waitForNonExistence(timeout: 5))
         hasLabel("22 Dec", element("aboutPortionDate", in: app))
         hasLabel("Worked out when you open the book", element("aboutPortionToday", in: app))
