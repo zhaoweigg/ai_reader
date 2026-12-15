@@ -333,18 +333,20 @@ final class TodaysPortionListenUITests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 5))
         tapVisibleCentre(of: line, in: app)
         XCTAssertTrue(app.buttons["portionMark"].waitForExistence(timeout: 5))
-        // Two pages: Other, from the keyboard.
+        // One page, the one being read: Other, from the keyboard. Carrying on then reaches a page
+        // before the sample's last, where following the narration would finish the book and its plan.
         app.buttons["portionPagesOther"].tap()
         let field = app.textFields["portionOtherPages"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         if !field.hasFocus { field.tap() }
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Other needs the software keyboard")
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "2")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "1")
         let from = element("portionPreviewFrom", app), to = element("portionPreviewTo", app)
-        waitFor("Two pages: \(element("portionPreviewMinutes", app).label)", timeout: 15) { self.element("portionPreviewMinutes", app).label == "2 pages" }
+        waitFor("One page: \(element("portionPreviewMinutes", app).label)", timeout: 15) { self.element("portionPreviewMinutes", app).label == "1 page" }
         XCTAssertTrue(from.label.contains("the page being read · page "), from.label)
         let fromPage = Int(from.label.components(separatedBy: "page ").last ?? "") ?? 0
-        XCTAssertTrue(to.label.hasSuffix("page \(fromPage + 1)"), "To the page after: \(to.label)")
+        XCTAssertTrue(fromPage > 0 && fromPage < 4, from.label)
+        XCTAssertTrue(to.label.hasSuffix("page \(fromPage)"), "To the end of that page: \(to.label)")
         XCTAssertFalse(element("portionPreviewSpeed", app).exists, "Pages, not minutes of listening")
         XCTAssertFalse(app.staticTexts["portionPaceNote"].exists)
         let pauses = app.switches["portionListenPauses"].exists ? app.switches["portionListenPauses"] : element("portionListenPauses", app)
