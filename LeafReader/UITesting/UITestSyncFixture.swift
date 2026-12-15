@@ -30,6 +30,7 @@ enum UITestSyncFixture {
             try JSONEncoder().encode(SyncedBook(book)).write(to: folder.library.appendingPathComponent(fingerprint + ".json"))
             if UITesting.flag(.savedSearchFixture) { try seedSavedSearch(in: folder) }
             if UITesting.flag(.syncOtherDevice) { imitateOtherDevice(in: folder) }
+            UITestPortionFixture.seedOtherDevice(in: folder)
             return folder.root
         } catch { return nil }
     }

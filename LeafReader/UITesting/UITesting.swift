@@ -167,6 +167,12 @@ enum UITestValue: String, CaseIterable {
     // Where I read, comma-separated: "private" lets the sync fixture's folder pass as a private
     // iCloud Drive folder; "turned-off" starts with the settings 1.61.0 left after its copy was turned off
     case placesRecovery = "LEAF_UI_PLACES_RECOVERY"
+    // Today's portion: this device's record for a sample book, described as in UITestPortionFixture
+    case portionFixture = "LEAF_UI_PORTION_FIXTURE"
+    // Today's portion: seconds to move "today" forward, optionally "@<time zone>" (PortionClock)
+    case portionClock = "LEAF_UI_PORTION_CLOCK"
+    // Today's portion, with the sync fixture: the record another device left in its folder
+    case portionOtherDevice = "LEAF_UI_PORTION_OTHER_DEVICE"
     // Recap
     case recapClock = "LEAF_UI_RECAP_CLOCK"
     // Voice

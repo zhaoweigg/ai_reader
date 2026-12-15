@@ -66,6 +66,8 @@ struct ContinueReadingUndo: Identifiable, Equatable {
     let title: String
     fileprivate let finishedAt: Date?
     fileprivate let shelfRemovedAt: Date?
+    /// The Today's portion plan the finish ended, which Undo brings back.
+    fileprivate var portionPlanID: UUID?
     var message: String { action == .finished ? "Marked “\(title)” as finished" : "Removed “\(title)” from Continue reading" }
 }
 
@@ -98,19 +100,24 @@ extension LibraryStore {
             book.lastReadAt = now
             if finishes { book.finishedAt = now; book.finishedUpdatedAt = now }
         }, immediately: finishes)
+        // Finishing ends a Today's portion plan, kept for Undo.
+        if finishes { portions?.bookFinished(book.fingerprint) }
     }
 
     /// Marks a book finished by hand, at any place. Returns what Undo needs.
     @discardableResult func markFinished(_ id: UUID) -> ContinueReadingUndo? {
         guard let book = book(id), !book.isFinished else { return nil }
-        let undo = ContinueReadingUndo(bookID: id, action: .finished, title: book.title, finishedAt: book.finishedAt, shelfRemovedAt: book.shelfRemovedAt)
+        var undo = ContinueReadingUndo(bookID: id, action: .finished, title: book.title, finishedAt: book.finishedAt, shelfRemovedAt: book.shelfRemovedAt)
         let now = Date()
         update(id, { $0.finishedAt = now; $0.finishedUpdatedAt = now }, immediately: true)
+        undo.portionPlanID = portions?.bookFinished(book.fingerprint)
         return undo
     }
     func markUnfinished(_ id: UUID) {
-        guard book(id)?.isFinished == true else { return }
+        guard let book = book(id), book.isFinished else { return }
         update(id, { $0.finishedAt = nil; $0.finishedUpdatedAt = Date() }, immediately: true)
+        // Taking back a mistaken finish also brings back the plan it ended.
+        portions?.undoFinish(book.fingerprint, planID: portions?.record(book.fingerprint)?.restorable?.id)
     }
     /// Takes a book off Continue reading only: the book, its place and its notes stay.
     @discardableResult func removeFromContinueReading(_ id: UUID) -> ContinueReadingUndo? {
@@ -129,6 +136,9 @@ extension LibraryStore {
             case .removed: book.shelfRemovedAt = change.shelfRemovedAt; book.shelfUpdatedAt = now
             }
         }, immediately: true)
+        if change.action == .finished, let book = book(change.bookID) {
+            portions?.undoFinish(book.fingerprint, planID: change.portionPlanID)
+        }
     }
     /// Starts a finished book over: back on the shelf first, at the beginning, notes kept.
     func readAgain(_ id: UUID) {
@@ -140,6 +150,8 @@ extension LibraryStore {
             if book.shelfRemovedAt != nil { book.shelfRemovedAt = nil; book.shelfUpdatedAt = now }
             book.readingMarker = nil
         }, immediately: true)
+        // Read again starts with no Today's portion plan.
+        if let book = book(id) { portions?.readAgain(book.fingerprint) }
     }
 
     /// Once per library, from versions before Finished was a status: a book read to its

@@ -16,6 +16,7 @@ struct LeafReaderApp: App {
     @StateObject private var places: ReadingPlaceJournal
     @StateObject private var placeCapture: ReadingPlaceCapture
     @StateObject private var placesRecovery: ReadingPlacesRecovery
+    @StateObject private var portions: ReadingPortionStore
     private let readingDefaults: UserDefaults
 
     init() {
@@ -110,6 +111,13 @@ struct LeafReaderApp: App {
         if UITesting.flag(.placesFixture) { UITestPlacesFixture.seed(journal, books: libraryStore.books) }
         #endif
         _places = StateObject(wrappedValue: journal)
+        // Today's portion keeps its own records beside the library, outside Documents and backups.
+        let portionStore = ReadingPortionStore(directory: ReadingPortionStore.directory(in: root))
+        libraryStore.portions = portionStore
+        #if DEBUG
+        UITestPortionFixture.seed(portionStore, library: libraryStore)
+        #endif
+        _portions = StateObject(wrappedValue: portionStore)
         var placeSchedule = ReadingPlaceCapture.Schedule()
         #if DEBUG
         // UI tests cannot wait ten minutes for a second checkpoint.
@@ -160,7 +168,8 @@ struct LeafReaderApp: App {
         }
         let syncState = root.map { $0.appendingPathComponent("SyncState", isDirectory: true) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LeafSync", isDirectory: true)
-        _sync = StateObject(wrappedValue: ICloudSync(library: libraryStore, defaults: defaults, stateDirectory: syncState, folderOverride: syncFolder))
+        _sync = StateObject(wrappedValue: ICloudSync(library: libraryStore, defaults: defaults, stateDirectory: syncState, folderOverride: syncFolder,
+                                                     portions: portionStore))
         // The recorder is configured on every launch so Settings › Diagnostics
         // can turn it on and off; the drift UI tests start with it on, so its
         // observer recognizer is proven not to change how reader taps behave.
@@ -189,7 +198,7 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .environment(\.coverSearch, UITesting.isActive ? UITestCoverSearchClient() as any CoverSearching : CoverSearchClient())
             .background(UITestSceneGeometryBridge())

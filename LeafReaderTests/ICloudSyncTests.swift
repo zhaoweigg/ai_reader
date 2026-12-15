@@ -15,6 +15,7 @@ final class ICloudSyncTests: XCTestCase {
         let sync: ICloudSync
         let defaults: UserDefaults
         let root: URL
+        let portions: ReadingPortionStore
         func chats(_ conversation: String) throws -> ChatHistoryStore {
             try ChatHistoryStore(directory: root.appendingPathComponent("ChatHistory", isDirectory: true), conversation: conversation)
         }
@@ -37,9 +38,12 @@ final class ICloudSyncTests: XCTestCase {
         let library = LibraryStore(root: root, seedSamples: false, metadataLoader: { _, _ in BookMetadata(title: nil, author: nil, cover: nil) })
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "LeafSyncTests.\(UUID().uuidString)"))
         defaults.set(keepBooks, forKey: ICloudSync.Keys.keepBooks)
-        let sync = ICloudSync(library: library, defaults: defaults, stateDirectory: root.appendingPathComponent("SyncState"), folderOverride: folder)
-        if !automaticSync { library.onSave = nil } // Most cases sync explicitly.
-        return Device(library: library, sync: sync, defaults: defaults, root: root)
+        let portions = ReadingPortionStore(directory: ReadingPortionStore.directory(in: root))
+        library.portions = portions
+        let sync = ICloudSync(library: library, defaults: defaults, stateDirectory: root.appendingPathComponent("SyncState"), folderOverride: folder,
+                              portions: portions)
+        if !automaticSync { library.onSave = nil; portions.onChange = nil } // Most cases sync explicitly.
+        return Device(library: library, sync: sync, defaults: defaults, root: root, portions: portions)
     }
 
     private func importBook(_ device: Device) async throws -> Book {
@@ -473,5 +477,122 @@ final class ICloudSyncStatusLayoutTests: XCTestCase {
         XCTAssertGreaterThan(error.sizeThatFits(in: CGSize(width: 330, height: 1000)).height,
                              normal.sizeThatFits(in: CGSize(width: 330, height: 1000)).height,
                              "Reserving recent-status space must not truncate longer errors")
+    }
+}
+
+// MARK: Today's portion
+
+extension ICloudSyncTests {
+
+    private func portionPreview(_ amount: PortionAmount, stop: Double = 0.25) -> PortionPreview {
+        PortionPreview(amount: amount, startKind: .screen, from: PortionPlace(locator: "epubcfi(/6/2!/4/2/1:0)", progress: 0.2),
+                       stop: PortionPlace(locator: "epubcfi(/6/2!/4/8/1:\(Int(stop * 1000)))", progress: stop), toEnd: false,
+                       aboutMinutes: nil, endsAt: "a paragraph")
+    }
+
+    private func portionFile(_ fingerprint: String) -> URL { folder.appendingPathComponent("Portions/\(fingerprint).json") }
+
+    func testAPortionReachesTheOtherDeviceAndAnEditWinsOverAnOfflineRefresh() async throws {
+        let phone = try device(), tablet = try device()
+        let book = try await importBook(phone)
+        let day = PortionDay(year: 2026, month: 12, day: 15), finishBy = PortionDay(year: 2026, month: 12, day: 18)
+        try phone.portions.mark(book.fingerprint, preview: portionPreview(.finishBy(finishBy)), basis: .plan, day: day)
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: portionFile(book.fingerprint).path), "Portions/<fingerprint>.json in the sync folder")
+        XCTAssertEqual(tablet.portions.record(book.fingerprint), phone.portions.record(book.fingerprint))
+
+        // The phone changes the date; the tablet, offline, works out the next day's stop for the old date.
+        try phone.portions.changeFinishDate(book.fingerprint, to: PortionDay(year: 2026, month: 12, day: 20))
+        try await Task.sleep(for: .milliseconds(20))
+        try tablet.portions.mark(book.fingerprint, preview: portionPreview(.finishBy(finishBy), stop: 0.4), basis: .plan, day: day.adding(days: 1))
+        let place = try XCTUnwrap(tablet.library.books.first).locator
+        await phone.sync.syncNow(); await tablet.sync.syncNow(); await phone.sync.syncNow()
+        for device in [phone, tablet] {
+            let record = try XCTUnwrap(device.portions.record(book.fingerprint))
+            XCTAssertEqual(record.plan?.amount, .finishBy(PortionDay(year: 2026, month: 12, day: 20)), "The change made by hand wins")
+            XCTAssertNil(record.today, "The refresh was for a plan revision that no longer exists")
+        }
+        XCTAssertEqual(phone.portions.record(book.fingerprint), tablet.portions.record(book.fingerprint))
+        XCTAssertEqual(tablet.library.books.first?.locator, place, "A merge never moves the reading place")
+    }
+
+    func testAnEndedPlanStaysEndedWhenAnOldCopySyncs() async throws {
+        let phone = try device(), tablet = try device()
+        let book = try await importBook(phone)
+        try phone.portions.mark(book.fingerprint, preview: portionPreview(.minutes(10)), basis: .plan, day: PortionDay(year: 2026, month: 12, day: 15))
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        XCTAssertNotNil(tablet.portions.plan(book.fingerprint))
+        let tabletPortion = try XCTUnwrap(tablet.portions.today(book.fingerprint))
+
+        try phone.portions.endPlan(book.fingerprint)
+        // The tablet still has its copy and passes the stop while offline.
+        try tablet.portions.markPassed(book.fingerprint, portion: tabletPortion.id)
+        await phone.sync.syncNow(); await tablet.sync.syncNow(); await phone.sync.syncNow()
+        for device in [phone, tablet] {
+            XCTAssertNil(device.portions.plan(book.fingerprint))
+            XCTAssertNil(device.portions.today(book.fingerprint), "A late copy cannot bring an ended plan back")
+        }
+    }
+
+    func testRemovingABookRemovesItsPortionEverywhere() async throws {
+        let phone = try device(), tablet = try device()
+        let book = try await importBook(phone)
+        try phone.portions.mark(book.fingerprint, preview: portionPreview(.minutes(10)), basis: .plan, day: PortionDay(year: 2026, month: 12, day: 15))
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        XCTAssertNotNil(tablet.portions.record(book.fingerprint))
+
+        phone.library.remove(book.id)
+        XCTAssertNil(phone.portions.record(book.fingerprint), "Removed with the book on this device")
+        await phone.sync.syncNow()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: portionFile(book.fingerprint).path), "and in iCloud Drive")
+        await tablet.sync.syncNow()
+        XCTAssertNil(tablet.portions.record(book.fingerprint), "and on the other device")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ReadingPortionStore.directory(in: tablet.root)
+            .appendingPathComponent(book.fingerprint + ".json").path))
+    }
+
+    func testARecordFromALaterVersionIsNeverOverwrittenAndNeverBlocksTheSync() async throws {
+        let phone = try device()
+        let book = try await importBook(phone)
+        try phone.portions.mark(book.fingerprint, preview: portionPreview(.minutes(10)), basis: .plan, day: PortionDay(year: 2026, month: 12, day: 15))
+        await phone.sync.syncNow()
+        let later = Data(#"{"schema":2,"fingerprint":"\#(book.fingerprint)","somethingNew":true}"#.utf8)
+        try later.write(to: portionFile(book.fingerprint))
+        phone.library.setPosition(book.id, locator: "epubcfi(/6/4!/4/2)", fraction: 0.3)
+        await phone.sync.syncNow()
+        XCTAssertEqual(phone.sync.status, .upToDate)
+        XCTAssertEqual(try Data(contentsOf: portionFile(book.fingerprint)), later)
+        XCTAssertNotNil(phone.portions.plan(book.fingerprint), "This device keeps its own record")
+        XCTAssertTrue(try String(contentsOf: folder.appendingPathComponent("Library/\(book.fingerprint).json"), encoding: .utf8).contains("0.3"),
+                      "The book itself still synced")
+
+        // A damaged copy is replaced by this device's record.
+        try Data("not json".utf8).write(to: portionFile(book.fingerprint))
+        await phone.sync.syncNow()
+        let repaired = try JSONDecoder().decode(PortionRecord.self, from: Data(contentsOf: portionFile(book.fingerprint)))
+        XCTAssertEqual(repaired, phone.portions.record(book.fingerprint))
+    }
+
+    func testAPortionChangeSchedulesASync() async throws {
+        let phone = try device(automaticSync: true)
+        let book = try await importBook(phone)
+        await phone.sync.syncNow()
+        try phone.portions.mark(book.fingerprint, preview: portionPreview(.minutes(10)), basis: .plan, day: PortionDay(year: 2026, month: 12, day: 15))
+        let deadline = Date().addingTimeInterval(8)
+        while !FileManager.default.fileExists(atPath: portionFile(book.fingerprint).path), Date() < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: portionFile(book.fingerprint).path), "Two seconds after the change, it is in iCloud Drive")
+    }
+
+    func testReadingEstimatesSyncButTheQuestionCountsStayOnTheDevice() async throws {
+        let phone = try device(), tablet = try device()
+        phone.defaults.set(240, forKey: PortionSettings.latinPaceKey)
+        phone.defaults.set(false, forKey: PortionSettings.showPaceKey)
+        phone.defaults.set(2, forKey: PortionSettings.askedLatinKey)
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        XCTAssertEqual(PortionSettings.latinPace(tablet.defaults), 240)
+        XCTAssertFalse(PortionSettings.showsPace(tablet.defaults))
+        XCTAssertNil(tablet.defaults.object(forKey: PortionSettings.askedLatinKey))
     }
 }

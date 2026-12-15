@@ -177,6 +177,9 @@ struct SyncedSettings: Codable, Equatable {
         "audio.voice", "audio.followsText", "audio.speed",
         "audio.speed.system",
         "ai.configuration", "zlibrary.origin", "zlibrary.feed", "zlibrary.searchOrder",
-        "discover.lists"
+        "discover.lists",
+        // Today's portion: the two reading estimates and Show pace. How often the estimate
+        // was questioned, and the choice to pause Listen at a stop, stay on the device.
+        "reading.pace.latin", "reading.pace.cjk", "reading.showPace"
     ]
 }

@@ -12,10 +12,12 @@ struct SyncFolder {
     var library: URL { root.appendingPathComponent("Library", isDirectory: true) }
     var chats: URL { root.appendingPathComponent("Chats", isDirectory: true) }
     var voiceNotes: URL { root.appendingPathComponent("VoiceNotes", isDirectory: true) }
+    /// Today's portion, one record per book fingerprint. Older versions of Leaf never look here.
+    var portions: URL { root.appendingPathComponent("Portions", isDirectory: true) }
     var settings: URL { root.appendingPathComponent("Settings.json") }
 
     func prepare() throws {
-        for directory in [books, covers, customCovers, library, chats, voiceNotes] {
+        for directory in [books, covers, customCovers, library, chats, voiceNotes, portions] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
     }
