@@ -114,7 +114,11 @@ struct PortionAboutSection: View {
     private func pace(today: PortionDay) -> PaceWord? {
         let leftAtStart: Double
         let readSinceStart: Double
-        let reached = record.reached ?? plan.start
+        // A stop set for the day keeps the starting place for the through-yesterday comparison.
+        // Another portion starts after reading today, so it cannot supply that baseline.
+        let portion = record.savedDatePortion(for: plan, on: today)
+        let baseline = portion?.basis == .another ? nil : portion?.from
+        let reached = baseline ?? record.reached ?? plan.start
         if isPDF {
             guard let pageCount, let start = PDFLocator.pageIndex(plan.start.locator),
                   let current = PDFLocator.pageIndex(reached.locator) else { return nil }
@@ -202,10 +206,15 @@ private struct PortionDateEditor: View {
 }
 
 extension PortionRecord {
-    /// A Library caption uses the already stored stop for this day and revision.
-    func libraryStopLabel(for plan: PortionPlan, on day: PortionDay) -> String? {
+    fileprivate func savedDatePortion(for plan: PortionPlan, on day: PortionDay) -> TodaysPortion? {
         guard case .finishBy(let date) = plan.amount, day <= date,
               let today, today.day == day, today.planID == plan.id, today.planRevision == plan.revision else { return nil }
+        return today
+    }
+
+    /// A Library caption uses the already stored stop for this day and revision.
+    func libraryStopLabel(for plan: PortionPlan, on day: PortionDay) -> String? {
+        guard let today = savedDatePortion(for: plan, on: day) else { return nil }
         if case .minutes = today.amount { return nil }
         if today.passedAt != nil { return String(localized: "Past today's stop") }
         if let page = PDFLocator.pageIndex(today.stop.locator), page < Int.max {

@@ -95,7 +95,7 @@ final class LibraryPortionUITests: XCTestCase {
     }
 
     @MainActor func testPercentShelfAndAboutAcrossOrientations() {
-        let app = launch("\(plan)|stop=@0.54|startDay=-1|reached=@0.1")
+        let app = launch("\(plan)|stop=@0.54|startDay=-1|from=@0.25|reached=@0.75")
         for (direction, name): (UIDeviceOrientation, String) in [(.portrait, "portrait"), (.landscapeLeft, "landscape")] {
             if direction.isLandscape {
                 setReaderOrientation(direction, app: app)
@@ -115,7 +115,7 @@ final class LibraryPortionUITests: XCTestCase {
     }
 
     @MainActor func testPDFStopShelfAcrossOrientations() {
-        let app = launch("book=\(pdf)|\(plan)|start=pdf:0@0|reached=pdf:2@0.67|stop=pdf:3@1")
+        let app = launch("book=\(pdf)|\(plan)|startDay=-1|start=pdf:0@0|from=pdf:2@0.67|reached=pdf:3@1|stop=pdf:3@1")
         let card = app.buttons["continueReading-\(pdf)"]
         let shelf = app.scrollViews["continueReadingShelf"]
         for (direction, name): (UIDeviceOrientation, String) in [(.portrait, "portrait"), (.landscapeLeft, "landscape")] {
@@ -143,6 +143,20 @@ final class LibraryPortionUITests: XCTestCase {
         hasLabel("20 Dec · Ahead", date)
         hasLabel("Through p. 4", element("aboutPortionToday", in: app))
         capture("PDF date plan, landscape")
+    }
+
+    @MainActor func testShelfGeometryWithoutAPortionInLandscape() {
+        let app = launch("plan=none")
+        setReaderOrientation(.landscapeLeft, app: app)
+        assertShelfGeometry(app)
+        let shelf = app.scrollViews["continueReadingShelf"]
+        let top = app.navigationBars.firstMatch.frame.maxY
+        let bottom = app.tabBars.firstMatch.frame.minY
+        let evidence = XCTAttachment(string: "Shelf height: \(shelf.frame.height)\nViewport between bars: \(bottom - top)\n"
+            + "Toolbar bottom: \(top) · Tab bar top: \(bottom)\nShelf frame: \(shelf.frame)")
+        evidence.name = "Landscape viewport without a plan"
+        evidence.lifetime = .keepAlways
+        add(evidence)
     }
 
     @MainActor func testPassedStopAtLargestTextWithPaceHidden() {
