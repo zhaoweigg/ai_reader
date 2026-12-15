@@ -92,7 +92,8 @@ extension ReaderModel: PortionSource {
     func markPortion(_ preview: PortionPreview, basis: TodaysPortion.Basis, listenPauses: Bool?) throws {
         guard portionIsAvailable, let book, let store = library.portions else { throw PortionError.unavailable }
         // TP-9: `listenPauses` is kept for that portion on this device.
-        try store.mark(book.fingerprint, preview: preview, basis: basis, spoken: preview.startKind == .spoken)
+        let portion = try store.mark(book.fingerprint, preview: preview, basis: basis, spoken: preview.startKind == .spoken)
+        onPortionMarked?(portion)
     }
 
     /// Today's stop was passed by reading: a new portion today is "another", and starts at
@@ -246,6 +247,7 @@ extension ReaderModel: PortionSource {
         self.model = model
         model.onPortionReading = { [weak self] state in self?.noteReading(state) }
         model.onPortionJump = { [weak self] in self?.noteJump() }
+        model.onPortionMarked = { [weak self] in self?.noteMarked($0) }
         stateSubscription = model.$portionStopState.removeDuplicates().dropFirst()
             .sink { [weak self] state in self?.noteState(state) }
         guard model.portionIsAvailable else { return }
@@ -304,6 +306,16 @@ extension ReaderModel: PortionSource {
         guard state == .past, let last = lastReading, last != .past, model?.returnPoint == nil,
               let portion, markedFor == nil, portion.passedAt == nil, !unmatched else { return }
         try? store?.markPassed(fingerprint, portion: portion.id)
+    }
+
+    /// Marked here, in this sitting. A sitting that runs past midnight keeps an earlier mark, but
+    /// one marked after midnight is for the new day: the sitting moves to it, so the new mark is
+    /// today's here and never shown as marked on another device for a later day.
+    func noteMarked(_ portion: TodaysPortion) {
+        guard let day = sittingDay, portion.day > day else { return }
+        sittingDay = portion.day
+        objectWillChange.send()
+        reconcile()
     }
 
     /// A jump (the slider, Contents, a link, a way back): what is read next does not follow from before.

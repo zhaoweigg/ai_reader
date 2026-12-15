@@ -309,6 +309,20 @@ final class PortionMinutesEngineTests: XCTestCase {
 
     // MARK: The day, the end of the book, a stop that cannot be placed
 
+    /// A sitting that began before midnight: a stop marked after midnight is today's here, painted,
+    /// never shown as marked on another device for a later day.
+    func testAStopMarkedAfterMidnightInASittingThatBeganBeforeIsPainted() async throws {
+        let (book, url) = try prepare("The Art of Noticing.epub")
+        let model = try await show(book, url: url)
+        // The book opened "yesterday"; marking stamps the stop with today's day.
+        let (portion, _) = keeper(book, model, today: PortionClock.today.adding(days: -1))
+        let preview = try await mark(5, book, model, portion)
+        XCTAssertEqual(model.portionStop, preview.stop)
+        XCTAssertNil(portion.markedFor)
+        XCTAssertEqual(portion.sittingDay, PortionClock.today)
+        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.pageStartFraction)?.text.hasPrefix("Today · about"), true)
+    }
+
     func testAMinutesPortionFromAnEarlierDayIsClearedOnOpeningAndTheLastPageRunsToTheEnd() async throws {
         let (book, url) = try prepare("The Art of Noticing.epub")
         var model = try await show(book, url: url)

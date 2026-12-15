@@ -171,7 +171,9 @@ final class TodaysPortionUITests: XCTestCase {
         }
     }
     /// The line's row, and every control that floats near it, by frame.
-    @MainActor private func assertLineClear(_ app: XCUIApplication, _ context: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// `movedOver` names controls the test itself dragged over the line (the floating Ask Leaf button may float over anything).
+    @MainActor private func assertLineClear(_ app: XCUIApplication, _ context: String, movedOver: Set<String> = [],
+                                            file: StaticString = #filePath, line: UInt = #line) {
         showControls(app)
         let row = element("portionLineRow", app)
         XCTAssertTrue(row.waitForExistence(timeout: 5), context, file: file, line: line)
@@ -179,7 +181,7 @@ final class TodaysPortionUITests: XCTestCase {
         let floating: [(String, XCUIElement)] = [("Ask Leaf", app.buttons["openReaderChat"]), ("player", app.otherElements["readerAudioPlayer"]),
                                                  ("way back", app.buttons["returnToReading"]), ("slider", app.sliders["readingProgress"]),
                                                  ("Contents", app.buttons["Contents"]), ("Appearance", app.buttons["Appearance"])]
-        for (name, other) in floating where other.exists && !other.frame.isEmpty {
+        for (name, other) in floating where !movedOver.contains(name) && other.exists && !other.frame.isEmpty {
             XCTAssertFalse(row.frame.intersects(other.frame), "\(context): the line \(row.frame) overlaps \(name) \(other.frame)", file: file, line: line)
         }
         try? captureReaderFrames(context, app: app)
@@ -284,8 +286,10 @@ final class TodaysPortionUITests: XCTestCase {
         // Across the chapter boundary to the stop and back again.
         let chapter = app.staticTexts["readerChapterTitle"]
         readUntil(app, "\(name): the stop in the next chapter") { $0["state"] == "showing" }
-        let stopChapter = chapter.label
         assertStrokeOnScreen(app, "\(name) next chapter")
+        showControls(app) // The chapter's name is in the controls.
+        XCTAssertTrue(chapter.waitForExistence(timeout: 5))
+        let stopChapter = chapter.label
         for _ in 0..<12 where chapter.label == stopChapter { turnBack(app) }
         XCTAssertNotEqual(chapter.label, stopChapter, "\(name): back into the chapter before")
         XCTAssertTrue(waitProbe(app) { $0["state"] == "ahead" && $0["stroke"] == "none" }, "\(probe(app))")
@@ -457,11 +461,11 @@ final class TodaysPortionUITests: XCTestCase {
         let pause = app.buttons["audioPlayPause"]
         if pause.waitForExistence(timeout: 5), pause.label == "Pause listening" { pause.tap() }
         showControls(app)
-        assertLineClear(app, "\(name) player up")
+        assertLineClear(app, "\(name) player up", movedOver: ["Ask Leaf"])
         capture("\(name) the player with the line")
         setReaderOrientation(.landscapeLeft, app: app)
         showControls(app)
-        assertLineClear(app, "\(name) player up landscape")
+        assertLineClear(app, "\(name) player up landscape", movedOver: ["Ask Leaf"])
         capture("\(name) the player with the line, landscape")
     }
 

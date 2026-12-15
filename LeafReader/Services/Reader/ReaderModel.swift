@@ -71,6 +71,8 @@ final class ReaderModel: NSObject, ObservableObject {
     var portionStop: PortionPlace?
     /// Called for each jump (the slider, Contents, a link, a way back), which never counts as reading through the stop.
     var onPortionJump: (() -> Void)?
+    /// A portion marked here, in this sitting (the sheet's Mark my stop).
+    var onPortionMarked: ((TodaysPortion) -> Void)?
     /// What the last minutes preview counted, for the sheet's pace note.
     var lastPortionPlacement: Placement?
     /// A fixed-layout book or comic: Today's portion is not offered.

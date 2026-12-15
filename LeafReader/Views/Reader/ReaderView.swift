@@ -31,6 +31,7 @@ struct ReaderContent: View {
     @StateObject private var audio: ReadAloudSession
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var library: LibraryStore
@@ -429,7 +430,9 @@ struct ReaderContent: View {
         .environment(\.leafTheme, theme)
         .preferredColorScheme(theme.colorScheme)
         .tint(theme.accent)
-        .presentationDetents(panel == .appearance || panel == .footnote || panel == .portion ? [.medium, .large] : [.large])
+        // Today's portion opens at half height, unless accessibility text sizes need the whole sheet for Mark my stop.
+        .presentationDetents(panel == .appearance || panel == .footnote || (panel == .portion && !dynamicTypeSize.isAccessibilitySize)
+                             ? [.medium, .large] : [.large])
         .presentationDragIndicator(panel == .appearance || panel == .footnote || panel == .portion ? .visible : .automatic)
         .presentationBackgroundInteraction(panel == .appearance ? .enabled(upThrough: .medium) : .disabled)
     }
