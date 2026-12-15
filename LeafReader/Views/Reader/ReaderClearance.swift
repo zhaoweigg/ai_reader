@@ -28,6 +28,8 @@ extension View {
             GeometryReader { geometry in
                 Color.clear.preference(key: ReaderControlHeights.self, value: [control: geometry.size.height])
             }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 }

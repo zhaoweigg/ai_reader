@@ -152,16 +152,13 @@ struct ReaderContent: View {
                     if chatIsPresented { Spacer(minLength: 0) }
                 }.environment(\.leafTheme, theme)
             }
-            VStack(spacing: 0) {
-                readerHeader.measureReaderControl(.header)
-                Spacer(minLength: 0)
-                readerFooter { EmptyView() }.measureReaderControl(.footer)
+            if showsControls {
+                VStack(spacing: 0) {
+                    readerHeader.measureReaderControl(.header)
+                    Spacer(minLength: 0)
+                    readerFooter { EmptyView() }.measureReaderControl(.footer)
+                }.transition(.opacity)
             }
-            // Measure the footer even in immersive reading so the launcher's
-            // resting position is available before the controls are revealed.
-            .opacity(showsControls ? 1 : 0)
-            .allowsHitTesting(showsControls)
-            .accessibilityHidden(!showsControls)
             if model.isReady, !model.isLocked, model.error == nil, panel == nil, !chatIsPresented {
                 if chatButtonIsMoving {
                     // Consume the finishing tap, including taps over the reader controls.
@@ -215,6 +212,13 @@ struct ReaderContent: View {
                 .environment(\.leafTheme, theme)
             }
             recapOffer
+        }
+        .background(alignment: .bottom) {
+            // The immersive launcher uses the empty footer as its resting reference.
+            if !showsControls {
+                readerFooter { EmptyView() }.measureReaderControl(.footer)
+                    .hidden().allowsHitTesting(false).accessibilityHidden(true)
+            }
         }
         .background {
             GeometryReader { geometry in
@@ -504,7 +508,7 @@ struct ReaderContent: View {
     private func readerFooter<PortionLine: View>(@ViewBuilder portionLine: () -> PortionLine) -> some View {
         VStack(spacing: 0) {
             Rectangle().fill(theme.foreground.opacity(0.08)).frame(height: 1)
-            if showsControls { portionLine().padding(.horizontal, 12) }
+            portionLine().padding(.horizontal, 12)
             VStack(spacing: 4) {
                 HStack(spacing: 12) {
                     Button { model.send("previous") } label: { Image(systemName: "chevron.left").frame(width: 44, height: Self.progressButtonHeight) }.accessibilityLabel("Previous page")
