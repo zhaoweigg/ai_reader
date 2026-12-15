@@ -70,8 +70,8 @@ final class LibraryPortionUITests: XCTestCase {
         }
     }
 
-    @MainActor private func openAbout(_ app: XCUIApplication) {
-        pressVisibleCentre(of: app.buttons["featuredBook"], in: app, duration: 1.2)
+    @MainActor private func openAbout(_ app: XCUIApplication, card: XCUIElement? = nil) {
+        pressVisibleCentre(of: card ?? app.buttons["featuredBook"], in: app, duration: 1.2)
         let about = app.buttons["About this book"]
         XCTAssertTrue(about.waitForExistence(timeout: 5))
         about.tap()
@@ -96,7 +96,7 @@ final class LibraryPortionUITests: XCTestCase {
     }
 
     @MainActor func testPDFStopShelfAcrossOrientations() {
-        let app = launch("book=\(pdf)|\(plan)|start=pdf:40@0.33|stop=pdf:73@0.61")
+        let app = launch("book=\(pdf)|\(plan)|start=pdf:0@0|reached=pdf:2@0.67|stop=pdf:3@1")
         let card = app.buttons["continueReading-\(pdf)"]
         let shelf = app.scrollViews["continueReadingShelf"]
         for (direction, name): (UIDeviceOrientation, String) in [(.portrait, "portrait"), (.landscapeLeft, "landscape")] {
@@ -107,13 +107,20 @@ final class LibraryPortionUITests: XCTestCase {
                 start.press(forDuration: 0, thenDragTo: shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3)))
             }
             XCTAssertEqual(visibleFrame(of: card, in: app).width, card.frame.width, accuracy: 2)
-            hasLabel("Through p. 74", card)
+            hasLabel("Through p. 4", card)
             capture("PDF page shelf, \(name)")
+            if direction.isLandscape { break }
             for _ in 0..<3 where app.buttons["featuredBook"].frame.minX < 23 {
                 let start = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3))
                 start.press(forDuration: 0, thenDragTo: shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.3)))
             }
         }
+        openAbout(app, card: card)
+        let date = element("aboutPortionDate", in: app)
+        reveal(date, in: app)
+        hasLabel("20 Dec · Ahead", date)
+        hasLabel("Through p. 4", element("aboutPortionToday", in: app))
+        capture("PDF date plan, landscape")
     }
 
     @MainActor func testPassedStopAtLargestTextWithPaceHidden() {
@@ -210,5 +217,12 @@ final class LibraryPortionUITests: XCTestCase {
         tapVisibleCentre(of: download, in: downloadApp)
         XCTAssertTrue(downloadApp.webViews["bookWebView"].waitForExistence(timeout: 15), "Download opens the book in the reader")
         capture("Reader opened from iCloud-only plan")
+        let close = downloadApp.buttons["closeBook"]
+        if !close.exists { downloadApp.webViews["bookWebView"].tap() }
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(downloadApp.buttons["featuredBook"].waitForExistence(timeout: 5))
+        openAbout(downloadApp)
+        hasLabel("Syncs with your Leaf folder in iCloud Drive", element("aboutPortionSync", in: downloadApp))
     }
 }
