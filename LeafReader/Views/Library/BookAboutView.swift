@@ -11,11 +11,12 @@ struct BookAboutView: View {
     static let passageMenuLength = 80
 
     let bookID: UUID
-    let onOpenSeriesBook: (UUID) -> Void
+    let onOpenBook: (UUID) -> Void
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var journal: ReadingPlaceJournal
     @EnvironmentObject private var reviews: BookReviewStore
     @EnvironmentObject private var sync: ICloudSync
+    @EnvironmentObject private var portions: ReadingPortionStore
     @Environment(\.leafTheme) private var theme
     @Environment(\.scenePhase) private var scenePhase
 
@@ -39,10 +40,16 @@ struct BookAboutView: View {
             if let book {
                 VStack(alignment: .leading, spacing: 22) {
                     header(book)
+                    if let record = portions.record(book.fingerprint), let plan = record.plan,
+                       case .finishBy(let date) = plan.amount {
+                        PortionAboutSection(record: record, plan: plan, finishBy: date, isPDF: book.format == .pdf,
+                                            localFile: library.isDownloaded(book) ? library.fileURL(book) : nil,
+                                            onDownload: { onOpenBook(book.id) })
+                    }
                     finishedButton(book)
                     if let series = book.series {
                         NavigationLink {
-                            SeriesPageView(seriesID: series.id, onOpen: onOpenSeriesBook)
+                            SeriesPageView(seriesID: series.id, onOpen: onOpenBook)
                         } label: { Label("View series", systemImage: "books.vertical").font(.body.weight(.semibold)) }
                         .accessibilityIdentifier("aboutViewSeries")
                     }
