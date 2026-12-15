@@ -290,7 +290,11 @@ final class TodaysPortionUITests: XCTestCase {
         showControls(app) // The chapter's name is in the controls.
         XCTAssertTrue(chapter.waitForExistence(timeout: 5))
         let stopChapter = chapter.label
-        for _ in 0..<12 where chapter.label == stopChapter { turnBack(app) }
+        // Scroll hides the controls as the page moves: bring them up to read the chapter's name.
+        for _ in 0..<12 {
+            turnBack(app); showControls(app)
+            if chapter.waitForExistence(timeout: 3), chapter.label != stopChapter { break }
+        }
         XCTAssertNotEqual(chapter.label, stopChapter, "\(name): back into the chapter before")
         XCTAssertTrue(waitProbe(app) { $0["state"] == "ahead" && $0["stroke"] == "none" }, "\(probe(app))")
         readUntil(app, "\(name): forward to the stop again") { $0["state"] == "showing" }
@@ -480,7 +484,10 @@ final class TodaysPortionUITests: XCTestCase {
         let estimate = waitForPreview(app, about: 10)
         capture("Largest text sheet")
         let mark = app.buttons["portionMark"]
-        assertOnScreen(mark, in: app, overBars: true, "Mark my stop at the largest size")
+        // The whole button is inside the window and takes taps. (assertOnScreen would count the
+        // library's tab bar, still in the hierarchy behind the reader and the sheet, as covering it.)
+        XCTAssertTrue(app.frame.contains(mark.frame), "Mark my stop at the largest size: \(mark.frame) in \(app.frame)")
+        XCTAssertTrue(mark.isHittable, "Mark my stop at the largest size takes taps")
         markStop(app)
         XCTAssertEqual(lineText(app), "Today · about \(estimate) min to your stop")
         assertLineClear(app, "Largest text before the stop")
