@@ -1413,9 +1413,17 @@ final class ReaderEngineTests: XCTestCase {
                     const packet = await window.Leaf.readAloudChunk({locator, stop});
                     rows.push(packet.stopOffset === null ? 'unmatched' : packet.text.slice(0, packet.stopOffset));
                 }
-                return rows;
-                """, arguments: [:], in: nil, contentWorld: .page) as? [String]
-            XCTAssertEqual(outcomes, ["Quiet marked", "Quiet marked漢", "Quiet marked漢\n   二句。", "unmatched", "unmatched", "unmatched"])
+                return { rows, locator };
+                """, arguments: [:], in: nil, contentWorld: .page) as? [String: Any]
+            XCTAssertEqual(outcomes?["rows"] as? [String], ["Quiet marked", "Quiet marked漢",
+                "Quiet marked漢\n   二句。", "unmatched", "unmatched", "unmatched"])
+            let locator = try XCTUnwrap(outcomes?["locator"] as? String)
+            let loaded = try await model.readAloudPassage(at: locator)
+            let passage = try XCTUnwrap(loaded)
+            let at = (passage.text as NSString).range(of: "再来。").location
+            let sentence = try await model.spokenSentenceStart(ReadAloudSpokenPosition(passage: passage, offset: at))
+            let started = try await model.readAloudPassage(at: sentence)
+            XCTAssertEqual(started?.text, "再来。")
         }
     }
 
@@ -1478,6 +1486,8 @@ final class ReaderEngineTests: XCTestCase {
                 """) as? [[String]]
             var durations = [Double]()
             for location in try XCTUnwrap(locations) {
+                // Each seek includes the cost of preparing the section from scratch.
+                _ = try await web.evaluateJavaScript("window.Leaf.clearReadAloud()")
                 let start = ProcessInfo.processInfo.systemUptime
                 let passage = try await model.readAloudPassage(at: location[0], stop: location[1])
                 durations.append(ProcessInfo.processInfo.systemUptime - start)
@@ -1485,6 +1495,9 @@ final class ReaderEngineTests: XCTestCase {
                 XCTAssertEqual(offset, 6)
                 XCTAssertEqual((try XCTUnwrap(passage?.text) as NSString).substring(to: offset), "风吹过稻田。")
                 XCTAssertGreaterThan(passage?.chapterOffset ?? 0, 400_000)
+                let following = try await model.readAloudPassage(at: passage?.nextLocator, stop: location[1])
+                XCTAssertGreaterThan(following?.chapterOffset ?? 0, passage?.chapterOffset ?? 0)
+                XCTAssertNil(following?.stopOffset)
             }
             let evidence = "flow=\(scrolling ? "Scroll" : "Pages") offsets=450000,900000 seconds=\(durations)"
             let attachment = XCTAttachment(string: evidence)

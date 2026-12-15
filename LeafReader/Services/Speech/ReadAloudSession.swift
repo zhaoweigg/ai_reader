@@ -328,7 +328,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     @Published var isPresented = false
     @Published var followsText: Bool { didSet {
         defaults.set(followsText, forKey: "audio.followsText")
-        if state == .playing, let stop = pendingStop, stop.locator == stopLocator {
+        if followsText != oldValue, state == .playing, let stop = pendingStop, stop.locator == stopLocator {
             restartVoice()
         } else if isForeground, let passage, let spokenRange { highlight?(passage, spokenRange, followsText) }
     } }
@@ -410,9 +410,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         #if DEBUG
         // Explicit simulator UI launches can exercise real AVSpeech playback with
         // the runtime's installed voices; ordinary launches always stay strict.
-        if UITesting.testID != nil, UITesting.flag(.appleSpeech) {
-            highQuality = false
-        }
+        if UITesting.testID != nil, UITesting.flag(.appleSpeech) { highQuality = false }
         #endif
         self.speaker = speaker ?? SystemReadAloudSpeaker(requiresHighQuality: highQuality)
         speed = Self.savedSpeed(defaults: defaults)
@@ -711,9 +709,9 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     private func finishSpeech() {
         guard let passage, let end = speechEnd, state == .playing || state == .paused else { return }
         speechEnd = nil
-        offset = end
         if let stop = pendingStop, end >= stop.offset {
             if end == stop.offset, stop.locator == stopLocator {
+                offset = end
                 learnPace()
                 pausedAtStop = true
                 state = .paused
@@ -724,13 +722,18 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
                 reportStop(stop, in: passage)
                 return
             }
+            let token = generation
             reportStop(stop, in: passage)
             // The reader may navigate or stop from its callback.
-            guard self.passage?.locator == passage.locator, offset == end, speechEnd == nil,
-                  state == .playing || state == .paused else { return }
+            guard generation == token, speechEnd == nil else { return }
         }
-        if end == (passage.text as NSString).length { advance() }
-        else if state == .playing { speakCurrent() }
+        if end == passage.text.utf16.count {
+            advance()
+        } else {
+            // The pause was disarmed after this shorter utterance was queued.
+            offset = end
+            if state == .playing { speakCurrent() }
+        }
     }
     private func advance() {
         guard let passage else { return }

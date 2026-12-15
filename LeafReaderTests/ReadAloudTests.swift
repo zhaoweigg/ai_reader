@@ -489,7 +489,13 @@ import UIKit
         let first = passage(0, text: text, stopOffset: text.utf16.count)
         let second = passage(1)
         session.stopLocator = "today"
-        session.source = { locator, _ in locator == nil ? first : locator == second.locator ? second : nil }
+        session.source = { locator, _ in
+            switch locator {
+            case nil, first.locator: return first
+            case second.locator: return second
+            default: return nil
+            }
+        }
         session.start(); try await eventually(timeout: 5) { session.state == .playing }
         speaker.finished?()
         XCTAssertTrue(session.pausedAtStop)

@@ -234,6 +234,7 @@ async function simpleBook(file, format) {
     let url;
     return {
         metadata: { title, language: 'en' },
+        isPlainText: format === 'txt',
         sections: [{ id: 'text', size: html.length, load: () => url ||= URL.createObjectURL(new Blob([html], {type:'text/html'})),
             unload: () => { if(url) URL.revokeObjectURL(url); url = null; },
             createDocument: async () => new DOMParser().parseFromString(html, 'text/html'), resolveHref: href => href }],
