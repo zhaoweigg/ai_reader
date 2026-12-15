@@ -38,14 +38,14 @@ import PDFKit
         webView.callAsyncJavaScript("await window.Leaf.setSpokenRange({passage,locator,location,length,follow,bottomClearance});",
             arguments: arguments, in: nil, in: .page, completionHandler: nil)
     }
-    func readAloudPassage(at position: String?) async throws -> ReadAloudPassage? {
+    func readAloudPassage(at position: String?, stop: String? = nil) async throws -> ReadAloudPassage? {
         guard isReady, !isLocked, error == nil else { throw ReadAloudError.unavailable }
         if let pdfView, let document = pdfView.document {
-            return try await PDFReadAloudSource.passage(in: document, at: position ?? visiblePDFListeningPosition())
+            return try await PDFReadAloudSource.passage(in: document, at: position ?? visiblePDFListeningPosition(), stop: stop)
         }
         guard let webView else { throw ReadAloudError.unavailable }
-        let value = try await webView.callAsyncJavaScript("return await window.Leaf.readAloudChunk({locator});",
-            arguments: ["locator": position ?? locator], in: nil, contentWorld: .page)
+        let value = try await webView.callAsyncJavaScript("return await window.Leaf.readAloudChunk({locator, stop});",
+            arguments: ["locator": position ?? locator, "stop": stop as Any? ?? NSNull()], in: nil, contentWorld: .page)
         guard !(value is NSNull), let dictionary = value as? [String: Any] else { return nil }
         return try JSONDecoder().decode(ReadAloudPassage.self, from: JSONSerialization.data(withJSONObject: dictionary))
     }
@@ -79,7 +79,7 @@ import PDFKit
 }
 
 enum PDFReadAloudSource {
-    @MainActor static func passage(in document: PDFDocument, at position: String) async throws -> ReadAloudPassage? {
+    @MainActor static func passage(in document: PDFDocument, at position: String, stop: String? = nil) async throws -> ReadAloudPassage? {
         guard let start = PDFLocator.cursor(position), start.page < document.pageCount else { return nil }
         for index in start.page..<document.pageCount {
             try Task.checkCancellation()
@@ -98,8 +98,12 @@ enum PDFReadAloudSource {
                 let content = text.substring(with: range)
                 let next = end == text.length ? PDFLocator.position(page: index + 1, offset: 0) : PDFLocator.position(page: index, offset: end)
                 if !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let endsStopPage = stop == PDFLocator.page(index) && (end == text.length
+                        || text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted,
+                            range: NSRange(location: end, length: text.length - end)).location == NSNotFound)
                     return ReadAloudPassage(text: content, locator: PDFLocator.position(page: index, offset: offset), nextLocator: next,
-                        language: "", label: "Page \(index + 1)", chapterOffset: offset, chapterLength: text.length)
+                        language: "", label: "Page \(index + 1)", chapterOffset: offset, chapterLength: text.length,
+                        stopOffset: endsStopPage ? range.length : nil)
                 }
                 offset = end
             }

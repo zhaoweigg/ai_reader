@@ -28,8 +28,9 @@ import UIKit
 }
 
 @MainActor final class ReadAloudTests: XCTestCase {
-    private func passage(_ index: Int, text: String? = nil) -> ReadAloudPassage {
-        ReadAloudPassage(text: text ?? "Passage \(index)", locator: "position:\(index)", nextLocator: "position:\(index + 1)", language: "en-US", label: "Chapter \(index)")
+    private func passage(_ index: Int, text: String? = nil, stopOffset: Int? = nil) -> ReadAloudPassage {
+        ReadAloudPassage(text: text ?? "Passage \(index)", locator: "position:\(index)", nextLocator: "position:\(index + 1)",
+                         language: "en-US", label: "Chapter \(index)", stopOffset: stopOffset)
     }
     private func setup(nowPlaying: RecordingNowPlaying? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime })
         -> (ReadAloudSession, RecordingSpeaker, URL, UserDefaults) {
@@ -51,7 +52,7 @@ import UIKit
         session.book = ReadAloudBookInfo(title: "The Art of Noticing", author: "Leaf Editions", coverURL: cover)
         XCTAssertEqual(player.shown, [], "Nothing plays yet, so the Lock Screen stays empty")
         XCTAssertGreaterThan(player.cleared, 0)
-        session.source = { [self] locator in
+        session.source = { [self] locator, _ in
             let index = Int(locator?.split(separator: ":").last ?? "0") ?? 0
             return index < 3 ? passage(index) : nil
         }
@@ -84,7 +85,7 @@ import UIKit
         let (session, speaker, _, defaults) = setup(nowPlaying: player, clock: { now })
         session.book = ReadAloudBookInfo(title: "The Art of Noticing", author: "Leaf Editions", coverURL: nil)
         let latin = String(repeating: "Noticing is a practice. ", count: 20), chinese = String(repeating: "注意是一种练习。", count: 50)
-        session.source = { locator in
+        session.source = { locator, _ in
             switch locator {
             case nil, "position:0":
                 return ReadAloudPassage(text: latin, locator: "position:0", nextLocator: "position:1", language: "", label: "Chapter 1", chapterOffset: 1000, chapterLength: 4000)
@@ -136,7 +137,7 @@ import UIKit
     func testRemoteCommandsDrivePlaybackLikeThePlayerButtons() async throws {
         let player = RecordingNowPlaying()
         let (session, speaker, _, _) = setup(nowPlaying: player)
-        session.source = { [self] locator in
+        session.source = { [self] locator, _ in
             let index = Int(locator?.split(separator: ":").last ?? "0") ?? 0
             return index < 4 ? passage(index) : nil
         }
@@ -192,7 +193,7 @@ import UIKit
     func testSpeedChangeRestartsOnceAtTheCursorAndDoesNotUnpause() async throws {
         let (session, speaker, directory, defaults) = setup()
         let value = passage(2, text: "Alpha 😀 beta gamma")
-        session.source = { locator in locator == "position:3" ? nil : value }
+        session.source = { locator, _ in locator == "position:3" ? nil : value }
         session.start(at: "position:2", offset: 9)
         try await eventually(timeout: 5) { session.state == .playing }
         let count = speaker.spoken.count
@@ -211,7 +212,7 @@ import UIKit
     func testRetainsOnlyCurrentAndOnePrefetchedPassageAndFinishesAtBookEnd() async throws {
         let (session, speaker, directory, _) = setup()
         var calls: [String?] = []
-        session.source = { [self] locator in
+        session.source = { [self] locator, _ in
             calls.append(locator)
             let index = Int(locator?.split(separator: ":").last ?? "0") ?? 0
             return index < 3 ? passage(index) : nil
@@ -227,7 +228,7 @@ import UIKit
     }
     func testPauseDuringSourceLoadDoesNotStartUntilResumed() async throws {
         let (session, speaker, _, _) = setup()
-        session.source = { [self] locator in
+        session.source = { [self] locator, _ in
             try await Task.sleep(for: .milliseconds(100))
             return locator == nil ? passage(0) : nil
         }
@@ -239,7 +240,7 @@ import UIKit
     func testSpokenRangesTrackResumeOffsetsStayPausedAndClearWithoutChangingSavedCursor() async throws {
         let (session, speaker, _, _) = setup()
         let value = passage(0, text: "Alpha 😀 beta gamma")
-        session.source = { locator in locator == "position:1" ? nil : value }
+        session.source = { locator, _ in locator == "position:1" ? nil : value }
         var highlighted: NSRange?, latestPassage: ReadAloudPassage?, following = false
         session.highlight = { passage, range, follow in latestPassage = passage; highlighted = passage == nil ? nil : range; following = follow }
         session.start(); try await eventually(timeout: 5) { session.state == .playing }
@@ -260,7 +261,7 @@ import UIKit
         let (session, speaker, _, _) = setup()
         let first = passage(0, text: "First sentence. Another one.")
         let second = passage(1, text: "Next chapter starts here.")
-        session.source = { locator in locator == nil ? first : locator == first.nextLocator ? second : nil }
+        session.source = { locator, _ in locator == nil ? first : locator == first.nextLocator ? second : nil }
         session.followsText = false
         session.start(); try await eventually(timeout: 5) { session.state == .playing }
         XCTAssertNil(session.markPosition, "Playback preparation hasn't spoken anything")
@@ -278,7 +279,7 @@ import UIKit
     }
     func testReplacingStartIgnoresCancelledLateSourceCompletion() async throws {
         let (session, speaker, _, _) = setup()
-        session.source = { [self] locator in
+        session.source = { [self] locator, _ in
             if locator == "old" { try? await Task.sleep(for: .milliseconds(150)); return passage(0, text: "Old request") }
             if locator == "new" { return passage(1, text: "New request") }
             return nil
@@ -291,7 +292,7 @@ import UIKit
     func testSpeedVoiceChangesResumeAtWordAndSavedCursorSurvivesReopen() async throws {
         let (session, speaker, directory, defaults) = setup()
         let value = passage(2, text: "Alpha 😀 beta gamma")
-        session.source = { locator in locator == "position:3" ? nil : value }
+        session.source = { locator, _ in locator == "position:3" ? nil : value }
         session.start(at: "position:2"); try await eventually(timeout: 5) { session.state == .playing }
         speaker.progressed?(NSRange(location: 9, length: 4))
         session.speed = 1.5
@@ -303,7 +304,7 @@ import UIKit
         session.stop()
         let reopenedSpeaker = RecordingSpeaker()
         let reopened = ReadAloudSession(bookmarkURL: directory.appendingPathComponent("bookmark.json"), defaults: defaults, speaker: reopenedSpeaker)
-        reopened.source = { _ in value }
+        reopened.source = { _, _ in value }
         XCTAssertEqual(reopened.bookmark?.offset, 9); XCTAssertEqual(reopened.speed, 1.5); XCTAssertEqual(reopened.voice, "")
         XCTAssertFalse(reopened.followsText)
         reopened.resumeSaved(); try await eventually(timeout: 5) { reopened.state == .playing }
@@ -312,7 +313,7 @@ import UIKit
     func testInitialHighlightUsesSavedOffsetWithoutACompetingParagraphReveal() async throws {
         let (session, speaker, _, _) = setup()
         let value = passage(0, text: "Alpha 😀 beta gamma")
-        session.source = { locator in locator == "position:1" ? nil : value }
+        session.source = { locator, _ in locator == "position:1" ? nil : value }
         var ranges: [NSRange] = [], reveals: [String] = []
         session.highlight = { passage, range, _ in if passage != nil { ranges.append(range) } }
         session.reveal = { reveals.append($0) }
@@ -328,7 +329,7 @@ import UIKit
     }
     func testPreviousAndNextWhilePausedKeepAudioPaused() async throws {
         let (session, speaker, _, _) = setup()
-        session.source = { [self] locator in passage(Int(locator?.split(separator: ":").last ?? "0") ?? 0) }
+        session.source = { [self] locator, _ in passage(Int(locator?.split(separator: ":").last ?? "0") ?? 0) }
         session.start(); try await eventually(timeout: 5) { session.state == .playing }
         session.next(); try await eventually(timeout: 5) { session.passage?.locator == "position:1" }
         session.pause(); let count = speaker.spoken.count
@@ -339,7 +340,7 @@ import UIKit
     }
     func testStopCancelsPrefetchAndDoesNotPlayLateCompletion() async throws {
         let (session, speaker, _, _) = setup()
-        session.source = { [self] locator in
+        session.source = { [self] locator, _ in
             if locator != nil { try? await Task.sleep(for: .milliseconds(150)); return passage(1) }
             return passage(0)
         }
@@ -349,7 +350,7 @@ import UIKit
     }
     func testAudioInterruptionAndHeadphoneDisconnectPauseWithoutLosingPosition() async throws {
         let (session, _, _, _) = setup()
-        session.source = { [self] locator in locator == nil ? passage(0) : nil }
+        session.source = { [self] locator, _ in locator == nil ? passage(0) : nil }
         session.start(); try await eventually(timeout: 5) { session.state == .playing }
         NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil,
             userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
@@ -363,7 +364,7 @@ import UIKit
         let (session, speaker, directory, _) = setup()
         var rendered: [(String?, NSRange)] = [], sourceCalls = 0
         session.highlight = { passage, range, _ in rendered.append((passage?.locator, range)) }
-        session.source = { [self] locator in
+        session.source = { [self] locator, _ in
             sourceCalls += 1
             let index = Int(locator?.split(separator: ":").last ?? "0") ?? 0
             return index < 4 ? passage(index, text: "Alpha beta gamma") : nil
@@ -401,7 +402,7 @@ import UIKit
     }
     func testBackgroundLoadingRespectsPauseAndBookEndClearsHighlightOnReturn() async throws {
         let (session, speaker, _, _) = setup()
-        session.source = { [self] locator in
+        session.source = { [self] locator, _ in
             try await Task.sleep(for: .milliseconds(80))
             return locator == nil ? passage(0) : nil
         }
@@ -420,7 +421,7 @@ import UIKit
     }
     func testDictationPausesPlaybackSynchronouslyAndKeepsBookmark() async throws {
         let (session, speaker, _, _) = setup()
-        session.source = { [self] _ in passage(0) }
+        session.source = { [self] _, _ in passage(0) }
         session.start(); try await eventually(timeout: 5) { session.state == .playing }
         NotificationCenter.default.post(name: ChatDictationSession.willRecord, object: nil)
         XCTAssertEqual(session.state, .paused, "Pause before dictation takes the shared audio session")
@@ -429,7 +430,7 @@ import UIKit
     }
     func testPlaybackResumeRestoresAudioCategoryAfterDictation() async throws {
         let (session, speaker, _, _) = setup()
-        session.source = { [self] _ in passage(0) }
+        session.source = { [self] _, _ in passage(0) }
         session.start(); try await eventually(timeout: 5) { session.state == .playing }
         session.pause()
         try AVAudioSession.sharedInstance().setCategory(.record, mode: .measurement)
@@ -440,11 +441,187 @@ import UIKit
     }
     func testSourceFailureCanBeReplacedWithoutAffectingBookState() async throws {
         let (session, speaker, _, _) = setup()
-        session.source = { _ in throw ReadAloudError.noText }
+        session.source = { _, _ in throw ReadAloudError.noText }
         session.start(); try await eventually(timeout: 5) { session.state == .failed }
         XCTAssertNotNil(session.error); XCTAssertTrue(speaker.spoken.isEmpty)
-        session.source = { [self] _ in passage(3) }
+        session.source = { [self] _, _ in passage(3) }
         session.start(at: "position:3"); try await eventually(timeout: 5) { session.state == .playing }; XCTAssertNil(session.error)
+    }
+
+    func testPortionPauseUsesCompletionInBackgroundAndRemotePlayResumesExactlyOnce() async throws {
+        let player = RecordingNowPlaying()
+        let (session, speaker, _, _) = setup(nowPlaying: player)
+        let prefix = "The boat arrived. 夜明け。"
+        let suffix = " The next words."
+        let end = prefix.utf16.count
+        let first = passage(0, text: prefix + suffix, stopOffset: end)
+        session.stopLocator = "today"
+        session.source = { locator, stop in
+            XCTAssertEqual(stop, "today")
+            return locator == "position:1" ? nil : first
+        }
+        var heard: [Int] = []
+        session.onStopHeard = { passage, offset in XCTAssertEqual(passage, first); heard.append(offset) }
+        session.start(); try await eventually(timeout: 5) { session.state == .playing }
+        XCTAssertEqual(speaker.spoken, [prefix])
+        session.setForeground(false)
+        speaker.progressed?(NSRange(location: end - 4, length: 4))
+        XCTAssertEqual(session.state, .playing)
+        XCTAssertTrue(heard.isEmpty, "Beginning the last word cannot establish completion")
+        speaker.finished?()
+        XCTAssertEqual(session.state, .paused)
+        XCTAssertTrue(session.pausedAtStop)
+        XCTAssertEqual(player.shown.last?.isPlaying, false)
+        XCTAssertEqual(session.bookmark, ReadAloudBookmark(locator: first.locator, offset: end))
+        XCTAssertEqual(heard, [end])
+        session.setForeground(true)
+        player.handler?(.play)
+        XCTAssertEqual(session.state, .playing)
+        XCTAssertFalse(session.pausedAtStop)
+        XCTAssertEqual(speaker.spoken, [prefix, suffix])
+        speaker.finished?(); try await eventually(timeout: 5) { session.state == .finished }
+        XCTAssertEqual(heard, [end])
+    }
+
+    func testPortionPauseAtPassageEndKeepsTheNextPassageQueuedUntilPlay() async throws {
+        let (session, speaker, _, _) = setup()
+        let text = "End of the sentence."
+        let first = passage(0, text: text, stopOffset: text.utf16.count)
+        let second = passage(1)
+        session.stopLocator = "today"
+        session.source = { locator, _ in locator == nil ? first : locator == second.locator ? second : nil }
+        session.start(); try await eventually(timeout: 5) { session.state == .playing }
+        speaker.finished?()
+        XCTAssertTrue(session.pausedAtStop)
+        XCTAssertEqual(session.passage, first)
+        XCTAssertEqual(speaker.spoken, [text])
+        session.togglePlayback()
+        try await eventually(timeout: 5) { session.passage == second && session.state == .playing }
+        XCTAssertFalse(session.pausedAtStop)
+        XCTAssertEqual(speaker.spoken, [text, second.text])
+        session.previous()
+        try await eventually(timeout: 5) { session.passage == first && session.state == .playing }
+        speaker.finished?()
+        try await eventually(timeout: 5) { session.passage == second && session.state == .playing }
+        XCTAssertFalse(session.pausedAtStop, "Returning to the same stop never rearms it")
+    }
+
+    func testPortionPauseInSecondPassageSurvivesInterruptionAndPlaybackChanges() async throws {
+        let (session, speaker, _, _) = setup()
+        let first = passage(0, text: String(repeating: "word ", count: 160))
+        let prefix = "more words finish the long sentence."
+        let second = passage(1, text: prefix + " The rest follows.", stopOffset: prefix.utf16.count)
+        session.stopLocator = "today"
+        session.source = { locator, _ in locator == nil ? first : locator == second.locator ? second : nil }
+        var heard: [Int] = []
+        session.onStopHeard = { _, offset in heard.append(offset) }
+        session.start(); try await eventually(timeout: 5) { session.state == .playing }
+        speaker.finished?()
+        try await eventually(timeout: 5) { session.passage == second && session.state == .playing }
+        XCTAssertEqual(speaker.spoken, [first.text, prefix])
+        speaker.progressed?(NSRange(location: 5, length: 5))
+        session.speed = 1.5
+        session.voice = "another voice"
+        session.followsText = false
+        XCTAssertEqual(Array(speaker.spoken.suffix(3)), Array(repeating: String(prefix.dropFirst(5)), count: 3))
+        NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil,
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+        try await eventually(timeout: 5) { session.state == .paused }
+        XCTAssertFalse(session.pausedAtStop)
+        XCTAssertTrue(heard.isEmpty)
+        session.resume()
+        XCTAssertEqual(session.state, .playing)
+        speaker.finished?()
+        XCTAssertEqual(heard, [prefix.utf16.count])
+        XCTAssertTrue(session.pausedAtStop)
+    }
+
+    func testPortionSkipDoesNotReportAndUnarmedNarrationReportsOnlyActualCrossing() async throws {
+        let (session, speaker, _, _) = setup()
+        let prefix = "First words."
+        let first = passage(0, text: prefix + " The rest.", stopOffset: prefix.utf16.count)
+        let second = passage(1)
+        session.observedStopLocator = "today"
+        session.source = { locator, stop in
+            XCTAssertEqual(stop, "today")
+            return locator == nil || locator == first.locator ? first : locator == second.locator ? second : nil
+        }
+        var heard: [Int] = []
+        session.onStopHeard = { _, offset in heard.append(offset) }
+        session.start(); try await eventually(timeout: 5) { session.state == .playing }
+        speaker.progressed?(NSRange(location: 6, length: 5))
+        session.next()
+        try await eventually(timeout: 5) { session.passage == second && session.state == .playing }
+        XCTAssertTrue(heard.isEmpty)
+        session.previous()
+        try await eventually(timeout: 5) { session.passage == first && session.state == .playing }
+        XCTAssertEqual(speaker.spoken.last, first.text)
+        speaker.progressed?(NSRange(location: prefix.utf16.count + 1, length: 3))
+        XCTAssertEqual(heard, [prefix.utf16.count])
+        XCTAssertEqual(session.state, .playing)
+        speaker.finished?()
+        try await eventually(timeout: 5) { session.passage == second && session.state == .playing }
+        XCTAssertEqual(heard, [prefix.utf16.count])
+        XCTAssertFalse(session.pausedAtStop)
+    }
+
+    func testPortionArmingDiscardsAnObsoletePrefetch() async throws {
+        let (session, speaker, _, _) = setup()
+        let text = "First words. More words."
+        let first = passage(0, text: text)
+        let second = passage(1, text: text)
+        session.source = { [self] locator, stop in
+            switch locator {
+            case nil, first.locator: return first
+            case second.locator:
+                return stop == nil ? second : passage(1, text: text, stopOffset: "First words.".utf16.count)
+            default: return nil
+            }
+        }
+        session.start(); try await eventually(timeout: 5) { session.state == .playing }
+        session.stopLocator = "today"
+        speaker.finished?()
+        try await eventually(timeout: 5) { session.passage?.locator == second.locator && session.state == .playing }
+        XCTAssertEqual(speaker.spoken.last, "First words.")
+        speaker.finished?()
+        XCTAssertTrue(session.pausedAtStop)
+    }
+
+    func testPortionArmingMidPassageKeepsTheCurrentSpeechOffset() async throws {
+        let (session, speaker, _, _) = setup()
+        let text = "Start here. Finish here. And carry on."
+        session.source = { [self] locator, stop in
+            guard locator != "position:1" else { return nil }
+            return passage(0, text: text, stopOffset: stop == nil ? nil : "Start here. Finish here.".utf16.count)
+        }
+        session.start(); try await eventually(timeout: 5) { session.state == .playing }
+        speaker.progressed?(NSRange(location: 12, length: 6))
+        session.stopLocator = "today"
+        try await eventually(timeout: 5) { speaker.spoken.count == 2 }
+        XCTAssertEqual(speaker.spoken, [text, "Finish here."])
+        speaker.finished?()
+        XCTAssertTrue(session.pausedAtStop)
+        session.resume()
+        XCTAssertEqual(speaker.spoken.last, " And carry on.")
+    }
+
+    func testPortionPausesWithRealSpeechAndNoWordRangeCallbacks() async throws {
+        let speaker = SystemReadAloudSpeaker()
+        speaker.reportsWordRanges = false
+        let defaults = UserDefaults(suiteName: "PortionSpeech.\(UUID())")!
+        let session = ReadAloudSession(defaults: defaults, speaker: speaker, nowPlaying: RecordingNowPlaying())
+        defer { session.stop() }
+        let prefix = "The boat arrived."
+        let first = passage(0, text: prefix + " The crew came ashore.", stopOffset: prefix.utf16.count)
+        session.source = { locator, _ in locator == nil ? first : nil }
+        session.stopLocator = "today"
+        session.start()
+        try await eventually(timeout: 15) { session.pausedAtStop }
+        XCTAssertEqual(session.spokenText, "The")
+        XCTAssertEqual(session.bookmark?.offset, prefix.utf16.count)
+        session.resume()
+        try await eventually(timeout: 15) { session.state == .finished }
+        XCTAssertFalse(session.pausedAtStop)
     }
     func testPDFSourceStartsAtSelectedCharacterAndContinuesThroughEmptyPages() async throws {
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 600))
@@ -456,12 +633,14 @@ import UIKit
         let document = try XCTUnwrap(PDFDocument(data: data))
         let text = try XCTUnwrap(document.page(at: 0)?.string) as NSString
         let offset = text.range(of: "Selected").location
-        let firstValue = try await PDFReadAloudSource.passage(in: document, at: "pdf:0:\(offset)")
+        let firstValue = try await PDFReadAloudSource.passage(in: document, at: "pdf:0:\(offset)", stop: "pdf:0")
         let first = try XCTUnwrap(firstValue)
         XCTAssertTrue(first.text.hasPrefix("Selected words here.")); XCTAssertFalse(first.text.contains("First beginning"))
-        let nextValue = try await PDFReadAloudSource.passage(in: document, at: first.nextLocator)
+        XCTAssertEqual(first.stopOffset, first.text.utf16.count)
+        let nextValue = try await PDFReadAloudSource.passage(in: document, at: first.nextLocator, stop: "pdf:0")
         let next = try XCTUnwrap(nextValue)
         XCTAssertTrue(next.text.contains("Next chapter text")); XCTAssertEqual(next.locator, "pdf:2:0")
+        XCTAssertNil(next.stopOffset)
         let end = try await PDFReadAloudSource.passage(in: document, at: next.nextLocator); XCTAssertNil(end)
         XCTAssertNil(PDFLocator.cursor("pdf:-1:0")); XCTAssertNil(PDFLocator.cursor("pdf:0:-1"))
         XCTAssertEqual(PDFLocator.pageIndex("pdf:4"), 4); XCTAssertEqual(PDFLocator.pageIndex("pdf:4:120"), 4)

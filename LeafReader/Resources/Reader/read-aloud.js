@@ -48,7 +48,14 @@ function passageEnd(text, start) {
     return end;
 }
 
-export async function readAloudChunk(view, locator, sanitize = doc => doc) {
+function resolveStop(position, index, doc) {
+    if (position?.index !== index) return null;
+    // A mark from a different copy can name a node or offset we do not have.
+    try { return position.anchor?.(doc); }
+    catch { return null; }
+}
+
+export async function readAloudChunk(view, locator, stop, sanitize = doc => doc) {
     if (!view?.book) throw new Error('Open a book before listening.');
     let source = sources.get(view);
     if (!source) { source = { epoch: 0 }; sources.set(view, source); }
@@ -56,6 +63,7 @@ export async function readAloudChunk(view, locator, sanitize = doc => doc) {
     const resolved = locator?.startsWith('section:') ? { index: Number(locator.slice(8)) }
         : locator ? view.resolveNavigation(locator) : view.resolveNavigation(view.lastLocation?.cfi);
     if (!resolved || !Number.isInteger(resolved.index) || resolved.index < 0) throw new Error('This listening position is unavailable. Start again from the page.');
+    const stopPosition = stop?.startsWith('epubcfi(') ? view.resolveNavigation(stop) : null;
     const book = view.book;
     for (let index = resolved.index; index < book.sections.length; ++index) {
         if (view.book !== book || source.epoch !== epoch) throw new Error('Listening was stopped.');
@@ -123,6 +131,12 @@ export async function readAloudChunk(view, locator, sanitize = doc => doc) {
                 chapterLength += text.length;
             }
             const raw = parts.join(''), text = raw.trim(), leading = raw.length - raw.trimStart().length;
+            const stopPoint = resolveStop(stopPosition, index, doc);
+            const stopPiece = stopPoint?.collapsed && pieces.find(piece => piece.node === stopPoint.startContainer
+                && piece.start < stopPoint.startOffset && stopPoint.startOffset <= piece.end);
+            // Offsets are into the final speech string, including any synthetic
+            // line breaks between the first spoken character and the stop.
+            const stopOffset = stopPiece ? stopPiece.offset + stopPoint.startOffset - stopPiece.start - leading : null;
             // Spoken offsets include synthetic line breaks and omit trimmed
             // whitespace/rt text. Map bounded text pieces back to original CFIs
             // rather than inserting spans or assuming DOM and speech offsets match.
@@ -135,6 +149,7 @@ export async function readAloudChunk(view, locator, sanitize = doc => doc) {
                 return [{ offset: start - leading, length: end - start, locator: view.getCFI(index, anchor) }];
             });
             return { text, segments, locator: view.getCFI(index, range), nextLocator: view.getCFI(index, next),
+                stopOffset: stopOffset > 0 && stopOffset <= text.length ? stopOffset : null,
                 language: first.node.parentElement.closest('[lang], [xml\\:lang]')?.getAttribute('lang')
                     || doc.documentElement.lang || (typeof book.metadata?.language === 'string' ? book.metadata.language : ''),
                 label: typeof label === 'string' ? label : '', index, chapterOffset, chapterLength };
@@ -211,7 +226,9 @@ export async function readAloudMarkLocation(view, {first, last, startOffset, end
     range.setEnd(b.startContainer, b.startOffset + endOffset);
     if (range.collapsed) return null;
     const chapter = languageText(view.getProgressOf(start.index, range)?.tocItem?.label) || `Section ${start.index + 1}`;
-    return {locator: view.getCFI(start.index, range), chapter, fraction: Math.min(1, view.getSectionFractions()[start.index] ?? 0)};
+    const locator = view.getCFI(start.index, range);
+    range.collapse(true);
+    return {locator, startLocator: view.getCFI(start.index, range), chapter, fraction: Math.min(1, view.getSectionFractions()[start.index] ?? 0)};
 }
 
 const spokenViews = new WeakMap();

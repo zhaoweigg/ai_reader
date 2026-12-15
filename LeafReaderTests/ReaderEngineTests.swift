@@ -869,7 +869,7 @@ final class ReaderEngineTests: XCTestCase {
             let session = ReadAloudSession(defaults: defaults, speaker: SystemReadAloudSpeaker())
             defer { session.stop(); defaults.removePersistentDomain(forName: name) }
             session.followsText = true; session.speed = 2
-            session.source = { [weak model] locator in try await model?.readAloudPassage(at: locator) }
+            session.source = { [weak model] locator, stop in try await model?.readAloudPassage(at: locator, stop: stop) }
             session.highlight = { [weak model] passage, range, follow in model?.highlightReadAloud(passage, range: range, follow: follow) }
             session.start(at: passage.locator, offset: 650)
             try await waitUntil({ !session.spokenText.isEmpty || session.error != nil }, timeout: 20)
@@ -923,7 +923,7 @@ final class ReaderEngineTests: XCTestCase {
             let session = ReadAloudSession(defaults: defaults, speaker: speaker)
             defer { session.stop(); defaults.removePersistentDomain(forName: name) }
             session.followsText = true; session.speed = 2
-            session.source = { [weak model] locator in try await model?.readAloudPassage(at: locator) }
+            session.source = { [weak model] locator, stop in try await model?.readAloudPassage(at: locator, stop: stop) }
             session.highlight = { [weak model] value, range, follow in model?.highlightReadAloud(value, range: range, follow: follow) }
             session.start(at: passage.locator)
             let deadline = Date().addingTimeInterval(60)
@@ -1153,7 +1153,7 @@ final class ReaderEngineTests: XCTestCase {
             let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
             defer { defaults.removePersistentDomain(forName: name) }
             let session = ReadAloudSession(defaults: defaults, speaker: speaker, nowPlaying: RecordingNowPlaying())
-            session.source = { try await model.readAloudPassage(at: $0) }
+            session.source = { try await model.readAloudPassage(at: $0, stop: $1) }
             session.highlight = { model.highlightReadAloud($0, range: $1, follow: $2) }
             session.followsText = false
             session.start(at: "section:0")
@@ -1162,6 +1162,12 @@ final class ReaderEngineTests: XCTestCase {
             XCTAssertGreaterThan(parts.count, 1)
             for part in parts {
                 speaker.progressed?(NSRange(location: part.range.location, length: 1))
+                let position = try XCTUnwrap(session.markPosition)
+                let before = model.book?.annotations
+                let start = try await model.spokenSentenceStart(position)
+                let restarted = try await model.readAloudPassage(at: start)
+                XCTAssertTrue(restarted?.text.hasPrefix(String(quotes[0].prefix(30))) == true)
+                XCTAssertEqual(model.book?.annotations, before, "A portion preview would only resolve the sentence start")
                 try await model.markSpokenSentence(try XCTUnwrap(session.markPosition))
             }
             XCTAssertFalse(speaker.paused)
@@ -1176,6 +1182,11 @@ final class ReaderEngineTests: XCTestCase {
                 speaker.finished?()
                 try await waitUntil { session.state == .playing && session.passage?.locator != previous }
                 speaker.progressed?(NSRange(location: 0, length: 1))
+                let here = try XCTUnwrap(session.markPosition)
+                let start = try await model.spokenSentenceStart(here)
+                let restarted = try await model.readAloudPassage(at: start)
+                let prefix = here.passage.label == "Station" ? String(quotes[2].prefix(30)) : String(quotes[1].prefix(30))
+                XCTAssertTrue(restarted?.text.hasPrefix(prefix) == true, "A later utterance still resolves the whole sentence's start")
                 try await model.markSpokenSentence(try XCTUnwrap(session.markPosition))
             }
             XCTAssertEqual(session.passage?.label, "Station")
@@ -1258,7 +1269,7 @@ final class ReaderEngineTests: XCTestCase {
             addTeardownBlock { defaults.removePersistentDomain(forName: name) }
             let session = ReadAloudSession(bookmarkURL: bookmarkURL, defaults: defaults, speaker: speaker)
             session.followsText = true
-            session.source = { [weak model] locator in try await model?.readAloudPassage(at: locator) }
+            session.source = { [weak model] locator, stop in try await model?.readAloudPassage(at: locator, stop: stop) }
             session.reveal = { [weak model] locator in await model?.revealReadAloud(at: locator) }
             let oldChapter = model.chapterTitle
             session.start(at: model.locator)
@@ -1372,6 +1383,114 @@ final class ReaderEngineTests: XCTestCase {
             XCTAssertEqual(result?["repeated"], result?["spoken"])
             XCTAssertEqual(result?["original"], "Beforeafter inline text.")
             XCTAssertEqual(result?["rangeText"], result?["original"], "The original DOM and CFI character offsets must stay intact")
+        }
+    }
+
+    func testPortionStopExactlyMatchesInlineRubyBreakAndTrimmedTextInBothFlows() async throws {
+        let (book, url) = try prepare("SpokenLines.html", format: .html, fixtures: true)
+        for scrolling in [false, true] {
+            var prefs = preferences; prefs.scrolling = scrolling
+            let model = try show(book, url: url, readerPreferences: prefs)
+            try await waitUntil { model.isReady }
+            let web = try XCTUnwrap(model.webView)
+            let outcomes = try await web.callAsyncJavaScript("""
+                const view = document.querySelector('foliate-view');
+                const {doc, index} = view.renderer.getContents()[0];
+                const p = doc.querySelector('p');
+                p.innerHTML = '   Quiet <em>marked</em><ruby>漢<rt>kan</rt></ruby><br>   二句。再来。';
+                const point = (node, offset) => {
+                    const range = doc.createRange();
+                    range.setStart(node, offset);
+                    range.collapse(true);
+                    return view.getCFI(index, range);
+                };
+                const locator = point(p.firstChild, 0);
+                const stops = [point(p.querySelector('em').firstChild, 6),
+                    point(p.querySelector('ruby').firstChild, 1), point(p.lastChild, 6),
+                    point(p.querySelector('rt').firstChild, 3), locator, 'epubcfi(/6/2!/4/999:900)'];
+                const rows = [];
+                for (const stop of stops) {
+                    const packet = await window.Leaf.readAloudChunk({locator, stop});
+                    rows.push(packet.stopOffset === null ? 'unmatched' : packet.text.slice(0, packet.stopOffset));
+                }
+                return rows;
+                """, arguments: [:], in: nil, contentWorld: .page) as? [String]
+            XCTAssertEqual(outcomes, ["Quiet marked", "Quiet marked漢", "Quiet marked漢\n   二句。", "unmatched", "unmatched", "unmatched"])
+        }
+    }
+
+    func testPortionStopInSecondPassageOfOneLongSentence() async throws {
+        let (book, url) = try prepare("ListeningMarks.epub", format: .epub, fixtures: true)
+        let model = try show(book, url: url, locator: "section:0")
+        try await assertOpened(model, contains: "The lantern stayed lit")
+        let web = try XCTUnwrap(model.webView)
+        let result = try await web.callAsyncJavaScript("""
+            const view = document.querySelector('foliate-view');
+            const doc = view.renderer.getContents().find(c => c.index === 0).doc;
+            const p = doc.querySelector('#long');
+            const last = p.lastChild;
+            const to = doc.createRange();
+            to.setStart(last, last.length);
+            to.collapse(true);
+            const stop = view.getCFI(0, to);
+            const start = doc.createRange();
+            start.setStart(p.firstChild, 0);
+            start.collapse(true);
+            const first = await window.Leaf.readAloudChunk({locator: view.getCFI(0, start), stop});
+            const second = await window.Leaf.readAloudChunk({locator: first.nextLocator, stop});
+            return {first: first.stopOffset, second: second.stopOffset, length: second.text.length,
+                lastWords: second.text.slice(0, second.stopOffset).endsWith('and ended when the rain stopped.')};
+            """, arguments: [:], in: nil, contentWorld: .page) as? [String: Any]
+        XCTAssertTrue(result?["first"] is NSNull)
+        XCTAssertGreaterThan(result?["second"] as? Int ?? 0, 0)
+        XCTAssertEqual(result?["second"] as? Int, result?["length"] as? Int)
+        XCTAssertEqual(result?["lastWords"] as? Bool, true)
+    }
+
+    func testPortionPassagePreparationBeyondTextIndexLimit() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let disk = try LibraryDisk(root: directory)
+        let input = directory.appendingPathComponent("Long Chinese TXT.txt")
+        let line = "风吹过稻田。" + String(repeating: "山", count: 113) + "\n"
+        let text = String(repeating: line, count: 10_000)
+        XCTAssertEqual(text.utf16.count, 1_200_000)
+        try text.write(to: input, atomically: true, encoding: .utf8)
+        let (book, url) = try prepare(file: input, directory: directory, disk: disk)
+        for scrolling in [false, true] {
+            var prefs = preferences; prefs.scrolling = scrolling
+            let model = try show(book, url: url, readerPreferences: prefs)
+            try await assertOpened(model, contains: "风吹过稻田。", timeout: 60)
+            let web = try XCTUnwrap(model.webView)
+            let locations = try await web.evaluateJavaScript("""
+                (() => {
+                    const view = document.querySelector('foliate-view');
+                    const doc = view.renderer.getContents()[0].doc;
+                    const nodes = [...doc.querySelector('p').childNodes].filter(node => node.nodeType === Node.TEXT_NODE);
+                    return [450000, 900000].map(offset => {
+                        const node = nodes[offset / 120];
+                        const range = doc.createRange();
+                        range.setStart(node, 0); range.collapse(true);
+                        const start = view.getCFI(0, range);
+                        range.setStart(node, 6); range.collapse(true);
+                        return [start, view.getCFI(0, range)];
+                    });
+                })()
+                """) as? [[String]]
+            var durations = [Double]()
+            for location in try XCTUnwrap(locations) {
+                let start = ProcessInfo.processInfo.systemUptime
+                let passage = try await model.readAloudPassage(at: location[0], stop: location[1])
+                durations.append(ProcessInfo.processInfo.systemUptime - start)
+                let offset = try XCTUnwrap(passage?.stopOffset)
+                XCTAssertEqual(offset, 6)
+                XCTAssertEqual((try XCTUnwrap(passage?.text) as NSString).substring(to: offset), "风吹过稻田。")
+                XCTAssertGreaterThan(passage?.chapterOffset ?? 0, 400_000)
+            }
+            let evidence = "flow=\(scrolling ? "Scroll" : "Pages") offsets=450000,900000 seconds=\(durations)"
+            let attachment = XCTAttachment(string: evidence)
+            attachment.name = "Listen 1.2 million UTF-16 units passage preparation"; attachment.lifetime = .keepAlways; add(attachment)
+            print(evidence)
+            XCTAssertTrue(durations.allSatisfy { $0 <= 1 }, evidence)
         }
     }
     func testChapterDividerUsesBookLanguageOutsideSelectableAndSpokenTextInBothFlows() async throws {

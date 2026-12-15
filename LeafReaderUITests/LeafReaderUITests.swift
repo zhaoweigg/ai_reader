@@ -7,7 +7,7 @@ final class LeafReaderUITests: XCTestCase {
         if let app = geometryApp, app.state == .runningForeground { setReaderOrientation(direction, app: app) }
         else { XCUIDevice.shared.orientation = direction }
     }
-    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, contentsPDF: Data? = nil, largeType: Bool = false, extraArguments: [String] = []) -> XCUIApplication {
+    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, audioStop: String? = nil, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, contentsPDF: Data? = nil, largeType: Bool = false, extraArguments: [String] = []) -> XCUIApplication {
 
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"] + extraArguments
@@ -50,6 +50,7 @@ final class LeafReaderUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = geometryFixture ? "1" : "0"
         if appleSpeech { app.launchEnvironment["LEAF_UI_APPLE_SPEECH"] = "1" }
         if backgroundAudio { app.launchEnvironment["LEAF_UI_BACKGROUND_AUDIO"] = "1" }
+        if let audioStop { app.launchEnvironment["LEAF_UI_AUDIO_STOP"] = audioStop }
         if nowPlayingProbe { app.launchEnvironment["LEAF_UI_NOW_PLAYING"] = "1" }
         app.launch()
         geometryApp = app
@@ -1851,6 +1852,43 @@ final class LeafReaderUITests: XCTestCase {
     @MainActor func testNarrationContinuesInBackgroundInPages() { verifyBackgroundNarration("Pages") }
     @MainActor func testNarrationContinuesInBackgroundInScroll() { verifyBackgroundNarration("Scroll") }
     @MainActor func testNarrationContinuesInBackgroundInPDF() { verifyBackgroundNarration("PDF") }
+
+    @MainActor func testRealSpeechPausesAtPortionStopWhileBackgrounded() throws {
+        continueAfterFailure = false
+        // The third sentence ends at offset 161 in the first paragraph of the sample.
+        let app = launchApp(appleSpeech: true, backgroundAudio: true, audioStop: "epubcfi(/6/2!/4/4/1:161)",
+                            extraArguments: ["-audio.speed.system", "0.75", "-audio.followsText", "NO"])
+        tapVisibleLibraryCard(app.buttons["featuredBook"], app: app)
+        waitForBook(app); showReaderControls(app)
+        app.buttons["Listen"].tap(); app.buttons["listenFromPage"].tap()
+        let pause = app.buttons["audioPlayPause"]
+        expectation(for: NSPredicate(format: "label == %@", "Pause listening"), evaluatedWith: pause)
+        waitForExpectations(timeout: 15)
+        let homeAt = ProcessInfo.processInfo.systemUptime
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        Thread.sleep(forTimeInterval: 24)
+        let activatingAt = ProcessInfo.processInfo.systemUptime
+        app.activate()
+        let value = try XCTUnwrap(app.staticTexts["spokenPassage"].value as? String)
+        let proof = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any])
+        let stoppedAt = try XCTUnwrap(proof["stop"] as? Double)
+        let offset = try XCTUnwrap(proof["stopOffset"] as? Int)
+        let length = try XCTUnwrap(proof["passageLength"] as? Int)
+        let attachment = XCTAttachment(string: "home=\(homeAt); activating=\(activatingAt); \(value)")
+        attachment.name = "AVSpeech finished the bounded passage in the background"; attachment.lifetime = .keepAlways; add(attachment)
+        XCTAssertGreaterThan(stoppedAt, homeAt)
+        XCTAssertLessThan(stoppedAt, activatingAt - 1)
+        XCTAssertEqual(offset, 161)
+        XCTAssertGreaterThan(length, offset, "The stop must shorten the passage")
+        XCTAssertEqual(pause.label, "Resume listening")
+        capture("Listen paused at the proof stop on return")
+        pause.tap()
+        expectation(for: NSPredicate(format: "label == %@", "Pause listening"), evaluatedWith: pause)
+        waitForExpectations(timeout: 6)
+        app.buttons["stopListening"].tap()
+    }
+
     @MainActor private func verifyBackgroundNarration(_ flow: String) {
         continueAfterFailure = false
         let app = launchApp(appleSpeech: true, backgroundAudio: true)

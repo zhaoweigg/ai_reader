@@ -21,12 +21,15 @@ struct ReadAloudPassage: Codable, Equatable {
     /// text is, in UTF-16 units; the Lock Screen's time bar is estimated from them.
     let chapterOffset: Int?
     let chapterLength: Int?
+    /// Today's stop in the spoken text, in UTF-16 units.
+    let stopOffset: Int?
 
     init(text: String, locator: String, nextLocator: String, language: String, label: String, segments: [ReadAloudSegment] = [],
-         chapterOffset: Int? = nil, chapterLength: Int? = nil) {
+         chapterOffset: Int? = nil, chapterLength: Int? = nil, stopOffset: Int? = nil) {
         self.text = text; self.locator = locator; self.nextLocator = nextLocator
         self.language = language; self.label = label; self.segments = segments
         self.chapterOffset = chapterOffset; self.chapterLength = chapterLength
+        self.stopOffset = stopOffset
     }
 }
 
@@ -321,10 +324,13 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     @Published private(set) var error: String?
     @Published private(set) var bookmark: ReadAloudBookmark?
     @Published private(set) var spokenText = ""
+    @Published private(set) var pausedAtStop = false
     @Published var isPresented = false
     @Published var followsText: Bool { didSet {
         defaults.set(followsText, forKey: "audio.followsText")
-        if isForeground, let passage, let spokenRange { highlight?(passage, spokenRange, followsText) }
+        if state == .playing, let stop = pendingStop, stop.locator == stopLocator {
+            restartVoice()
+        } else if isForeground, let passage, let spokenRange { highlight?(passage, spokenRange, followsText) }
     } }
     @Published var speed: Double { didSet {
         defaults.set(speed, forKey: "audio.speed.system")
@@ -332,7 +338,10 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         publishNowPlaying()
     } }
     @Published var voice: String { didSet { defaults.set(voice, forKey: "audio.voice"); restartVoice() } }
-    var source: ((String?) async throws -> ReadAloudPassage?)?
+    var source: ((String?, String?) async throws -> ReadAloudPassage?)?
+    var stopLocator: String? { didSet { updateStop(previous: oldValue ?? observedStopLocator) } }
+    var observedStopLocator: String? { didSet { updateStop(previous: stopLocator ?? oldValue) } }
+    var onStopHeard: ((ReadAloudPassage, Int) -> Void)?
     var reveal: ((String) async -> Void)?
     var clearSource: (() -> Void)?
     var highlight: ((ReadAloudPassage?, NSRange, Bool) -> Void)?
@@ -344,11 +353,15 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     private let defaults: UserDefaults
     private let bookmarkURL: URL?
     private var loadTask: Task<Void, Never>?
-    private var prefetch: Task<ReadAloudPassage?, Error>?
+    private var prefetch: (stop: String?, task: Task<ReadAloudPassage?, Error>)?
+    private var stopRefresh: Task<Void, Never>?
     private var revealTask: Task<Void, Never>?
     private var generation = UUID()
     private var offset = 0
     private var utteranceOffset = 0
+    private var speechEnd: Int?
+    private var passageStop: String?
+    private var heardStops: Set<String> = []
     private var spokenRange: NSRange?
     private var lastSpokenPosition: ReadAloudSpokenPosition?
     private var history: [String] = []
@@ -359,9 +372,12 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     #if DEBUG
     private var backgroundStarts: [TimeInterval] = []
     private var firstBackgroundProgress: TimeInterval?
+    private var backgroundStop: TimeInterval?
     /// Opt-in fixture evidence, with no book text, locators, or account data.
     var backgroundPlaybackTestEvidence: String {
-        let proof: [String: Any] = ["starts": backgroundStarts, "firstProgress": firstBackgroundProgress ?? -1]
+        let proof: [String: Any] = ["starts": backgroundStarts, "firstProgress": firstBackgroundProgress ?? -1,
+                                    "stop": backgroundStop ?? -1, "stopOffset": passage?.stopOffset ?? -1,
+                                    "passageLength": passage?.text.utf16.count ?? 0]
         return (try? JSONSerialization.data(withJSONObject: proof)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
     #endif
@@ -369,7 +385,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     var isPlaying: Bool { state == .playing || state == .loading }
     var markPosition: ReadAloudSpokenPosition? {
         guard isPresented, let lastSpokenPosition,
-              state == .paused || (state == .playing && lastSpokenPosition.passage == passage) else { return nil }
+              state == .paused || (state == .playing && lastSpokenPosition.passage.locator == passage?.locator) else { return nil }
         return lastSpokenPosition
     }
     var speedLabel: String { String(format: "%g×", speed) }
@@ -394,7 +410,9 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         #if DEBUG
         // Explicit simulator UI launches can exercise real AVSpeech playback with
         // the runtime's installed voices; ordinary launches always stay strict.
-        if UITesting.testID != nil, UITesting.flag(.appleSpeech) { highQuality = false }
+        if UITesting.testID != nil, UITesting.flag(.appleSpeech) {
+            highQuality = false
+        }
         #endif
         self.speaker = speaker ?? SystemReadAloudSpeaker(requiresHighQuality: highQuality)
         speed = Self.savedSpeed(defaults: defaults)
@@ -407,6 +425,9 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         if let bookmarkURL, let data = try? Data(contentsOf: bookmarkURL) {
             bookmark = try? JSONDecoder().decode(ReadAloudBookmark.self, from: data)
         }
+        #if DEBUG
+        if UITesting.testID != nil, UITesting.flag(.appleSpeech) { stopLocator = UITesting.value(.audioStop) }
+        #endif
         self.nowPlaying.handler = { [weak self] command in
             guard let self else { return }
             switch command {
@@ -417,13 +438,13 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             case .previous: previous()
             }
         }
-        self.speaker.finished = { [weak self] in self?.advance() }
+        self.speaker.finished = { [weak self] in self?.finishSpeech() }
         self.speaker.progressed = { [weak self] range in
             guard let self, self.state == .playing, let passage = self.passage,
                   range.location != NSNotFound, range.length > 0 else { return }
-            let count = (passage.text as NSString).length
-            self.offset = min(count, self.utteranceOffset + range.location)
-            let spoken = NSRange(location: self.offset, length: min(range.length, count - self.offset))
+            guard let end = self.speechEnd, range.location < end - self.utteranceOffset else { return }
+            self.offset = self.utteranceOffset + range.location
+            let spoken = NSRange(location: self.offset, length: min(range.length, end - self.offset))
             self.spokenRange = spoken
             if spoken.length > 0 { let position = ReadAloudSpokenPosition(passage: passage, offset: spoken.location); self.lastSpokenPosition = position; self.onSpoken?(position) }
             self.spokenText = (passage.text as NSString).substring(with: spoken)
@@ -438,6 +459,11 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             // is refreshed now and then so a corrected pace reaches it.
             if let stretch = self.stretch, self.clock() - stretch.start >= 30 { self.learnPace(); self.stretch = (self.offset, self.clock(), self.speed) }
             if self.clock() - self.lastPublishedAt >= 15 { self.publishNowPlaying() }
+            // A later utterance or word has begun, so the preceding text was
+            // heard. A callback for the last word itself only means it started.
+            if let stop = self.pendingStop, stop.locator != self.stopLocator, self.offset >= stop.offset {
+                self.reportStop(stop, in: passage)
+            }
         }
         notificationTokens.append(NotificationCenter.default.addObserver(forName: ChatDictationSession.willRecord, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.pause() }
@@ -476,7 +502,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         onJump?()
         cancelWork(); history = []; passage = nil; self.offset = max(0, offset)
         #if DEBUG
-        backgroundStarts = []; firstBackgroundProgress = nil
+        backgroundStarts = []; firstBackgroundProgress = nil; backgroundStop = nil
         #endif
         error = nil; isPresented = true; state = .loading
         load(at: locator)
@@ -492,6 +518,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             return
         }
         state = .playing
+        pausedAtStop = false
         if isLoading { state = .loading; return }
         if passage != nil {
             // Dictation may have changed the category and released the session.
@@ -555,11 +582,13 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         clearHighlight()
         generation = UUID(); loadTask?.cancel(); loadTask = nil
         isLoading = false
-        prefetch?.cancel(); prefetch = nil
+        prefetch?.task.cancel(); prefetch = nil
+        stopRefresh?.cancel(); stopRefresh = nil
+        speechEnd = nil; pausedAtStop = false
         revealTask?.cancel(); revealTask = nil; speaker.stop()
         clearSource?()
     }
-    private func load(at locator: String?, prepared: Task<ReadAloudPassage?, Error>? = nil) {
+    private func load(at locator: String?, prepared: (stop: String?, task: Task<ReadAloudPassage?, Error>)? = nil) {
         let token = generation
         isLoading = true
         loadTask = Task { [weak self] in
@@ -567,9 +596,18 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             defer { if generation == token { isLoading = false } }
             do {
                 guard let source else { throw ReadAloudError.unavailable }
-                let next: ReadAloudPassage?
-                if let prepared { next = try await prepared.value }
-                else { next = try await source(locator) }
+                var requestedStop = effectiveStop
+                var next: ReadAloudPassage?
+                if let prepared, prepared.stop == requestedStop { next = try await prepared.task.value }
+                else {
+                    prepared?.task.cancel()
+                    next = try await source(locator, requestedStop)
+                }
+                while requestedStop != effectiveStop {
+                    try Task.checkCancellation()
+                    requestedStop = effectiveStop
+                    next = try await source(locator, requestedStop)
+                }
                 guard !Task.isCancelled, generation == token else { return }
                 guard let next else {
                     if passage == nil { throw ReadAloudError.noText }
@@ -581,10 +619,11 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
                     return
                 }
                 guard !next.text.isEmpty, next.locator != next.nextLocator else { throw ReadAloudError.noText }
+                passageStop = requestedStop
                 passage = next; saveBookmark()
                 let cursor = next.nextLocator
-                let prefetch = Task { try Task.checkCancellation(); return try await source(cursor) }
-                self.prefetch = prefetch
+                let stop = requestedStop
+                self.prefetch = (stop, Task { try Task.checkCancellation(); return try await source(cursor, stop) })
                 if state != .paused { speakCurrent() }
             } catch {
                 guard !Task.isCancelled, generation == token else { return }
@@ -595,11 +634,17 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     private func speakCurrent() {
         guard let passage else { return }
         let text = passage.text as NSString
-        offset = min(max(0, offset), max(0, text.length - 1))
+        guard offset < text.length else { advance(); return }
+        offset = max(0, offset)
         if offset > 0, CFStringIsSurrogateLowCharacter(text.character(at: offset)) { offset -= 1 }
         utteranceOffset = offset
+        let end: Int
+        if let stop = pendingStop, stop.locator == stopLocator, stop.offset > offset { end = stop.offset }
+        else { end = text.length }
         do {
-            try speaker.speak(text.substring(from: offset), language: passage.language, voice: voice, speed: speed)
+            try speaker.speak(text.substring(with: NSRange(location: offset, length: end - offset)),
+                              language: passage.language, voice: voice, speed: speed)
+            speechEnd = end
             stretch = (offset, clock(), speed)
             state = .playing
             #if DEBUG
@@ -620,11 +665,78 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     }
     /// Reports an error for the current passage; the cursor is kept so Resume can retry it.
     private func fail(_ error: Error) {
+        speechEnd = nil
         self.error = error.localizedDescription; state = .failed
         clearHighlight()
     }
+    private var effectiveStop: String? { stopLocator ?? observedStopLocator }
+
+    private var pendingStop: (locator: String, offset: Int)? {
+        guard let locator = effectiveStop, locator == passageStop, !heardStops.contains(locator),
+              let passage, let end = passage.stopOffset else { return nil }
+        let text = passage.text as NSString
+        guard end > utteranceOffset, end <= text.length,
+              end == text.length || !CFStringIsSurrogateLowCharacter(text.character(at: end)) else { return nil }
+        return (locator, end)
+    }
+
+    private func updateStop(previous: String?) {
+        guard previous != effectiveStop else { applyArmedStop(); return }
+        stopRefresh?.cancel(); stopRefresh = nil
+        guard let stop = effectiveStop, stop != passageStop, !isLoading, let passage, let source else {
+            applyArmedStop()
+            return
+        }
+        stopRefresh = Task { [weak self] in
+            guard let updated = try? await source(passage.locator, stop), !Task.isCancelled, let self,
+                  self.passage?.locator == passage.locator, updated.locator == passage.locator,
+                  updated.text == passage.text, effectiveStop == stop else { return }
+            self.passageStop = stop
+            self.passage = updated
+            applyArmedStop()
+        }
+    }
+
+    private func applyArmedStop() {
+        guard let stop = pendingStop, stop.locator == stopLocator, stop.offset > offset, let speechEnd,
+              stop.offset < speechEnd else { return }
+        restartVoice()
+    }
+
+    private func reportStop(_ stop: (locator: String, offset: Int), in passage: ReadAloudPassage) {
+        heardStops.insert(stop.locator)
+        onStopHeard?(passage, stop.offset)
+    }
+
+    private func finishSpeech() {
+        guard let passage, let end = speechEnd, state == .playing || state == .paused else { return }
+        speechEnd = nil
+        offset = end
+        if let stop = pendingStop, end >= stop.offset {
+            if end == stop.offset, stop.locator == stopLocator {
+                learnPace()
+                pausedAtStop = true
+                state = .paused
+                saveBookmark()
+                #if DEBUG
+                if !isForeground, UITesting.flag(.backgroundAudio) { backgroundStop = ProcessInfo.processInfo.systemUptime }
+                #endif
+                reportStop(stop, in: passage)
+                return
+            }
+            reportStop(stop, in: passage)
+            // The reader may navigate or stop from its callback.
+            guard self.passage?.locator == passage.locator, offset == end, speechEnd == nil,
+                  state == .playing || state == .paused else { return }
+        }
+        if end == (passage.text as NSString).length { advance() }
+        else if state == .playing { speakCurrent() }
+    }
     private func advance() {
         guard let passage else { return }
+        pausedAtStop = false
+        speechEnd = nil
+        stopRefresh?.cancel(); stopRefresh = nil
         learnPace()
         clearHighlight()
         let paused = state == .paused
@@ -638,6 +750,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         guard passage != nil else { return }
         let playing = state == .playing
         learnPace()
+        speechEnd = nil
         speaker.stop(); if playing { speakCurrent() }
     }
     private func clearHighlight() {
