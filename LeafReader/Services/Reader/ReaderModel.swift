@@ -59,6 +59,14 @@ final class ReaderModel: NSObject, ObservableObject {
     private var renderedPDFPages: Set<Int> = []
     private var renderedPDFValues: [BookAnnotation] = []
     @Published private(set) var reloadID = UUID()
+    /// Today's portion: where the screen is against today's stop, and whether the foot
+    /// margin is free for its label (ReaderModel+Portion.swift). Nil without a stop.
+    @Published var portionStopState: PortionStopState?
+    @Published var portionStopHasFoot = false
+    /// Called for each settled page turn or scroll while a stop is shown.
+    var onPortionReading: ((PortionStopState) -> Void)?
+    /// The stop shown in this book, painted again when the reader reloads.
+    var portionStop: PortionPlace?
     let bookID: UUID
     let library: LibraryStore
     let initialLocator: String?
@@ -147,6 +155,7 @@ final class ReaderModel: NSObject, ObservableObject {
         searchGeneration = UUID().uuidString
         searchResults = []; hasSearched = false
         placeSections = []; placeOutlineRequested = false
+        portionStopState = nil; portionStopHasFoot = false
         if !isPreview { library.places?.stop() }
         reloadID = UUID()
     }
@@ -464,9 +473,10 @@ final class ReaderModel: NSObject, ObservableObject {
             if message["fixed"] as? Bool != true, let stop = message["locator"] as? String { noteReadingStop(at: stop) }
             // Only a page that settled carries a locator; the touch that starts a turn does not.
             if message["locator"] != nil { notePlaceReading(finishing: finishing) }
+            if message["locator"] != nil, let stop = (message["stop"] as? String).flatMap(PortionStopState.init) { onPortionReading?(stop) }
         case "readingJump": notePlaceJump()
         case "bridgeReady": openWebBook()
-        case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer()
+        case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer(); restorePortionStop()
         case "footnote": if let note = ReaderFootnote(message: message) { footnote = note }
         case "annotationSelected": if let value = message["id"] as? String, let id = UUID(uuidString: value) { editAnnotation(id) }
         case "error": error = message["message"] as? String ?? "This book could not be opened. Try importing a fresh copy."; isSearching = false
@@ -475,6 +485,7 @@ final class ReaderModel: NSObject, ObservableObject {
             fraction = min(1, max(0, message["fraction"] as? Double ?? fraction))
             chapterTitle = message["label"] as? String ?? ""
             currentChapterID = message["chapterID"] as? String
+            notePortionStop(message)
             if !isPreview { library.setPosition(bookID, locator: locator, fraction: fraction) }
             clearReturnPointIfReached()
         case "metadata":
