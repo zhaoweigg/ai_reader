@@ -55,6 +55,8 @@ struct ReaderContent: View {
     @StateObject private var chat: ReaderChatSession
     @StateObject private var portion: ReaderPortion
     @State private var initialPortionAmount: PortionAmount?
+    /// Listen and today's stop: the pause chosen here, hearing the stop, the player's line.
+    @StateObject private var portionListen = ReaderPortionListen()
     @EnvironmentObject private var aiSettings: AISettingsStore
     @EnvironmentObject private var agentTraces: AgentTraceStore
     // Read by Ask Leaf's app-wide tools.
@@ -88,6 +90,12 @@ struct ReaderContent: View {
             audioHeight: audio.isPresented ? audioPlayerFrame?.height : nil,
             returnPillHeight: model.returnPoint == nil ? nil : controlHeights[.returnPill]
         )
+    }
+    /// Ask Leaf's resting place: above the player while it is up, so neither covers the other.
+    /// A button the reader moved keeps its own place.
+    private var launcherBottom: CGFloat {
+        guard audio.isPresented, !chatIsPresented, let height = audioPlayerFrame?.height, height > 0 else { return controlInsets.launcherBottom }
+        return max(controlInsets.launcherBottom, controlInsets.playerBottom + height + 8)
     }
     private var theme: ReadingTheme { ReadingTheme(rawValue: themeName) ?? .day }
     private var preferences: ReaderPreferences {
@@ -151,7 +159,9 @@ struct ReaderContent: View {
             if audio.isPresented, panel == nil {
                 VStack {
                     if !chatIsPresented { Spacer(minLength: 0) }
-                    ReaderAudioPlayer(session: audio, onMark: { try await model.markSpokenSentence($0) }) { panel = .audio }
+                    ReaderAudioPlayer(session: audio, onMark: { try await model.markSpokenSentence($0) },
+                                      portion: portionListen.shownStatus, onKeepListening: portionListen.keepListening,
+                                      onPauseThere: portionListen.pauseThere) { panel = .audio }
                         .background(GeometryReader { geometry in
                             Color.clear.preference(key: ReaderAudioFrame.self, value: geometry.frame(in: .global))
                         })
@@ -179,7 +189,7 @@ struct ReaderContent: View {
                         .accessibilityIdentifier("finishMovingChatButton")
                         .accessibilityAction { chatButtonIsMoving = false }
                 }
-                ReaderChatLauncher(isMoving: $chatButtonIsMoving, location: .reader, defaultBottom: controlInsets.launcherBottom) {
+                ReaderChatLauncher(isMoving: $chatButtonIsMoving, location: .reader, defaultBottom: launcherBottom) {
                     model.hideControls()
                     chatIsPresented = true
                 }
@@ -302,10 +312,13 @@ struct ReaderContent: View {
             }
             audio.reveal = { locator in await model?.revealReadAloud(at: locator) }
             audio.highlight = { passage, range, follow in model?.highlightReadAloud(passage, range: range, follow: follow) }
-            audio.onSpoken = { spoken in model?.noteListening(); model?.notePlaceListening(spoken) }
+            audio.onSpoken = { [portionListen] spoken in
+                model?.noteListening(); model?.notePlaceListening(spoken); portionListen.noteSpoken(spoken)
+            }
             audio.onJump = { library.places?.jump() }
             audio.clearSource = { model?.webView?.evaluateJavaScript("window.Leaf?.clearReadAloud()", completionHandler: nil) }
             audio.book = ReadAloudBookInfo(title: book.title, author: book.author, coverURL: library.coverURL(book))
+            if let model { portionListen.attach(audio: audio, keeper: portion, model: model) }
             library.open(book.id)
         }
         .onDisappear { audio.stop(); chat.invalidateRecap(); chat.close(); library.places?.stop(); library.flush() }
@@ -420,7 +433,8 @@ struct ReaderContent: View {
                 case .portion:
                     TodaysPortionSheet(source: model, portion: portion, syncStatus: sync.portionSyncStatus,
                                        feedback: PortionFeedback(defaults: ReaderModel.portionDefaults),
-                                       paceNote: { model.portionPaceNote() }, initialAmount: initialPortionAmount) {
+                                       paceNote: { model.portionPaceNote() }, initialAmount: initialPortionAmount,
+                                       listenSpeed: model.portionCanStartSpoken ? audio.speedLabel : nil) {
                         self.panel = nil
                     }
                 }

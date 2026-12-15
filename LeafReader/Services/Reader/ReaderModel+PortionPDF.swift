@@ -36,7 +36,7 @@ extension ReaderModel {
         switch start {
         case .screen: startIndex = PDFLocator.pageIndex(locator)
         case .readingPlace: startIndex = pdfPortionFirstUnread.flatMap { PDFLocator.pageIndex($0.locator) }
-        case .spoken: startIndex = nil
+        case .spoken: startIndex = pdfSpokenPageIndex // Listen: the page being read (TP-9).
         }
         guard var first = startIndex, first < pageCount else { throw PDFPortionError.unavailable }
         if let stop {
@@ -49,9 +49,10 @@ extension ReaderModel {
         return try PDFPortionPages.preview(amount, start: start, first: first, pageCount: pageCount, today: today)
     }
 
-    func markPDFPortion(_ preview: PortionPreview, basis: TodaysPortion.Basis) throws {
+    @discardableResult
+    func markPDFPortion(_ preview: PortionPreview, basis: TodaysPortion.Basis) throws -> TodaysPortion {
         guard let book, let portions = library.portions, let pageCount = pdfPortionPageCount,
-              preview.startKind != .spoken, preview.aboutMinutes == nil,
+              preview.aboutMinutes == nil,
               let start = PDFPortionPages.index(of: preview.from, pageCount: pageCount),
               let stop = PDFPortionPages.index(of: preview.stop, pageCount: pageCount), stop >= start else {
             throw PDFPortionError.unavailable
@@ -61,8 +62,9 @@ extension ReaderModel {
         case .finishBy: break
         default: throw PDFPortionError.invalidAmount
         }
-        let portion = try portions.mark(book.fingerprint, preview: preview, basis: basis)
+        let portion = try portions.mark(book.fingerprint, preview: preview, basis: basis, spoken: preview.startKind == .spoken)
         onPortionMarked?(portion)
+        return portion
     }
 
     /// The reader arrived here by turning a page. Compare indexes so both sides of the

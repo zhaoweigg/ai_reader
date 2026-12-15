@@ -147,6 +147,8 @@ enum UITestFlag: String, CaseIterable {
 enum UITestValue: String, CaseIterable {
     case testID = "LEAF_UI_TEST_ID"
     case audioStop = "LEAF_UI_AUDIO_STOP"
+    /// Leaf's speaking pace, in characters a second at 1×, fixed for the run (Today's portion while listening).
+    case listenPace = "LEAF_UI_LISTEN_PACE"
     // Chat
     case chatHistory = "LEAF_UI_CHAT_HISTORY"
     // Contents

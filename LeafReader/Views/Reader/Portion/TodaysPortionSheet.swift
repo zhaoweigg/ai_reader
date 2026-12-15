@@ -16,6 +16,8 @@ struct TodaysPortionSheet: View {
     /// "Based on 200 words a minute", for the text the preview counted.
     let paceNote: () -> String
     var initialAmount: PortionAmount?
+    /// While Listen plays: the playback speed the listening estimate is at, such as "1×".
+    var listenSpeed: String?
     let onDone: () -> Void
 
     enum Tab: Hashable { case amount, finishBy }
@@ -31,6 +33,11 @@ struct TodaysPortionSheet: View {
     @State private var initialized = false
     @State private var question: PortionFeedback.Question?
     @State private var showingHowIRead = false
+    /// Listen will pause at a stop set while listening; the reader can turn it off before marking.
+    @State private var listenPauses = true
+    @State private var marking = false
+    /// The reader chose the longer end offered when no whole sentence fitted.
+    @State private var choseLonger = false
     @FocusState private var otherFocused: Bool
 
     enum PreviewPhase: Equatable { case loading, ready(PortionPreview), failed(String) }
@@ -51,6 +58,8 @@ struct TodaysPortionSheet: View {
     private var datePassed: Bool { datePlan?.status(showsPace: false)?.hasPassed == true }
     private var request: Request { Request(amount: amount, start: start, other: choosingOther, attempt: attempts) }
     private var preview: PortionPreview? { if case .ready(let preview) = phase { return preview } else { return nil } }
+    /// The preview Mark my stop would save: not one where no whole sentence fits, until its longer end is chosen.
+    private var markable: PortionPreview? { preview?.longer == nil ? preview : nil }
     /// A stop already marked for today that a new one would replace.
     private var current: TodaysPortion? { portion.markedFor == nil ? portion.portion : nil }
     private var continues: Bool { current?.passedAt != nil }
@@ -89,9 +98,14 @@ struct TodaysPortionSheet: View {
                         case .amount:
                             PortionMinutesSection(minutes: $minutes, otherText: $otherText, choosingOther: $choosingOther,
                                                   otherFocused: $otherFocused, unit: source.portionUnit)
-                            PortionPreviewCard(phase: phase, invalidAmount: amount == nil, todaysStop: current?.stop) { reload() }
-                            PortionEstimateFooter(preview: preview, paceNote: preview?.aboutMinutes == nil ? nil : paceNote(),
+                            PortionPreviewCard(phase: phase, invalidAmount: amount == nil, todaysStop: current?.stop, listenSpeed: listenSpeed,
+                                               onLonger: { choseLonger = true; phase = .ready($0) }) { reload() }
+                            PortionEstimateFooter(preview: markable,
+                                                  paceNote: markable.flatMap { $0.aboutMinutes == nil ? nil : $0.startKind == .spoken ? PortionListenSection.paceNote : paceNote() },
                                                   onHowIRead: source.portionUnit == .minutes ? { showingHowIRead = true } : nil)
+                            if let markable, markable.startKind == .spoken {
+                                PortionListenSection(pauses: $listenPauses, pageStop: source.portionUnit == .pages)
+                            }
                             if let finishBy = datePlan?.status(showsPace: false)?.finishBy {
                                 Text(PortionDatePlan.justForTodayNote(finishBy))
                                     .font(.footnote).foregroundStyle(theme.foreground.opacity(0.75))
@@ -106,7 +120,6 @@ struct TodaysPortionSheet: View {
                                 .accessibilityIdentifier("portionFinishByNote")
                         }
                     }
-                    // TP-9: the Listen rows ("Listen will pause here").
                     PortionSyncLine(status: syncStatus)
                     if let markError {
                         Text(markError).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("portionMarkError")
@@ -164,10 +177,10 @@ struct TodaysPortionSheet: View {
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .foregroundStyle(theme.onAccent)
-                .background(theme.accent.opacity(preview == nil ? 0.4 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(theme.accent.opacity(markable == nil || marking ? 0.4 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(preview == nil)
+        .disabled(markable == nil || marking)
         .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
         .background(theme.canvas)
         .accessibilityIdentifier("portionMark")
@@ -196,6 +209,7 @@ struct TodaysPortionSheet: View {
         if debounce { try? await Task.sleep(for: .milliseconds(350)) }
         guard !Task.isCancelled else { return }
         phase = .loading
+        choseLonger = false
         do {
             let value = try await source.previewPortion(amount, from: start)
             guard !Task.isCancelled else { return }
@@ -214,9 +228,29 @@ struct TodaysPortionSheet: View {
     }
 
     private func mark(basis: TodaysPortion.Basis) {
-        guard let preview else { return }
+        guard let preview = markable else { return }
+        guard preview.startKind == .spoken, let amount else { save(preview, basis: basis); return }
+        // Narration may have moved on while the sheet was open: work the preview out again first.
+        marking = true
+        Task {
+            defer { marking = false }
+            do {
+                let fresh = try await source.previewPortion(amount, from: .spoken)
+                guard fresh.from != preview.from else { save(preview, basis: basis); return }
+                if let longer = fresh.longer {
+                    // No whole sentence fits from here: the longer end only if the reader chose one.
+                    if choseLonger { save(longer, basis: basis) } else { phase = .ready(fresh) }
+                    return
+                }
+                save(fresh, basis: basis)
+            } catch is CancellationError {
+            } catch { markError = error.localizedDescription }
+        }
+    }
+
+    private func save(_ preview: PortionPreview, basis: TodaysPortion.Basis) {
         do {
-            try source.markPortion(preview, basis: basis, listenPauses: nil)
+            try source.markPortion(preview, basis: basis, listenPauses: preview.startKind == .spoken && tab == .amount ? listenPauses : nil)
             onDone()
         } catch { markError = error.localizedDescription }
     }
@@ -352,6 +386,10 @@ struct PortionPreviewCard: View {
     let invalidAmount: Bool
     /// The stop already marked today, so "From" can name it when a new portion starts there.
     let todaysStop: PortionPlace?
+    /// While Listen plays: the speed a listening estimate is at.
+    var listenSpeed: String?
+    /// No whole sentence fits: the reader takes the longer end offered.
+    var onLonger: (PortionPreview) -> Void = { _ in }
     let onRetry: () -> Void
 
     var body: some View {
@@ -367,12 +405,20 @@ struct PortionPreviewCard: View {
                     Button("Try again", action: onRetry).font(.subheadline.weight(.semibold)).accessibilityIdentifier("portionPreviewRetry")
                 }
             case .ready(let preview):
-                Text(heading(preview))
-                    .font(.system(.title, design: .serif))
-                    .accessibilityIdentifier("portionPreviewMinutes")
-                row("From", from(preview), id: "portionPreviewFrom")
-                Divider().overlay(theme.foreground.opacity(0.12))
-                row("To", destination(preview), id: "portionPreviewTo")
+                if let longer = preview.longer {
+                    PortionLongerEnd(preview: preview, longer: longer) { onLonger(longer) }
+                } else {
+                    Text(heading(preview))
+                        .font(.system(.title, design: .serif))
+                        .accessibilityIdentifier("portionPreviewMinutes")
+                    row("From", from(preview), id: "portionPreviewFrom")
+                    Divider().overlay(theme.foreground.opacity(0.12))
+                    row("To", destination(preview), id: "portionPreviewTo")
+                    if preview.startKind == .spoken, preview.aboutMinutes != nil, let listenSpeed {
+                        Divider().overlay(theme.foreground.opacity(0.12))
+                        row("At", "\(listenSpeed) speed", id: "portionPreviewSpeed")
+                    }
+                }
             }
         }
         .padding(16)
@@ -386,7 +432,7 @@ struct PortionPreviewCard: View {
         switch preview.startKind {
         case .screen: return "where you are · \(place)"
         case .readingPlace: return "your reading place · \(place)"
-        case .spoken: return "what's being read · \(place)"
+        case .spoken: return PDFLocator.pageIndex(preview.from.locator) == nil ? "the sentence being read · \(place)" : "the page being read · \(place)"
         }
     }
 
@@ -395,7 +441,8 @@ struct PortionPreviewCard: View {
             let pages = stop - start + 1
             return pages == 1 ? "1 page" : "\(pages) pages"
         }
-        return preview.aboutMinutes.map { "About \($0) min" } ?? "Today's portion"
+        guard let about = preview.aboutMinutes else { return "Today's portion" }
+        return preview.startKind == .spoken ? "About \(about) min of listening" : "About \(about) min"
     }
 
     private func destination(_ preview: PortionPreview) -> String {
