@@ -6,13 +6,13 @@ import SwiftUI
 ///
 /// One view per section, so later parts each add a file and a line at a marked place:
 /// - TP-5: the Finish by tab and the plan section (`Tab`, `PortionTodaySection`).
-/// - TP-8: How I read and the question row (the estimate footer).
 /// - TP-9: the Listen rows.
 struct TodaysPortionSheet: View {
     @Environment(\.leafTheme) private var theme
     let source: PortionSource
     @ObservedObject var portion: ReaderPortion
     let syncStatus: PortionSyncStatus
+    let feedback: PortionFeedback
     /// "Based on 200 words a minute", for the text the preview counted.
     let paceNote: () -> String
     /// "Another 10 min" opens the sheet with its minutes chosen.
@@ -28,6 +28,9 @@ struct TodaysPortionSheet: View {
     @State private var phase: PreviewPhase = .loading
     @State private var markError: String?
     @State private var confirmingReplace = false
+    @State private var initialized = false
+    @State private var question: PortionFeedback.Question?
+    @State private var showingHowIRead = false
     @FocusState private var otherFocused: Bool
 
     enum PreviewPhase: Equatable { case loading, ready(PortionPreview), failed(String) }
@@ -53,6 +56,9 @@ struct TodaysPortionSheet: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let question {
+                        PortionFeedbackRow(question: question, onAnswer: answer)
+                    }
                     if let current, !continues {
                         PortionTodaySection(portion: current, unmatched: portion.unmatched) { endPlan() }
                     }
@@ -66,7 +72,9 @@ struct TodaysPortionSheet: View {
                                               otherFocused: $otherFocused)
                     }
                     PortionPreviewCard(phase: phase, invalidAmount: amount == nil, todaysStop: current?.stop) { reload() }
-                    PortionEstimateFooter(preview: preview, paceNote: preview == nil ? nil : paceNote())
+                    PortionEstimateFooter(preview: preview, paceNote: preview == nil ? nil : paceNote()) {
+                        showingHowIRead = true
+                    }
                     // TP-9: the Listen rows ("Listen will pause here").
                     PortionSyncLine(status: syncStatus)
                     if let markError {
@@ -86,11 +94,19 @@ struct TodaysPortionSheet: View {
             }
         }
         .onAppear {
+            guard !initialized else { return }
+            initialized = true
             if let initialMinutes {
                 if [5, 10, 15, 30].contains(initialMinutes) { minutes = initialMinutes }
                 else { choosingOther = true; otherText = String(initialMinutes) }
             }
             if let first = source.portionStarts.first { start = first }
+            if source.portionUnit == .minutes, start != .spoken {
+                question = feedback.takeQuestionForNextPortion()
+            }
+        }
+        .sheet(isPresented: $showingHowIRead) {
+            PortionHowIReadView(defaults: feedback.defaults, onPaceChange: reload)
         }
         .task(id: request) { await load(debounce: request.other) }
         .confirmationDialog("Replace today's stop?", isPresented: $confirmingReplace, titleVisibility: .visible) {
@@ -121,7 +137,16 @@ struct TodaysPortionSheet: View {
     // MARK: Actions
 
     @State private var attempts = 0
-    private func reload() { attempts += 1 }
+    private func reload() {
+        phase = .loading
+        attempts += 1
+    }
+
+    private func answer(_ response: PortionFeedback.Response) {
+        guard let shownQuestion = question else { return }
+        question = nil
+        if feedback.answer(response, to: shownQuestion) { reload() }
+    }
 
     private func load(debounce: Bool) async {
         guard let amount else { phase = .failed(PortionError.invalidMinutes.localizedDescription); return }
@@ -325,11 +350,13 @@ struct PortionPreviewCard: View {
     }
 }
 
-/// What the stop comes to and what the estimate is based on. TP-8 adds How I read here.
+/// What the stop comes to, what the estimate is based on, and how to change it.
 struct PortionEstimateFooter: View {
     @Environment(\.leafTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var textSize
     let preview: PortionPreview?
     let paceNote: String?
+    let onHowIRead: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -337,9 +364,20 @@ struct PortionEstimateFooter: View {
                 Text("Stops at \(preview.endsAt). For today only. Keep reading if you like.")
                     .accessibilityIdentifier("portionPreviewNote")
             }
-            if let paceNote {
-                // TP-8: " · How I read".
-                Text(paceNote).accessibilityIdentifier("portionPaceNote")
+            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+            layout {
+                if let paceNote {
+                    Text(paceNote).accessibilityIdentifier("portionPaceNote")
+                }
+                Button(action: onHowIRead) {
+                    Text("How I read")
+                        .fontWeight(.semibold)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(theme.accent)
+                .accessibilityIdentifier("portionHowIRead")
             }
         }
         .font(.footnote)

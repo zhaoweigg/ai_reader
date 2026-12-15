@@ -38,6 +38,16 @@ final class PortionRecordMergeTests: XCTestCase {
         return ab
     }
 
+    func testAnOlderDeviceCanReportPassingAStopWithoutErasingItsScript() {
+        let active = plan()
+        var marked = portion(1, for: active)
+        marked.script = .cjk
+        let oldCopy = portion(1, for: active, passed: 45)
+        let merged = merge(record(plan: active, today: marked), record(plan: active, today: oldCopy))
+        XCTAssertEqual(merged.today?.script, .cjk)
+        XCTAssertEqual(merged.today?.passedAt, at(45))
+    }
+
     func testAnEditByHandBeatsAnotherDevicesOfflineRefresh() {
         let original = plan(1, revision: 1, edited: 0, finishBy: PortionDay(year: 2026, month: 12, day: 18))
         // A changes the date: one more revision.

@@ -408,6 +408,7 @@ struct ReaderContent: View {
                 case .places: WhereIReadView(edition: book.fingerprint)
                 case .portion:
                     TodaysPortionSheet(source: model, portion: portion, syncStatus: sync.portionSyncStatus,
+                                       feedback: PortionFeedback(defaults: ReaderModel.portionDefaults),
                                        paceNote: { model.portionPaceNote() }, initialMinutes: portionMinutes) {
                         self.panel = nil
                     }

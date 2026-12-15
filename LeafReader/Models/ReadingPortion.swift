@@ -50,6 +50,8 @@ struct PortionPlan: Codable, Equatable {
     var start: PortionPlace      // date plan: kept when the date changes
 }
 
+enum PortionScript: String, Codable { case latin, cjk }
+
 /// Today's stop, and what it was worked out from.
 struct TodaysPortion: Codable, Equatable {
     enum Basis: String, Codable { case plan, justForToday, another }
@@ -67,6 +69,7 @@ struct TodaysPortion: Codable, Equatable {
     var aboutMinutes: Int?       // minutes portions only
     var spoken: Bool             // set while listening
     var passedAt: Date?
+    var script: PortionScript? = nil // nil for mixed text, pages, or older records
 
     /// Made by hand, as opposed to a daily refresh of a date plan.
     var isByHand: Bool { basis != .plan }
@@ -131,7 +134,10 @@ extension PortionRecord {
         if let plan = result.plan {
             let portions = [today, other.today].compactMap { $0 }.filter { $0.planID == plan.id && $0.planRevision == plan.revision }
             if var portion = Self.winner(portions, losesTo: Self.portionLoses) {
-                portion.passedAt = portions.filter { $0.id == portion.id }.compactMap(\.passedAt).min()
+                let copies = portions.filter { $0.id == portion.id }
+                portion.passedAt = copies.compactMap(\.passedAt).min()
+                // A device that predates script metadata can still report passing this stop.
+                portion.script = portion.script ?? copies.compactMap(\.script).first
                 result.today = portion
             }
         }
@@ -213,6 +219,7 @@ struct PortionPreview: Equatable {
     var toEnd: Bool
     var aboutMinutes: Int?
     var endsAt: String            // "a paragraph", "the end of this chapter", "page 60", …
+    var script: PortionScript?
     /// Listen: offered when no whole sentence fits.
     var longer: PortionPreview? {
         get { longerStorage.first }
@@ -222,9 +229,9 @@ struct PortionPreview: Equatable {
     private var longerStorage: [PortionPreview]
 
     init(amount: PortionAmount, startKind: PortionStartKind, from: PortionPlace, stop: PortionPlace, toEnd: Bool,
-         aboutMinutes: Int?, endsAt: String, longer: PortionPreview? = nil) {
+         aboutMinutes: Int?, endsAt: String, longer: PortionPreview? = nil, script: PortionScript? = nil) {
         self.amount = amount; self.startKind = startKind; self.from = from; self.stop = stop; self.toEnd = toEnd
-        self.aboutMinutes = aboutMinutes; self.endsAt = endsAt
+        self.aboutMinutes = aboutMinutes; self.endsAt = endsAt; self.script = script
         longerStorage = longer.map { [$0] } ?? []
     }
 }

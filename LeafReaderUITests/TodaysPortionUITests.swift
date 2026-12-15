@@ -529,6 +529,94 @@ final class TodaysPortionUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
+    @MainActor func testReadingPaceChangesThePreviewAndAsksOnlyThreeTimes() throws {
+        continueAfterFailure = false
+        let app = launch(Setup(theme: "night", chat: false, pace: nil))
+        openBook(app)
+        openSheet(app)
+        waitForPreview(app)
+        let paceNote = app.staticTexts["portionPaceNote"]
+        let question = app.staticTexts["portionFeedbackQuestion"]
+        XCTAssertFalse(question.exists, "The question only follows a completed portion")
+        XCTAssertEqual(paceNote.label, "Based on 200 words a minute")
+
+        app.buttons["portionHowIRead"].tap()
+        let latin = app.textFields["portionLatinPace"]
+        let cjk = app.textFields["portionCJKPace"]
+        enterPace("64", in: latin, app: app)
+        enterPace("360", in: cjk, app: app)
+        let showPace = app.switches["portionShowPace"]
+        XCTAssertEqual(showPace.value as? String, "1")
+        // In a SwiftUI Form the switch's accessibility frame also includes its label.
+        showPace.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(showPace.value as? String, "0")
+        capture("TP-8 How I read")
+        app.buttons["portionHowIReadDone"].tap()
+        waitForPreview(app)
+        XCTAssertEqual(paceNote.label, "Based on 64 words a minute")
+
+        app.buttons["portionMinutes-5"].tap()
+        waitForPreview(app, about: 5)
+        for occurrence in 1...4 {
+            XCTAssertTrue(element("portionPreviewTo", app).label.hasPrefix("To, about "), "The book continues past portion \(occurrence)")
+            markStop(app)
+            readUntil(app, "portion \(occurrence) was read through") { $0["passed"] == "1" }
+            openSheet(app)
+            waitForPreview(app)
+            switch occurrence {
+            case 1:
+                XCTAssertEqual(question.label, "For the same 5 minutes next time?")
+                app.buttons["portionMinutes-5"].tap()
+                waitForPreview(app, about: 5)
+                let stop = element("portionPreviewTo", app)
+                let oldStop = try XCTUnwrap(stop.label.split(separator: " ").last.flatMap { Int($0.dropLast()) })
+                capture("TP-8 First correction question")
+                app.buttons["portionFeedbackLess"].tap()
+                waitForPreview(app, about: 5)
+                XCTAssertEqual(paceNote.label, "Based on 54 words a minute")
+                let newStop = try XCTUnwrap(stop.label.split(separator: " ").last.flatMap { Int($0.dropLast()) })
+                XCTAssertLessThan(newStop, oldStop, "The new pace should put the preview stop sooner")
+                XCTAssertFalse(question.exists)
+                capture("TP-8 Preview after Less text")
+            case 2:
+                XCTAssertEqual(question.label, "For the same 2 minutes next time?")
+                app.buttons["portionFeedbackDismiss"].tap()
+                XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+                XCTAssertEqual(paceNote.label, "Based on 54 words a minute")
+            case 3:
+                XCTAssertEqual(question.label, "For the same 2 minutes next time?")
+                app.buttons["portionFeedbackAboutRight"].tap()
+                XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+                XCTAssertEqual(paceNote.label, "Based on 54 words a minute")
+            default:
+                XCTAssertFalse(question.exists, "The fourth completed English portion does not prompt")
+                capture("TP-8 Fourth portion without a question")
+            }
+            if occurrence < 4 {
+                app.buttons["portionMinutesOther"].tap()
+                let minutes = app.textFields["portionOtherMinutes"]
+                XCTAssertTrue(minutes.waitForExistence(timeout: 5))
+                minutes.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "2")
+                waitForPreview(app, about: 2)
+            }
+        }
+
+        app.buttons["portionHowIRead"].tap()
+        XCTAssertTrue(latin.waitForExistence(timeout: 5))
+        XCTAssertEqual(latin.value as? String, "54.4")
+        XCTAssertEqual(cjk.value as? String, "360")
+        XCTAssertEqual(showPace.value as? String, "0")
+    }
+
+    @MainActor private func enterPace(_ value: String, in field: XCUIElement, app: XCUIApplication) {
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let oldValue = field.value as? String ?? ""
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: oldValue.count) + value)
+        XCTAssertEqual(field.value as? String, value)
+    }
+
     @MainActor func testAStopThatCannotBePlacedOffersRetryAndEndPlan() {
         continueAfterFailure = false
         let app = launch(Setup(flow: "Pages", theme: "night", fixture: "plan=minutes:10|stop=epubcfi(/6/40!/4/2/1:0)@0.3"))
