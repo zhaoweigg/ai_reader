@@ -340,8 +340,7 @@ enum PortionSettings {
 
     static func pace(_ script: PortionScript, in defaults: UserDefaults) -> Double {
         let fallback = script == .latin ? latinPaceDefault : cjkPaceDefault
-        let value = positive(defaults.object(forKey: paceKey(script))) ?? fallback
-        return clampedPace(value, for: script)
+        return positive(defaults.object(forKey: paceKey(script))) ?? fallback
     }
 
     @discardableResult

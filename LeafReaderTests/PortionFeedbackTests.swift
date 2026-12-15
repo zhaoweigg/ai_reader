@@ -123,6 +123,16 @@ final class PortionFeedbackTests: XCTestCase {
         }
     }
 
+    func testAnExistingPositivePaceCanBeReadAndTheNextCorrectionIsBounded() throws {
+        try withFeedback { feedback, defaults in
+            defaults.set(30, forKey: PortionSettings.latinPaceKey)
+            XCTAssertEqual(PortionSettings.latinPace(defaults), 30)
+            feedback.recordPass(portion(), byReading: true)
+            feedback.answer(.moreText, to: try XCTUnwrap(feedback.takeQuestionForNextPortion()))
+            XCTAssertEqual(PortionSettings.latinPace(defaults), 50)
+        }
+    }
+
     func testOneScriptRequiresAtLeastNinetyPercentOfTheEstimatedTime() {
         func script(latinWords: Int, cjkCharacters: Int) -> PortionScript? {
             let placement = Placement(offset: 200, kind: .paragraph, aboutMinutes: 1,
