@@ -75,11 +75,11 @@ struct ReaderContent: View {
         // Keep the existing anchors at larger type sizes. The title and percent can
         // already grow into those gaps, while new footer content adds its full height.
         let titleOverflow = max(0, controlHeights[.headerTitle, default: 0] - Self.headerButtonHeight)
-        let percentOverflow = max(0, controlHeights[.progressLabel, default: 0] - Self.progressButtonHeight)
+        let progressOverflow = max(0, controlHeights[.progressRow, default: 0] - Self.progressButtonHeight)
         return ReaderControlInsets(
             showsControls: showsControls,
             headerHeight: controlHeights[.header, default: 0] - titleOverflow,
-            footerHeight: controlHeights[.footer, default: 0] - percentOverflow,
+            footerHeight: controlHeights[.footer, default: 0] - progressOverflow,
             audioHeight: audio.isPresented ? audioPlayerFrame?.height : nil,
             returnPillHeight: model.returnPoint == nil ? nil : controlHeights[.returnPill]
         )
@@ -516,10 +516,9 @@ struct ReaderContent: View {
                         seeking = editing
                         if !editing { model.send("seek", value: seek) }
                     }.accessibilityIdentifier("readingProgress")
-                    Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33)
-                        .measureReaderControl(.progressLabel).accessibilityIdentifier("readerProgressLabel")
+                    Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33).accessibilityIdentifier("readerProgressLabel")
                     Button { model.send("next") } label: { Image(systemName: "chevron.right").frame(width: 44, height: Self.progressButtonHeight) }.accessibilityLabel("Next page").accessibilityIdentifier("nextPage")
-                }
+                }.measureReaderControl(.progressRow)
                 // Give each item equal space, with or without Places.
                 HStack(spacing: 0) {
                     panelButton("Contents", "list.bullet", .contents)

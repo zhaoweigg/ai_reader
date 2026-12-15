@@ -12,7 +12,7 @@ struct ReaderAudioFrame: PreferenceKey {
 }
 
 enum ReaderControl: Hashable {
-    case header, headerTitle, footer, progressLabel, returnPill
+    case header, headerTitle, footer, progressRow, returnPill
 }
 
 struct ReaderControlHeights: PreferenceKey {
