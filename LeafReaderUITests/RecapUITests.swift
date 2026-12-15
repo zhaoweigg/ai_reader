@@ -444,6 +444,7 @@ final class RecapUITests: XCTestCase {
         capture("Largest text: recap offer")
         try captureReaderFrames("Largest text recap with controls down", app: app)
         showReaderControls(app)
+        capture("Largest text recap offer with reader controls")
         try captureReaderFrames("Largest text recap with controls up", app: app)
 
         offer.tap()

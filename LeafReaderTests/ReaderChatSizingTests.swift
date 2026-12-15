@@ -2,6 +2,44 @@ import XCTest
 @testable import LeafReader
 
 final class ReaderChatSizingTests: XCTestCase {
+    func testMeasuredChromePreservesTheExistingOverlayGaps() {
+        let shown = ReaderControlInsets(showsControls: true, headerHeight: 49, footerHeight: 97,
+                                       audioHeight: 85.5, returnPillHeight: 40)
+        XCTAssertEqual(shown.launcherBottom, 112)
+        XCTAssertEqual(shown.playerBottom, 112)
+        XCTAssertEqual(shown.playerTopWithChat, 68)
+        XCTAssertEqual(shown.pillBottom, 196)
+        XCTAssertEqual(shown.nextVolumeBottom, 248)
+
+        let hidden = ReaderControlInsets(showsControls: false, headerHeight: 49, footerHeight: 97,
+                                        audioHeight: 85.5, returnPillHeight: 40)
+        XCTAssertEqual(hidden.launcherBottom, shown.launcherBottom)
+        XCTAssertEqual(hidden.playerBottom, 12)
+        XCTAssertEqual(hidden.playerTopWithChat, 8)
+        XCTAssertEqual(hidden.pillBottom, 104)
+        XCTAssertEqual(hidden.nextVolumeBottom, 156)
+    }
+
+    func testReaderOverlaysFollowMeasuredHeightAndKeepTheSavedLauncherPosition() {
+        let original = ReaderControlInsets(showsControls: true, headerHeight: 49, footerHeight: 97,
+                                           audioHeight: 85.5, returnPillHeight: 40)
+        let expanded = ReaderControlInsets(showsControls: true, headerHeight: 61, footerHeight: 129,
+                                           audioHeight: 93.5, returnPillHeight: 50)
+        XCTAssertEqual(expanded.playerTopWithChat - original.playerTopWithChat, 12)
+        XCTAssertEqual(expanded.playerBottom - original.playerBottom, 32)
+        XCTAssertEqual(expanded.pillBottom - original.pillBottom, 32 + 8)
+        XCTAssertEqual(expanded.nextVolumeBottom - original.nextVolumeBottom, 32 + 8 + 10)
+
+        let size = CGSize(width: 402, height: 780)
+        let launcher = ReaderChatPlacement.center(x: -1, y: -1, in: size, bottom: original.launcherBottom)
+        let movedDefault = ReaderChatPlacement.center(x: -1, y: -1, in: size, bottom: expanded.launcherBottom)
+        XCTAssertEqual(launcher.y - movedDefault.y, 32)
+        let saved = ReaderChatPlacement.normalized(launcher, in: size)
+        let restored = ReaderChatPlacement.center(x: saved.x, y: saved.y, in: size, bottom: expanded.launcherBottom)
+        XCTAssertEqual(restored.x, launcher.x, accuracy: 0.01)
+        XCTAssertEqual(restored.y, launcher.y, accuracy: 0.01)
+    }
+
     func testDefaultAndUserSizeLeaveTheBookVisible() {
         XCTAssertEqual(height(1.0 / 3), 800.0 / 3, accuracy: 0.1)
         XCTAssertEqual(height(0.6), 480, accuracy: 0.1)

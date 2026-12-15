@@ -62,11 +62,27 @@ struct ReaderContent: View {
     @State private var bookViewportFrame: CGRect = .zero
     @State private var chatFrame: CGRect?
     @State private var audioPlayerFrame: CGRect?
+    @State private var controlHeights = ReaderControlHeights.defaultValue
     @State private var password = ""
     @State private var seek = 0.0
     @State private var seeking = false
+    private static let headerButtonHeight: CGFloat = 44
+    private static let progressButtonHeight: CGFloat = 40
     private var showsControls: Bool {
         model.controlsVisible || panel != nil || !model.isReady || model.isLocked || model.error != nil || voiceOverEnabled
+    }
+    private var controlInsets: ReaderControlInsets {
+        // Keep the existing anchors at larger type sizes. The title and percent can
+        // already grow into those gaps, while new footer content adds its full height.
+        let titleOverflow = max(0, controlHeights[.headerTitle, default: 0] - Self.headerButtonHeight)
+        let percentOverflow = max(0, controlHeights[.progressLabel, default: 0] - Self.progressButtonHeight)
+        return ReaderControlInsets(
+            showsControls: showsControls,
+            headerHeight: controlHeights[.header, default: 0] - titleOverflow,
+            footerHeight: controlHeights[.footer, default: 0] - percentOverflow,
+            audioHeight: audio.isPresented ? audioPlayerFrame?.height : nil,
+            returnPillHeight: model.returnPoint == nil ? nil : controlHeights[.returnPill]
+        )
     }
     private var theme: ReadingTheme { ReadingTheme(rawValue: themeName) ?? .day }
     private var preferences: ReaderPreferences {
@@ -131,18 +147,21 @@ struct ReaderContent: View {
                             Color.clear.preference(key: ReaderAudioFrame.self, value: geometry.frame(in: .global))
                         })
                         .padding(.horizontal, 12)
-                        .padding(.top, chatIsPresented ? (showsControls ? 68 : 8) : 0)
-                        .padding(.bottom, chatIsPresented ? 0 : (showsControls ? 112 : 12))
+                        .padding(.top, chatIsPresented ? controlInsets.playerTopWithChat : 0)
+                        .padding(.bottom, chatIsPresented ? 0 : controlInsets.playerBottom)
                     if chatIsPresented { Spacer(minLength: 0) }
                 }.environment(\.leafTheme, theme)
             }
-            if showsControls {
-                VStack(spacing: 0) {
-                    readerHeader
-                    Spacer(minLength: 0)
-                    readerFooter
-                }.transition(.opacity)
+            VStack(spacing: 0) {
+                readerHeader.measureReaderControl(.header)
+                Spacer(minLength: 0)
+                readerFooter { EmptyView() }.measureReaderControl(.footer)
             }
+            // Measure the footer even in immersive reading so the launcher's
+            // resting position is available before the controls are revealed.
+            .opacity(showsControls ? 1 : 0)
+            .allowsHitTesting(showsControls)
+            .accessibilityHidden(!showsControls)
             if model.isReady, !model.isLocked, model.error == nil, panel == nil, !chatIsPresented {
                 if chatButtonIsMoving {
                     // Consume the finishing tap, including taps over the reader controls.
@@ -154,7 +173,7 @@ struct ReaderContent: View {
                         .accessibilityIdentifier("finishMovingChatButton")
                         .accessibilityAction { chatButtonIsMoving = false }
                 }
-                ReaderChatLauncher(isMoving: $chatButtonIsMoving) {
+                ReaderChatLauncher(isMoving: $chatButtonIsMoving, location: .reader, defaultBottom: controlInsets.launcherBottom) {
                     model.hideControls()
                     chatIsPresented = true
                 }
@@ -172,7 +191,7 @@ struct ReaderContent: View {
                 }
                 .padding(.leading, 16)
                 .padding(.trailing, 84) // Clear of Ask Leaf's resting place on the trailing edge.
-                .padding(.bottom, (showsControls ? ReaderChatPlacement.bottom : 20) + (audio.isPresented ? 84 : 0) + (model.returnPoint == nil ? 0 : 52))
+                .padding(.bottom, controlInsets.nextVolumeBottom)
                 .transition(.opacity)
                 .environment(\.leafTheme, theme)
             }
@@ -184,13 +203,14 @@ struct ReaderContent: View {
                     HStack {
                         ReaderReturnPill(label: point.isEarlierMentions ? "Return to reading" : "Back to \(point.label)",
                             onReturn: model.returnToReadingPoint, onDismiss: model.dismissReturnPoint)
+                            .measureReaderControl(.returnPill)
                         Spacer(minLength: 0)
                     }
                 }
                 .padding(.leading, 16)
                 .padding(.bottom, chatIsPresented
                     ? ReaderClearance.height(book: bookViewportFrame, chat: chatFrame) + 8
-                    : (showsControls ? ReaderChatPlacement.bottom : 20) + (audio.isPresented ? 84 : 0))
+                    : controlInsets.pillBottom)
                 .transition(.opacity)
                 .environment(\.leafTheme, theme)
             }
@@ -232,6 +252,7 @@ struct ReaderContent: View {
             audioPlayerFrame = frame
             updateSpokenClearance()
         }
+        .onPreferenceChange(ReaderControlHeights.self) { controlHeights = $0 }
         .onChange(of: chatIsPresented) { _, open in
             if !open { model.setReadingClearance(0) }
             updateSpokenClearance()
@@ -436,7 +457,7 @@ struct ReaderContent: View {
             }
             // At large text sizes the offer wraps instead of reaching under the Ask Leaf button's corner.
             .padding(.leading, 16).padding(.trailing, 96)
-            .padding(.bottom, (showsControls ? ReaderChatPlacement.bottom : 20) + (audio.isPresented ? 84 : 0))
+            .padding(.bottom, controlInsets.pillBottom)
             .transition(.opacity)
             .environment(\.leafTheme, theme)
         }
@@ -460,38 +481,40 @@ struct ReaderContent: View {
     private var readerHeader: some View {
         VStack(spacing: 0) {
             HStack(spacing: 16) {
-                Button { library.flush(); dismiss() } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel("Close book").accessibilityIdentifier("closeBook")
+                Button { library.flush(); dismiss() } label: { Image(systemName: "chevron.down").frame(width: 44, height: Self.headerButtonHeight) }.accessibilityLabel("Close book").accessibilityIdentifier("closeBook")
                 VStack(spacing: 3) {
                     Text(library.book(book.id)?.title ?? book.title).font(.subheadline.weight(.semibold)).lineLimit(1).accessibilityIdentifier("readerBookTitle")
                     Text(model.chapterTitle.isEmpty ? book.author : model.chapterTitle).font(.caption).foregroundStyle(theme.foreground.opacity(0.65)).lineLimit(1).accessibilityIdentifier("readerChapterTitle")
-                }.frame(maxWidth: .infinity)
+                }.frame(maxWidth: .infinity).measureReaderControl(.headerTitle)
                 // The chat panel covers the bottom toolbar, so expose Contents next to the bookmark.
                 if chatIsPresented, book.series != nil {
                     Button { panel = .contents } label: {
-                        Image(systemName: "list.bullet").frame(width: 44, height: 44)
+                        Image(systemName: "list.bullet").frame(width: 44, height: Self.headerButtonHeight)
                     }
                     .disabled(!model.isReady)
                     .accessibilityLabel("Contents")
                     .accessibilityIdentifier("readerChatContents")
                 }
-                Button { model.toggleBookmark() } label: { Image(systemName: model.isBookmarked ? "bookmark.fill" : "bookmark").frame(width: 44, height: 44) }
+                Button { model.toggleBookmark() } label: { Image(systemName: model.isBookmarked ? "bookmark.fill" : "bookmark").frame(width: 44, height: Self.headerButtonHeight) }
                     .disabled(!model.isReady).accessibilityLabel(model.isBookmarked ? "Remove bookmark" : "Add bookmark").accessibilityIdentifier("toggleBookmark")
             }.padding(.horizontal, 8).padding(.top, 4)
             Rectangle().fill(theme.foreground.opacity(0.08)).frame(height: 1)
         }.background(theme.background)
     }
-    private var readerFooter: some View {
+    private func readerFooter<PortionLine: View>(@ViewBuilder portionLine: () -> PortionLine) -> some View {
         VStack(spacing: 0) {
             Rectangle().fill(theme.foreground.opacity(0.08)).frame(height: 1)
+            if showsControls { portionLine().padding(.horizontal, 12) }
             VStack(spacing: 4) {
                 HStack(spacing: 12) {
-                    Button { model.send("previous") } label: { Image(systemName: "chevron.left").frame(width: 44, height: 40) }.accessibilityLabel("Previous page")
+                    Button { model.send("previous") } label: { Image(systemName: "chevron.left").frame(width: 44, height: Self.progressButtonHeight) }.accessibilityLabel("Previous page")
                     Slider(value: Binding(get: { seeking ? seek : model.fraction }, set: { seek = $0 }), in: 0...1) { Text("Reading progress") } onEditingChanged: { editing in
                         seeking = editing
                         if !editing { model.send("seek", value: seek) }
                     }.accessibilityIdentifier("readingProgress")
-                    Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33).accessibilityIdentifier("readerProgressLabel")
-                    Button { model.send("next") } label: { Image(systemName: "chevron.right").frame(width: 44, height: 40) }.accessibilityLabel("Next page").accessibilityIdentifier("nextPage")
+                    Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33)
+                        .measureReaderControl(.progressLabel).accessibilityIdentifier("readerProgressLabel")
+                    Button { model.send("next") } label: { Image(systemName: "chevron.right").frame(width: 44, height: Self.progressButtonHeight) }.accessibilityLabel("Next page").accessibilityIdentifier("nextPage")
                 }
                 // Give each item equal space, with or without Places.
                 HStack(spacing: 0) {
