@@ -3190,20 +3190,20 @@ final class ReaderEngineTests: XCTestCase {
     }
     func testFloatingButtonPositionClampsAndSurvivesRotation() {
         let portrait = CGSize(width: 402, height: 800), landscape = CGSize(width: 800, height: 340)
-        let initial = ReaderChatPlacement.center(x: -1, y: -1, in: portrait)
+        let initial = ReaderChatPlacement.center(x: -1, y: -1, in: portrait, bottom: 112)
         // The small theme button above it needs room at the edge, so the default sits a little inward.
         XCTAssertEqual(initial.x, 402 - ReaderChatPlacement.satelliteReach - 6, accuracy: 0.01)
         XCTAssertEqual(initial.y, 662)
         for point in [CGPoint(x: -500, y: -200), CGPoint(x: 3000, y: 900), CGPoint(x: 88, y: 275)] {
             let normalized = ReaderChatPlacement.normalized(point, in: portrait)
             XCTAssertTrue((0...1).contains(normalized.x)); XCTAssertTrue((0...1).contains(normalized.y))
-            let rotated = ReaderChatPlacement.center(x: normalized.x, y: normalized.y, in: landscape)
+            let rotated = ReaderChatPlacement.center(x: normalized.x, y: normalized.y, in: landscape, bottom: 112)
             XCTAssertTrue(ReaderChatPlacement.bounds(in: landscape).insetBy(dx: -0.1, dy: -0.1).contains(rotated))
-            let restored = ReaderChatPlacement.center(x: normalized.x, y: normalized.y, in: portrait)
+            let restored = ReaderChatPlacement.center(x: normalized.x, y: normalized.y, in: portrait, bottom: 112)
             XCTAssertEqual(restored.x, ReaderChatPlacement.clamp(point, in: portrait).x, accuracy: 0.01)
             XCTAssertEqual(restored.y, ReaderChatPlacement.clamp(point, in: portrait).y, accuracy: 0.01)
         }
-        XCTAssertEqual(ReaderChatPlacement.center(x: .nan, y: .infinity, in: portrait), initial)
+        XCTAssertEqual(ReaderChatPlacement.center(x: .nan, y: .infinity, in: portrait, bottom: 112), initial)
         XCTAssertEqual(ReaderChatPlacement.clamp(.zero, in: CGSize(width: 30, height: 20)), CGPoint(x: 15, y: 10))
     }
     func testSmallThemeButtonSitsOnTheEdgeSideAndStaysOnScreen() {
@@ -3250,7 +3250,7 @@ final class ReaderEngineTests: XCTestCase {
     }
     func testThemeRingOpensTowardTheMiddleAndKeepsEveryChoiceTappable() {
         let size = CGSize(width: 402, height: 800), count = ReadingTheme.allCases.count
-        let corners = [ReaderChatPlacement.center(x: -1, y: -1, in: size), ReaderChatPlacement.clamp(.zero, in: size),
+        let corners = [ReaderChatPlacement.center(x: -1, y: -1, in: size, bottom: 112), ReaderChatPlacement.clamp(.zero, in: size),
                        ReaderChatPlacement.clamp(CGPoint(x: 0, y: 900), in: size), ReaderChatPlacement.clamp(CGPoint(x: 900, y: 0), in: size),
                        CGPoint(x: 201, y: 400)]
         let safe = CGRect(origin: .zero, size: size).insetBy(dx: ReaderChatPlacement.ThemeRing.swatch / 2 + 7.9, dy: ReaderChatPlacement.ThemeRing.swatch / 2 + 7.9)

@@ -6,7 +6,6 @@ import SwiftUI
 enum ReaderChatPlacement {
     static let diameter: CGFloat = 52
     static let trailing: CGFloat = 18
-    static let bottom: CGFloat = 112
     /// The small theme button joined to the big one like a drop, above it on the side nearer the screen edge.
     static let satelliteDiameter: CGFloat = 26
     static let satelliteDistance: CGFloat = 40
@@ -25,7 +24,7 @@ enum ReaderChatPlacement {
         return CGPoint(x: min(bounds.maxX, max(bounds.minX, point.x)),
                        y: min(bounds.maxY, max(bounds.minY, point.y)))
     }
-    static func center(x: Double, y: Double, in size: CGSize, bottom: CGFloat = ReaderChatPlacement.bottom) -> CGPoint {
+    static func center(x: Double, y: Double, in size: CGSize, bottom: CGFloat) -> CGPoint {
         let bounds = bounds(in: size)
         guard x.isFinite, y.isFinite, (0...1).contains(x), (0...1).contains(y) else {
             return clamp(CGPoint(x: size.width - trailing - diameter / 2,
@@ -270,12 +269,12 @@ struct ReaderChatLauncher: View {
         var storagePrefix: String { self == .reader ? "reader" : "library" }
         var identifier: String { self == .reader ? "openReaderChat" : "openLibraryChat" }
         var themeIdentifier: String { self == .reader ? "openReaderThemes" : "openLibraryThemes" }
-        var bottom: CGFloat { self == .reader ? ReaderChatPlacement.bottom : 24 }
     }
     @Environment(\.leafTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var isMoving: Bool
     let location: Location
+    let defaultBottom: CGFloat
     let action: () -> Void
     @AppStorage("reader.chatButtonTransparency") private var transparency = ReaderChatButtonAppearance.defaultTransparency
     @AppStorage("reader.theme") private var themeName = ReadingTheme.day.rawValue
@@ -286,8 +285,11 @@ struct ReaderChatLauncher: View {
     @State private var satelliteRight = true
     @State private var themesOpen = false
 
-    init(isMoving: Binding<Bool>, location: Location = .reader, action: @escaping () -> Void) {
-        _isMoving = isMoving; self.location = location; self.action = action
+    init(isMoving: Binding<Bool>, location: Location, defaultBottom: CGFloat, action: @escaping () -> Void) {
+        _isMoving = isMoving
+        self.location = location
+        self.defaultBottom = defaultBottom
+        self.action = action
         _savedX = AppStorage(wrappedValue: -1, "\(location.storagePrefix).chatButtonX")
         _savedY = AppStorage(wrappedValue: -1, "\(location.storagePrefix).chatButtonY")
     }
@@ -296,7 +298,7 @@ struct ReaderChatLauncher: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let center = draggedCenter ?? ReaderChatPlacement.center(x: savedX, y: savedY, in: geometry.size, bottom: location.bottom)
+            let center = draggedCenter ?? ReaderChatPlacement.center(x: savedX, y: savedY, in: geometry.size, bottom: defaultBottom)
             ZStack {
                 if themesOpen {
                     // A tap anywhere else closes the choices without turning a page.

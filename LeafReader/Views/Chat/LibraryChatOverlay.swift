@@ -60,7 +60,7 @@ struct TabChatHost: ViewModifier {
                             .accessibilityIdentifier(finishMovingIdentifier)
                             .accessibilityAction { chat.isMoving = false }
                     }
-                    ReaderChatLauncher(isMoving: $chat.isMoving, location: .library) {
+                    ReaderChatLauncher(isMoving: $chat.isMoving, location: .library, defaultBottom: 24) {
                         onOpen(); chat.open(chat.book, directory: directory)
                     }
                 }
