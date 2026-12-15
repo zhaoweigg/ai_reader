@@ -144,6 +144,7 @@ enum UITestFlag: String, CaseIterable {
 /// Launch environment keys whose value is read, not just checked for "1".
 enum UITestValue: String, CaseIterable {
     case testID = "LEAF_UI_TEST_ID"
+    case audioStop = "LEAF_UI_AUDIO_STOP"
     // Chat
     case chatHistory = "LEAF_UI_CHAT_HISTORY"
     // Contents

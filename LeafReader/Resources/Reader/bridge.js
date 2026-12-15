@@ -234,6 +234,7 @@ async function simpleBook(file, format) {
     let url;
     return {
         metadata: { title, language: 'en' },
+        isPlainText: format === 'txt',
         sections: [{ id: 'text', size: html.length, load: () => url ||= URL.createObjectURL(new Blob([html], {type:'text/html'})),
             unload: () => { if(url) URL.revokeObjectURL(url); url = null; },
             createDocument: async () => new DOMParser().parseFromString(html, 'text/html'), resolveHref: href => href }],
@@ -545,7 +546,7 @@ window.Leaf = { open, close, command, applyPreferences, search, tap, allowsReade
         spokenClearance = 0;
         if (view) { clearSpokenRange(view); setReadingClearance({ height:readingClearance }); }
     },
-    readAloudChunk: ({ locator }) => readAloudChunk(view, locator, sanitize),
+    readAloudChunk: ({ locator, stop }) => readAloudChunk(view, locator, stop, sanitize),
     readAloudMarkContext: config => readAloudMarkContext(view, config, sanitize),
     readAloudMarkLocation: config => readAloudMarkLocation(view, config, sanitize),
     revealReadAloud: ({ locator }) => revealReadAloud(view, locator),

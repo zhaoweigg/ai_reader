@@ -23,6 +23,7 @@ private struct ListeningMarkContext: Decodable {
 
 private struct ListeningMarkLocation: Decodable {
     let locator: String
+    let startLocator: String
     let chapter: String
     let fraction: Double
 }
@@ -31,22 +32,36 @@ extension ReaderModel {
     /// Resolve the audio snapshot before checking for duplicates. Both the check
     /// and save then run together on the main actor, including rapid repeated taps.
     func markSpokenSentence(_ position: ReadAloudSpokenPosition) async throws {
-        guard isReady, !isLocked, error == nil else { throw ListeningMarkError.unverifiedSentence }
-        let epoch = reloadID
-        let selection: BookAnnotationSelection
-        if let document = pdfView?.document {
-            selection = try pdfSpokenSentence(position, in: document)
-        } else if let webView {
-            selection = try await webSpokenSentence(position, in: webView)
-            guard self.webView === webView else { throw ListeningMarkError.unverifiedSentence }
-        } else { throw ListeningMarkError.unverifiedSentence }
-        try Task.checkCancellation()
-        guard reloadID == epoch, isReady else { throw ListeningMarkError.unverifiedSentence }
+        let (selection, _) = try await resolveSpokenSentence(position)
         if book?.annotations.contains(where: { $0.matches(selection) }) == true { return }
         try saveAnnotation(selection.annotation())
     }
 
-    private func webSpokenSentence(_ position: ReadAloudSpokenPosition, in webView: WKWebView) async throws -> BookAnnotationSelection {
+    /// Today's portion starts before the first character of the audible sentence.
+    func spokenSentenceStart(_ position: ReadAloudSpokenPosition) async throws -> String {
+        let (_, locator) = try await resolveSpokenSentence(position)
+        return locator
+    }
+
+    private func resolveSpokenSentence(_ position: ReadAloudSpokenPosition) async throws -> (BookAnnotationSelection, String) {
+        guard isReady, !isLocked, error == nil else { throw ListeningMarkError.unverifiedSentence }
+        let epoch = reloadID
+        let resolved: (BookAnnotationSelection, String)
+        if let document = pdfView?.document {
+            let selection = try pdfSpokenSentence(position, in: document)
+            resolved = (selection, selection.locator)
+        } else if let webView {
+            resolved = try await webSpokenSentence(position, in: webView)
+            guard self.webView === webView else { throw ListeningMarkError.unverifiedSentence }
+        } else {
+            throw ListeningMarkError.unverifiedSentence
+        }
+        try Task.checkCancellation()
+        guard reloadID == epoch, isReady else { throw ListeningMarkError.unverifiedSentence }
+        return resolved
+    }
+
+    private func webSpokenSentence(_ position: ReadAloudSpokenPosition, in webView: WKWebView) async throws -> (BookAnnotationSelection, String) {
         let text = position.passage.text as NSString
         guard let segment = position.passage.segments?.first(where: {
             $0.offset >= 0 && $0.offset <= text.length && $0.length > 0 && $0.length <= text.length - $0.offset
@@ -66,8 +81,9 @@ extension ReaderModel {
         }
         let location: ListeningMarkLocation = try await markBridge("readAloudMarkLocation", in: webView,
             arguments: ["first": first.locator, "last": last.locator, "startOffset": start - first.offset, "endOffset": end - last.offset])
-        return BookAnnotationSelection(text: sentence.text, locator: location.locator,
+        let selection = BookAnnotationSelection(text: sentence.text, locator: location.locator,
             chapter: String(location.chapter.prefix(300)), fraction: location.fraction)
+        return (selection, location.startLocator)
     }
 
     private func markBridge<Result: Decodable>(_ method: String, in webView: WKWebView, arguments: [String: Any]) async throws -> Result {
