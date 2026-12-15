@@ -881,7 +881,8 @@ final class ReaderPDFView: PDFView {
 
     private func applyPDFClearance() {
         let finalPage = document.map { $0.pageCount - 1 }
-        clearance.apply(readingClearance, to: self, clearsPortionCue: portionCuePage != nil && portionCuePage == finalPage)
+        let cueHeight = portionCuePage != nil && portionCuePage == finalPage ? portionCue.pageGap : 0
+        clearance.apply(readingClearance, to: self, portionCueHeight: cueHeight)
     }
 
     private func setPortionPageMargins(_ margins: UIEdgeInsets) {

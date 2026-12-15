@@ -32,7 +32,7 @@ final class ReaderPortionPDFCue: UILabel {
         } ?? .infinity
         let target = CGRect(x: visibleWidth.minX, y: paper.maxY + Self.gap,
                             width: visibleWidth.width, height: ceil(font.lineHeight))
-        guard !visibleWidth.isNull, !visibleWidth.isEmpty, view.bounds.intersects(target), target.maxY <= nextTop else {
+        guard !visibleWidth.isNull, !visibleWidth.isEmpty, view.bounds.contains(target), target.maxY <= nextTop else {
             isHidden = true
             return
         }

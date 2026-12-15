@@ -63,7 +63,7 @@ final class ReaderPDFPortionUITests: XCTestCase {
     @MainActor private func checkCue(page: Int, app: XCUIApplication, pdf: XCUIElement, name: String,
                                      atEnd: Bool = false, above panel: XCUIElement? = nil) throws {
         let cue = app.staticTexts["readerPortionPDFCue"]
-        let upperEdge = panel.map { $0.frame.minY - 12 } ?? pdf.frame.maxY
+        let upperEdge = panel?.frame.minY ?? pdf.frame.maxY
         // After rotating a zoomed PDF, the final page is taller than the landscape
         // viewport. At the book's end a larger swipe can safely reach the bottom.
         let start = atEnd ? min(0.8, (upperEdge - pdf.frame.minY - 20) / pdf.frame.height) : 0.48
@@ -107,7 +107,9 @@ final class ReaderPDFPortionUITests: XCTestCase {
         app.buttons["openReaderChat"].tap()
         let close = app.buttons["closeReaderChat"]
         XCTAssertTrue(close.waitForExistence(timeout: 8))
-        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast with Ask Leaf", atEnd: true, above: close)
+        let panel = app.descendants(matching: .any)["readerChatPanel"].firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 8))
+        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast with Ask Leaf", atEnd: true, above: panel)
         XCTAssertTrue(close.exists)
     }
 
