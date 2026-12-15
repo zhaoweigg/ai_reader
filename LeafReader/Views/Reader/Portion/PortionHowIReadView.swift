@@ -74,7 +74,9 @@ struct PortionHowIReadView: View {
     private func save() {
         let latinChanged = latinDraft.flatMap(value).map { PortionSettings.setPace($0, for: .latin, in: defaults) } ?? false
         let cjkChanged = cjkDraft.flatMap(value).map { PortionSettings.setPace($0, for: .cjk, in: defaults) } ?? false
-        if let showPace { defaults.set(showPace, forKey: PortionSettings.showPaceKey) }
+        if let showPace, showPace != PortionSettings.showsPace(defaults) {
+            defaults.set(showPace, forKey: PortionSettings.showPaceKey)
+        }
         if latinChanged || cjkChanged { onPaceChange() }
         dismiss()
     }

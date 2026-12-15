@@ -107,7 +107,7 @@ final class ReadingPortionStore: ObservableObject {
         let portion = TodaysPortion(id: UUID(), planID: current.id, planRevision: current.revision, basis: basis, day: day,
                                     timeZone: timeZone.identifier, madeAt: now, amount: preview.amount, from: preview.from,
                                     stop: preview.stop, toEnd: preview.toEnd, aboutMinutes: preview.aboutMinutes,
-                                    spoken: spoken, passedAt: nil)
+                                    spoken: spoken, passedAt: nil, script: preview.script)
         try update(fingerprint) { record in
             Self.replacePlan(&record, with: current, at: now)
             record.today = portion

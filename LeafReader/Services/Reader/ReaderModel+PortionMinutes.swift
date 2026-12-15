@@ -153,9 +153,10 @@ extension ReaderModel: PortionSource {
         guard let stop = try await portionPlace(from: from, offset: placement.offset) else { throw PortionError.unmatched }
         try Task.checkCancellation()
         lastPortionPlacement = placement
+        let script = PortionFeedback.script(for: placement, latinPerMinute: latin, cjkPerMinute: cjk)
         return PortionPreview(amount: .minutes(minutes), startKind: startKind, from: from, stop: stop, toEnd: placement.toEnd,
                               aboutMinutes: placement.aboutMinutes,
-                              endsAt: placement.toEnd ? "the end of the book" : placement.kind.endsAt)
+                              endsAt: placement.toEnd ? "the end of the book" : placement.kind.endsAt, script: script)
     }
 
     /// "Based on 200 words a minute", for the text the last preview counted.
@@ -304,8 +305,11 @@ extension ReaderModel: PortionSource {
     func noteReading(_ state: PortionStopState) {
         defer { lastReading = state }
         guard state == .past, let last = lastReading, last != .past, model?.returnPoint == nil,
-              let portion, markedFor == nil, portion.passedAt == nil, !unmatched else { return }
-        try? store?.markPassed(fingerprint, portion: portion.id)
+              let portion, markedFor == nil, portion.passedAt == nil, !unmatched, let store else { return }
+        do { try store.markPassed(fingerprint, portion: portion.id) } catch { return }
+        if let reached = store.today(fingerprint), reached.id == portion.id {
+            PortionFeedback(defaults: ReaderModel.portionDefaults).recordPass(reached, byReading: true)
+        }
     }
 
     /// Marked here, in this sitting. A sitting that runs past midnight keeps an earlier mark, but

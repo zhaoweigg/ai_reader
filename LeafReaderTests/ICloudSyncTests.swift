@@ -589,21 +589,23 @@ extension ICloudSyncTests {
         let phone = try device(), tablet = try device()
         let feedback = PortionFeedback(defaults: phone.defaults)
         let book = try await importBook(phone)
-        let marked = try phone.portions.mark(book.fingerprint, preview: portionPreview(.minutes(10)), basis: .plan)
+        var preview = portionPreview(.minutes(10))
+        preview.script = .latin
+        let marked = try phone.portions.mark(book.fingerprint, preview: preview, basis: .plan)
         try phone.portions.markPassed(book.fingerprint, portion: marked.id)
-        var passed = try XCTUnwrap(phone.portions.today(book.fingerprint))
-        passed.script = .latin
-        feedback.recordPass(passed, byReading: true)
+        feedback.recordPass(try XCTUnwrap(phone.portions.today(book.fingerprint)), byReading: true)
         feedback.answer(.moreText, to: try XCTUnwrap(feedback.takeQuestionForNextPortion()))
-        passed.id = UUID()
-        passed.script = .cjk
-        feedback.recordPass(passed, byReading: true)
+        preview.script = .cjk
+        let next = try phone.portions.mark(book.fingerprint, preview: preview, basis: .another)
+        try phone.portions.markPassed(book.fingerprint, portion: next.id)
+        feedback.recordPass(try XCTUnwrap(phone.portions.today(book.fingerprint)), byReading: true)
         phone.defaults.set(false, forKey: PortionSettings.showPaceKey)
         await phone.sync.syncNow(); await tablet.sync.syncNow()
         XCTAssertEqual(PortionSettings.latinPace(tablet.defaults), 230, accuracy: 0.0001)
         XCTAssertFalse(PortionSettings.showsPace(tablet.defaults))
         XCTAssertEqual(phone.defaults.integer(forKey: PortionSettings.askedLatinKey), 1)
         XCTAssertNotNil(phone.defaults.data(forKey: PortionSettings.pendingQuestionKey))
+        XCTAssertEqual(tablet.portions.today(book.fingerprint)?.script, .cjk)
         XCTAssertNil(tablet.defaults.object(forKey: PortionSettings.askedLatinKey))
         XCTAssertNil(tablet.defaults.object(forKey: PortionSettings.pendingQuestionKey))
     }
