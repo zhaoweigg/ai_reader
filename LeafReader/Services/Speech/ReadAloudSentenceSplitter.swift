@@ -39,6 +39,22 @@ enum ReadAloudSentenceSplitter {
         return sentences[index]
     }
 
+    /// Where whole sentences end, by the same rules as `sentence(in:at:)` (abbreviations,
+    /// decimals, closing quotes): just after the terminator and its closers. Today's portion
+    /// uses it, so a stop in reading and a pause in Listen agree on where a sentence ends.
+    /// A line or a piece cut off by the end of the text with no terminator is not a sentence end.
+    static func sentenceEnds(in text: String) -> [Int] {
+        let units = Array(text.utf16)
+        return split(text, limitsUtteranceLength: false).compactMap { sentence in
+            let end = NSMaxRange(sentence.range)
+            var last = end - 1
+            while last >= sentence.range.location, closers.contains(units[last]), !terminators.contains(units[last]) { last -= 1 }
+            guard last >= sentence.range.location, terminators.contains(units[last]),
+                  ![0x0A, 0x3B, 0xFF1B].contains(units[last]) else { return nil }
+            return end
+        }
+    }
+
     private static func split(_ text: String, limitsUtteranceLength: Bool) -> [ReadAloudSentence] {
         let units = Array(text.utf16)
         var sentences: [ReadAloudSentence] = []

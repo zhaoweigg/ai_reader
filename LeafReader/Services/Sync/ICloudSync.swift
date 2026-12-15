@@ -20,6 +20,8 @@ final class ICloudSync: ObservableObject {
     /// Only offered as a destination; reading places require their own consent and verification.
     var readingPlacesRecoveryCandidate: URL? { folder?.root }
     private let library: LibraryStore
+    /// Today's portion: its records travel beside the books they belong to.
+    private let portions: ReadingPortionStore?
     private let defaults: UserDefaults
     private let stateDirectory: URL
     private var folder: SyncFolder?
@@ -33,8 +35,9 @@ final class ICloudSync: ObservableObject {
         static let lastSynced = "sync.lastSynced", stamps = "sync.settingsStamps", snapshot = "sync.settingsSnapshot"
     }
 
-    init(library: LibraryStore, defaults: UserDefaults, stateDirectory: URL, folderOverride: URL? = nil) {
-        self.library = library; self.defaults = defaults; self.stateDirectory = stateDirectory
+    init(library: LibraryStore, defaults: UserDefaults, stateDirectory: URL, folderOverride: URL? = nil,
+         portions: ReadingPortionStore? = nil) {
+        self.library = library; self.portions = portions; self.defaults = defaults; self.stateDirectory = stateDirectory
         keepBooks = defaults.object(forKey: Keys.keepBooks) as? Bool ?? true
         lastSynced = defaults.object(forKey: Keys.lastSynced) as? Date
         if let folderOverride { connect(folderOverride, persist: false) }
@@ -45,6 +48,7 @@ final class ICloudSync: ObservableObject {
             }
         }
         library.onSave = { [weak self] in self?.schedule(after: 2) }
+        portions?.onChange = { [weak self] in self?.schedule(after: 2) }
         stampSettings()
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stampSettings() }
@@ -129,12 +133,13 @@ final class ICloudSync: ObservableObject {
         let coversDirectory = library.disk?.coversDirectory
         let voiceNotesDirectory = library.disk?.voiceNotesDirectory
         let customCoversDirectory = library.disk?.customCoversDirectory
+        let localPortions = portions?.records
         do {
             let result = try await Task.detached(priority: .utility) {
                 try Self.exchange(folder: folder, local: local, baseline: baseline, localFiles: localFiles,
                                   localCovers: localCovers, coversDirectory: coversDirectory,
                                   settings: settings, chats: archive == nil ? nil : chats, voiceNotesDirectory: voiceNotesDirectory,
-                                  customCoversDirectory: customCoversDirectory)
+                                  customCoversDirectory: customCoversDirectory, portions: localPortions)
             }.value
             adopt(result)
             for conversation in result.chats { try archive?.adopt(conversation) }
@@ -154,6 +159,10 @@ final class ICloudSync: ObservableObject {
         var chats: [SyncedConversation]
         var baseline: SyncBaseline
         var cloudBytes: Int64
+        /// Today's portion, merged, for books still in the library.
+        var portions: [String: PortionRecord] = [:]
+        /// Books removed on some device: their portion records go too.
+        var removedPortions: Set<String> = []
     }
 
     /// Reads, merges and writes every record. Runs off the main actor; file
@@ -161,7 +170,7 @@ final class ICloudSync: ObservableObject {
     nonisolated static func exchange(folder: SyncFolder, local: [Book], baseline: SyncBaseline, localFiles: [String: URL],
                                      localCovers: [String: URL], coversDirectory: URL?, settings: SyncedSettings,
                                      chats: [SyncedConversation]?, voiceNotesDirectory: URL? = nil, customCoversDirectory: URL? = nil,
-                                     now: Date = Date()) throws -> Exchange {
+                                     portions: [String: PortionRecord]? = nil, now: Date = Date()) throws -> Exchange {
         try folder.prepare()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let decoder = JSONDecoder()
@@ -171,6 +180,7 @@ final class ICloudSync: ObservableObject {
         var newCovers: [String: String] = [:]
         var nextBaseline = SyncBaseline()
         var removedVoiceNotes: Set<UUID> = []
+        var mergedPortions: [String: PortionRecord] = [:], removedPortions: Set<String> = []
         let cloudCustomCovers = Dictionary(grouping: folder.names(in: folder.customCovers).filter { CustomCoverFiles.fingerprint(of: $0) != nil },
                                            by: { String($0.prefix(64)) })
 
@@ -267,6 +277,13 @@ final class ICloudSync: ObservableObject {
                 }
                 nextBaseline.books[fingerprint] = .init(bookmarks: Set(merged.bookmarks.map(\.id)), annotations: Set(merged.annotations.map(\.id)))
             }
+            if let portions {
+                switch exchangePortion(fingerprint, local: portions[fingerprint], bookRemoved: merged.isRemoved, folder: folder) {
+                case .merged(let record): mergedPortions[fingerprint] = record
+                case .removed: removedPortions.insert(fingerprint)
+                case .skipped: break
+                }
+            }
             records.append(merged)
         }
         // Delete only clips explicitly unlinked by a merged edit, never every
@@ -305,7 +322,41 @@ final class ICloudSync: ObservableObject {
         }
         return Exchange(records: records, newCovers: newCovers, settings: mergedSettings, chats: mergedChats, baseline: nextBaseline,
                         cloudBytes: folder.size(of: folder.books) + folder.size(of: folder.covers) + folder.size(of: folder.voiceNotes)
-                            + folder.size(of: folder.customCovers))
+                            + folder.size(of: folder.customCovers),
+                        portions: mergedPortions, removedPortions: removedPortions)
+    }
+
+    enum PortionOutcome: Equatable { case merged(PortionRecord), removed, skipped }
+
+    /// Today's portion for one book: this device's record merged with every copy in iCloud
+    /// Drive, written back when that changed anything. A removed book takes its record with
+    /// it. A portion never blocks the rest of the sync: when iCloud Drive cannot be read, or a
+    /// later version of Leaf wrote the copy, this book's portion is left alone until next time.
+    nonisolated static func exchangePortion(_ fingerprint: String, local: PortionRecord?, bookRemoved: Bool,
+                                            folder: SyncFolder) -> PortionOutcome {
+        guard ReadingPortionStore.isFingerprint(fingerprint) else { return .skipped }
+        let url = folder.portions.appendingPathComponent(fingerprint + ".json")
+        if bookRemoved {
+            try? folder.remove(url)
+            return .removed
+        }
+        struct Schema: Decodable { var schema: Int? }
+        let decoder = JSONDecoder()
+        guard let stored = try? folder.readAllVersions(url) else { return .skipped }
+        var versions: [PortionRecord] = []
+        for data in stored {
+            if let schema = try? decoder.decode(Schema.self, from: data), (schema.schema ?? 1) > PortionRecord.currentSchema { return .skipped }
+            // A damaged copy is left out of the merge and replaced.
+            if let record = try? decoder.decode(PortionRecord.self, from: data), record.fingerprint == fingerprint { versions.append(record) }
+        }
+        let remote = versions.dropFirst().reduce(versions.first) { $0?.merged(with: $1) }
+        guard let merged = [local, remote].compactMap({ $0 }).reduce(nil, { (sum: PortionRecord?, next) in sum?.merged(with: next) ?? next })
+        else { return .skipped }
+        if merged != remote || stored.count > 1 {
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+            if let data = try? encoder.encode(merged), (try? folder.write(data, to: url)) != nil { folder.resolveConflicts(url) }
+        }
+        return .merged(merged)
     }
 
     /// Fetches a chosen cover into place only when it is an image this app could have stored.
@@ -352,6 +403,8 @@ final class ICloudSync: ObservableObject {
         let deletedAudio = result.records.reduce(into: Set<UUID>()) { $0.formUnion(($1.deletedVoiceNotes ?? [:]).keys) }
         library.removeUnreferencedVoiceNoteFiles(deletedAudio)
         adoptSettings(result.settings)
+        // Only the stored records change: the page, Listen and its pause are the reader's.
+        portions?.adopt(result.portions, removed: result.removedPortions)
         saveBaseline(result.baseline)
     }
 

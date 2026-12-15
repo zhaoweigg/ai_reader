@@ -16,6 +16,8 @@ final class LibraryStore: ObservableObject {
     var onSave: (() -> Void)?
     /// Where I read: told about reading activity by the open book, and about highlights made and removed.
     var places: ReadingPlaceCapture?
+    /// Today's portion: a finish ends a book's plan, Read again clears it, removing the book removes it.
+    var portions: ReadingPortionStore?
 
     init(root: URL? = nil, seedSamples: Bool = true,
          metadataLoader: @escaping (Book, URL) async throws -> BookMetadata = { book, url in try await BookMetadataLoader.load(book, from: url) }) {
@@ -308,6 +310,7 @@ final class LibraryStore: ObservableObject {
             books = remaining
             removeUnreferencedVoiceNotes(from: book.annotations.compactMap(\.voiceNote))
             metadataTasks.removeValue(forKey: id)?.cancel()
+            portions?.bookRemoved(book.fingerprint)
             onSave?()
             try disk.removeFiles(book)
         } catch { notice = LibraryNotice(title: "Could not remove book", message: error.localizedDescription) }
