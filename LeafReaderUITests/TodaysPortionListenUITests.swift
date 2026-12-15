@@ -63,9 +63,8 @@ final class TodaysPortionListenUITests: XCTestCase {
     @MainActor private func openBook(_ app: XCUIApplication, title: String? = nil) {
         XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15))
         if let title {
-            let card = app.buttons["book-\(title)"]
-            XCTAssertTrue(card.waitForExistence(timeout: 15), "\(title) in the library")
-            tapVisibleLibraryCard(card, app: app)
+            // The grid is lazy: on a large screen the card appears once the library scrolls.
+            tapVisibleLibraryCard(app.buttons["book-\(title)"], app: app)
         } else {
             app.buttons["featuredBook"].tap()
         }

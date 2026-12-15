@@ -493,7 +493,8 @@ final class PortionListenEngineTests: XCTestCase {
         let paused = try XCTUnwrap(l.session.passage)
         XCTAssertEqual(PDFLocator.pageIndex(paused.locator), 2)
         XCTAssertEqual(paused.stopOffset, (paused.text as NSString).length, "The last place speech can reach on the page")
-        XCTAssertTrue(l.speaker.spoken.last?.contains("boats move on page 3") == true, "The page's last words were spoken: \(l.speaker.spoken.last ?? "")")
+        let lastSpoken = try XCTUnwrap(l.speaker.spoken.last)
+        XCTAssertTrue(paused.text.hasSuffix(lastSpoken), "Speech reached the end of the page's text: …\(lastSpoken.suffix(30)) / …\(paused.text.suffix(30))")
         XCTAssertNotNil(today(book)?.passedAt, "Hearing the stop passes it")
         try await waitUntil("paused at today's stop") { l.listen.shownStatus == .pausedAtStop }
 
