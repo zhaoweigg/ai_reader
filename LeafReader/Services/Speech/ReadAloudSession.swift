@@ -381,6 +381,10 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         return (try? JSONSerialization.data(withJSONObject: proof)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
     #endif
+    #if DEBUG
+    /// A Lock Screen, Control Center or headphone command, sent the way the system sends it (UI tests).
+    func receiveRemote(_ command: ReadAloudRemoteCommand) { nowPlaying.handler?(command) }
+    #endif
     var canGoBack: Bool { !history.isEmpty }
     var isPlaying: Bool { state == .playing || state == .loading }
     var markPosition: ReadAloudSpokenPosition? {
@@ -425,6 +429,9 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         }
         #if DEBUG
         if UITesting.testID != nil, UITesting.flag(.appleSpeech) { stopLocator = UITesting.value(.audioStop) }
+        if UITesting.testID != nil, let rate = UITesting.value(.listenPace).flatMap(Double.init) {
+            pace = ReadAloudPace(stored: ["latin": rate, "cjk": rate])
+        }
         #endif
         self.nowPlaying.handler = { [weak self] command in
             guard let self else { return }
@@ -562,6 +569,9 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     private func learnPace() {
         defer { stretch = nil }
         guard let stretch, let passage else { return }
+        #if DEBUG
+        if UITesting.testID != nil, UITesting.value(.listenPace) != nil { return } // A fixed pace for the run.
+        #endif
         var learned = pace
         learned.learn(kind: ReadAloudPace.kind(of: passage.text, language: passage.language), units: offset - stretch.offset,
                       seconds: clock() - stretch.start, speed: stretch.speed)

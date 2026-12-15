@@ -7,6 +7,10 @@ struct ReaderAudioPlayer: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ObservedObject var session: ReadAloudSession
     let onMark: (ReadAloudSpokenPosition) async throws -> Void
+    /// Today's portion, when it has a stop in this book: what the player says about it.
+    var portion: ReaderPortionListen.Status? = nil
+    var onKeepListening: () -> Void = {}
+    var onPauseThere: () -> Void = {}
     let onSettings: () -> Void
     private struct MarkFeedback {
         let id = UUID()
@@ -16,6 +20,7 @@ struct ReaderAudioPlayer: View {
     @State private var markFeedback: MarkFeedback?
     var body: some View {
         VStack(spacing: 8) {
+            if let portion { portionRow(portion) }
             HStack(spacing: 4) {
                 Button(action: onSettings) {
                     HStack(spacing: 8) {
@@ -52,6 +57,9 @@ struct ReaderAudioPlayer: View {
                 // Re-rendered on every session change, so the value tracks the system player.
                 Text(session.state == .idle ? "" : " ").font(.system(size: 1)).frame(height: 1)
                     .accessibilityIdentifier("nowPlayingProbe").accessibilityValue(SystemNowPlayingPresenter.probe())
+                // The system's Play command, as the Lock Screen sends it.
+                Button("Remote play") { session.receiveRemote(.play) }.font(.system(size: 1)).frame(height: 1)
+                    .accessibilityIdentifier("nowPlayingRemotePlay")
             }
             #endif
             if textSize.isAccessibilitySize {
@@ -70,11 +78,54 @@ struct ReaderAudioPlayer: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("readerAudioPlayer")
         // The container's value mirrors the visible status ("Listening", "Paused", …)
         // so automation can wait for audible playback without changing the button labels.
-        .accessibilityValue(status)
+        .accessibilityValue(portion == .pausedAtStop ? "Paused at today's stop" : status)
         .task(id: markFeedback?.id) {
             guard markFeedback != nil else { return }
             do { try await Task.sleep(for: .seconds(2.5)) } catch { return }
             markFeedback = nil
+        }
+    }
+    /// Today's stop in the player: paused there with Keep listening; still to come, with
+    /// "Pause there" unless the pause was chosen here; or past it. Nothing is spoken about it.
+    @ViewBuilder private func portionRow(_ portion: ReaderPortionListen.Status) -> some View {
+        switch portion {
+        case .pausedAtStop:
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Paused at today's stop").font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("portionListenStatus")
+                Button(action: onKeepListening) {
+                    Text("Keep listening").font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(theme.onAccent)
+                        .background(theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("portionKeepListening")
+            }
+        case .willPause, .pauseThere, .past:
+            HStack(spacing: 8) {
+                Image(systemName: portion == .past ? "checkmark" : "pause.circle")
+                    .foregroundStyle(theme.accent).accessibilityHidden(true)
+                Text(portionText(portion)).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                    .accessibilityIdentifier("portionListenStatus")
+                Spacer(minLength: 0)
+                if portion == .pauseThere {
+                    Button("Pause there", action: onPauseThere)
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .frame(minHeight: 44)
+                        .accessibilityHint("Listen pauses once at today's stop.")
+                        .accessibilityIdentifier("portionPauseThere")
+                }
+            }
+        }
+    }
+    private func portionText(_ portion: ReaderPortionListen.Status) -> String {
+        switch portion {
+        case .pausedAtStop: return "Paused at today's stop"
+        case .willPause: return "Listen will pause at today's stop"
+        case .pauseThere: return "Today's stop is ahead"
+        case .past: return session.isPlaying ? "Listening · past today's stop" : "Past today's stop"
         }
     }
     private var markButton: some View {

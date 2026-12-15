@@ -70,7 +70,8 @@ extension ReaderModel: PortionSource {
     var portionUnit: PortionUnit { book?.format == .pdf ? .pages : .minutes }
     var portionStarts: [PortionStartKind] {
         guard portionIsAvailable else { return [] }
-        // TP-9: `.spoken` while Listen plays.
+        // While Listen plays, the portion starts at the sentence being spoken.
+        if portionCanStartSpoken { return [.spoken] }
         return returnPoint == nil ? [.screen] : [.readingPlace, .screen]
     }
 
@@ -96,15 +97,24 @@ extension ReaderModel: PortionSource {
         guard case .minutes(let minutes) = amount else { throw PortionError.unavailable }
         guard (1...180).contains(minutes) else { throw PortionError.invalidMinutes }
         let from = try await portionFrom(start)
+        if start == .spoken, let session = listenSession {
+            return try await previewSpoken(minutes, from: from, pace: session.pace, speed: session.speed)
+        }
         return try await previewMinutes(minutes, from: from, startKind: start)
     }
 
     func markPortion(_ preview: PortionPreview, basis: TodaysPortion.Basis, listenPauses: Bool?) throws {
         guard portionIsAvailable, let book, let store = library.portions else { throw PortionError.unavailable }
-        if book.format == .pdf { try markPDFPortion(preview, basis: basis); return }
-        // TP-9: `listenPauses` is kept for that portion on this device.
-        let portion = try store.mark(book.fingerprint, preview: preview, basis: basis, spoken: preview.startKind == .spoken)
-        onPortionMarked?(portion)
+        guard preview.longer == nil else { throw PortionError.unmatched } // Nothing fits: only the longer end can be marked.
+        let portion: TodaysPortion
+        if book.format == .pdf {
+            portion = try markPDFPortion(preview, basis: basis)
+        } else {
+            portion = try store.mark(book.fingerprint, preview: preview, basis: basis, spoken: preview.startKind == .spoken)
+            onPortionMarked?(portion)
+        }
+        // The choice to pause Listen there is kept for that portion on this device only.
+        if listenPauses == true { PortionListenChoice.choose(portion.id) }
     }
 
     /// Today's stop was passed by reading: a new portion today is "another", and starts at
@@ -127,7 +137,7 @@ extension ReaderModel: PortionSource {
                   let found = try await portionPlace(at: cfi) else { throw PortionError.unmatched }
             place = found
         case .spoken:
-            throw PortionError.unavailable // TP-9
+            return try await portionSpokenFrom()
         }
         // After the stop is passed, "another" starts there unless the screen is beyond it.
         if portionContinues, start == .screen, portionStopState != .past,

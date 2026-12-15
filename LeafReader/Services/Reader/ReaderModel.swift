@@ -75,6 +75,8 @@ final class ReaderModel: NSObject, ObservableObject {
     var onPortionMarked: ((TodaysPortion) -> Void)?
     /// What the last minutes preview counted, for the sheet's pace note.
     var lastPortionPlacement: Placement?
+    /// Listen in this reader: while it plays, a portion can start at the sentence being spoken (TP-9).
+    weak var listenSession: ReadAloudSession?
     /// A fixed-layout book or comic: Today's portion is not offered.
     @Published private(set) var isFixedLayout = false
     let bookID: UUID
