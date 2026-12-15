@@ -40,6 +40,7 @@ final class ReaderPDFPortionUITests: XCTestCase {
         XCTAssertTrue(preview.waitForExistence(timeout: 8))
         XCTAssertTrue(preview.label.contains(to), "Preview: \(preview.label)")
         XCTAssertFalse(app.staticTexts["portionPaceNote"].exists)
+        XCTAssertFalse(app.buttons["portionHowIRead"].exists)
         capture("PDF five-page preview")
         app.buttons["portionMark"].tap()
         XCTAssertTrue(app.buttons["portionMark"].waitForNonExistence(timeout: 8))
