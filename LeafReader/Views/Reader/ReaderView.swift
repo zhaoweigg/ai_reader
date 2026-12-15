@@ -656,6 +656,9 @@ private struct PortionUpkeep: ViewModifier {
         content
             .onChange(of: model.isReady) { _, ready in if ready { portion.open(model) } }
             .onChange(of: model.portionStopState) { _, state in portion.noteState(state) }
+            #if DEBUG
+            .overlay(alignment: .topTrailing) { if UITesting.flag(.portionProbe) { ReaderPortionProbe(model: model, portion: portion) } }
+            #endif
     }
 }
 

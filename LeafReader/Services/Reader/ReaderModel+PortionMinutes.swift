@@ -206,7 +206,11 @@ extension ReaderModel: PortionSource {
     init(store: ReadingPortionStore?, fingerprint: String) {
         self.store = store; self.fingerprint = fingerprint
         store?.changes.filter { [fingerprint] in $0 == fingerprint }
-            .sink { [weak self] _ in Task { @MainActor [weak self] in self?.reconcile() } }
+            .sink { [weak self] _ in
+                // The line reads the record: a change here or from sync redraws it, and repaints the stroke.
+                self?.objectWillChange.send()
+                Task { @MainActor [weak self] in self?.reconcile() }
+            }
             .store(in: &subscriptions)
     }
 
