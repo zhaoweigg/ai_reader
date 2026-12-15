@@ -587,12 +587,24 @@ extension ICloudSyncTests {
 
     func testReadingEstimatesSyncButTheQuestionCountsStayOnTheDevice() async throws {
         let phone = try device(), tablet = try device()
-        phone.defaults.set(240, forKey: PortionSettings.latinPaceKey)
+        let feedback = PortionFeedback(defaults: phone.defaults)
+        let book = try await importBook(phone)
+        let marked = try phone.portions.mark(book.fingerprint, preview: portionPreview(.minutes(10)), basis: .plan)
+        try phone.portions.markPassed(book.fingerprint, portion: marked.id)
+        var passed = try XCTUnwrap(phone.portions.today(book.fingerprint))
+        passed.script = .latin
+        feedback.recordPass(passed, byReading: true)
+        feedback.answer(.moreText, to: try XCTUnwrap(feedback.takeQuestionForNextPortion()))
+        passed.id = UUID()
+        passed.script = .cjk
+        feedback.recordPass(passed, byReading: true)
         phone.defaults.set(false, forKey: PortionSettings.showPaceKey)
-        phone.defaults.set(2, forKey: PortionSettings.askedLatinKey)
         await phone.sync.syncNow(); await tablet.sync.syncNow()
-        XCTAssertEqual(PortionSettings.latinPace(tablet.defaults), 240)
+        XCTAssertEqual(PortionSettings.latinPace(tablet.defaults), 230, accuracy: 0.0001)
         XCTAssertFalse(PortionSettings.showsPace(tablet.defaults))
+        XCTAssertEqual(phone.defaults.integer(forKey: PortionSettings.askedLatinKey), 1)
+        XCTAssertNotNil(phone.defaults.data(forKey: PortionSettings.pendingQuestionKey))
         XCTAssertNil(tablet.defaults.object(forKey: PortionSettings.askedLatinKey))
+        XCTAssertNil(tablet.defaults.object(forKey: PortionSettings.pendingQuestionKey))
     }
 }

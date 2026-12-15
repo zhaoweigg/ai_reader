@@ -334,9 +334,32 @@ enum PortionSettings {
     static let pendingQuestionKey = "portion.pendingQuestion"
     static func listenPauseKey(_ portion: UUID) -> String { "portion.listenPause.\(portion.uuidString)" }
 
-    static func latinPace(_ defaults: UserDefaults) -> Double { positive(defaults.object(forKey: latinPaceKey)) ?? latinPaceDefault }
-    static func cjkPace(_ defaults: UserDefaults) -> Double { positive(defaults.object(forKey: cjkPaceKey)) ?? cjkPaceDefault }
+    static func latinPace(_ defaults: UserDefaults) -> Double { pace(.latin, in: defaults) }
+    static func cjkPace(_ defaults: UserDefaults) -> Double { pace(.cjk, in: defaults) }
     static func showsPace(_ defaults: UserDefaults) -> Bool { defaults.object(forKey: showPaceKey) as? Bool ?? true }
+
+    static func pace(_ script: PortionScript, in defaults: UserDefaults) -> Double {
+        let fallback = script == .latin ? latinPaceDefault : cjkPaceDefault
+        let value = positive(defaults.object(forKey: paceKey(script))) ?? fallback
+        return clampedPace(value, for: script)
+    }
+
+    @discardableResult
+    static func setPace(_ value: Double, for script: PortionScript, in defaults: UserDefaults) -> Bool {
+        guard value.isFinite else { return false }
+        let clamped = clampedPace(value, for: script)
+        guard clamped != pace(script, in: defaults) else { return false }
+        defaults.set(clamped, forKey: paceKey(script))
+        return true
+    }
+
+    private static func paceKey(_ script: PortionScript) -> String {
+        script == .latin ? latinPaceKey : cjkPaceKey
+    }
+
+    private static func clampedPace(_ value: Double, for script: PortionScript) -> Double {
+        min(max(value, 50), script == .latin ? 600 : 900)
+    }
 
     /// A number, or text holding one: a `-reading.pace.latin 30` launch argument arrives as text
     /// and is found ahead of the stored value.
