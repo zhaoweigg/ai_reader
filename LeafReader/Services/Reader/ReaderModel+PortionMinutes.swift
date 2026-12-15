@@ -83,7 +83,10 @@ extension ReaderModel: PortionSource {
 
     func previewPortion(_ amount: PortionAmount, from start: PortionStartKind) async throws -> PortionPreview {
         guard portionIsAvailable else { throw PortionError.unavailable }
-        guard case .minutes(let minutes) = amount else { throw PortionError.unavailable } // TP-5: a finish date.
+        if case .finishBy(let day) = amount {
+            return try await previewFinishBy(day, from: try await portionFrom(start), startKind: start)
+        }
+        guard case .minutes(let minutes) = amount else { throw PortionError.unavailable }
         guard (1...180).contains(minutes) else { throw PortionError.invalidMinutes }
         let from = try await portionFrom(start)
         return try await previewMinutes(minutes, from: from, startKind: start)
@@ -205,6 +208,8 @@ extension ReaderModel: PortionSource {
     private var paintTask: Task<Void, Never>?
     private var subscriptions: Set<AnyCancellable> = []
     private var stateSubscription: AnyCancellable?
+    /// A date plan's daily share, worked out when the book opens on a new day (TP-5).
+    private(set) var datePlan: PortionDayPlanner?
     var announce: (String) -> Void = { UIAccessibility.post(notification: .announcement, argument: $0) }
     var today: () -> PortionDay = { PortionClock.today }
 
@@ -252,10 +257,17 @@ extension ReaderModel: PortionSource {
         stateSubscription = model.$portionStopState.removeDuplicates().dropFirst()
             .sink { [weak self] state in self?.noteState(state) }
         guard model.portionIsAvailable else { return }
-        if sittingDay == nil {
+        if sittingDay == nil, let store {
             let day = today()
             sittingDay = day
-            store?.beginDay(fingerprint, today: day) // TP-5: a date plan works out the new day here.
+            // A date plan works out the new day's share from where reading reached.
+            let planner = PortionDayPlanner(store: store, fingerprint: fingerprint, engine: model) { [weak self] in
+                (PortionClock.now, self?.sittingDay ?? day, PortionClock.timeZone)
+            }
+            planner.$phase.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &subscriptions)
+            datePlan = planner
+            let opening = store.beginDay(fingerprint, today: day)
+            Task { await planner.opened(opening) }
         }
         reconcile(force: true)
     }
@@ -279,12 +291,15 @@ extension ReaderModel: PortionSource {
 
     /// Retry for a stop that could not be placed.
     func retry() {
+        if let datePlan, datePlan.needsPlacing { Task { await datePlan.place() }; return }
         unmatched = false
         reconcile(force: true)
     }
 
     /// Refresh, for a stop another device marked for a later day: shown as today's here, and nothing is written.
     func refresh() {
+        // After a cancelled walk the line names yesterday's stop: Refresh works today's share out.
+        if markedFor == nil, let datePlan, datePlan.needsPlacing { Task { await datePlan.place() }; return }
         guard let day = markedFor else { return }
         refreshedDay = day
         reconcile(force: true)
@@ -318,6 +333,7 @@ extension ReaderModel: PortionSource {
     func noteMarked(_ portion: TodaysPortion) {
         guard let day = sittingDay, portion.day > day else { return }
         sittingDay = portion.day
+        datePlan?.moveSitting(to: portion.day)
         objectWillChange.send()
         reconcile()
     }
@@ -339,17 +355,20 @@ extension ReaderModel: PortionSource {
     func line(state: PortionStopState?, progress: Double) -> PortionLine? {
         guard let model, model.portionIsAvailable else { return nil }
         guard let record, let plan = record.plan else { return PortionLine.none }
-        // TP-5: a date plan's line.
-        _ = plan
+        // A date plan: its date beside the way to today's stop, Retry or yesterday's day while
+        // the share is not placed, and "Another" in minutes once the share is read.
+        var finishBy: PortionDay?
+        if case .finishBy(let day) = plan.amount { finishBy = day }
+        if let line = datePlan?.phaseLine { return line }
         guard let portion else { return PortionLine.none }
         if let day = markedFor { return .markedFor(day) }
         if unmatched { return .unmatched }
-        if portion.passedAt != nil { return .passed(another: portion.amount) }
+        if portion.passedAt != nil { return .passed(another: portion.amount.isDatePlan ? .minutes(10) : portion.amount) }
         if state == .past { return .beyond(stopProgress: portion.stop.progress) }
         if case .minutes = portion.amount, let about = portion.aboutMinutes {
-            return .before(.minutes(Self.minutesLeft(portion, about: about, at: progress)), finishBy: nil)
+            return .before(.minutes(Self.minutesLeft(portion, about: about, at: progress)), finishBy: finishBy)
         }
-        return .before(.progress(portion.stop.progress), finishBy: nil)
+        return .before(.progress(portion.stop.progress), finishBy: finishBy)
     }
 
     /// "About N min to your stop": the portion's estimate scaled by progress between its start and its stop.

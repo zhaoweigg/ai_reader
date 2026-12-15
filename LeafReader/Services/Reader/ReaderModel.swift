@@ -481,7 +481,7 @@ final class ReaderModel: NSObject, ObservableObject {
             guard !isPreview else { break }
             let atEnd = fraction >= ContinueReadingRules.end, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)
-            if message["fixed"] as? Bool != true, let stop = message["locator"] as? String { noteReadingStop(at: stop) }
+            if message["fixed"] as? Bool != true, let stop = message["locator"] as? String { noteReadingStop(at: stop); notePortionReading(at: stop) }
             // Only a page that settled carries a locator; the touch that starts a turn does not.
             if message["locator"] != nil { notePlaceReading(finishing: finishing) }
             if message["locator"] != nil, let stop = (message["stop"] as? String).flatMap(PortionStopState.init) { onPortionReading?(stop) }
