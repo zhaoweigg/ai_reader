@@ -47,10 +47,11 @@ struct LeafReaderApp: App {
             if UITesting.flag(.chatRecovery) { chatProvider = UITestRecoveryChatProvider() }
             defaults = UITesting.defaults
             // Launch arguments reach the standard defaults only; the per-test suite takes the reading paces from them.
-            let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+            let arguments = ProcessInfo.processInfo.arguments
             for key in [PortionSettings.latinPaceKey, PortionSettings.cjkPaceKey] {
-                if let value = arguments[key] as? String, let pace = Double(value) { defaults.set(pace, forKey: key) }
-                else if let value = arguments[key] as? NSNumber { defaults.set(value.doubleValue, forKey: key) }
+                if let at = arguments.firstIndex(of: "-" + key), at + 1 < arguments.count, let pace = Double(arguments[at + 1]) {
+                    defaults.set(pace, forKey: key)
+                }
             }
             if UITesting.flag(.syncFixture), let root {
                 syncFolder = UITestSyncFixture.seed(next: root)

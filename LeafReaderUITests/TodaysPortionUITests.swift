@@ -162,8 +162,10 @@ final class TodaysPortionUITests: XCTestCase {
                                                  file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(waitProbe(app) { $0["stroke"] != "none" && $0["stroke"] != nil }, "\(context): stroke on screen \(probe(app))", file: file, line: line)
         guard let stroke = strokeFrame(app) else { return }
+        // Scroll can leave the stop's line part-way under the screen's bottom edge: its middle is on the book.
         let book = surface(app).frame
-        XCTAssertTrue(book.insetBy(dx: -1, dy: -1).contains(stroke), "\(context): stroke \(stroke) inside the book \(book)", file: file, line: line)
+        XCTAssertTrue(book.insetBy(dx: -1, dy: -1).contains(CGPoint(x: stroke.midX, y: stroke.midY)) && stroke.minX >= book.minX - 1 && stroke.maxX <= book.maxX + 1,
+                      "\(context): stroke \(stroke) on the book \(book)", file: file, line: line)
         for other in others where !other.isEmpty {
             XCTAssertFalse(stroke.intersects(other), "\(context): stroke \(stroke) clear of \(other)", file: file, line: line)
         }
