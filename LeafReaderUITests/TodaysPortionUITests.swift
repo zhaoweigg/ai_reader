@@ -547,7 +547,9 @@ final class TodaysPortionUITests: XCTestCase {
         enterPace("360", in: cjk, app: app)
         let showPace = app.switches["portionShowPace"]
         XCTAssertEqual(showPace.value as? String, "1")
-        showPace.tap()
+        // In a SwiftUI Form the switch's accessibility frame also includes its label.
+        showPace.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(showPace.value as? String, "0")
         capture("TP-8 How I read")
         app.buttons["portionHowIReadDone"].tap()
         waitForPreview(app)
@@ -575,6 +577,7 @@ final class TodaysPortionUITests: XCTestCase {
                 let newStop = try XCTUnwrap(stop.label.split(separator: " ").last.flatMap { Int($0.dropLast()) })
                 XCTAssertLessThan(newStop, oldStop, "The new pace should put the preview stop sooner")
                 XCTAssertFalse(question.exists)
+                capture("TP-8 Preview after Less text")
             case 2:
                 XCTAssertEqual(question.label, "For the same 2 minutes next time?")
                 app.buttons["portionFeedbackDismiss"].tap()
