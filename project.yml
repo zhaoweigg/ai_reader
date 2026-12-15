@@ -34,8 +34,8 @@ targets:
       path: LeafReader/Info.plist
       properties:
         CFBundleDisplayName: Leaf
-        CFBundleShortVersionString: "1.66.4"
-        CFBundleVersion: "220"
+        CFBundleShortVersionString: "1.66.5"
+        CFBundleVersion: "221"
         UIBackgroundModes: [audio]
         NSLocationWhenInUseUsageDescription: "Leaf notes the rough area you are in while you read or listen, to show where you read each part of a book. It stays on this device."
         UIAppFonts:
