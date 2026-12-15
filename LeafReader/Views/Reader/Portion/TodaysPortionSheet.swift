@@ -15,12 +15,11 @@ struct TodaysPortionSheet: View {
     let feedback: PortionFeedback
     /// "Based on 200 words a minute", for the text the preview counted.
     let paceNote: () -> String
-    /// "Another 10 min" opens the sheet with its minutes chosen.
-    var initialMinutes: Int?
+    var initialAmount: PortionAmount?
     let onDone: () -> Void
 
-    enum Tab: Hashable { case minutes, finishBy }
-    @State private var tab: Tab = .minutes
+    enum Tab: Hashable { case amount, finishBy }
+    @State private var tab: Tab = .amount
     @State private var minutes = 10
     @State private var finishBy = PortionClock.today.adding(days: 6)
     @State private var otherText = ""
@@ -39,17 +38,15 @@ struct TodaysPortionSheet: View {
 
     private var amount: PortionAmount? {
         switch tab {
-        case .minutes:
-            if choosingOther {
-                guard let value = Int(otherText.trimmingCharacters(in: .whitespaces)), (1...180).contains(value) else { return nil }
-                return .minutes(value)
-            }
-            return .minutes(minutes)
+        case .amount:
+            let value = choosingOther ? Int(otherText.trimmingCharacters(in: .whitespaces)) : minutes
+            guard let value, value > 0 else { return nil }
+            if source.portionUnit == .pages { return .pages(value) }
+            return value <= 180 ? .minutes(value) : nil
         case .finishBy:
             return .finishBy(finishBy)
         }
     }
-    /// The date plan set for this book, if any: the sheet then shows it, and minutes are Just for today.
     private var datePlan: PortionDayPlanner? { portion.datePlan?.isDatePlan == true ? portion.datePlan : nil }
     private var datePassed: Bool { datePlan?.status(showsPace: false)?.hasPassed == true }
     private var request: Request { Request(amount: amount, start: start, other: choosingOther, attempt: attempts) }
@@ -75,10 +72,10 @@ struct TodaysPortionSheet: View {
                     } else if let current, !continues {
                         PortionTodaySection(portion: current, unmatched: portion.unmatched) { endPlan() }
                     }
-                    // Minutes, or a finish date; with a date plan set, minutes are Just for today.
-                    if datePlan == nil, source.portionUnit == .minutes {
+                    // With a date plan set, the chosen amount is Just for today.
+                    if datePlan == nil {
                         Picker("Amount", selection: $tab) {
-                            Text("Minutes").tag(Tab.minutes)
+                            Text(source.portionUnit == .pages ? "Pages" : "Minutes").tag(Tab.amount)
                             Text("Finish by").tag(Tab.finishBy)
                         }
                         .pickerStyle(.segmented)
@@ -89,13 +86,12 @@ struct TodaysPortionSheet: View {
                     }
                     if !datePassed {
                         switch tab {
-                        case .minutes:
+                        case .amount:
                             PortionMinutesSection(minutes: $minutes, otherText: $otherText, choosingOther: $choosingOther,
-                                                  otherFocused: $otherFocused)
+                                                  otherFocused: $otherFocused, unit: source.portionUnit)
                             PortionPreviewCard(phase: phase, invalidAmount: amount == nil, todaysStop: current?.stop) { reload() }
-                            PortionEstimateFooter(preview: preview, paceNote: preview == nil ? nil : paceNote()) {
-                                showingHowIRead = true
-                            }
+                            PortionEstimateFooter(preview: preview, paceNote: preview?.aboutMinutes == nil ? nil : paceNote(),
+                                                  onHowIRead: source.portionUnit == .minutes ? { showingHowIRead = true } : nil)
                             if let finishBy = datePlan?.status(showsPace: false)?.finishBy {
                                 Text(PortionDatePlan.justForTodayNote(finishBy))
                                     .font(.footnote).foregroundStyle(theme.foreground.opacity(0.75))
@@ -131,15 +127,18 @@ struct TodaysPortionSheet: View {
         .onAppear {
             guard !initialized else { return }
             initialized = true
-            if let initialMinutes {
-                if [5, 10, 15, 30].contains(initialMinutes) { minutes = initialMinutes }
-                else { choosingOther = true; otherText = String(initialMinutes) }
+            let initial: Int
+            switch initialAmount {
+            case .pages(let pages): initial = pages
+            case .minutes(let minutes): initial = minutes
+            default: initial = source.portionUnit == .pages ? 5 : 10
             }
+            if PortionMinutesSection.choices.contains(initial) { minutes = initial }
+            else { choosingOther = true; otherText = String(initial) }
             if let first = source.portionStarts.first { start = first }
             if source.portionUnit == .minutes, start != .spoken {
                 question = feedback.takeQuestionForNextPortion()
             }
-            if datePlan != nil { tab = .minutes }
         }
         .sheet(isPresented: $showingHowIRead) {
             PortionHowIReadView(defaults: feedback.defaults, onPaceChange: reload)
@@ -149,13 +148,17 @@ struct TodaysPortionSheet: View {
             Button("Mark the new stop") { mark(basis: markBasis) }.accessibilityIdentifier("portionConfirmReplace")
             Button("Keep today's stop", role: .cancel) {}
         } message: {
-            if let current { Text("Today's stop at about \(ReadingStatus.wholePercent(current.stop.progress))% goes, and the new one takes its place.") }
+            if let current {
+                let location = PDFPortionPages.pageNumber(current.stop).map { "the end of page \($0)" }
+                    ?? "about \(ReadingStatus.wholePercent(current.stop.progress))%"
+                Text("Today's stop at \(location) goes, and the new one takes its place.")
+            }
         }
     }
 
     private var markButton: some View {
         Button {
-            if continues || current == nil { mark(basis: markBasis) } else { confirmingReplace = true }
+            if current == nil || markBasis == .another { mark(basis: markBasis) } else { confirmingReplace = true }
         } label: {
             Text("Mark my stop")
                 .font(.headline)
@@ -186,7 +189,10 @@ struct TodaysPortionSheet: View {
 
     private func load(debounce: Bool) async {
         guard !datePassed else { return }
-        guard let amount else { phase = .failed(PortionError.invalidMinutes.localizedDescription); return }
+        guard let amount else {
+            phase = .failed(source.portionUnit == .pages ? PDFPortionError.invalidAmount.localizedDescription : PortionError.invalidMinutes.localizedDescription)
+            return
+        }
         if debounce { try? await Task.sleep(for: .milliseconds(350)) }
         guard !Task.isCancelled else { return }
         phase = .loading
@@ -201,8 +207,8 @@ struct TodaysPortionSheet: View {
         }
     }
 
-    /// Over a date plan minutes are Just for today, and once today's stop is read, Another.
     private var markBasis: TodaysPortion.Basis {
+        if tab == .finishBy { return .plan }
         if continues { return .another }
         return datePlan == nil ? .plan : .justForToday
     }
@@ -249,6 +255,7 @@ struct PortionTodaySection: View {
     private var detail: String {
         if unmatched { return "Couldn't be placed in this copy" }
         if portion.toEnd { return "To the end of the book" }
+        if let page = PDFPortionPages.pageNumber(portion.stop) { return "Through page \(page)" }
         var text = "To about \(ReadingStatus.wholePercent(portion.stop.progress))%"
         if case .minutes(let minutes) = portion.amount { text = "\(minutes) min · " + text }
         return text
@@ -284,18 +291,21 @@ struct PortionMinutesSection: View {
     @Binding var otherText: String
     @Binding var choosingOther: Bool
     var otherFocused: FocusState<Bool>.Binding
+    var unit: PortionUnit = .minutes
     static let choices = [5, 10, 15, 30]
+    private var inputTitle: String { unit == .pages ? "Pages" : "Minutes" }
+    private var identifier: String { unit == .pages ? "portionPages" : "portionMinutes" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 ForEach(Self.choices, id: \.self) { value in
-                    chip(String(value), selected: !choosingOther && minutes == value, id: "portionMinutes-\(value)",
-                         label: "\(value) minutes") {
+                    chip(String(value), selected: !choosingOther && minutes == value, id: "\(identifier)-\(value)",
+                         label: "\(value) \(inputTitle.lowercased())") {
                         choosingOther = false; minutes = value; otherFocused.wrappedValue = false
                     }
                 }
-                chip("Other", selected: choosingOther, id: "portionMinutesOther", label: "Other") {
+                chip("Other", selected: choosingOther, id: "\(identifier)Other", label: "Other") {
                     choosingOther = true
                     if otherText.isEmpty { otherText = String(minutes) }
                     otherFocused.wrappedValue = true
@@ -303,16 +313,16 @@ struct PortionMinutesSection: View {
             }
             if choosingOther {
                 HStack(spacing: 8) {
-                    TextField("Minutes", text: $otherText)
+                    TextField(inputTitle, text: $otherText)
                         .keyboardType(.numberPad)
                         .focused(otherFocused)
                         .font(.body.monospacedDigit())
                         .padding(.horizontal, 12).frame(minHeight: 44)
                         .background(theme.foreground.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .frame(maxWidth: 120)
-                        .accessibilityLabel("Minutes")
-                        .accessibilityIdentifier("portionOtherMinutes")
-                    Text("min · 1 to 180").font(.footnote).foregroundStyle(theme.foreground.opacity(0.65))
+                        .accessibilityLabel(inputTitle)
+                        .accessibilityIdentifier(unit == .pages ? "portionOtherPages" : "portionOtherMinutes")
+                    Text(unit == .pages ? "pages" : "min · 1 to 180").font(.footnote).foregroundStyle(theme.foreground.opacity(0.65))
                 }
             }
         }
@@ -357,13 +367,12 @@ struct PortionPreviewCard: View {
                     Button("Try again", action: onRetry).font(.subheadline.weight(.semibold)).accessibilityIdentifier("portionPreviewRetry")
                 }
             case .ready(let preview):
-                Text(preview.aboutMinutes.map { "About \($0) min" } ?? "Today's portion")
+                Text(heading(preview))
                     .font(.system(.title, design: .serif))
                     .accessibilityIdentifier("portionPreviewMinutes")
                 row("From", from(preview), id: "portionPreviewFrom")
                 Divider().overlay(theme.foreground.opacity(0.12))
-                row("To", preview.toEnd ? "the end of the book" : "about \(ReadingStatus.wholePercent(preview.stop.progress))%",
-                    id: "portionPreviewTo")
+                row("To", destination(preview), id: "portionPreviewTo")
             }
         }
         .padding(16)
@@ -372,13 +381,27 @@ struct PortionPreviewCard: View {
     }
 
     private func from(_ preview: PortionPreview) -> String {
-        let percent = "\(ReadingStatus.wholePercent(preview.from.progress))%"
-        if preview.from == todaysStop { return "today's stop · \(percent)" }
+        let place = PDFLocator.pageIndex(preview.from.locator).map { "page \($0 + 1)" } ?? "\(ReadingStatus.wholePercent(preview.from.progress))%"
+        if preview.from == todaysStop { return "today's stop · \(place)" }
         switch preview.startKind {
-        case .screen: return "where you are · \(percent)"
-        case .readingPlace: return "your reading place · \(percent)"
-        case .spoken: return "what's being read · \(percent)"
+        case .screen: return "where you are · \(place)"
+        case .readingPlace: return "your reading place · \(place)"
+        case .spoken: return "what's being read · \(place)"
         }
+    }
+
+    private func heading(_ preview: PortionPreview) -> String {
+        if let start = PDFLocator.pageIndex(preview.from.locator), let stop = PDFLocator.pageIndex(preview.stop.locator) {
+            let pages = stop - start + 1
+            return pages == 1 ? "1 page" : "\(pages) pages"
+        }
+        return preview.aboutMinutes.map { "About \($0) min" } ?? "Today's portion"
+    }
+
+    private func destination(_ preview: PortionPreview) -> String {
+        if preview.toEnd { return "the end of the book" }
+        if let page = PDFLocator.pageIndex(preview.stop.locator) { return "page \(page + 1)" }
+        return "about \(ReadingStatus.wholePercent(preview.stop.progress))%"
     }
 
     private func row(_ title: String, _ value: String, id: String) -> some View {
@@ -399,7 +422,7 @@ struct PortionEstimateFooter: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let preview: PortionPreview?
     let paceNote: String?
-    let onHowIRead: () -> Void
+    let onHowIRead: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -407,20 +430,22 @@ struct PortionEstimateFooter: View {
                 Text("Stops at \(preview.endsAt). For today only. Keep reading if you like.")
                     .accessibilityIdentifier("portionPreviewNote")
             }
-            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-            layout {
-                if let paceNote {
-                    Text(paceNote).accessibilityIdentifier("portionPaceNote")
+            if let onHowIRead {
+                let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                layout {
+                    if let paceNote {
+                        Text(paceNote).accessibilityIdentifier("portionPaceNote")
+                    }
+                    Button(action: onHowIRead) {
+                        Text("How I read")
+                            .fontWeight(.semibold)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .foregroundStyle(theme.accent)
+                    .accessibilityIdentifier("portionHowIRead")
                 }
-                Button(action: onHowIRead) {
-                    Text("How I read")
-                        .fontWeight(.semibold)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .foregroundStyle(theme.accent)
-                .accessibilityIdentifier("portionHowIRead")
             }
         }
         .font(.footnote)

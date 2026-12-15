@@ -110,6 +110,8 @@ final class ReaderModel: NSObject, ObservableObject {
     var spokenHighlightLocator: String?
     /// Set before a PDF jump, so the page change it causes is not counted as reading.
     var pdfJumpPending = false
+    /// The first unread PDF page for this sitting, seeded from the library's saved place.
+    var pdfPortionReadingIndex = 0
     var spokenHighlightView: ObjectIdentifier?
     var spokenBottomClearance: CGFloat = 0
     private var searchGeneration = UUID().uuidString
@@ -128,6 +130,7 @@ final class ReaderModel: NSObject, ObservableObject {
         locator = initialLocator ?? library.book(bookID)?.locator ?? ""
         fraction = library.book(bookID)?.progress ?? 0
         pageStartFraction = fraction
+        if let book, book.format == .pdf { pdfPortionReadingIndex = PDFLocator.pageIndex(book.locator) ?? 0 }
         if initialLocator == nil, library.book(bookID)?.locator.isEmpty == false { placeResumedAt = fraction }
         if returnsToSaved, !isPreview, let book = library.book(bookID), !book.locator.isEmpty, book.locator != initialLocator {
             returnPoint = ReturnPoint(locator: book.locator, fraction: book.progress,
@@ -606,25 +609,28 @@ final class ReaderModel: NSObject, ObservableObject {
         }
         pdfView.go(to: page)
     }
-    func pdfPageChanged() {
+    func pdfPageChanged(countsAsReading: Bool = true) {
         guard isReady, let view = pdfView, let doc = view.document else { return }
         if initialPDFPage != nil { restoreInitialPDFPage(in: view); return }
         guard let page = view.currentPage else { return }
         let index = doc.index(for: page)
         guard index != NSNotFound else { return }
         // PDFKit also reports the page it was just sent to; only a change of page is a page turned.
-        let turned = locator != PDFLocator.page(index)
+        let previous = PDFLocator.pageIndex(locator)
+        let turned = previous != index
         if turned { hideControls() }
         locator = PDFLocator.page(index); fraction = doc.pageCount > 1 ? Double(index) / Double(doc.pageCount - 1) : 0
         currentChapterID = PDFLocator.page(index)
         chapterTitle = "Page \(index + 1) of \(doc.pageCount)"
+        updatePDFPortionStop(at: index)
         if !isPreview { library.setPosition(bookID, locator: locator, fraction: fraction) }
         // A swipe to another page is reading; reaching the last page that way finishes the book.
         if pdfJumpPending { pdfJumpPending = false; notePlaceJump() }
-        else if !isPreview {
+        else if turned, !isPreview, countsAsReading {
+            notePDFPortionReading(pageIndex: index, from: previous)
             let atEnd = index == doc.pageCount - 1, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)
-            if turned { notePlaceReading(finishing: finishing) }
+            notePlaceReading(finishing: finishing)
         }
         clearReturnPointIfReached()
         synchronizeAnnotations()

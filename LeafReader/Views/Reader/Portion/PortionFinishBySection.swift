@@ -55,7 +55,7 @@ struct PortionFinishByPreview: View {
                 Text(message).font(.subheadline).accessibilityIdentifier("portionPreviewError")
                 Button("Try again", action: onRetry).font(.subheadline.weight(.semibold)).accessibilityIdentifier("portionPreviewRetry")
             case .ready(let preview):
-                Text(preview.toEnd ? "Today · to the end" : "Today · to about \(ReadingStatus.wholePercent(preview.stop.progress))%")
+                Text(share(preview))
                     .font(.system(.title, design: .serif))
                     .accessibilityIdentifier("portionPreviewShare")
                 row("From", from(preview), id: "portionPreviewFrom")
@@ -68,12 +68,19 @@ struct PortionFinishByPreview: View {
         .background(theme.foreground.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
+    private func share(_ preview: PortionPreview) -> String {
+        if preview.toEnd { return "Today · to the end" }
+        if let page = PDFPortionPages.pageNumber(preview.stop) { return "Today · through p. \(page)" }
+        return "Today · to about \(ReadingStatus.wholePercent(preview.stop.progress))%"
+    }
+
     private func from(_ preview: PortionPreview) -> String {
-        let percent = "\(ReadingStatus.wholePercent(preview.from.progress))%"
+        let place = PDFPortionPages.pageNumber(preview.from).map { "page \($0)" }
+            ?? "\(ReadingStatus.wholePercent(preview.from.progress))%"
         switch preview.startKind {
-        case .screen: return "where you are · \(percent)"
-        case .readingPlace: return "your reading place · \(percent)"
-        case .spoken: return "what's being read · \(percent)"
+        case .screen: return "where you are · \(place)"
+        case .readingPlace: return "your reading place · \(place)"
+        case .spoken: return "what's being read · \(place)"
         }
     }
 

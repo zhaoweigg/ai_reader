@@ -11,6 +11,11 @@ struct ReaderAudioFrame: PreferenceKey {
     static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
 }
 
+struct ReaderReturnPillFrame: PreferenceKey {
+    static var defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
+}
+
 enum ReaderControl: Hashable {
     case header, headerTitle, footer, progressRow, returnPill
 }
@@ -78,7 +83,7 @@ enum ReaderClearance {
     private var appliedBottom: CGFloat?
     private var amount: CGFloat = 0
 
-    func apply(_ height: CGFloat, to view: PDFView) {
+    func apply(_ height: CGFloat, to view: PDFView, portionCueHeight: CGFloat = 0) {
         func find(_ parent: UIView) -> UIScrollView? {
             for child in parent.subviews {
                 if let scroll = child as? UIScrollView { return scroll }
@@ -94,16 +99,24 @@ enum ReaderClearance {
             baselineBottom = target.contentInset.bottom
         }
         let requested = min(max(0, view.bounds.height - 44), max(0, height.isFinite ? height : 0))
-        var blank: CGFloat = 0
-        if let document = view.document, let page = document.page(at: document.pageCount - 1),
-           let text = page.string, !text.isEmpty,
-           let selection = page.selection(for: NSRange(location: 0, length: text.utf16.count)) {
-            let paper = view.convert(page.bounds(for: view.displayBox), from: page)
-            let ink = view.convert(selection.bounds(for: page), from: page)
-            blank = max(0, paper.maxY - ink.maxY)
+        var next = requested
+        if requested > 0 || portionCueHeight > 0, let document = view.document,
+           let page = document.page(at: document.pageCount - 1) {
+            if portionCueHeight > 0 {
+                // The cue is below paper, so trailing blank paper cannot clear it. At
+                // small scales the native page break can also be shorter than the cue.
+                let paper = view.convert(page.bounds(for: view.displayBox), from: page)
+                let bottom = view.convert(CGPoint(x: paper.midX, y: paper.maxY), to: target).y
+                let safeArea = target.adjustedContentInset.bottom - target.contentInset.bottom
+                let trailing = target.contentSize.height + baselineBottom + safeArea - bottom
+                next += max(0, portionCueHeight - trailing)
+            } else if requested > 0, let text = page.string, !text.isEmpty,
+                      let selection = page.selection(for: NSRange(location: 0, length: text.utf16.count)) {
+                let paper = view.convert(page.bounds(for: view.displayBox), from: page)
+                let ink = view.convert(selection.bounds(for: page), from: page)
+                next = max(0, requested - max(0, paper.maxY - ink.maxY))
+            }
         }
-        // Existing trailing paper already gives the final line room above chat.
-        let next = max(0, requested - blank)
         guard next > 0 || amount > 0 else { return }
         let bottom = baselineBottom + next
         guard appliedBottom == nil || abs(target.contentInset.bottom - bottom) > 0.5 else { return }

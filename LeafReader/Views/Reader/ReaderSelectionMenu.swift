@@ -814,8 +814,17 @@ final class ReaderPDFView: PDFView {
 
     private let clearance = PDFReadingClearance()
     var readingClearance: CGFloat = 0 {
-        didSet { clearance.apply(readingClearance, to: self) }
+        didSet { applyPDFClearance() }
     }
+    private let portionCue = ReaderPortionPDFCue()
+    private var portionCuePage: Int?
+    private var portionReturnPill: CGRect?
+    private var originalPageMargins: UIEdgeInsets?
+    private weak var portionScroll: UIScrollView?
+    private var portionScrollObservation: NSKeyValueObservation?
+    private var lastBoundsSize: CGSize = .zero
+    private var changingPDFLayout = false
+    var isChangingPDFLayout: Bool { changingPDFLayout || clearance.scroll?.isZooming == true }
     private let selectionMenu = ReaderSelectionMenuPresenter()
     var selectionHooks = ReaderSelectionHooks()
     var afterInitialLayout: (() -> Void)?
@@ -833,9 +842,71 @@ final class ReaderPDFView: PDFView {
         }
     }
     override func layoutSubviews() {
+        let wasChanging = changingPDFLayout
+        changingPDFLayout = wasChanging || bounds.size != lastBoundsSize
+        lastBoundsSize = bounds.size
         super.layoutSubviews()
-        clearance.apply(readingClearance, to: self)
+        applyPDFClearance()
+        positionPortionCue()
         afterInitialLayout?()
+        changingPDFLayout = wasChanging
+    }
+
+    func setPortionCue(page index: Int?, theme: ReadingTheme, returnPillFrame: CGRect?) {
+        guard index != nil || portionCuePage != nil else { return }
+        portionCuePage = index
+        portionReturnPill = returnPillFrame
+        portionCue.textColor = UIColor(theme.foreground)
+        if index != nil, portionCue.superview == nil { addSubview(portionCue) }
+        if originalPageMargins == nil { originalPageMargins = pageBreakMargins }
+        if var margins = originalPageMargins {
+            if index != nil { margins.bottom = max(margins.bottom, portionCue.pageGap) }
+            if pageBreakMargins != margins { setPortionPageMargins(margins) }
+        }
+        applyPDFClearance()
+        positionPortionCue()
+    }
+
+    func positionPortionCue() {
+        if portionCuePage == nil {
+            portionScrollObservation = nil
+            portionScroll = nil
+        } else if let scroll = clearance.scroll, portionScroll !== scroll {
+            portionScroll = scroll
+            portionScrollObservation = scroll.observe(\.contentOffset, options: [.old, .new]) { [weak self] _, change in
+                guard change.oldValue != change.newValue else { return }
+                MainActor.assumeIsolated { self?.positionPortionCue() }
+            }
+        }
+        portionCue.position(in: self, pageIndex: portionCuePage, avoiding: portionReturnPill.map { convert($0, from: nil) })
+    }
+
+    private func applyPDFClearance() {
+        let finalPage = document.map { $0.pageCount - 1 }
+        let cueHeight = portionCuePage != nil && portionCuePage == finalPage ? portionCue.pageGap : 0
+        var height = readingClearance
+        if cueHeight > 0, let pill = portionReturnPill.map({ convert($0, from: nil) }),
+           bounds.maxX - pill.maxX < portionCue.minimumWidth + ReaderPortionPDFCue.pillGap {
+            height = max(height, bounds.maxY - pill.minY + ReaderPortionPDFCue.pillGap)
+        }
+        clearance.apply(height, to: self, portionCueHeight: cueHeight)
+    }
+
+    private func setPortionPageMargins(_ margins: UIEdgeInsets) {
+        let page = currentPage
+        let previousTop = page.map { convert($0.bounds(for: displayBox), from: $0).minY }
+        let wasChanging = changingPDFLayout
+        changingPDFLayout = true
+        pageBreakMargins = margins
+        layoutDocumentView()
+        if let scroll = clearance.scroll, let page, let previousTop {
+            let top = convert(page.bounds(for: displayBox), from: page).minY
+            let minimum = -scroll.adjustedContentInset.top
+            let maximum = max(minimum, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
+            let offset = min(maximum, max(minimum, scroll.contentOffset.y + top - previousTop))
+            if abs(offset - scroll.contentOffset.y) > 0.5 { scroll.contentOffset.y = offset }
+        }
+        changingPDFLayout = wasChanging
     }
     override func didMoveToWindow() {
         super.didMoveToWindow()

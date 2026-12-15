@@ -59,7 +59,8 @@ extension ReaderModel {
     /// The stop is painted again when the reader reloads.
     @discardableResult
     func showPortionStop(_ place: PortionPlace?) async -> Bool {
-        guard !isPreview, pdfView == nil else { return false }
+        guard !isPreview else { return false }
+        if pdfView != nil { return showPDFPortionStop(place) }
         portionStop = place
         guard let place else {
             notePortionStop([:])

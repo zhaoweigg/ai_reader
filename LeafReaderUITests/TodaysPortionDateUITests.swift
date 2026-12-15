@@ -181,22 +181,25 @@ final class TodaysPortionDateUITests: XCTestCase {
     @MainActor private func chooseDay(_ day: Int, _ app: XCUIApplication) {
         let picker = element("portionFinishByDate", app)
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        tapVisibleCentre(of: picker, in: app)
+        let frame = visibleFrame(of: picker, in: app)
+        XCTAssertGreaterThanOrEqual(frame.width, 20)
+        XCTAssertGreaterThanOrEqual(frame.height, 20)
+        let anchor = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY))
+        anchor.tap()
         let button = app.datePickers.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", " \(day) ")).firstMatch
         let fallback = app.collectionViews.buttons.matching(NSPredicate(format: "label ENDSWITH %@", " \(day)")).firstMatch
         let target = button.waitForExistence(timeout: 5) ? button : fallback
         XCTAssertTrue(target.waitForExistence(timeout: 5), "Day \(day) in the calendar")
         target.tap()
-        // Close the calendar without choosing anything else. The dismiss region spans the whole
-        // screen and its centre lies on the calendar, so tap near the top of the window instead.
-        // Only once: the region can linger in the tree after the calendar closes, and a second tap
-        // up there would land on the dimmed reader and close the sheet. So the calendar's own
-        // month buttons say whether it has closed.
-        let dismiss = app.otherElements["PopoverDismissRegion"]
-        if dismiss.waitForExistence(timeout: 2) {
-            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        // Tapping outside Today's portion can dismiss the reader on a compact iPhone.
+        // Use the calendar's anchor inside the sheet if the calendar stays open after selection.
+        let nextMonth = app.buttons["DatePicker.NextMonth"]
+        if !nextMonth.waitForNonExistence(timeout: 2) {
+            anchor.tap()
         }
-        XCTAssertTrue(app.buttons["DatePicker.NextMonth"].waitForNonExistence(timeout: 8), "The calendar closes before anything else is tapped")
+        XCTAssertTrue(nextMonth.waitForNonExistence(timeout: 8), "The calendar closes before anything else is tapped")
+        XCTAssertTrue(app.navigationBars["Today's portion"].exists, "The portion sheet stays open after choosing a date")
         XCTAssertTrue(app.buttons["portionSaveDate"].waitForExistence(timeout: 5))
     }
 
