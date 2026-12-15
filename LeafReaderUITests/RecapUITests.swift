@@ -135,8 +135,8 @@ final class RecapUITests: XCTestCase {
 
     // MARK: Back after days away: the offer, one tap, the recap and its excerpts.
 
-    @MainActor func testOfferedRecapShowsCheckedPointsWithTheirExcerptsInPages() { verifyOfferedRecap(flow: "Pages") }
-    @MainActor func testOfferedRecapShowsCheckedPointsWithTheirExcerptsInScrollLandscape() { verifyOfferedRecap(flow: "Scroll") }
+    @MainActor func testOfferedRecapShowsCheckedPointsWithTheirExcerptsInPages() throws { try verifyOfferedRecap(flow: "Pages") }
+    @MainActor func testOfferedRecapShowsCheckedPointsWithTheirExcerptsInScrollLandscape() throws { try verifyOfferedRecap(flow: "Scroll") }
 
     @MainActor func testScrollNextPageSavesTheChapterOnScreen() {
         continueAfterFailure = false
@@ -183,7 +183,7 @@ final class RecapUITests: XCTestCase {
         capture("Scroll reopens the visible chapter")
     }
 
-    @MainActor private func verifyOfferedRecap(flow: String) {
+    @MainActor private func verifyOfferedRecap(flow: String) throws {
         continueAfterFailure = false
         let app = launchApp()
         openBook(app, flow: flow)
@@ -203,11 +203,25 @@ final class RecapUITests: XCTestCase {
         XCTAssertFalse(app.buttons["closeReaderChat"].exists, "The offer sends nothing and opens nothing by itself")
         XCTAssertEqual(progress(app), stoppedAt, "The book reopens where reading stopped")
         capture(flow + " recap offer with the reader controls")
+        try captureReaderFrames("\(flow) portrait recap with controls up", app: app)
         readingSurface(app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
         XCTAssertTrue(app.buttons["closeBook"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(offer.exists, "The offer stays when the controls hide")
         let bookFrame = readingSurface(app).frame
         capture(flow + " recap offer")
+        try captureReaderFrames("\(flow) portrait recap with controls down", app: app)
+        if flow == "Scroll" {
+            setReaderOrientation(.landscapeLeft, app: app)
+            XCTAssertTrue(offer.waitForExistence(timeout: 5))
+            capture("Scroll Recap offer in landscape with controls down")
+            try captureReaderFrames("Scroll landscape recap with controls down", app: app)
+            showReaderControls(app)
+            capture("Scroll Recap offer in landscape with controls up")
+            try captureReaderFrames("Scroll landscape recap with controls up", app: app)
+            setReaderOrientation(.portrait, app: app)
+            readingSurface(app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+            XCTAssertTrue(app.buttons["closeBook"].waitForNonExistence(timeout: 5))
+        }
 
         // One tap asks for it: the panel opens on the running card with Cancel.
         offer.tap()
@@ -414,7 +428,7 @@ final class RecapUITests: XCTestCase {
 
     // MARK: Every recap screen at the largest text size.
 
-    @MainActor func testRecapScreensAtTheLargestTextSize() {
+    @MainActor func testRecapScreensAtTheLargestTextSize() throws {
         continueAfterFailure = false
         let app = launchApp(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
         openBook(app, flow: nil)
@@ -428,6 +442,9 @@ final class RecapUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(offer.frame.height, 44); XCTAssertGreaterThanOrEqual(app.buttons["dismissRecapOffer"].frame.height, 44)
         XCTAssertFalse(offer.frame.union(app.buttons["dismissRecapOffer"].frame).intersects(launcher.frame), "The offer must not sit under the Ask Leaf button")
         capture("Largest text: recap offer")
+        try captureReaderFrames("Largest text recap with controls down", app: app)
+        showReaderControls(app)
+        try captureReaderFrames("Largest text recap with controls up", app: app)
 
         offer.tap()
         let running = app.descendants(matching: .any)["recapRunning"].firstMatch, panel = app.otherElements["readerChatPanel"]
