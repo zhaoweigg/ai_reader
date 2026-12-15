@@ -60,10 +60,17 @@ final class ReaderPDFPortionUITests: XCTestCase {
                    withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
-    @MainActor private func checkCue(page: Int, app: XCUIApplication, pdf: XCUIElement, name: String) throws {
+    @MainActor private func checkCue(page: Int, app: XCUIApplication, pdf: XCUIElement, name: String,
+                                     atEnd: Bool = false, above panel: XCUIElement? = nil) throws {
         let cue = app.staticTexts["readerPortionPDFCue"]
-        for _ in 0..<5 where !cue.exists {
-            dragPage(pdf, from: 0.48, to: 0.32)
+        let upperEdge = panel.map { $0.frame.minY - 12 } ?? pdf.frame.maxY
+        // After rotating a zoomed PDF, the final page is taller than the landscape
+        // viewport. At the book's end a larger swipe can safely reach the bottom.
+        let start = atEnd ? min(0.8, (upperEdge - pdf.frame.minY - 20) / pdf.frame.height) : 0.48
+        let destination = atEnd ? min(0.21, start / 2) : 0.32
+        for _ in 0..<(atEnd ? 10 : 5) {
+            if cue.exists, cue.frame.maxY <= upperEdge { break }
+            dragPage(pdf, from: start, to: destination)
         }
         XCTAssertTrue(cue.waitForExistence(timeout: 5))
         XCTAssertEqual(cue.label, "Stop after this page")
@@ -71,6 +78,7 @@ final class ReaderPDFPortionUITests: XCTestCase {
         XCTAssertTrue(geometry.hasPrefix("page=\(page);bottom="), geometry)
         let bottom = try XCTUnwrap(Double(geometry.components(separatedBy: "bottom=").last ?? ""))
         XCTAssertGreaterThanOrEqual(cue.frame.minY, bottom + 2, "The cue must start below the PDF page")
+        XCTAssertLessThanOrEqual(cue.frame.maxY, upperEdge, "The cue must clear the visible reading area")
         capture(name, app: app)
     }
 
@@ -90,17 +98,16 @@ final class ReaderPDFPortionUITests: XCTestCase {
         XCTAssertEqual(app.buttons["portionLine"].label, "Today · through p. 4")
         XCTAssertFalse(app.staticTexts["readerPortionPDFCue"].exists)
         go(to: 4, in: app, pdf: pdf)
-        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast portrait")
+        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast portrait", atEnd: true)
         pdf.pinch(withScale: 1.45, velocity: 1.0)
-        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast zoomed")
+        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast zoomed", atEnd: true)
         setReaderOrientation(.landscapeLeft, app: app)
-        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast landscape")
+        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast landscape", atEnd: true)
         setReaderOrientation(.portrait, app: app)
         app.buttons["openReaderChat"].tap()
         let close = app.buttons["closeReaderChat"]
         XCTAssertTrue(close.waitForExistence(timeout: 8))
-        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast with Ask Leaf")
-        XCTAssertLessThan(app.staticTexts["readerPortionPDFCue"].frame.maxY, close.frame.minY)
+        try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast with Ask Leaf", atEnd: true, above: close)
         XCTAssertTrue(close.exists)
     }
 
