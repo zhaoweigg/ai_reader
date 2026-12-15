@@ -59,8 +59,8 @@ final class LibraryPortionUITests: XCTestCase {
         add(evidence)
     }
 
-    @MainActor private func revealLandscapeShelf(_ app: XCUIApplication) {
-        // The tab bar initially covers most of the shelf in the short landscape viewport.
+    @MainActor private func revealShelf(_ app: XCUIApplication) {
+        // The landscape header or larger Library text can put the shelf below the tab bar.
         let shelf = app.scrollViews["continueReadingShelf"]
         for _ in 0..<3 where visibleFrame(of: shelf, in: app).height < shelf.frame.height - 1 {
             let top = app.navigationBars.firstMatch.frame.maxY
@@ -99,7 +99,7 @@ final class LibraryPortionUITests: XCTestCase {
         for (direction, name): (UIDeviceOrientation, String) in [(.portrait, "portrait"), (.landscapeLeft, "landscape")] {
             if direction.isLandscape {
                 setReaderOrientation(direction, app: app)
-                revealLandscapeShelf(app)
+                revealShelf(app)
             }
             hasLabel("To 54%", app.buttons["featuredBook"])
             assertShelfGeometry(app)
@@ -121,7 +121,7 @@ final class LibraryPortionUITests: XCTestCase {
         for (direction, name): (UIDeviceOrientation, String) in [(.portrait, "portrait"), (.landscapeLeft, "landscape")] {
             if direction.isLandscape {
                 setReaderOrientation(direction, app: app)
-                revealLandscapeShelf(app)
+                revealShelf(app)
             }
             assertShelfGeometry(app)
             for _ in 0..<3 where visibleFrame(of: card, in: app).width < card.frame.width - 2 {
@@ -147,6 +147,7 @@ final class LibraryPortionUITests: XCTestCase {
 
     @MainActor func testPassedStopAtLargestTextWithPaceHidden() {
         let app = launch("\(plan)|stop=@0.54|passed=-20", largest: true, showPace: false)
+        revealShelf(app)
         hasLabel("Past today's stop", app.buttons["featuredBook"])
         assertShelfGeometry(app)
         capture("Passed shelf, largest text, Night")
