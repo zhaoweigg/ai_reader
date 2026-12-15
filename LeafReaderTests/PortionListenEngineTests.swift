@@ -1,3 +1,4 @@
+import PDFKit
 import XCTest
 import SwiftUI
 import WebKit
@@ -438,5 +439,104 @@ final class PortionListenEngineTests: XCTestCase {
         XCTAssertTrue(l.speaker.spoken.last?.hasSuffix("风吹过稻田。") == true)
         l.listen.keepListening()
         XCTAssertTrue(l.speaker.spoken.last?.hasPrefix("山") == true, "Carries on with the next characters")
+    }
+
+    // MARK: A text PDF
+
+    /// A PDF of `pages` pages, each with two sentences of real text, opened as the reader opens one.
+    private func openTextPDF(pages: Int) async throws -> (Book, ReaderModel) {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("Listening pages.pdf")
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 450)
+        try UIGraphicsPDFRenderer(bounds: bounds).writePDF(to: file) { context in
+            for page in 1...pages {
+                context.beginPage()
+                let text = "Page \(page) begins by the harbor. A gull turns above the water and the boats move on page \(page)." as NSString
+                text.draw(in: CGRect(x: 30, y: 60, width: 240, height: 300), withAttributes: [.font: UIFont.systemFont(ofSize: 14)])
+            }
+        }
+        let (book, url) = try prepare(file: file)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let model = ReaderModel(bookID: book.id, library: try XCTUnwrap(store), initialLocator: nil)
+        self.model = model
+        let view = PDFView(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        model.configurePDF(view, url: url)
+        try await waitUntil("the PDF is ready") { model.pdfPortionPageCount != nil }
+        return (book, model)
+    }
+
+    func testATextPDFPausesOnceAtTheEndOfTheStopPageAndCarriesOnToTheNextPage() async throws {
+        let (book, model) = try await openTextPDF(pages: 5)
+        let l = listening(book, model, follows: false)
+        XCTAssertEqual(model.portionStarts, [.screen], "Not listening: the screen")
+        l.session.start(at: PDFLocator.position(page: 1, offset: 0))
+        try await waitUntil("Listen plays") { l.session.state == .playing }
+        l.speaker.progressed?(NSRange(location: 10, length: 5))
+        XCTAssertEqual(model.portionStarts, [.spoken], "While Listen plays, the page being read")
+
+        let preview = try await model.previewPortion(.pages(2), from: .spoken)
+        XCTAssertEqual(preview.startKind, .spoken)
+        XCTAssertEqual(preview.from.locator, "pdf:1", "From the page being read")
+        XCTAssertEqual(preview.stop.locator, "pdf:2")
+        XCTAssertNil(preview.aboutMinutes, "Pages, not minutes, in a PDF")
+        XCTAssertEqual(l.session.state, .playing, "A preview never touches narration")
+        try model.markPortion(preview, basis: .plan, listenPauses: true)
+        let stored = try XCTUnwrap(today(book))
+        XCTAssertTrue(stored.spoken)
+        XCTAssertTrue(PortionListenChoice.pauses(stored.id))
+        try await waitUntil("the pause is armed") { l.session.stopLocator == "pdf:2" && l.session.observedStopLocator == nil }
+        try await waitUntil("the player says so") { l.listen.shownStatus == .willPause }
+
+        try await speakUntilPaused(l)
+        XCTAssertTrue(l.session.pausedAtStop, "Listen paused at the end of the stop page")
+        let paused = try XCTUnwrap(l.session.passage)
+        XCTAssertEqual(PDFLocator.pageIndex(paused.locator), 2)
+        XCTAssertEqual(paused.stopOffset, (paused.text as NSString).length, "The last place speech can reach on the page")
+        XCTAssertTrue(l.speaker.spoken.last?.contains("boats move on page 3") == true, "The page's last words were spoken: \(l.speaker.spoken.last ?? "")")
+        XCTAssertNotNil(today(book)?.passedAt, "Hearing the stop passes it")
+        try await waitUntil("paused at today's stop") { l.listen.shownStatus == .pausedAtStop }
+
+        // A new portion from here starts after the stop page.
+        let next = try await model.previewPortion(.pages(5), from: .spoken)
+        XCTAssertEqual(next.from.locator, "pdf:3")
+
+        let spokenAtPause = l.speaker.spoken.count
+        l.listen.keepListening()
+        try await waitUntil("the next page") { l.session.state == .playing && l.speaker.spoken.count > spokenAtPause }
+        XCTAssertEqual(l.session.passage.flatMap { PDFLocator.pageIndex($0.locator) }, 3, "Carries on with the next page, no rewind")
+        try await waitUntil("past today's stop") { l.listen.shownStatus == .past }
+        let count = l.speaker.spoken.count
+        l.speaker.finished?()
+        try await waitUntil("the last page") { l.speaker.spoken.count > count || l.session.state == .finished }
+        XCTAssertFalse(l.session.pausedAtStop, "Never pauses twice")
+        l.session.stop()
+    }
+
+    func testAStopOnAPDFPageFromAnotherDeviceNeverPausesAndADatePlanNotesSpokenPages() async throws {
+        let (book, model) = try await openTextPDF(pages: 5)
+        let l = listening(book, model, follows: false)
+        let from = PDFPortionPages.place(index: 0, pageCount: 5), stop = PDFPortionPages.place(index: 1, pageCount: 5)
+        let plan = PortionPlan(id: UUID(), revision: 1, editedAt: Date(), amount: .finishBy(PortionClock.today.adding(days: 3)),
+                               startDay: PortionClock.today, start: from)
+        var record = PortionRecord(fingerprint: book.fingerprint)
+        record.plan = plan
+        record.today = TodaysPortion(id: UUID(), planID: plan.id, planRevision: 1, basis: .plan, day: PortionClock.today,
+                                     timeZone: PortionClock.timeZone.identifier, madeAt: Date(), amount: plan.amount, from: from, stop: stop,
+                                     toEnd: false, aboutMinutes: nil, spoken: false, passedAt: nil)
+        portions?.adopt([book.fingerprint: record])
+        try await waitUntil("watched, not armed") { l.session.observedStopLocator == "pdf:1" }
+        XCTAssertNil(l.session.stopLocator, "A stop from another device never pauses unless chosen here")
+
+        l.session.start(at: PDFLocator.position(page: 0, offset: 0))
+        try await waitUntil("Listen plays") { l.session.state == .playing }
+        try await waitUntil("Pause there is offered") { l.listen.shownStatus == .pauseThere }
+        try await speakUntilHeard(book, l)
+        XCTAssertFalse(l.session.pausedAtStop, "Narration plays on through it")
+        XCTAssertNotNil(today(book)?.passedAt, "Hearing it still passes it")
+        // Speaking on page 3 notes it as reached, as turning to it would.
+        l.speaker.progressed?(NSRange(location: 4, length: 4))
+        try await waitUntil("reached from speech") { portions?.record(book.fingerprint)?.reached?.locator == l.session.passage.flatMap { PDFLocator.pageIndex($0.locator) }.map(PDFLocator.page) }
+        l.session.stop()
     }
 }

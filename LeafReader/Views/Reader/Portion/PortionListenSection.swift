@@ -5,6 +5,8 @@ import SwiftUI
 struct PortionListenSection: View {
     @Environment(\.leafTheme) private var theme
     @Binding var pauses: Bool
+    /// A text PDF pauses at the end of the stop page rather than after a sentence.
+    var pageStop = false
     /// The pace note for a listening estimate, in place of the reading pace.
     static let paceNote = "Based on Leaf's speaking pace at your playback speed"
 
@@ -12,7 +14,7 @@ struct PortionListenSection: View {
         Toggle(isOn: $pauses) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Listen will pause here").font(.body)
-                Text("After the last full sentence. One tap carries on.")
+                Text(pageStop ? "At the end of the page. One tap carries on." : "After the last full sentence. One tap carries on.")
                     .font(.footnote).foregroundStyle(theme.foreground.opacity(0.7))
                     .fixedSize(horizontal: false, vertical: true)
             }

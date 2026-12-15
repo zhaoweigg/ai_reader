@@ -4,6 +4,7 @@ import XCTest
 /// while listening, the pause after a whole sentence and Keep listening; a stop set while reading
 /// with "Pause there"; a stop from another device that never pauses; the pause in the background
 /// and the system's Play command; and the player beside the line, Ask Leaf and the way back.
+/// The text PDF sample pauses at the end of its stop page.
 ///
 /// Leaf's speaking pace is fixed at 1 character a second for the run, so "5 min of listening"
 /// is about 300 characters: some 20 seconds of real speech at 1×.
@@ -48,7 +49,11 @@ final class TodaysPortionListenUITests: XCTestCase {
 
     // MARK: Helpers
 
-    @MainActor private func surface(_ app: XCUIApplication) -> XCUIElement { app.webViews["bookWebView"] }
+    /// The book's surface: the web view, or the PDF view for the PDF tests.
+    private var pdf = false
+    @MainActor private func surface(_ app: XCUIApplication) -> XCUIElement {
+        pdf ? app.descendants(matching: .any)["bookPDFView"].firstMatch : app.webViews["bookWebView"]
+    }
     @MainActor private func element(_ id: String, _ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
     @MainActor private func player(_ app: XCUIApplication) -> XCUIElement { app.otherElements["readerAudioPlayer"] }
     @MainActor private func status(_ app: XCUIApplication) -> XCUIElement { element("portionListenStatus", app) }
@@ -303,6 +308,112 @@ final class TodaysPortionListenUITests: XCTestCase {
         waitFor("The system player plays: \(nowPlaying(app))", timeout: 10) { self.nowPlaying(app)["rate"] as? Double == 1 }
         waitForStatus(app, "Listening · past today's stop")
         XCTAssertEqual(app.buttons["audioPlayPause"].label, "Pause listening")
+        app.buttons["stopListening"].tap()
+    }
+
+    // MARK: A text PDF: the pause at the end of the stop page
+
+    static let pdfTitle = "Notes from the Coast"
+    /// Today's stop at the end of page 2 of the 4-page sample, from page 1.
+    static let pdfStop = "book=Notes from the Coast|plan=pages:2|from=pdf:0@0|stop=pdf:1@0.333333"
+
+    @MainActor private func openPDF(_ app: XCUIApplication) {
+        pdf = true
+        openBook(app, title: Self.pdfTitle)
+        showControls(app)
+        XCTAssertTrue(app.staticTexts["readerBookTitle"].label.contains(Self.pdfTitle), "The PDF is open")
+    }
+
+    @MainActor func testSetWhileListeningPausesAtTheEndOfTheStopPageAndKeepListeningCarriesOnInPDF() {
+        continueAfterFailure = false
+        let app = launch(Setup(speed: "0.5"))
+        openPDF(app)
+        listenFromPage(app)
+        showControls(app)
+        let line = app.buttons["portionLine"]
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        tapVisibleCentre(of: line, in: app)
+        XCTAssertTrue(app.buttons["portionMark"].waitForExistence(timeout: 5))
+        // Two pages: Other, from the keyboard.
+        app.buttons["portionPagesOther"].tap()
+        let field = app.textFields["portionOtherPages"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        if !field.hasFocus { field.tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Other needs the software keyboard")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "2")
+        let from = element("portionPreviewFrom", app), to = element("portionPreviewTo", app)
+        waitFor("Two pages: \(element("portionPreviewMinutes", app).label)", timeout: 15) { self.element("portionPreviewMinutes", app).label == "2 pages" }
+        XCTAssertTrue(from.label.contains("the page being read · page "), from.label)
+        let fromPage = Int(from.label.components(separatedBy: "page ").last ?? "") ?? 0
+        XCTAssertTrue(to.label.hasSuffix("page \(fromPage + 1)"), "To the page after: \(to.label)")
+        XCTAssertFalse(element("portionPreviewSpeed", app).exists, "Pages, not minutes of listening")
+        XCTAssertFalse(app.staticTexts["portionPaceNote"].exists)
+        let pauses = app.switches["portionListenPauses"].exists ? app.switches["portionListenPauses"] : element("portionListenPauses", app)
+        XCTAssertTrue(pauses.exists, "Listen will pause here, said before anything is marked")
+        XCTAssertTrue(app.staticTexts["At the end of the page. One tap carries on."].exists, "A PDF pauses at the end of the page")
+        XCTAssertEqual(pauses.value as? String, "1", "On by default")
+        capture("PDF 13 set while listening")
+        let mark = app.buttons["portionMark"]
+        waitFor("Mark my stop is enabled", timeout: 10) { mark.isEnabled }
+        mark.tap()
+        XCTAssertTrue(mark.waitForNonExistence(timeout: 10), "Mark my stop closes the sheet")
+        XCTAssertTrue(waitProbe(app) { $0["painted"] == "1" }, "The stop is painted: \(probe(app))")
+
+        waitForStatus(app, "Listen will pause at today's stop")
+        let pause = app.buttons["audioPlayPause"]
+        waitForStatus(app, "Paused at today's stop", timeout: 120)
+        XCTAssertEqual(pause.label, "Resume listening")
+        XCTAssertEqual(probe(app)["passed"], "1", "Hearing the stop passes it: \(probe(app))")
+        XCTAssertEqual(nowPlaying(app)["rate"] as? Double, 0, "The Lock Screen player shows the pause")
+        capture("PDF 14 Listen paused at the end of the stop page")
+        assertPlayerClear(app, "PDF paused at the stop")
+        capture("PDF paused at the stop, controls up")
+        app.buttons["portionKeepListening"].tap()
+        waitFor("Listen plays again", timeout: 10) { pause.label == "Pause listening" }
+        waitForStatus(app, "Listening · past today's stop")
+        app.buttons["stopListening"].tap()
+    }
+
+    @MainActor func testAStopSetWhileReadingPausesOnlyAfterPauseThereInPDF() {
+        continueAfterFailure = false
+        let app = launch(Setup(fixture: Self.pdfStop, speed: "0.5"))
+        openPDF(app)
+        XCTAssertTrue(waitProbe(app) { $0["painted"] == "1" }, "The stop on page 2 is painted: \(probe(app))")
+        listenFromPage(app)
+        waitForStatus(app, "Today's stop is ahead")
+        app.buttons["portionPauseThere"].tap()
+        waitForStatus(app, "Listen will pause at today's stop")
+        assertPlayerClear(app, "PDF Pause there chosen")
+        waitForStatus(app, "Paused at today's stop", timeout: 120)
+        XCTAssertEqual(probe(app)["passed"], "1")
+        setReaderOrientation(.landscapeLeft, app: app)
+        assertPlayerClear(app, "PDF paused at the stop, landscape")
+        capture("PDF paused at the stop, landscape")
+        setReaderOrientation(.portrait, app: app)
+        app.buttons["portionKeepListening"].tap()
+        waitForStatus(app, "Listening · past today's stop")
+        app.buttons["stopListening"].tap()
+    }
+
+    @MainActor func testAStopFromAnotherDeviceNeverPausesInPDF() {
+        continueAfterFailure = false
+        let app = launch(Setup(otherDevice: Self.pdfStop, speed: "0.5"))
+        // Not the featured book: that is the synced sample the fixture's other device opened.
+        openPDF(app)
+        XCTAssertTrue(waitProbe(app, timeout: 20) { $0["painted"] == "1" }, "The other device's stop arrives and is painted: \(probe(app))")
+        listenFromPage(app)
+        waitForStatus(app, "Today's stop is ahead")
+        let pause = app.buttons["audioPlayPause"]
+        let deadline = Date().addingTimeInterval(120)
+        var paused = false
+        while Date() < deadline, probe(app)["passed"] != "1" {
+            if app.buttons["portionKeepListening"].exists || pause.label == "Resume listening" { paused = true; break }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertFalse(paused, "A stop from another device never pauses unless chosen here")
+        XCTAssertEqual(probe(app)["passed"], "1", "Hearing it passes it: \(probe(app))")
+        waitForStatus(app, "Listening · past today's stop")
+        capture("PDF another device's stop, played through")
         app.buttons["stopListening"].tap()
     }
 }

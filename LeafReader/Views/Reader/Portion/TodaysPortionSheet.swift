@@ -103,7 +103,9 @@ struct TodaysPortionSheet: View {
                             PortionEstimateFooter(preview: markable,
                                                   paceNote: markable.flatMap { $0.aboutMinutes == nil ? nil : $0.startKind == .spoken ? PortionListenSection.paceNote : paceNote() },
                                                   onHowIRead: source.portionUnit == .minutes ? { showingHowIRead = true } : nil)
-                            if let markable, markable.startKind == .spoken { PortionListenSection(pauses: $listenPauses) }
+                            if let markable, markable.startKind == .spoken {
+                                PortionListenSection(pauses: $listenPauses, pageStop: source.portionUnit == .pages)
+                            }
                             if let finishBy = datePlan?.status(showsPace: false)?.finishBy {
                                 Text(PortionDatePlan.justForTodayNote(finishBy))
                                     .font(.footnote).foregroundStyle(theme.foreground.opacity(0.75))
@@ -248,7 +250,7 @@ struct TodaysPortionSheet: View {
 
     private func save(_ preview: PortionPreview, basis: TodaysPortion.Basis) {
         do {
-            try source.markPortion(preview, basis: basis, listenPauses: preview.startKind == .spoken && tab == .minutes ? listenPauses : nil)
+            try source.markPortion(preview, basis: basis, listenPauses: preview.startKind == .spoken && tab == .amount ? listenPauses : nil)
             onDone()
         } catch { markError = error.localizedDescription }
     }
