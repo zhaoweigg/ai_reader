@@ -89,10 +89,10 @@ final class NextVolumeUITests: XCTestCase {
 
     // MARK: End-of-volume offer
 
-    @MainActor func testTheEndOfAVolumeOffersTheNextInPagesAndOpensItOnlyWhenTapped() { endOfVolume(flow: "Pages", theme: "night") }
-    @MainActor func testTheEndOfAVolumeOffersTheNextInScrollAndOpensItOnlyWhenTapped() { endOfVolume(flow: "Scroll", theme: "paper") }
+    @MainActor func testTheEndOfAVolumeOffersTheNextInPagesAndOpensItOnlyWhenTapped() throws { try endOfVolume(flow: "Pages", theme: "night") }
+    @MainActor func testTheEndOfAVolumeOffersTheNextInScrollAndOpensItOnlyWhenTapped() throws { try endOfVolume(flow: "Scroll", theme: "paper") }
 
-    @MainActor private func endOfVolume(flow: String, theme: String) {
+    @MainActor private func endOfVolume(flow: String, theme: String) throws {
         continueAfterFailure = false
         let app = launch(flow: flow, theme: theme)
         openLibraryBook("The Keeper's Log", app: app)
@@ -110,6 +110,10 @@ final class NextVolumeUITests: XCTestCase {
         XCTAssertEqual(surface.frame.width, width, accuracy: 0.5, "The card floats: the text keeps its width")
         assertOnScreen(card, in: app, overBars: true, "Next-volume card in portrait")
         capture("\(flow) end of volume offers the next, portrait")
+        try captureReaderFrames("\(flow) portrait next volume with controls down", app: app)
+        showReaderControls(app)
+        try captureReaderFrames("\(flow) portrait next volume with controls up", app: app)
+        hideReaderControls(app)
 
         // Never opened on its own.
         sleep(3)
@@ -134,6 +138,10 @@ final class NextVolumeUITests: XCTestCase {
         assertOnScreen(card, in: app, overBars: true, "Next-volume card in landscape")
         XCTAssertLessThanOrEqual(card.frame.width, 361, "The card does not span a landscape page")
         capture("\(flow) end of volume offers the next, landscape")
+        try captureReaderFrames("\(flow) landscape next volume with controls down", app: app)
+        showReaderControls(app)
+        try captureReaderFrames("\(flow) landscape next volume with controls up", app: app)
+        hideReaderControls(app)
         setReaderOrientation(.portrait, app: app)
 
         if flow == "Scroll" {
@@ -154,6 +162,15 @@ final class NextVolumeUITests: XCTestCase {
         }
 
         XCTAssertTrue(app.buttons["openNextVolume"].waitForExistence(timeout: 3))
+        showReaderControls(app)
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.35)
+        let back = app.buttons["returnToReading"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        showReaderControls(app)
+        try captureReaderFrames("\(flow) portrait next volume with way back and controls up", app: app)
+        capture("\(flow) next volume above way back")
+        hideReaderControls(app)
+        try captureReaderFrames("\(flow) portrait next volume with way back and controls down", app: app)
         app.buttons["openNextVolume"].tap()
         waitForBook(app)
         XCTAssertTrue(openBookTitle(app, is: "The Art of Noticing"), "Open goes to the next volume")

@@ -3268,6 +3268,92 @@ final class LeafReaderUITests: XCTestCase {
     @MainActor func testReaderControlsStayAccessibleWithChatInScroll() { verifyReaderControlsWithChat(flow: "Scroll") }
     @MainActor func testReaderControlsStayAccessibleWithChatInPDF() { verifyReaderControlsWithChat(flow: "PDF") }
 
+    @MainActor func testReaderControlFramesInPages() throws { try verifyReaderControlFrames(flow: "Pages") }
+    @MainActor func testReaderControlFramesInScroll() throws { try verifyReaderControlFrames(flow: "Scroll") }
+    @MainActor func testReaderControlFramesInPDF() throws { try verifyReaderControlFrames(flow: "PDF") }
+
+    @MainActor private func verifyReaderControlFrames(flow: String) throws {
+        continueAfterFailure = false
+        let app = launchApp(appleSpeech: true, extraArguments: ["-reader.scrolling", flow == "Scroll" ? "YES" : "NO",
+                                                                "-reader.theme", flow == "Scroll" ? "night" : flow == "PDF" ? "day" : "paper"])
+        tapVisibleLibraryCard(app.buttons[flow == "PDF" ? "book-Notes from the Coast" : "featuredBook"], app: app)
+        showReaderControls(app)
+        if flow == "PDF" {
+            app.buttons["nextPage"].tap()
+            showReaderControls(app)
+        }
+        app.buttons["Listen"].tap()
+        let fromPage = app.buttons["listenFromPage"]
+        XCTAssertTrue(fromPage.waitForExistence(timeout: 8))
+        fromPage.tap()
+        let pause = app.buttons["audioPlayPause"]
+        let listening = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Pause listening"), object: pause)
+        XCTAssertEqual(XCTWaiter.wait(for: [listening], timeout: 25), .completed)
+        pause.tap()
+        XCTAssertEqual(pause.label, "Resume listening")
+
+        let surface = readingSurface(app), close = app.buttons["closeBook"], launcher = app.buttons["openReaderChat"]
+        let back = app.buttons["returnToReading"], chat = app.otherElements["readerChatPanel"]
+        showReaderControls(app)
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 1)
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        let draft = "Keep the listening draft"
+
+        func setControls(_ visible: Bool) {
+            if close.exists == visible { return }
+            if !chat.exists, visible {
+                showReaderControls(app)
+            } else {
+                let window = app.frame
+                // Use the uncovered part of the rendered book after the player changes docks.
+                let player = app.otherElements["readerAudioPlayer"]
+                let upper = chat.exists && player.exists ? player.frame.maxY : surface.frame.minY + 64
+                let lower = chat.exists ? chat.frame.minY : surface.frame.midY + 40
+                XCTAssertGreaterThan(lower, upper)
+                let y = (upper + lower) / 2
+                app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: surface.frame.midX - window.minX, dy: y - window.minY)).tap()
+                XCTAssertTrue(visible ? close.waitForExistence(timeout: 5) : close.waitForNonExistence(timeout: 5))
+            }
+        }
+
+        for direction: UIDeviceOrientation in [.portrait, .landscapeLeft] {
+            orient(direction)
+            let original = surface.frame
+            let orientation = direction.isLandscape ? "landscape" : "portrait"
+            func record(_ state: String) throws {
+                let name = "\(flow) \(orientation) \(state)"
+                XCTAssertEqual(surface.frame, original, name)
+                try captureReaderFrames(name, app: app)
+                capture(name)
+            }
+            XCTAssertTrue(back.exists)
+            setControls(true)
+            try record("controls up with player and way back")
+            setControls(false)
+            try record("controls down with player and way back")
+            launcher.tap()
+            XCTAssertTrue(chat.waitForExistence(timeout: 5))
+            XCTAssertFalse(back.exists)
+            setControls(true)
+            try record("controls up with player and chat")
+            setControls(false)
+            try record("controls down with player and chat")
+            let field = app.textFields["readerChatInput"].exists ? app.textFields["readerChatInput"] : app.textViews["readerChatInput"]
+            field.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            if direction.isLandscape { XCTAssertEqual(field.value as? String, draft) }
+            else { field.typeText(draft) }
+            try record("composing with player")
+            app.buttons["closeReaderChat"].tap()
+            XCTAssertTrue(chat.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(back.exists)
+        }
+        orient(.portrait)
+        back.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+        app.buttons["stopListening"].tap()
+    }
+
     @MainActor private func verifyReaderControlsWithChat(flow: String) {
         continueAfterFailure = false
         let app=launchApp();defer {orient(.portrait)}

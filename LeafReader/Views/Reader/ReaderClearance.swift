@@ -11,6 +11,57 @@ struct ReaderAudioFrame: PreferenceKey {
     static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
 }
 
+enum ReaderControl: Hashable {
+    case header, headerTitle, footer, progressRow, returnPill
+}
+
+struct ReaderControlHeights: PreferenceKey {
+    static let defaultValue: [ReaderControl: CGFloat] = [:]
+    static func reduce(value: inout [ReaderControl: CGFloat], nextValue: () -> [ReaderControl: CGFloat]) {
+        value.merge(nextValue()) { _, measured in measured }
+    }
+}
+
+extension View {
+    func measureReaderControl(_ control: ReaderControl) -> some View {
+        background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: ReaderControlHeights.self, value: [control: geometry.size.height])
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Overlay padding in the book's safe area. Measuring the views themselves
+/// keeps the text surface independent of the controls and their contents.
+struct ReaderControlInsets {
+    let showsControls: Bool
+    let headerHeight: CGFloat
+    let footerHeight: CGFloat
+    let audioHeight: CGFloat?
+    let returnPillHeight: CGFloat?
+
+    private static let footerGap: CGFloat = 15
+    private static let edgeGap: CGFloat = 12
+    private static let tightEdgeGap: CGFloat = 8
+    private static let headerGap: CGFloat = 19
+    // Preserve the slight overlap of the rounded player and pill edges.
+    private static let audioEdgeOverlap: CGFloat = 1.5
+
+    var launcherBottom: CGFloat { footerHeight + Self.footerGap }
+    var playerBottom: CGFloat { showsControls ? launcherBottom : Self.edgeGap }
+    var playerTopWithChat: CGFloat { showsControls ? headerHeight + Self.headerGap : Self.tightEdgeGap }
+    var pillBottom: CGFloat {
+        let base = showsControls ? launcherBottom : Self.edgeGap + Self.tightEdgeGap
+        return base + (audioHeight.map { $0 - Self.audioEdgeOverlap } ?? 0)
+    }
+    var nextVolumeBottom: CGFloat {
+        pillBottom + (returnPillHeight.map { $0 + Self.edgeGap } ?? 0)
+    }
+}
+
 enum ReaderClearance {
     static func height(book: CGRect, chat: CGRect?) -> CGFloat {
         guard book.height > 0, let chat, book.intersects(chat) else { return 0 }

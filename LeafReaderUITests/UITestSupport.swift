@@ -7,6 +7,36 @@ extension XCTestCase {
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 
+    /// Records the same screen-space frames on main and on the branch under test.
+    @MainActor func captureReaderFrames(_ name: String, app: XCUIApplication) throws {
+        let elements: [(String, XCUIElement)] = [
+            ("window", app), ("EPUB", app.webViews["bookWebView"]),
+            ("PDF", app.descendants(matching: .any)["bookPDFView"].firstMatch),
+            ("closeBook", app.buttons["closeBook"]), ("readerBookTitle", app.staticTexts["readerBookTitle"]),
+            ("readerChapterTitle", app.staticTexts["readerChapterTitle"]), ("bookmark", app.buttons["toggleBookmark"]),
+            ("slider", app.sliders["readingProgress"]), ("percent", app.staticTexts["readerProgressLabel"]),
+            ("previous", app.buttons["Previous page"]), ("next", app.buttons["nextPage"]),
+            ("contents", app.buttons["Contents"]), ("saved", app.buttons["Saved"]),
+            ("listen", app.buttons["Listen"]), ("appearance", app.buttons["Appearance"]),
+            ("launcher", app.buttons["openReaderChat"]), ("themes", app.buttons["openReaderThemes"]),
+            ("player", app.otherElements["readerAudioPlayer"]), ("playPause", app.buttons["audioPlayPause"]),
+            ("return", app.buttons["returnToReading"]), ("dismissReturn", app.buttons["dismissReturnPoint"]),
+            ("recap", app.buttons["recapLastScene"]), ("dismissRecap", app.buttons["dismissRecapOffer"]),
+            ("nextVolume", app.descendants(matching: .any)["nextVolume"].firstMatch),
+            ("chat", app.otherElements["readerChatPanel"]), ("keyboard", app.keyboards.firstMatch),
+        ]
+        let frames = Dictionary(uniqueKeysWithValues: elements.compactMap { key, element -> (String, [CGFloat])? in
+            guard element.exists else { return nil }
+            let frame = element.frame
+            guard !frame.isEmpty, frame.minX.isFinite, frame.minY.isFinite else { return nil }
+            return (key, [frame.minX, frame.minY, frame.width, frame.height])
+        })
+        let evidence = XCTAttachment(data: try JSONEncoder().encode(frames), uniformTypeIdentifier: "public.json")
+        evidence.name = "Reader frames - " + name
+        evidence.lifetime = .keepAlways
+        add(evidence)
+    }
+
     /// Bring a settings row on screen with short drags. Whole-form swipes jump
     /// past rows; a held press can scroll a Form 0 pt, so swap gesture kinds
     /// when one does not move the row.
