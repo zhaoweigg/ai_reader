@@ -25,8 +25,10 @@ final class ReaderPDFPortionUITests: XCTestCase {
 
     @MainActor private func controls(_ app: XCUIApplication, pdf: XCUIElement) {
         let line = app.buttons["portionLine"]
-        if !line.exists { pdf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34)).tap() }
-        XCTAssertTrue(line.waitForExistence(timeout: 8))
+        if !app.buttons["closeBook"].exists {
+            pdf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34)).tap()
+        }
+        XCTAssertTrue(line.waitForExistence(timeout: 8), "The displayed PDF controls must include Today's portion")
     }
 
     @MainActor private func markFivePages(_ app: XCUIApplication, pdf: XCUIElement, to: String) {

@@ -659,7 +659,7 @@ private struct PortionUpkeep: ViewModifier {
     let portion: ReaderPortion
     func body(content: Content) -> some View {
         content
-            .onChange(of: model.isReady) { _, ready in if ready { portion.open(model) } }
+            .onChange(of: model.isReady, initial: true) { _, ready in if ready { portion.open(model) } }
             #if DEBUG
             .overlay(alignment: .topTrailing) { if UITesting.flag(.portionProbe) { ReaderPortionProbe(model: model, portion: portion) } }
             #endif

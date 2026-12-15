@@ -270,10 +270,9 @@ struct PDFBookSurface: UIViewRepresentable {
         view.displayDirection = .vertical
         view.backgroundColor = UIColor(theme.background)
         view.accessibilityIdentifier = "bookPDFView"
-        model.configurePDF(view, url: url)
-        view.setPortionCue(page: portionStopPage, theme: theme)
         context.coordinator.observe(view)
         installReaderGestures(on: view, target: context.coordinator, delegate: context.coordinator, tap: #selector(Coordinator.tapped(_:)), pan: #selector(Coordinator.panned(_:)))
+        context.coordinator.open(url, in: view)
         return view
     }
     func updateUIView(_ view: PDFView, context: Context) {
@@ -282,6 +281,7 @@ struct PDFBookSurface: UIViewRepresentable {
         (view as? ReaderPDFView)?.setPortionCue(page: portionStopPage, theme: theme)
     }
     static func dismantleUIView(_ view: PDFView, coordinator: Coordinator) {
+        coordinator.openTask?.cancel()
         coordinator.onReaderTap = nil
         (view as? ReaderPDFView)?.selectionHooks = ReaderSelectionHooks()
         (view as? ReaderPDFView)?.afterInitialLayout = nil
@@ -291,10 +291,19 @@ struct PDFBookSurface: UIViewRepresentable {
     @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         let model: ReaderModel
         var onReaderTap: (() -> Bool)?
+        var openTask: Task<Void, Never>?
         var token: NSObjectProtocol?
         private var annotationTokens: [NSObjectProtocol] = []
         private let scrollTouch = ReaderScrollTouch()
         init(_ model: ReaderModel) { self.model = model; super.init() }
+        func open(_ url: URL, in view: PDFView) {
+            // A PDF can become ready synchronously. Publish that state after SwiftUI
+            // has installed the surface and the reader's readiness observers.
+            openTask = Task { @MainActor [weak self, weak view] in
+                guard !Task.isCancelled, let self, let view else { return }
+                self.model.configurePDF(view, url: url)
+            }
+        }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             !(gestureRecognizer is UITapGestureRecognizer) || scrollTouch.accepts(touch, in: gestureRecognizer.view)
