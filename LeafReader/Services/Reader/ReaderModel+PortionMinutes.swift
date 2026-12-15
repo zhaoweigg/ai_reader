@@ -250,7 +250,8 @@ extension ReaderModel: PortionSource {
 
     /// The stop painted in the book: today's, once it is for today here.
     var shownStop: PortionPlace? {
-        guard let portion, markedFor == nil else { return nil }
+        guard let portion, markedFor == nil,
+              model?.portionUnit == .pages || portion.stop.locator.hasPrefix("epubcfi(") || portion.stop.locator.isEmpty else { return nil }
         return portion.stop
     }
 

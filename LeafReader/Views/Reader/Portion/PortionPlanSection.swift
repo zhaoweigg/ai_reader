@@ -101,6 +101,9 @@ struct PortionPlanSection: View {
         guard let todaysStop else { return "Not set" }
         if unmatched { return "Couldn't be placed in this copy" }
         if todaysStop.passedAt != nil { return "Read" }
+        if let page = PDFPortionPages.pageNumber(todaysStop.stop) {
+            return todaysStop.toEnd ? "To the end of the book" : "Through page \(page)"
+        }
         var text = todaysStop.toEnd ? "To the end of the book" : "To about \(ReadingStatus.wholePercent(todaysStop.stop.progress))%"
         if case .minutes(let minutes) = todaysStop.amount { text = "\(minutes) min · " + text }
         return text
@@ -112,7 +115,7 @@ struct PortionPlanSection: View {
                 Text("The date has passed").font(.system(.title, design: .serif)).accessibilityIdentifier("portionDatePassed")
                 row("You planned", status.finishBy.weekdayLabel, id: "portionPlanned")
                 Divider().overlay(theme.foreground.opacity(0.12))
-                row("Left", "\(100 - ReadingStatus.wholePercent(1 - status.left))%", id: "portionLeft")
+                row("Left", status.leftLabel, id: "portionLeft")
             }
             .padding(16)
             .background(theme.foreground.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))

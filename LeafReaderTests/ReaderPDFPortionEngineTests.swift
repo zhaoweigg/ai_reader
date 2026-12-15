@@ -104,13 +104,45 @@ final class ReaderPDFPortionEngineTests: XCTestCase {
         reopened.configurePDF(reopenedView, url: url)
         XCTAssertEqual(reopened.locator, "pdf:69")
         XCTAssertEqual(reopened.pdfPortionFirstUnread?.locator, "pdf:50")
-        let record = try XCTUnwrap(library.portions?.record(try XCTUnwrap(reopened.book?.fingerprint)))
+        let store = try XCTUnwrap(library.portions)
+        let fingerprint = try XCTUnwrap(reopened.book?.fingerprint)
+        let record = try XCTUnwrap(store.record(fingerprint))
         XCTAssertEqual(record.today?.stop, first.stop)
         XCTAssertNil(record.today?.passedAt)
-        let next = try reopened.previewPDFPortion(amount, from: .readingPlace, today: today.adding(days: 1))
+        let tomorrow = today.adding(days: 1)
+        let planner = PortionDayPlanner(store: store, fingerprint: fingerprint, engine: nil,
+                                        pdfPageCount: reopened.pdfPortionPageCount) { (tomorrow.noon, tomorrow, .gmt) }
+        let opening = await planner.open()
+        XCTAssertEqual(opening, .newDay)
+        let next = try XCTUnwrap(store.today(fingerprint))
         XCTAssertEqual(next.from.locator, "pdf:50")
         XCTAssertEqual(next.stop.locator, "pdf:73")
         XCTAssertNil(next.aboutMinutes)
+        XCTAssertEqual(planner.status(showsPace: true)?.numbers, "70 pages · 3 days. 24 pages today, up from 20 at the start.")
+        XCTAssertEqual(planner.status(showsPace: true)?.pace, .onTrack)
+        XCTAssertNil(planner.status(showsPace: false)?.pace)
+    }
+
+    func testReadingBeyondTodaysPDFShareUpdatesTheNextDay() async throws {
+        let (reader, view, _, _) = try openPDF(pages: 120, savedPage: 40)
+        XCTAssertEqual(view.document?.pageCount, 120)
+        let store = try XCTUnwrap(reader.library.portions)
+        let fingerprint = try XCTUnwrap(reader.book?.fingerprint)
+        let today = PortionClock.today
+        let first = try reader.previewPDFPortion(.finishBy(today.adding(days: 3)), from: .screen, today: today)
+        try reader.markPDFPortion(first, basis: .plan)
+        XCTAssertTrue(reader.showPDFPortionStop(first.stop))
+        for _ in 0..<25 { reader.send("next"); reader.pdfPageChanged() }
+        XCTAssertNotNil(store.today(fingerprint)?.passedAt)
+
+        let tomorrow = today.adding(days: 1)
+        let planner = PortionDayPlanner(store: store, fingerprint: fingerprint, engine: nil,
+                                        pdfPageCount: reader.pdfPortionPageCount) { (tomorrow.noon, tomorrow, .gmt) }
+        _ = await planner.open()
+        let next = try XCTUnwrap(store.today(fingerprint))
+        XCTAssertEqual(next.from.locator, "pdf:65")
+        XCTAssertEqual(next.stop.locator, "pdf:83")
+        XCTAssertEqual(planner.status(showsPace: true)?.numbers, "55 pages · 3 days. 19 pages today, down from 20 at the start.")
     }
 
     func testOnePagePDFGivesToTheEnd() async throws {

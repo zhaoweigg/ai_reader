@@ -130,8 +130,6 @@ enum PDFPortionPages {
         guard let page = pageNumber(place), page <= pageCount else { return nil }
         return page - 1
     }
-
-
     static func pageNumber(_ place: PortionPlace) -> Int? {
         guard let index = PDFLocator.pageIndex(place.locator), index < Int.max,
               PDFLocator.page(index) == place.locator else { return nil }
