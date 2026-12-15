@@ -568,6 +568,24 @@ export function createPortion(view, { sanitize, preferences }) {
         const visible = right > area.left + 1 && left < area.right - 1 && bottom > area.top + 1 && top < area.bottom - 1;
         return visible ? { left, right, top, bottom, clip } : null;
     }
+    // Where a line lies against the screen when no text of its section is on screen
+    // (a chapter's blank end in Scroll, an image page): before it, after it, or on it.
+    function sideOfScreen(content, rect) {
+        const frame = content.doc.defaultView?.frameElement;
+        if (!frame || !rect) return null;
+        const box = frame.getBoundingClientRect();
+        const clip = frame.getRootNode().getElementById?.('container')?.getBoundingClientRect()
+            ?? { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
+        if (view.renderer?.scrolled) {
+            if (rect.bottom + box.top <= Math.max(0, clip.top)) return 'past';
+            if (rect.top + box.top >= Math.min(innerHeight, clip.bottom)) return 'ahead';
+        } else {
+            const rtl = content.doc.defaultView.getComputedStyle(content.doc.body ?? content.doc.documentElement).direction === 'rtl';
+            const before = rect.right + box.left <= clip.left, after = rect.left + box.left >= clip.right;
+            if (before || after) return before !== rtl ? 'past' : 'ahead';
+        }
+        return 'showing';
+    }
     function stopState() {
         if (!portion.stop || fixed()) return null;
         const location = view.lastLocation;
@@ -590,6 +608,7 @@ export function createPortion(view, { sanitize, preferences }) {
         else if (stopIndex < index) value = 'past';
         else if (stopIndex > index) value = line ? 'showing' : 'ahead';
         else if (!stop) value = 'ahead';
+        else if (range.collapsed && !range.toString()) value = sideOfScreen(stopContent, lineRect(stop)) ?? 'ahead';
         else {
             const start = range.cloneRange(); start.collapse(true);
             const end = range.cloneRange(); end.collapse(false);

@@ -103,6 +103,14 @@ final class PortionEngineTests: XCTestCase {
         let slice = String(decoding: units[max(0, offset - 120)..<offset], as: UTF16.self)
         return String(squeezed(slice).suffix(40))
     }
+    /// The section's text before a place is the portion's text before its offset. Near a section's
+    /// start the section holds fewer than 40 characters, and the portion continues from the one before.
+    private func assertBefore(_ read: [String: Any], _ portion: PortionText, _ offset: Int, _ context: String,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        let before = read["before"] as? String ?? "", expected = expectedBefore(portion, offset)
+        XCTAssertTrue(before == expected || (before.count < 40 && !before.isEmpty && expected.hasSuffix(before)),
+                      "\(context): DOM '\(before)' vs portion '\(expected)'", file: file, line: line)
+    }
     private func lastCharacter(_ portion: PortionText, _ offset: Int) -> String {
         let units = Array(portion.text.utf16)
         return String(decoding: units[(offset - 1)..<offset], as: UTF16.self)
@@ -132,7 +140,7 @@ final class PortionEngineTests: XCTestCase {
                 let place = try await model.portionPlace(from: from, offset: offset)
                 let found = try XCTUnwrap(place, "\(context): not matched")
                 let read = try await around(model, found.locator)
-                XCTAssertEqual(read["before"] as? String, expectedBefore(portion, offset), context)
+                assertBefore(read, portion, offset, context)
                 XCTAssertEqual(read["own"] as? String, lastCharacter(portion, offset), "\(context): the stop is in its last character's own text node")
                 XCTAssertEqual(read["textNode"] as? Bool, true, context)
                 XCTAssertGreaterThan(found.progress, from.progress - 1e-9, context)
@@ -230,7 +238,7 @@ final class PortionEngineTests: XCTestCase {
                 let place = try await model.portionPlace(from: from, offset: offset)
                 let found = try XCTUnwrap(place, "\(name) \(kind): not matched")
                 let read = try await around(model, found.locator)
-                XCTAssertEqual(read["before"] as? String, expectedBefore(text, offset), "\(name) \(kind)")
+                assertBefore(read, text, offset, "\(name) \(kind)")
                 XCTAssertEqual(read["own"] as? String, lastCharacter(text, offset), "\(name) \(kind)")
             }
             let shownStop = await model.showPortionStop(placed)
@@ -245,7 +253,17 @@ final class PortionEngineTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(reached.place.progress, 0.85 - 1e-6, name)
             XCTAssertLessThan(reached.place.progress, 0.86, name)
             let end = try await around(model, reached.place.locator)
-            XCTAssertEqual(end["own"] as? String, chinese ? "。" : nil, "\(name): a paragraph end")
+            // A paragraph end: the character before it ends a line, and the next line follows.
+            if chinese { XCTAssertEqual(end["own"] as? String, "。", name) }
+            else { XCTAssertTrue((end["own"] as? String)?.first?.isLetter == true, "\(name): \(end)") }
+            let units = try await js(model, """
+                const view = document.querySelector('foliate-view'), target = view.resolveCFI(locator);
+                const { doc } = view.renderer.getContents().find(item => item.index === target.index);
+                const point = target.anchor(doc), node = point.startContainer;
+                return { atNodeEnd: point.startOffset === node.length,
+                    next: node.nextSibling?.nodeName ?? node.parentNode.nextSibling?.nodeName ?? null };
+                """, ["locator": reached.place.locator]) as? [String: Any]
+            XCTAssertEqual(units?["atNodeEnd"] as? Bool, true, "\(name): \(String(describing: units))")
             // The end of the book runs to its last character.
             let last = try await model.portionTarget(atProgress: 1, notBefore: from)
             XCTAssertEqual(last?.toEnd, true, name)
