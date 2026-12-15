@@ -110,8 +110,10 @@ extension ReaderModel: PortionSource {
             guard let screen = try await portionStart() else { throw PortionError.unmatched }
             place = screen
         case .readingPlace:
-            guard let point = returnPoint, let cfi = PortionCFI.start(of: point.locator) else { throw PortionError.unmatched }
-            place = PortionPlace(locator: cfi, progress: point.fraction)
+            // The reading place's own progress: the way back's fraction is its page's end in Pages.
+            guard let point = returnPoint, let cfi = PortionCFI.start(of: point.locator),
+                  let found = try await portionPlace(at: cfi) else { throw PortionError.unmatched }
+            place = found
         case .spoken:
             throw PortionError.unavailable // TP-9
         }
@@ -200,6 +202,7 @@ extension ReaderModel: PortionSource {
     private var announced: Set<UUID> = []
     private var paintTask: Task<Void, Never>?
     private var subscriptions: Set<AnyCancellable> = []
+    private var stateSubscription: AnyCancellable?
     var announce: (String) -> Void = { UIAccessibility.post(notification: .announcement, argument: $0) }
     var today: () -> PortionDay = { PortionClock.today }
 
@@ -243,6 +246,8 @@ extension ReaderModel: PortionSource {
         self.model = model
         model.onPortionReading = { [weak self] state in self?.noteReading(state) }
         model.onPortionJump = { [weak self] in self?.noteJump() }
+        stateSubscription = model.$portionStopState.removeDuplicates().dropFirst()
+            .sink { [weak self] state in self?.noteState(state) }
         guard model.portionIsAvailable else { return }
         if sittingDay == nil {
             let day = today()
@@ -332,10 +337,11 @@ extension ReaderModel: PortionSource {
     }
 
     /// "About N min to your stop": the portion's estimate scaled by progress between its start and its stop.
+    /// `progress` is where the screen starts. Rounded up, so the start of the portion reads its whole estimate.
     static func minutesLeft(_ portion: TodaysPortion, about: Int, at progress: Double) -> Int {
         let span = portion.stop.progress - portion.from.progress
         guard span > 0 else { return max(1, about) }
         let share = min(1, max(0, (portion.stop.progress - progress) / span))
-        return max(1, Int((Double(about) * share).rounded()))
+        return min(about, max(1, Int((Double(about) * share - 0.05).rounded(.up))))
     }
 }

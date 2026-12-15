@@ -120,7 +120,9 @@ final class PortionMinutesEngineTests: XCTestCase {
         XCTAssertEqual(model.locator, place, "A preview never moves the page")
         XCTAssertNil(portions?.record(book.fingerprint), "A preview stores nothing")
         XCTAssertNil(model.portionStop, "A preview paints nothing")
-        XCTAssertEqual(preview.aboutMinutes, 10, "Ten minutes at 30 words a minute fits a paragraph end in the first chapter")
+        // The placer stops at a paragraph end in the amount's last tenth, rounded to whole minutes.
+        let about = try XCTUnwrap(preview.aboutMinutes)
+        XCTAssertTrue((9...10).contains(about), "Ten minutes at 30 words a minute: about \(about)")
         XCTAssertEqual(preview.endsAt, "the end of a paragraph")
         XCTAssertFalse(preview.toEnd)
         XCTAssertGreaterThan(preview.stop.progress, from.progress)
@@ -131,9 +133,10 @@ final class PortionMinutesEngineTests: XCTestCase {
         try await waitUntil("stop painted") { model.portionStop == preview.stop && model.portionStopState == .ahead }
         let stored = try XCTUnwrap(today(book))
         XCTAssertEqual(stored.stop, preview.stop)
-        XCTAssertEqual(stored.aboutMinutes, 10)
+        XCTAssertEqual(stored.aboutMinutes, preview.aboutMinutes)
         XCTAssertEqual(stored.basis, .plan)
-        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.fraction), .before(.minutes(10), finishBy: nil))
+        // From the screen where it was marked, the line reads the whole estimate.
+        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.pageStartFraction), .before(.minutes(about), finishBy: nil))
         XCTAssertEqual(model.locator, place, "Marking never moves the page")
 
         // The same characters end the portion at every size, in both flows, with other margins and themes.
@@ -211,9 +214,14 @@ final class PortionMinutesEngineTests: XCTestCase {
             var turns = 0
             while today(book)?.passedAt == nil, turns < 30 { try await turn(model); turns += 1 }
             let passed = try XCTUnwrap(today(book)?.passedAt, "scrolling=\(scrolling): reading through passes the stop")
-            XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.fraction), .passed(another: .minutes(5)))
-            for _ in 0..<3 { try await turn(model, "previous") }
-            for _ in 0..<3 { try await turn(model) }
+            XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.pageStartFraction), .passed(another: .minutes(5)))
+            // Back until the stop shows again (never before the book's first page), then on past it.
+            var back = 0
+            while model.portionStopState == .past, back < 4 { try await turn(model, "previous"); back += 1 }
+            XCTAssertNotEqual(model.portionStopState, .past, "scrolling=\(scrolling): read back to the stop")
+            var forward = 0
+            while model.portionStopState != .past, forward < 6 { try await turn(model); forward += 1 }
+            XCTAssertEqual(model.portionStopState, .past, "scrolling=\(scrolling): read on past the stop")
             XCTAssertEqual(today(book)?.passedAt, passed, "scrolling=\(scrolling): passing is kept, never repeated")
 
             // "Another 5 min" starts at the stop just passed, not at the top of the page.
@@ -229,7 +237,7 @@ final class PortionMinutesEngineTests: XCTestCase {
             try await waitUntil("another stop painted") { model.portionStop == another.stop }
             XCTAssertEqual(today(book)?.basis, .another)
             XCTAssertNil(today(book)?.passedAt)
-            XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.fraction)?.text.hasPrefix("Today · about"), true)
+            XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.pageStartFraction)?.text.hasPrefix("Today · about"), true)
         }
     }
 
@@ -247,7 +255,7 @@ final class PortionMinutesEngineTests: XCTestCase {
         XCTAssertNotNil(model.returnPoint)
         try await turn(model)
         XCTAssertNil(today(book)?.passedAt, "The slider never passes the stop")
-        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.fraction), .beyond(stopProgress: preview.stop.progress))
+        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.pageStartFraction), .beyond(stopProgress: preview.stop.progress))
         model.returnToReadingPoint()
         try await waitUntil("way back") { model.portionStopState == .ahead && model.returnPoint == nil }
         try await settle(model)
@@ -285,8 +293,9 @@ final class PortionMinutesEngineTests: XCTestCase {
         XCTAssertEqual(model.locator, place, "A synced place never moves the open page")
         XCTAssertNil(today(book)?.passedAt, "A synced place never passes the stop")
 
-        // Opening the book past the stop, then reading on: still not passed.
-        model.send("seek", value: 0.9)
+        // Opening the book past the stop, then reading on: still not passed. Halfway, so a turn
+        // cannot reach the last page, which finishes the book and ends the plan.
+        model.send("seek", value: 0.5)
         try await waitUntil("past") { model.portionStopState == .past }
         try await settle(model)
         model.dismissReturnPoint()
@@ -295,7 +304,7 @@ final class PortionMinutesEngineTests: XCTestCase {
         try await waitUntil("painted on opening") { model.portionStop == preview.stop && model.portionStopState == .past }
         try await turn(model)
         XCTAssertNil(today(book)?.passedAt, "Opening past the stop never passes it")
-        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.fraction), .beyond(stopProgress: preview.stop.progress))
+        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.pageStartFraction), .beyond(stopProgress: preview.stop.progress))
     }
 
     // MARK: The day, the end of the book, a stop that cannot be placed
@@ -312,7 +321,7 @@ final class PortionMinutesEngineTests: XCTestCase {
         (portion, _) = keeper(book, model, today: PortionClock.today.adding(days: 1))
         try await waitUntil("cleared") { self.portions?.record(book.fingerprint)?.plan == nil }
         XCTAssertNil(today(book))
-        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.fraction), PortionLine.none)
+        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.pageStartFraction), PortionLine.none)
         try await waitUntil("nothing painted") { model.portionStop == nil }
         XCTAssertEqual(portions?.record(book.fingerprint)?.ended.count, 1, "The ended plan keeps its tombstone")
         _ = preview
@@ -341,7 +350,7 @@ final class PortionMinutesEngineTests: XCTestCase {
         portions?.adopt([book.fingerprint: record])
         let (portion, spoken) = keeper(book, model)
         try await waitUntil("unmatched") { portion.unmatched }
-        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.fraction), .unmatched)
+        XCTAssertEqual(portion.line(state: model.portionStopState, progress: model.pageStartFraction), .unmatched)
         let painted = try await js(model, "return PortionCheck.stroke().length;") as? Int
         XCTAssertEqual(painted, 0)
         portion.retry()
@@ -350,7 +359,7 @@ final class PortionMinutesEngineTests: XCTestCase {
         XCTAssertNotNil(portions?.record(book.fingerprint)?.plan, "A failed placement keeps the stored plan")
         XCTAssertTrue(spoken().isEmpty)
         try portion.endPlan()
-        try await waitUntil("ended") { portion.line(state: model.portionStopState, progress: model.fraction) == PortionLine.none }
+        try await waitUntil("ended") { portion.line(state: model.portionStopState, progress: model.pageStartFraction) == PortionLine.none }
         XCTAssertNil(portions?.record(book.fingerprint)?.plan)
     }
 

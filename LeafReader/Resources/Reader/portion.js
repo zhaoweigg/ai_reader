@@ -323,6 +323,13 @@ export function createPortion(view, { sanitize, preferences }) {
         return { text: walk.text, paragraphs: walk.paragraphs, chapters: walk.chapters, end: ended };
     }
 
+    // A place given by its locator, with its progress counted as every other place's is.
+    async function portionAt({ locator }) {
+        if (fixed()) return null;
+        const at = await resolve(view, locator, sanitize);
+        return at ? place(view, at.index, at.doc, at.point) : null;
+    }
+
     async function portionLocate({ start, offset }) {
         if (fixed() || !(offset > 0)) return null;
         const from = await resolve(view, start?.locator ?? start, sanitize);
@@ -648,6 +655,6 @@ export function createPortion(view, { sanitize, preferences }) {
         return innerHeight - lowest >= FOOT;
     }
 
-    return { portionStart, portionText, portionLocate, portionAtProgress, cancelPortion, setPortionStop, stopState,
+    return { portionStart, portionText, portionLocate, portionAt, portionAtProgress, cancelPortion, setPortionStop, stopState,
         refresh: repaint };
 }

@@ -33,6 +33,10 @@ extension ReaderModel {
         Self.portionPlace(try await portionCall("return await window.Leaf.portionLocate({start, offset});",
                                                 ["start": from.locator, "offset": offset]))
     }
+    /// The place at `locator`, with its progress counted as `portionStart`'s is. Nil: not matched.
+    func portionPlace(at locator: String) async throws -> PortionPlace? {
+        Self.portionPlace(try await portionCall("return await window.Leaf.portionAt({locator});", ["locator": locator]))
+    }
     /// For a date plan: the first paragraph or chapter end at or after `atProgress`, never before `notBefore`.
     /// Cancelling the task stops the walk.
     func portionPlace(atProgress progress: Double, notBefore: PortionPlace) async throws -> PortionPlace? {

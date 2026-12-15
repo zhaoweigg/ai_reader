@@ -500,7 +500,7 @@ struct ReaderContent: View {
 
     private var portionLine: PortionLine? {
         guard model.isReady else { return nil }
-        return portion.line(state: model.portionStopState, progress: model.fraction)
+        return portion.line(state: model.portionStopState, progress: model.pageStartFraction)
     }
     @ViewBuilder private var portionLineView: some View {
         if let line = portionLine {
@@ -655,7 +655,6 @@ private struct PortionUpkeep: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: model.isReady) { _, ready in if ready { portion.open(model) } }
-            .onChange(of: model.portionStopState) { _, state in portion.noteState(state) }
             #if DEBUG
             .overlay(alignment: .topTrailing) { if UITesting.flag(.portionProbe) { ReaderPortionProbe(model: model, portion: portion) } }
             #endif

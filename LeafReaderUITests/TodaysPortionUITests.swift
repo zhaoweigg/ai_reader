@@ -110,13 +110,22 @@ final class TodaysPortionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["portionMark"].waitForExistence(timeout: 5), "The sheet opens from the line")
     }
     @MainActor private func element(_ id: String, _ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
-    @MainActor private func waitForPreview(_ app: XCUIApplication, _ minutes: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+    @MainActor private func waitForPreview(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let header = app.staticTexts["portionPreviewMinutes"]
         XCTAssertTrue(header.waitForExistence(timeout: 15), "The preview: \(element("portionPreviewError", app).label)", file: file, line: line)
-        if let minutes {
-            let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", minutes), object: header)
-            XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 10), .completed, "Preview says \(header.label)", file: file, line: line)
-        }
+    }
+    /// Waits for the preview of `amount` minutes and returns its estimate. The stop goes at a
+    /// break inside the amount (a paragraph end in its last tenth, else a sentence end), so the
+    /// estimate is the amount or a little under it.
+    @MainActor @discardableResult
+    private func waitForPreview(_ app: XCUIApplication, about amount: Int, file: StaticString = #filePath, line: UInt = #line) -> Int {
+        waitForPreview(app, file: file, line: line)
+        let header = app.staticTexts["portionPreviewMinutes"]
+        let low = min(amount - 1, Int((Double(amount) * 0.8).rounded(.down)))
+        let labels = Set((max(1, low)...amount).map { "About \($0) min" })
+        let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in labels.contains(header.label) }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 10), .completed, "\(amount) min: the preview says \(header.label)", file: file, line: line)
+        return Int(header.label.split(separator: " ").dropFirst().first ?? "") ?? -1
     }
     @MainActor private func markStop(_ app: XCUIApplication, confirm: Bool = false) {
         let mark = app.buttons["portionMark"]
@@ -161,6 +170,7 @@ final class TodaysPortionUITests: XCTestCase {
     }
     /// The line's row, and every control that floats near it, by frame.
     @MainActor private func assertLineClear(_ app: XCUIApplication, _ context: String, file: StaticString = #filePath, line: UInt = #line) {
+        showControls(app)
         let row = element("portionLineRow", app)
         XCTAssertTrue(row.waitForExistence(timeout: 5), context, file: file, line: line)
         assertOnScreen(row, in: app, overBars: true, "\(context): the line", file: file, line: line)
@@ -198,7 +208,7 @@ final class TodaysPortionUITests: XCTestCase {
         // The sheet: ten minutes from where you are. Cancel changes nothing.
         let progress = app.sliders["readingProgress"].value as? String
         openSheet(app)
-        waitForPreview(app, "About 10 min")
+        let estimate = waitForPreview(app, about: 10)
         XCTAssertTrue(app.buttons["portionMinutes-10"].isSelected)
         XCTAssertTrue(element("portionPreviewFrom", app).label.hasPrefix("From, where you are · "), element("portionPreviewFrom", app).label)
         XCTAssertTrue(element("portionPreviewTo", app).label.hasPrefix("To, about "))
@@ -206,8 +216,8 @@ final class TodaysPortionUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["portionPaceNote"].label, "Based on 30 words a minute")
         XCTAssertTrue(element("portionSyncStatus", app).label.contains("On this iPhone"))
         capture("\(name) 2 the sheet, minutes")
-        app.buttons["portionMinutes-5"].tap(); waitForPreview(app, "About 5 min")
-        app.buttons["portionMinutes-10"].tap(); waitForPreview(app, "About 10 min")
+        app.buttons["portionMinutes-5"].tap(); waitForPreview(app, about: 5)
+        app.buttons["portionMinutes-10"].tap(); XCTAssertEqual(waitForPreview(app, about: 10), estimate)
         app.buttons["portionCancel"].tap()
         XCTAssertTrue(app.buttons["portionMark"].waitForNonExistence(timeout: 5))
         XCTAssertEqual(probe(app)["painted"], "0", "\(name): Cancel marks nothing")
@@ -217,9 +227,9 @@ final class TodaysPortionUITests: XCTestCase {
 
         // Mark my stop: the line counts down to it; the tick on the slider.
         openSheet(app)
-        waitForPreview(app, "About 10 min")
+        XCTAssertEqual(waitForPreview(app, about: 10), estimate)
         markStop(app)
-        XCTAssertEqual(lineText(app), "Today · about 10 min to your stop")
+        XCTAssertEqual(lineText(app), "Today · about \(estimate) min to your stop")
         assertLineClear(app, "\(name) before the stop")
         capture("\(name) 4 the controls before the stop")
         let first = probe(app)
@@ -258,7 +268,7 @@ final class TodaysPortionUITests: XCTestCase {
         XCTAssertEqual(lineText(app), "Past today's stop")
         tapVisibleCentre(of: app.buttons["portionLineAction"], in: app)
         XCTAssertTrue(app.buttons["portionMark"].waitForExistence(timeout: 5))
-        waitForPreview(app, "About 10 min")
+        waitForPreview(app, about: 10)
         let stopPercent = Int((Double(first["stop"] ?? "0") ?? 0) * 100 + 1e-9)
         XCTAssertEqual(element("portionPreviewFrom", app).label, "From, today's stop · \(stopPercent)%")
         capture("\(name) another 10 min")
@@ -306,11 +316,11 @@ final class TodaysPortionUITests: XCTestCase {
         assertLineClear(app, "\(name) way in")
         openSheet(app)
         app.buttons["portionMinutes-5"].tap()
-        waitForPreview(app, "About 5 min")
+        let estimate = waitForPreview(app, about: 5)
         capture("\(name) sheet")
         markStop(app)
         let marked = probe(app)
-        XCTAssertEqual(lineText(app), "Today · about 5 min to your stop")
+        XCTAssertEqual(lineText(app), "Today · about \(estimate) min to your stop")
         assertLineClear(app, "\(name) before the stop")
         capture("\(name) controls before the stop")
         readUntil(app, "\(name): the stop shows") { $0["state"] == "showing" }
@@ -354,7 +364,10 @@ final class TodaysPortionUITests: XCTestCase {
         let to = element("portionPreviewTo", app)
         let ended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "To, the end of the book"), object: to)
         XCTAssertEqual(XCTWaiter.wait(for: [ended], timeout: 15), .completed, to.label)
-        XCTAssertTrue(element("portionPreviewFrom", app).label.hasPrefix("From, where you are · 9"))
+        // Where the screen starts, inside the last chapter (Scroll cannot put the book's last screen's top at 97%).
+        let here = element("portionPreviewFrom", app).label
+        XCTAssertTrue(here.hasPrefix("From, where you are · "), here)
+        XCTAssertGreaterThanOrEqual(Int(here.split(separator: "·").last?.trimmingCharacters(in: .whitespaces).dropLast() ?? "") ?? -1, 75, here)
         XCTAssertEqual(app.staticTexts["portionPreviewNote"].label, "Stops at the end of the book. For today only. Keep reading if you like.")
         capture("\(setup.flow) to the end of the book")
         markStop(app)
@@ -367,7 +380,7 @@ final class TodaysPortionUITests: XCTestCase {
         continueAfterFailure = false
         let app = launch(Setup(flow: "Pages", theme: "night", verticalMargin: 0))
         openBook(app)
-        openSheet(app); waitForPreview(app, "About 10 min"); markStop(app)
+        openSheet(app); waitForPreview(app, about: 10); markStop(app)
         readUntil(app, "the stop shows") { $0["state"] == "showing" }
         hideControls(app)
         assertStrokeOnScreen(app, "vertical margin 0")
@@ -386,7 +399,7 @@ final class TodaysPortionUITests: XCTestCase {
         let app = launch(setup)
         let name = setup.flow
         openBook(app)
-        openSheet(app); waitForPreview(app, "About 10 min"); markStop(app)
+        openSheet(app); waitForPreview(app, about: 10); markStop(app)
         assertLineClear(app, "\(name) default Ask Leaf place")
 
         // Ask Leaf open while reading through the stop: the stroke shows above the panel, and passing counts.
@@ -458,12 +471,12 @@ final class TodaysPortionUITests: XCTestCase {
         openBook(app)
         assertLineClear(app, "Largest text way in")
         openSheet(app)
-        waitForPreview(app, "About 10 min")
+        let estimate = waitForPreview(app, about: 10)
         capture("Largest text sheet")
         let mark = app.buttons["portionMark"]
         assertOnScreen(mark, in: app, overBars: true, "Mark my stop at the largest size")
         markStop(app)
-        XCTAssertEqual(lineText(app), "Today · about 10 min to your stop")
+        XCTAssertEqual(lineText(app), "Today · about \(estimate) min to your stop")
         assertLineClear(app, "Largest text before the stop")
         capture("Largest text line")
         readUntil(app, "the stop shows") { $0["state"] == "showing" }
@@ -480,13 +493,13 @@ final class TodaysPortionUITests: XCTestCase {
         let app = launch(Setup(flow: "Scroll", theme: "paper", chat: false))
         openBook(app)
         openSheet(app)
-        waitForPreview(app, "About 10 min")
+        waitForPreview(app, about: 10)
         app.buttons["portionMinutesOther"].tap()
         let field = app.textFields["portionOtherMinutes"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Other needs the software keyboard")
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "3")
-        waitForPreview(app, "About 3 min")
+        waitForPreview(app, about: 3)
         capture("Other minutes")
         field.typeText(XCUIKeyboardKey.delete.rawValue + "900")
         XCTAssertTrue(element("portionPreviewError", app).waitForExistence(timeout: 5))
@@ -494,10 +507,10 @@ final class TodaysPortionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["portionMark"].isEnabled)
         for _ in 0..<3 { field.typeText(XCUIKeyboardKey.delete.rawValue) }
         field.typeText("4")
-        waitForPreview(app, "About 4 min")
+        let estimate = waitForPreview(app, about: 4)
         XCTAssertTrue(element("portionSyncStatus", app).label.contains("On this iPhone"))
         markStop(app)
-        XCTAssertEqual(lineText(app), "Today · about 4 min to your stop")
+        XCTAssertEqual(lineText(app), "Today · about \(estimate) min to your stop")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCTAssertFalse(springboard.alerts.firstMatch.waitForExistence(timeout: 2), "No permission is asked for")
         XCTAssertFalse(app.alerts.firstMatch.exists)

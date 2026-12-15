@@ -11,6 +11,8 @@ final class ReaderModel: NSObject, ObservableObject {
     @Published var chapterTitle = ""
     @Published var locator = ""
     @Published var fraction = 0.0
+    /// Where the screen starts as a fraction of the book. `fraction` is the page's end in Pages.
+    private(set) var pageStartFraction = 0.0
     @Published var chapters: [Chapter] = []
     @Published private(set) var currentChapterID: String?
     @Published var searchResults: [BookSearchResult] = []
@@ -123,6 +125,7 @@ final class ReaderModel: NSObject, ObservableObject {
         super.init()
         locator = initialLocator ?? library.book(bookID)?.locator ?? ""
         fraction = library.book(bookID)?.progress ?? 0
+        pageStartFraction = fraction
         if initialLocator == nil, library.book(bookID)?.locator.isEmpty == false { placeResumedAt = fraction }
         if returnsToSaved, !isPreview, let book = library.book(bookID), !book.locator.isEmpty, book.locator != initialLocator {
             returnPoint = ReturnPoint(locator: book.locator, fraction: book.progress,
@@ -488,6 +491,7 @@ final class ReaderModel: NSObject, ObservableObject {
         case "error": error = message["message"] as? String ?? "This book could not be opened. Try importing a fresh copy."; isSearching = false
         case "relocate":
             locator = message["locator"] as? String ?? locator
+            pageStartFraction = min(1, max(0, message["start"] as? Double ?? message["fraction"] as? Double ?? pageStartFraction))
             fraction = min(1, max(0, message["fraction"] as? Double ?? fraction))
             chapterTitle = message["label"] as? String ?? ""
             currentChapterID = message["chapterID"] as? String

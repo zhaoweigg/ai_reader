@@ -65,6 +65,21 @@ final class PortionEngineTests: XCTestCase {
         XCTAssertTrue(condition(), "Timed out waiting for: \(what). Reader error: \(model?.error ?? "none")", file: file, line: line)
     }
     /// Waits until the reader has stayed at one place for a moment.
+    /// Scroll: whether the last text of a chapter on screen ends above the screen's bottom edge.
+    private static let chapterEndsOnScreen = """
+        const view = document.querySelector('foliate-view');
+        return (view?.renderer?.getContents?.() ?? []).some(({ doc }) => {
+            const frame = doc?.defaultView?.frameElement?.getBoundingClientRect();
+            if (!frame || !doc.body) return false;
+            const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+            let last = null;
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.data.trim()) last = node;
+            if (!last) return false;
+            const range = doc.createRange(); range.selectNodeContents(last);
+            const rects = range.getClientRects();
+            return rects.length > 0 && rects[rects.length - 1].bottom + frame.top <= innerHeight;
+        });
+        """
     private func settle(_ model: ReaderModel) async throws {
         var place = model.locator, since = Date()
         let deadline = Date().addingTimeInterval(10)
@@ -306,7 +321,7 @@ final class PortionEngineTests: XCTestCase {
                 let offset = try XCTUnwrap(portion.paragraphEnds.first { $0 > 1600 }, context)
                 let stop = try await model.portionPlace(from: from, offset: offset)
                 let place = try XCTUnwrap(stop, context)
-                var reading: [PortionStopState] = [], feet: [Bool] = []
+                var reading: [PortionStopState] = [], feet: [Bool] = [], chapterEnds: [Bool] = []
                 model.onPortionReading = { reading.append($0) }
                 let shown = await model.showPortionStop(place)
                 XCTAssertTrue(shown, context)
@@ -317,7 +332,11 @@ final class PortionEngineTests: XCTestCase {
                     _ = try await js(model, "await window.Leaf.command({action:'next'});")
                     try await waitUntil("\(context): page turn") { model.locator != before }
                     try await settle(model)
-                    if model.portionStopState == .showing { feet.append(model.portionStopHasFoot) }
+                    if model.portionStopState == .showing {
+                        feet.append(model.portionStopHasFoot)
+                        let ends = try await js(model, Self.chapterEndsOnScreen)
+                        chapterEnds.append(ends as? Bool ?? false)
+                    }
                     turns += 1
                 }
                 let runs = reading.reduce(into: [PortionStopState]()) { if $0.last != $1 { $0.append($1) } }
@@ -325,8 +344,13 @@ final class PortionEngineTests: XCTestCase {
                 XCTAssertEqual(Array(runs.drop { $0 == .ahead }), [.showing, .past], "\(context): \(reading)")
                 XCTAssertEqual(model.portionStopState, .past, context)
                 XCTAssertFalse(feet.isEmpty, context)
-                // Pages leaves the foot margin free under every page; Scroll runs text to the bottom edge.
-                XCTAssertEqual(feet.contains(true), !scrolling, "\(context): \(feet)")
+                // Pages leaves the foot margin free under every page. Scroll runs text to the bottom
+                // edge, unless the chapter's text ends on screen, which depends on the screen's height.
+                if scrolling {
+                    for (foot, ends) in zip(feet, chapterEnds) where foot { XCTAssertTrue(ends, "\(context): a foot only under a chapter's end: \(feet) \(chapterEnds)") }
+                } else {
+                    XCTAssertTrue(feet.contains(true), "\(context): \(feet)")
+                }
                 // Reading back to the stop shows it again, and the start is ahead of it.
                 model.send("navigate", value: place.locator)
                 try await waitUntil("\(context): back at the stop") { model.portionStopState == .showing }
