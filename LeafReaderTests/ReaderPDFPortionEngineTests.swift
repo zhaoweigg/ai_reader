@@ -45,8 +45,11 @@ final class ReaderPDFPortionEngineTests: XCTestCase {
         XCTAssertEqual(preview.stop.locator, "pdf:4")
         XCTAssertNil(preview.aboutMinutes)
 
+        let reachedAtStart = try XCTUnwrap(portions.record(fingerprint))
+        XCTAssertEqual(reachedAtStart.reached, datePlan.from)
         reader.pdfPageChanged() // PDFKit can repeat the notification for the restored page.
-        XCTAssertNil(portions.record(fingerprint)?.reached)
+        XCTAssertEqual(portions.record(fingerprint)?.reached, reachedAtStart.reached)
+        XCTAssertEqual(portions.record(fingerprint)?.reachedAt, reachedAtStart.reachedAt)
         reader.send("next"); reader.pdfPageChanged()
         XCTAssertEqual(reader.pdfPortionFirstUnread?.locator, "pdf:1")
         XCTAssertEqual(portions.record(fingerprint)?.reached?.locator, "pdf:1")
