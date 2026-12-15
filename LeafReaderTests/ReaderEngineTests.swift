@@ -1892,12 +1892,15 @@ final class ReaderEngineTests: XCTestCase {
         XCTAssertEqual(shown, ["read pp. 12–13 place"])
         pdf.send("next"); pdf.pdfPageChanged()
         XCTAssertEqual(shown, ["read pp. 12–13 place", "read p. 42 place"])
+        let visitAtPage42 = try XCTUnwrap(visits.last)
         // Paging back is not reading until the reader turns forward again.
         pdf.send("previous"); pdf.pdfPageChanged(); pdf.send("previous"); pdf.pdfPageChanged()
         XCTAssertEqual(pdf.locator, "pdf:39")
         XCTAssertEqual(shown, ["read pp. 12–13 place", "read p. 42 place"])
         pdf.send("next"); pdf.pdfPageChanged()
-        XCTAssertEqual(shown, ["read pp. 12–13 place", "read p. 42 place", "read p. 41 place"])
+        // Nearby pages read at the same place on the same day stay in one visit.
+        XCTAssertEqual(shown, ["read pp. 12–13 place", "read pp. 41–42 place"])
+        XCTAssertEqual(visits.last?.id, visitAtPage42.id)
         // Narration of a page is "Listened", on the page spoken.
         let page = try await pdf.readAloudPassage(at: "pdf:20:0")
         pdf.isListening = true
@@ -1912,7 +1915,7 @@ final class ReaderEngineTests: XCTestCase {
         pdf.send("next"); pdf.pdfPageChanged()
         XCTAssertEqual(library.book(garden.id)?.isFinished, true)
         XCTAssertEqual(shown.last, "read pp. 79–80 place finished")
-        XCTAssertEqual(visits.count, 5)
+        XCTAssertEqual(visits.count, 4)
         library.places?.stop()
 
         // Night Ferry, narrated from chapter 4 (30–45 % of the book).
@@ -1929,7 +1932,7 @@ final class ReaderEngineTests: XCTestCase {
         try await waitUntil { !model.placeSections.isEmpty }
         XCTAssertGreaterThanOrEqual(model.placeSections.count, 13)
         model.notePlaceListening(ReadAloudSpokenPosition(passage: passage, offset: 0))
-        XCTAssertEqual(visits.count, 6)
+        XCTAssertEqual(visits.count, 5)
         var spoken = try XCTUnwrap(visits.last)
         XCTAssertEqual(spoken.mode, .listened)
         XCTAssertEqual(spoken.edition, ferry.fingerprint)
@@ -1943,13 +1946,13 @@ final class ReaderEngineTests: XCTestCase {
         let before = model.fraction
         model.send("next"); try await waitUntil { model.fraction > before }
         try await Task.sleep(for: .milliseconds(600))
-        XCTAssertEqual(visits.count, 6)
+        XCTAssertEqual(visits.count, 5)
         XCTAssertEqual(visits.last, spoken)
         // The narration goes on: the visit follows the sentence spoken, not the page shown.
         let next = try await model.readAloudPassage(at: passage.nextLocator)
         let following = try XCTUnwrap(next)
         model.notePlaceListening(ReadAloudSpokenPosition(passage: following, offset: (following.text as NSString).length / 2))
-        XCTAssertEqual(visits.count, 6)
+        XCTAssertEqual(visits.count, 5)
         XCTAssertEqual(visits.last?.id, spoken.id)
         XCTAssertGreaterThan(try XCTUnwrap(visits.last).range.endFraction, spoken.range.endFraction)
         XCTAssertLessThan(try XCTUnwrap(visits.last).range.endFraction, 0.36)
@@ -1958,11 +1961,12 @@ final class ReaderEngineTests: XCTestCase {
         library.places?.jump()
         let elsewhere = try await model.readAloudPassage(at: UITestPlacesFixture.locator(at: 0.62))
         model.notePlaceListening(ReadAloudSpokenPosition(passage: try XCTUnwrap(elsewhere), offset: 0))
-        XCTAssertEqual(visits.count, 7)
-        XCTAssertEqual(visits[5], spoken)
-        XCTAssertEqual(visits[6].mode, .listened)
-        XCTAssertEqual(visits[6].range.chapterID, "8")
-        XCTAssertEqual(visits[6].range.startFraction, 0.62, accuracy: 0.015)
+        XCTAssertEqual(visits.count, 6)
+        XCTAssertEqual(visits.dropLast().last, spoken)
+        let latest = try XCTUnwrap(visits.last)
+        XCTAssertEqual(latest.mode, .listened)
+        XCTAssertEqual(latest.range.chapterID, "8")
+        XCTAssertEqual(latest.range.startFraction, 0.62, accuracy: 0.015)
         // Listening to the end finishes nothing here.
         XCTAssertFalse(visits.suffix(2).contains(where: \.finishedHere))
     }
