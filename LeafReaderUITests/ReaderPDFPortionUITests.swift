@@ -40,7 +40,7 @@ final class ReaderPDFPortionUITests: XCTestCase {
         XCTAssertTrue(preview.waitForExistence(timeout: 8))
         XCTAssertTrue(preview.label.contains(to), "Preview: \(preview.label)")
         XCTAssertFalse(app.staticTexts["portionPaceNote"].exists)
-        capture("PDF five-page preview", app: app)
+        capture("PDF five-page preview")
         app.buttons["portionMark"].tap()
         XCTAssertTrue(app.buttons["portionMark"].waitForNonExistence(timeout: 8))
     }
@@ -79,14 +79,7 @@ final class ReaderPDFPortionUITests: XCTestCase {
         let bottom = try XCTUnwrap(Double(geometry.components(separatedBy: "bottom=").last ?? ""))
         XCTAssertGreaterThanOrEqual(cue.frame.minY, bottom + 2, "The cue must start below the PDF page")
         XCTAssertLessThanOrEqual(cue.frame.maxY, upperEdge, "The cue must clear the visible reading area")
-        capture(name, app: app)
-    }
-
-    @MainActor private func capture(_ name: String, app: XCUIApplication) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        capture(name)
     }
 
     @MainActor func testFivePagesReachesTheEndOfNotesFromTheCoastWithZoomRotationAndChat() throws {
@@ -99,6 +92,16 @@ final class ReaderPDFPortionUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["readerPortionPDFCue"].exists)
         go(to: 4, in: app, pdf: pdf)
         try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast portrait", atEnd: true)
+        let themes = app.buttons["openReaderThemes"]
+        for theme in ["paper", "night", "day"] {
+            themes.tap()
+            let choice = app.buttons["quickTheme-\(theme)"]
+            XCTAssertTrue(choice.waitForExistence(timeout: 5))
+            choice.tap()
+            XCTAssertTrue(choice.waitForNonExistence(timeout: 5))
+            XCTAssertEqual(themes.value as? String, theme.capitalized)
+            try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast \(theme)", atEnd: true)
+        }
         pdf.pinch(withScale: 1.45, velocity: 1.0)
         try checkCue(page: 4, app: app, pdf: pdf, name: "Notes from the Coast zoomed", atEnd: true)
         setReaderOrientation(.landscapeLeft, app: app)
@@ -129,7 +132,7 @@ final class ReaderPDFPortionUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["readerPortionPDFCue"].exists)
         let another = app.buttons["portionLineAction"]
         XCTAssertEqual(another.label, "Another 5 pages")
-        capture("Garden Notes past the stop", app: app)
+        capture("Garden Notes past the stop")
         another.tap()
         XCTAssertTrue(app.buttons["portionPages-5"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["portionPages-5"].isSelected)
