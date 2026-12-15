@@ -56,6 +56,7 @@ final class ReadingPortionStore: ObservableObject {
         let plan = PortionPlan(id: UUID(), revision: 1, editedAt: now, amount: amount, startDay: startDay, start: start)
         try update(fingerprint) { record in
             Self.replacePlan(&record, with: plan, at: now)
+            Self.startReaching(&record, plan, at: now)
             record.today = nil
         }
         return plan
@@ -104,15 +105,25 @@ final class ReadingPortionStore: ObservableObject {
             guard plan != nil else { throw PortionStoreError.noPlan }
         }
         let current = plan!
+        let isNewPlan = current.id != records[fingerprint]?.plan?.id
         let portion = TodaysPortion(id: UUID(), planID: current.id, planRevision: current.revision, basis: basis, day: day,
                                     timeZone: timeZone.identifier, madeAt: now, amount: preview.amount, from: preview.from,
                                     stop: preview.stop, toEnd: preview.toEnd, aboutMinutes: preview.aboutMinutes,
                                     spoken: spoken, passedAt: nil, script: preview.script)
         try update(fingerprint) { record in
             Self.replacePlan(&record, with: current, at: now)
+            if isNewPlan { Self.startReaching(&record, current, at: now) }
             record.today = portion
         }
         return portion
+    }
+
+    /// A new date plan counts from where it starts: a place reached under an earlier plan,
+    /// perhaps far from here after a jump, must not become tomorrow's start.
+    private static func startReaching(_ record: inout PortionRecord, _ plan: PortionPlan, at now: Date) {
+        guard plan.amount.isDatePlan else { return }
+        record.reached = plan.start
+        record.reachedAt = now
     }
 
     /// A plan replaced by another is ended, so an older copy of it elsewhere cannot come back.

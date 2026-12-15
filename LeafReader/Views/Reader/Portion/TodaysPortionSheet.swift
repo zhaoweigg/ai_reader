@@ -19,9 +19,10 @@ struct TodaysPortionSheet: View {
     var initialMinutes: Int?
     let onDone: () -> Void
 
-    enum Tab: Hashable { case minutes /* TP-5: case finishBy */ }
+    enum Tab: Hashable { case minutes, finishBy }
     @State private var tab: Tab = .minutes
     @State private var minutes = 10
+    @State private var finishBy = PortionClock.today.adding(days: 6)
     @State private var otherText = ""
     @State private var choosingOther = false
     @State private var start: PortionStartKind = .screen
@@ -44,8 +45,13 @@ struct TodaysPortionSheet: View {
                 return .minutes(value)
             }
             return .minutes(minutes)
+        case .finishBy:
+            return .finishBy(finishBy)
         }
     }
+    /// The date plan set for this book, if any: the sheet then shows it, and minutes are Just for today.
+    private var datePlan: PortionDayPlanner? { portion.datePlan?.isDatePlan == true ? portion.datePlan : nil }
+    private var datePassed: Bool { datePlan?.status(showsPace: false)?.hasPassed == true }
     private var request: Request { Request(amount: amount, start: start, other: choosingOther, attempt: attempts) }
     private var preview: PortionPreview? { if case .ready(let preview) = phase { return preview } else { return nil } }
     /// A stop already marked for today that a new one would replace.
@@ -59,21 +65,50 @@ struct TodaysPortionSheet: View {
                     if let question {
                         PortionFeedbackRow(question: question, onAnswer: answer)
                     }
-                    if let current, !continues {
+                    if let datePlan {
+                        PortionPlanSection(planner: datePlan, todaysStop: current, unmatched: portion.unmatched,
+                                           showsPace: PortionSettings.showsPace(ReaderModel.portionDefaults), onEnd: { endPlan() },
+                                           onChanged: onDone)
+                        if !datePassed {
+                            Text("Just for today").font(.subheadline.weight(.semibold)).accessibilityIdentifier("portionJustForToday")
+                        }
+                    } else if let current, !continues {
                         PortionTodaySection(portion: current, unmatched: portion.unmatched) { endPlan() }
                     }
-                    // TP-5: the Minutes / Finish by tabs, shown when there is more than one.
-                    if source.portionStarts.count > 1 {
+                    // Minutes, or a finish date; with a date plan set, minutes are Just for today.
+                    if datePlan == nil, source.portionUnit == .minutes {
+                        Picker("Amount", selection: $tab) {
+                            Text("Minutes").tag(Tab.minutes)
+                            Text("Finish by").tag(Tab.finishBy)
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("portionTab")
+                    }
+                    if !datePassed, source.portionStarts.count > 1 {
                         PortionStartSection(starts: source.portionStarts, start: $start)
                     }
-                    switch tab {
-                    case .minutes:
-                        PortionMinutesSection(minutes: $minutes, otherText: $otherText, choosingOther: $choosingOther,
-                                              otherFocused: $otherFocused)
-                    }
-                    PortionPreviewCard(phase: phase, invalidAmount: amount == nil, todaysStop: current?.stop) { reload() }
-                    PortionEstimateFooter(preview: preview, paceNote: preview == nil ? nil : paceNote()) {
-                        showingHowIRead = true
+                    if !datePassed {
+                        switch tab {
+                        case .minutes:
+                            PortionMinutesSection(minutes: $minutes, otherText: $otherText, choosingOther: $choosingOther,
+                                                  otherFocused: $otherFocused)
+                            PortionPreviewCard(phase: phase, invalidAmount: amount == nil, todaysStop: current?.stop) { reload() }
+                            PortionEstimateFooter(preview: preview, paceNote: preview == nil ? nil : paceNote()) {
+                                showingHowIRead = true
+                            }
+                            if let finishBy = datePlan?.status(showsPace: false)?.finishBy {
+                                Text(PortionDatePlan.justForTodayNote(finishBy))
+                                    .font(.footnote).foregroundStyle(theme.foreground.opacity(0.75))
+                                    .accessibilityIdentifier("portionJustForTodayNote")
+                            }
+                        case .finishBy:
+                            PortionFinishBySection(day: $finishBy, today: PortionClock.today)
+                            PortionFinishByPreview(phase: phase) { reload() }
+                            Text("Stays set until you finish, change the date or end the plan.")
+                                .font(.footnote).foregroundStyle(theme.foreground.opacity(0.75))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("portionFinishByNote")
+                        }
                     }
                     // TP-9: the Listen rows ("Listen will pause here").
                     PortionSyncLine(status: syncStatus)
@@ -84,7 +119,7 @@ struct TodaysPortionSheet: View {
                 .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
             }
             .scrollDismissesKeyboard(.interactively)
-            markButton
+            if !datePassed { markButton }
         }
         .background(theme.canvas)
         .navigationTitle("Today's portion")
@@ -104,13 +139,14 @@ struct TodaysPortionSheet: View {
             if source.portionUnit == .minutes, start != .spoken {
                 question = feedback.takeQuestionForNextPortion()
             }
+            if datePlan != nil { tab = .minutes }
         }
         .sheet(isPresented: $showingHowIRead) {
             PortionHowIReadView(defaults: feedback.defaults, onPaceChange: reload)
         }
         .task(id: request) { await load(debounce: request.other) }
         .confirmationDialog("Replace today's stop?", isPresented: $confirmingReplace, titleVisibility: .visible) {
-            Button("Mark the new stop") { mark(basis: .plan) }.accessibilityIdentifier("portionConfirmReplace")
+            Button("Mark the new stop") { mark(basis: markBasis) }.accessibilityIdentifier("portionConfirmReplace")
             Button("Keep today's stop", role: .cancel) {}
         } message: {
             if let current { Text("Today's stop at about \(ReadingStatus.wholePercent(current.stop.progress))% goes, and the new one takes its place.") }
@@ -119,7 +155,7 @@ struct TodaysPortionSheet: View {
 
     private var markButton: some View {
         Button {
-            if continues || current == nil { mark(basis: continues ? .another : .plan) } else { confirmingReplace = true }
+            if continues || current == nil { mark(basis: markBasis) } else { confirmingReplace = true }
         } label: {
             Text("Mark my stop")
                 .font(.headline)
@@ -149,6 +185,7 @@ struct TodaysPortionSheet: View {
     }
 
     private func load(debounce: Bool) async {
+        guard !datePassed else { return }
         guard let amount else { phase = .failed(PortionError.invalidMinutes.localizedDescription); return }
         if debounce { try? await Task.sleep(for: .milliseconds(350)) }
         guard !Task.isCancelled else { return }
@@ -162,6 +199,12 @@ struct TodaysPortionSheet: View {
             guard !Task.isCancelled else { return }
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// Over a date plan minutes are Just for today, and once today's stop is read, Another.
+    private var markBasis: TodaysPortion.Basis {
+        if continues { return .another }
+        return datePlan == nil ? .plan : .justForToday
     }
 
     private func mark(basis: TodaysPortion.Basis) {
