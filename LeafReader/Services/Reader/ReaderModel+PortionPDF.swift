@@ -13,23 +13,6 @@ enum PDFPortionError: LocalizedError {
     }
 }
 
-extension ReaderModel: PortionSource {
-    var portionUnit: PortionUnit { .pages }
-    var portionStarts: [PortionStartKind] {
-        guard pdfPortionPageCount != nil else { return [] }
-        return returnPoint == nil ? [.screen] : [.readingPlace, .screen]
-    }
-
-    func previewPortion(_ amount: PortionAmount, from start: PortionStartKind) async throws -> PortionPreview {
-        try Task.checkCancellation()
-        return try previewPDFPortion(amount, from: start)
-    }
-
-    func markPortion(_ preview: PortionPreview, basis: TodaysPortion.Basis, listenPauses: Bool?) throws {
-        try markPDFPortion(preview, basis: basis)
-    }
-}
-
 extension ReaderModel {
     var pdfPortionPageCount: Int? {
         guard !isPreview, isReady, !isLocked, error == nil, book?.format == .pdf,
@@ -40,10 +23,10 @@ extension ReaderModel {
     var pdfPortionFirstUnread: PortionPlace? {
         guard let pageCount = pdfPortionPageCount, let book else { return nil }
         if let record = library.portions?.record(book.fingerprint), let plan = record.plan, plan.amount.isDatePlan,
-           let index = pdfPortionIndex(record.reached ?? plan.start, pageCount: pageCount) {
-            return pdfPortionPlace(index: index, pageCount: pageCount)
+           let index = PDFPortionPages.index(of: record.reached ?? plan.start, pageCount: pageCount) {
+            return PDFPortionPages.place(index: index, pageCount: pageCount)
         }
-        return pdfPortionPlace(index: min(pdfPortionReadingIndex, pageCount - 1), pageCount: pageCount)
+        return PDFPortionPages.place(index: min(pdfPortionReadingIndex, pageCount - 1), pageCount: pageCount)
     }
 
     func previewPDFPortion(_ amount: PortionAmount, from start: PortionStartKind,
@@ -57,12 +40,70 @@ extension ReaderModel {
         }
         guard var first = startIndex, first < pageCount else { throw PDFPortionError.unavailable }
         if let stop {
-            guard let index = pdfPortionIndex(stop, pageCount: pageCount), index < pageCount - 1 else {
+            guard let index = PDFPortionPages.index(of: stop, pageCount: pageCount), index < pageCount - 1 else {
                 throw PDFPortionError.unavailable
             }
             first = max(first, index + 1)
         }
 
+        return try PDFPortionPages.preview(amount, start: start, first: first, pageCount: pageCount, today: today)
+    }
+
+    func markPDFPortion(_ preview: PortionPreview, basis: TodaysPortion.Basis) throws {
+        guard let book, let portions = library.portions, let pageCount = pdfPortionPageCount,
+              preview.startKind != .spoken, preview.aboutMinutes == nil,
+              let start = PDFPortionPages.index(of: preview.from, pageCount: pageCount),
+              let stop = PDFPortionPages.index(of: preview.stop, pageCount: pageCount), stop >= start else {
+            throw PDFPortionError.unavailable
+        }
+        switch preview.amount {
+        case .pages(let pages) where pages > 0: break
+        case .finishBy: break
+        default: throw PDFPortionError.invalidAmount
+        }
+        let portion = try portions.mark(book.fingerprint, preview: preview, basis: basis)
+        onPortionMarked?(portion)
+    }
+
+    /// The reader arrived here by turning a page. Compare indexes so both sides of the
+    /// stop can share a rounded slider percentage without affecting when it is passed.
+    func notePDFPortionReading(pageIndex: Int, from previous: Int?) {
+        guard !isListening, let pageCount = pdfPortionPageCount else { return }
+        pdfPortionReadingIndex = pageIndex
+        guard let book, let portions = library.portions else { return }
+        let fingerprint = book.fingerprint
+        portions.noteReached(fingerprint, place: PDFPortionPages.place(index: pageIndex, pageCount: pageCount))
+        guard let previous, let portion = portions.today(fingerprint), portion.passedAt == nil, portion.stop == portionStop,
+              let stop = PDFPortionPages.index(of: portion.stop, pageCount: pageCount), previous <= stop, pageIndex > stop else { return }
+        try? portions.markPassed(fingerprint, portion: portion.id)
+    }
+
+    var pdfPortionStopIndex: Int? {
+        guard let stop = portionStop, let pageCount = pdfPortionPageCount else { return nil }
+        return PDFPortionPages.index(of: stop, pageCount: pageCount)
+    }
+
+    func showPDFPortionStop(_ place: PortionPlace?) -> Bool {
+        portionStop = place
+        updatePDFPortionStop(at: PDFLocator.pageIndex(currentChapterID ?? ""))
+        return pdfPortionStopIndex != nil
+    }
+
+    func updatePDFPortionStop(at page: Int?) {
+        let state: PortionStopState?
+        if let page, let stop = pdfPortionStopIndex {
+            state = page < stop ? .ahead : page == stop ? .showing : .past
+        } else {
+            state = nil
+        }
+        if portionStopState != state { portionStopState = state }
+    }
+}
+
+/// Locators and whole-page shares work from the file's page count, with no page text.
+enum PDFPortionPages {
+    static func preview(_ amount: PortionAmount, start: PortionStartKind, first: Int,
+                        pageCount: Int, today: PortionDay) throws -> PortionPreview {
         let last: Int
         switch amount {
         case .pages(let pages):
@@ -76,46 +117,24 @@ extension ReaderModel {
         }
         let toEnd = last == pageCount - 1
         return PortionPreview(amount: amount, startKind: start,
-                              from: pdfPortionPlace(index: first, pageCount: pageCount),
-                              stop: pdfPortionPlace(index: last, pageCount: pageCount),
-                              toEnd: toEnd, aboutMinutes: nil, endsAt: toEnd ? "the end of the book" : "page \(last + 1)")
+                              from: place(index: first, pageCount: pageCount),
+                              stop: place(index: last, pageCount: pageCount),
+                              toEnd: toEnd, aboutMinutes: nil, endsAt: toEnd ? "the end of the book" : "the end of page \(last + 1)")
     }
 
-    func markPDFPortion(_ preview: PortionPreview, basis: TodaysPortion.Basis) throws {
-        guard let book, let portions = library.portions, let pageCount = pdfPortionPageCount,
-              preview.startKind != .spoken, preview.aboutMinutes == nil,
-              let start = pdfPortionIndex(preview.from, pageCount: pageCount),
-              let stop = pdfPortionIndex(preview.stop, pageCount: pageCount), stop >= start else {
-            throw PDFPortionError.unavailable
-        }
-        switch preview.amount {
-        case .pages(let pages) where pages > 0: break
-        case .finishBy: break
-        default: throw PDFPortionError.invalidAmount
-        }
-        try portions.mark(book.fingerprint, preview: preview, basis: basis)
-    }
-
-    /// The reader arrived here by turning a page. Compare indexes so both sides of the
-    /// stop can share a rounded slider percentage without affecting when it is passed.
-    func notePDFPortionReading(pageIndex: Int, from previous: Int?) {
-        guard !isListening, let pageCount = pdfPortionPageCount else { return }
-        pdfPortionReadingIndex = pageIndex
-        guard let book, let portions = library.portions else { return }
-        let fingerprint = book.fingerprint
-        portions.noteReached(fingerprint, place: pdfPortionPlace(index: pageIndex, pageCount: pageCount))
-        guard let previous, let portion = portions.today(fingerprint), portion.passedAt == nil,
-              let stop = pdfPortionIndex(portion.stop, pageCount: pageCount), previous <= stop, pageIndex > stop else { return }
-        try? portions.markPassed(fingerprint, portion: portion.id)
-    }
-
-    private func pdfPortionPlace(index: Int, pageCount: Int) -> PortionPlace {
+    static func place(index: Int, pageCount: Int) -> PortionPlace {
         PortionPlace(locator: PDFLocator.page(index), progress: pageCount > 1 ? Double(index) / Double(pageCount - 1) : 0)
     }
 
-    private func pdfPortionIndex(_ place: PortionPlace, pageCount: Int) -> Int? {
-        guard let index = PDFLocator.pageIndex(place.locator), index < pageCount,
+    static func index(of place: PortionPlace, pageCount: Int) -> Int? {
+        guard let page = pageNumber(place), page <= pageCount else { return nil }
+        return page - 1
+    }
+
+
+    static func pageNumber(_ place: PortionPlace) -> Int? {
+        guard let index = PDFLocator.pageIndex(place.locator), index < Int.max,
               PDFLocator.page(index) == place.locator else { return nil }
-        return index
+        return index + 1
     }
 }

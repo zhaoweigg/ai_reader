@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import UIKit
 
-// Today's portion in flowing text, minutes: the reader's model as the sheet's source
+// Today's portion: the reader's model as the sheet's source
 // (contract 2.5), and the keeper of one open book's portion: the stop painted, the line
 // above the slider, passing the stop, and a new day. Nothing here moves the page, touches
 // Listen or keeps book text.
@@ -10,7 +10,7 @@ import UIKit
 /// The formats Proof 1 showed to keep a stop: the same characters after reflow, a change of
 /// flow and reopening. Others show no line and no mark.
 enum PortionSupport {
-    static let formats: Set<BookFormat> = [.epub, .mobi, .azw, .azw3, .prc, .fb2, .fbz, .txt, .md, .html, .rtf]
+    static let formats: Set<BookFormat> = [.epub, .mobi, .azw, .azw3, .prc, .fb2, .fbz, .txt, .md, .html, .rtf, .pdf]
 }
 
 /// Why a portion could not be previewed or marked, in words for the reader.
@@ -77,12 +77,19 @@ extension ReaderModel: PortionSource {
     /// Whether Today's portion works in this open book: a proven format, reflowable, not a preview.
     var portionIsAvailable: Bool {
         guard !isPreview, isReady, !isLocked, error == nil, !isFixedLayout, let book else { return false }
-        // TP-6: a PDF counts pages.
+        if book.format == .pdf { return pdfPortionPageCount != nil }
         return PortionSupport.formats.contains(book.format) && pdfView == nil
     }
 
     func previewPortion(_ amount: PortionAmount, from start: PortionStartKind) async throws -> PortionPreview {
         guard portionIsAvailable else { throw PortionError.unavailable }
+        if portionUnit == .pages {
+            try Task.checkCancellation()
+            if case .pages = amount, portionContinues {
+                return try previewPDFPortion(amount, from: start, after: portionStop)
+            }
+            return try previewPDFPortion(amount, from: start)
+        }
         if case .finishBy(let day) = amount {
             return try await previewFinishBy(day, from: try await portionFrom(start), startKind: start)
         }
@@ -94,6 +101,7 @@ extension ReaderModel: PortionSource {
 
     func markPortion(_ preview: PortionPreview, basis: TodaysPortion.Basis, listenPauses: Bool?) throws {
         guard portionIsAvailable, let book, let store = library.portions else { throw PortionError.unavailable }
+        if book.format == .pdf { try markPDFPortion(preview, basis: basis); return }
         // TP-9: `listenPauses` is kept for that portion on this device.
         let portion = try store.mark(book.fingerprint, preview: preview, basis: basis, spoken: preview.startKind == .spoken)
         onPortionMarked?(portion)
@@ -242,7 +250,7 @@ extension ReaderModel: PortionSource {
 
     /// The stop painted in the book: today's, once it is for today here.
     var shownStop: PortionPlace? {
-        guard let portion, markedFor == nil, portion.stop.locator.hasPrefix("epubcfi(") || portion.stop.locator.isEmpty else { return nil }
+        guard let portion, markedFor == nil else { return nil }
         return portion.stop
     }
 
@@ -261,7 +269,8 @@ extension ReaderModel: PortionSource {
             let day = today()
             sittingDay = day
             // A date plan works out the new day's share from where reading reached.
-            let planner = PortionDayPlanner(store: store, fingerprint: fingerprint, engine: model) { [weak self] in
+            let planner = PortionDayPlanner(store: store, fingerprint: fingerprint, engine: model,
+                                            pdfPageCount: model.pdfPortionPageCount) { [weak self] in
                 (PortionClock.now, self?.sittingDay ?? day, PortionClock.timeZone)
             }
             planner.$phase.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &subscriptions)
@@ -356,15 +365,22 @@ extension ReaderModel: PortionSource {
         guard let model, model.portionIsAvailable else { return nil }
         guard let record, let plan = record.plan else { return PortionLine.none }
         // A date plan: its date beside the way to today's stop, Retry or yesterday's day while
-        // the share is not placed, and "Another" in minutes once the share is read.
+        // the share is not placed, and "Another" once the share is read.
         var finishBy: PortionDay?
         if case .finishBy(let day) = plan.amount { finishBy = day }
         if let line = datePlan?.phaseLine { return line }
         guard let portion else { return PortionLine.none }
         if let day = markedFor { return .markedFor(day) }
         if unmatched { return .unmatched }
-        if portion.passedAt != nil { return .passed(another: portion.amount.isDatePlan ? .minutes(10) : portion.amount) }
+        if portion.passedAt != nil {
+            let next: PortionAmount = model.portionUnit == .pages ? .pages(5) : .minutes(10)
+            return .passed(another: portion.amount.isDatePlan ? next : portion.amount)
+        }
         if state == .past { return .beyond(stopProgress: portion.stop.progress) }
+        if model.portionUnit == .pages {
+            guard let page = PDFPortionPages.pageNumber(portion.stop) else { return .unmatched }
+            return .before(.page(page), finishBy: finishBy)
+        }
         if case .minutes = portion.amount, let about = portion.aboutMinutes {
             return .before(.minutes(Self.minutesLeft(portion, about: about, at: progress)), finishBy: finishBy)
         }

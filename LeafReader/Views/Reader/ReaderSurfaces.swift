@@ -259,6 +259,7 @@ struct PDFBookSurface: UIViewRepresentable {
     let url: URL
     let theme: ReadingTheme
     var onReaderTap: (() -> Bool)? = nil
+    var portionStopPage: Int? = nil
     func makeCoordinator() -> Coordinator { Coordinator(model) }
     func makeUIView(context: Context) -> PDFView {
         context.coordinator.onReaderTap = onReaderTap
@@ -270,6 +271,7 @@ struct PDFBookSurface: UIViewRepresentable {
         view.backgroundColor = UIColor(theme.background)
         view.accessibilityIdentifier = "bookPDFView"
         model.configurePDF(view, url: url)
+        view.setPortionCue(page: portionStopPage, theme: theme)
         context.coordinator.observe(view)
         installReaderGestures(on: view, target: context.coordinator, delegate: context.coordinator, tap: #selector(Coordinator.tapped(_:)), pan: #selector(Coordinator.panned(_:)))
         return view
@@ -277,6 +279,7 @@ struct PDFBookSurface: UIViewRepresentable {
     func updateUIView(_ view: PDFView, context: Context) {
         context.coordinator.onReaderTap = onReaderTap
         view.backgroundColor = UIColor(theme.background)
+        (view as? ReaderPDFView)?.setPortionCue(page: portionStopPage, theme: theme)
     }
     static func dismantleUIView(_ view: PDFView, coordinator: Coordinator) {
         coordinator.onReaderTap = nil
@@ -324,14 +327,20 @@ struct PDFBookSurface: UIViewRepresentable {
             if gesture.state == .began { model.hideControls() }
         }
         func observe(_ view: PDFView) {
-            token = NotificationCenter.default.addObserver(forName: .PDFViewPageChanged, object: view, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.model.pdfPageChanged() }
+            token = NotificationCenter.default.addObserver(forName: .PDFViewPageChanged, object: view, queue: .main) { [weak self, weak view] _ in
+                let duringLayout = MainActor.assumeIsolated { (view as? ReaderPDFView)?.isChangingPDFLayout == true }
+                Task { @MainActor in
+                    guard let self, let view, self.model.pdfView === view else { return }
+                    self.model.pdfPageChanged(countsAsReading: !duringLayout)
+                    (view as? ReaderPDFView)?.positionPortionCue()
+                }
             }
             for name: Notification.Name in [.PDFViewVisiblePagesChanged, .PDFViewScaleChanged] {
                 annotationTokens.append(NotificationCenter.default.addObserver(forName: name, object: view, queue: .main) { [weak self, weak view] _ in
                     Task { @MainActor [weak self, weak view] in
                         guard let self, let view, self.model.pdfView === view else { return }
                         self.model.synchronizeAnnotations()
+                        (view as? ReaderPDFView)?.positionPortionCue()
                     }
                 })
             }

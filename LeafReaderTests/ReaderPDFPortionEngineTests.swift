@@ -40,6 +40,8 @@ final class ReaderPDFPortionEngineTests: XCTestCase {
         try source.markPortion(datePlan, basis: .plan, listenPauses: nil)
         let preview = try await source.previewPortion(.pages(5), from: .screen)
         try source.markPortion(preview, basis: .justForToday, listenPauses: nil)
+        let matched = await reader.showPortionStop(preview.stop)
+        XCTAssertTrue(matched)
         XCTAssertEqual(preview.stop.locator, "pdf:4")
         XCTAssertNil(preview.aboutMinutes)
 
@@ -81,7 +83,7 @@ final class ReaderPDFPortionEngineTests: XCTestCase {
         let fivePages = try await source.previewPortion(.pages(5), from: .screen)
         XCTAssertEqual(fivePages.from.locator, "pdf:40")
         XCTAssertEqual(fivePages.stop.locator, "pdf:44")
-        XCTAssertEqual(fivePages.endsAt, "page 45")
+        XCTAssertEqual(fivePages.endsAt, "the end of page 45")
         XCTAssertNil(reader.library.portions?.record(try XCTUnwrap(reader.book?.fingerprint)))
 
         let today = PortionClock.today

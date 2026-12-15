@@ -609,7 +609,7 @@ final class ReaderModel: NSObject, ObservableObject {
         }
         pdfView.go(to: page)
     }
-    func pdfPageChanged() {
+    func pdfPageChanged(countsAsReading: Bool = true) {
         guard isReady, let view = pdfView, let doc = view.document else { return }
         if initialPDFPage != nil { restoreInitialPDFPage(in: view); return }
         guard let page = view.currentPage else { return }
@@ -622,10 +622,11 @@ final class ReaderModel: NSObject, ObservableObject {
         locator = PDFLocator.page(index); fraction = doc.pageCount > 1 ? Double(index) / Double(doc.pageCount - 1) : 0
         currentChapterID = PDFLocator.page(index)
         chapterTitle = "Page \(index + 1) of \(doc.pageCount)"
+        updatePDFPortionStop(at: index)
         if !isPreview { library.setPosition(bookID, locator: locator, fraction: fraction) }
         // A swipe to another page is reading; reaching the last page that way finishes the book.
         if pdfJumpPending { pdfJumpPending = false; notePlaceJump() }
-        else if turned, !isPreview {
+        else if turned, !isPreview, countsAsReading {
             notePDFPortionReading(pageIndex: index, from: previous)
             let atEnd = index == doc.pageCount - 1, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)

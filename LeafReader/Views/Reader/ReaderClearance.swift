@@ -78,7 +78,7 @@ enum ReaderClearance {
     private var appliedBottom: CGFloat?
     private var amount: CGFloat = 0
 
-    func apply(_ height: CGFloat, to view: PDFView) {
+    func apply(_ height: CGFloat, to view: PDFView, clearsPortionCue: Bool = false) {
         func find(_ parent: UIView) -> UIScrollView? {
             for child in parent.subviews {
                 if let scroll = child as? UIScrollView { return scroll }
@@ -95,7 +95,7 @@ enum ReaderClearance {
         }
         let requested = min(max(0, view.bounds.height - 44), max(0, height.isFinite ? height : 0))
         var blank: CGFloat = 0
-        if let document = view.document, let page = document.page(at: document.pageCount - 1),
+        if requested > 0, !clearsPortionCue, let document = view.document, let page = document.page(at: document.pageCount - 1),
            let text = page.string, !text.isEmpty,
            let selection = page.selection(for: NSRange(location: 0, length: text.utf16.count)) {
             let paper = view.convert(page.bounds(for: view.displayBox), from: page)

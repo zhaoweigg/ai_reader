@@ -54,8 +54,7 @@ struct ReaderContent: View {
     @State private var chatButtonIsMoving = false
     @StateObject private var chat: ReaderChatSession
     @StateObject private var portion: ReaderPortion
-    /// "Another 10 min" opens the sheet with its minutes chosen.
-    @State private var portionMinutes: Int?
+    @State private var initialPortionAmount: PortionAmount?
     @EnvironmentObject private var aiSettings: AISettingsStore
     @EnvironmentObject private var agentTraces: AgentTraceStore
     // Read by Ask Leaf's app-wide tools.
@@ -110,7 +109,10 @@ struct ReaderContent: View {
     var body: some View {
         ZStack {
             ZStack {
-                if book.format == .pdf { PDFBookSurface(model: model, url: url, theme: theme, onReaderTap: handleBookTap).id(model.reloadID) }
+                if book.format == .pdf {
+                    PDFBookSurface(model: model, url: url, theme: theme, onReaderTap: handleBookTap,
+                                   portionStopPage: model.pdfPortionStopIndex).id(model.reloadID)
+                }
                 else { WebBookSurface(model: model, url: url, preferences: preferences, onReaderTap: handleBookTap).id(model.reloadID) }
                 if !model.isReady, model.error == nil, !model.isLocked {
                     VStack(spacing: 16) { ProgressView(); Text("Opening your book…").font(.subheadline) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.background)
@@ -409,7 +411,7 @@ struct ReaderContent: View {
                 case .portion:
                     TodaysPortionSheet(source: model, portion: portion, syncStatus: sync.portionSyncStatus,
                                        feedback: PortionFeedback(defaults: ReaderModel.portionDefaults),
-                                       paceNote: { model.portionPaceNote() }, initialMinutes: portionMinutes) {
+                                       paceNote: { model.portionPaceNote() }, initialAmount: initialPortionAmount) {
                         self.panel = nil
                     }
                 }
@@ -508,7 +510,7 @@ struct ReaderContent: View {
     }
     @ViewBuilder private var portionLineView: some View {
         if let line = portionLine {
-            ReaderPortionLine(line: line, onOpen: { openPortion(minutes: nil) }, onAction: { portionAction(line) })
+            ReaderPortionLine(line: line, onOpen: { openPortion(amount: nil) }, onAction: { portionAction(line) })
         }
     }
     /// Today's stop on the slider, while it is placed in the book.
@@ -530,18 +532,17 @@ struct ReaderContent: View {
         model.portionStopHasFoot && portion.shownStop != nil && !portion.unmatched && !showsControls && !chatIsPresented
             && panel == nil && !audio.isPresented && model.isReady
     }
-    private func openPortion(minutes: Int?) {
-        portionMinutes = minutes
+    private func openPortion(amount: PortionAmount?) {
+        initialPortionAmount = amount
         panelKeepsControls = false
         panel = .portion
     }
     private func portionAction(_ line: PortionLine) {
         switch line {
-        case .passed(.minutes(let minutes)): openPortion(minutes: minutes)
-        case .passed: openPortion(minutes: nil)
+        case .passed(let amount): openPortion(amount: amount)
         case .unmatched: portion.retry()
         case .markedFor: portion.refresh()
-        case .none, .before, .beyond: openPortion(minutes: nil)
+        case .none, .before, .beyond: openPortion(amount: nil)
         }
     }
     private var readerHeader: some View {
