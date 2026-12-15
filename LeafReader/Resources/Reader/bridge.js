@@ -392,7 +392,14 @@ async function open(config) {
             // The view's relocate carries the section as section.current/total, not index.
             const renderer = view.renderer, section = detail.section;
             if (renderer?.scrolled && section && section.current === section.total - 1 && scrolledToBookEnd(renderer, section.current)) fraction = 1;
-            post('relocate', { locator:detail.cfi || `section:${fixedIndex}`, fraction,
+            // Pages reports the page's end; where the page starts, for what is left to read from here.
+            let start = fraction;
+            if (renderer && !renderer.scrolled && renderer.pages > 2 && Number.isFinite(detail.fraction) && section) {
+                const fractions = view.getSectionFractions?.() ?? [];
+                const share = (fractions[section.current + 1] ?? 1) - (fractions[section.current] ?? 0);
+                if (share > 0) start = Math.max(0, Math.min(fraction, fraction - share / (renderer.pages - 2)));
+            }
+            post('relocate', { locator:detail.cfi || `section:${fixedIndex}`, fraction, start,
                 chapterID:detail.tocItem?.id != null ? String(detail.tocItem.id) : null,
                 label:languageText(detail.tocItem?.label) || (view.isFixedLayout ? `Page ${fixedIndex + 1} of ${count}` : ''),
                 ...portion?.stopState() });
@@ -435,7 +442,7 @@ async function open(config) {
         const location = config.locator;
         if (location?.startsWith('section:')) await view.goTo(Number(location.slice(8)));
         else await view.init({ lastLocation: location || undefined, showTextStart:true });
-        post('ready');
+        post('ready', { fixedLayout: Boolean(view.isFixedLayout) });
         // Cover extraction can fail independently of the text (for example an SVG cover).
         Promise.resolve(book.getCover?.()).then(blob => {
             if (!blob || blob.size > 8 * 1024 * 1024) return;
@@ -565,6 +572,7 @@ window.Leaf = { open, close, command, applyPreferences, search, tap, allowsReade
     portionStart: () => portion?.portionStart() ?? null,
     portionText: config => portion?.portionText(config) ?? null,
     portionLocate: config => portion?.portionLocate(config) ?? null,
+    portionAt: config => portion?.portionAt(config) ?? null,
     portionAtProgress: config => portion?.portionAtProgress(config) ?? null,
     cancelPortion: config => portion?.cancelPortion(config),
     setPortionStop: config => portion?.setPortionStop(config) ?? { matched:false },

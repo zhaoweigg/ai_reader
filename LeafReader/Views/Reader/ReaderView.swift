@@ -15,7 +15,7 @@ struct ReaderView: View {
     }
 }
 
-private enum ReaderPanel: String, Identifiable { case contents, appearance, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote, earlierMentions, places; var id: String { rawValue } }
+private enum ReaderPanel: String, Identifiable { case contents, appearance, bookmarks, aiSettings, buttonAppearance, annotation, audio, footnote, earlierMentions, places, portion; var id: String { rawValue } }
 
 struct ReaderContent: View {
     let book: Book
@@ -31,6 +31,7 @@ struct ReaderContent: View {
     @StateObject private var audio: ReadAloudSession
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var library: LibraryStore
@@ -52,6 +53,9 @@ struct ReaderContent: View {
     @State private var chatIsPresented = false
     @State private var chatButtonIsMoving = false
     @StateObject private var chat: ReaderChatSession
+    @StateObject private var portion: ReaderPortion
+    /// "Another 10 min" opens the sheet with its minutes chosen.
+    @State private var portionMinutes: Int?
     @EnvironmentObject private var aiSettings: AISettingsStore
     @EnvironmentObject private var agentTraces: AgentTraceStore
     // Read by Ask Leaf's app-wide tools.
@@ -59,6 +63,7 @@ struct ReaderContent: View {
     @EnvironmentObject private var bestsellers: BestsellerStore
     @EnvironmentObject private var webNovels: WebNovelStore
     @State private var bookViewportHeight: CGFloat = 0
+    @State private var bookSafeBottom: CGFloat = 0
     @State private var bookViewportFrame: CGRect = .zero
     @State private var chatFrame: CGRect?
     @State private var audioPlayerFrame: CGRect?
@@ -100,6 +105,7 @@ struct ReaderContent: View {
         #endif
         _audio = StateObject(wrappedValue: ReadAloudSession(bookmarkURL: library.disk?.root.appendingPathComponent("Audio/\(book.id.uuidString).json"), defaults: defaults))
         _chat = StateObject(wrappedValue: ReaderChatSession.conversation(directory: library.disk?.root.appendingPathComponent("ChatHistory", isDirectory: true), id: book.fingerprint))
+        _portion = StateObject(wrappedValue: ReaderPortion(store: library.portions, fingerprint: book.fingerprint))
     }
     var body: some View {
         ZStack {
@@ -156,7 +162,7 @@ struct ReaderContent: View {
                 VStack(spacing: 0) {
                     readerHeader.measureReaderControl(.header)
                     Spacer(minLength: 0)
-                    readerFooter { EmptyView() }.measureReaderControl(.footer)
+                    readerFooter { portionLineView }.measureReaderControl(.footer)
                 }.transition(.opacity)
             }
             if model.isReady, !model.isLocked, model.error == nil, panel == nil, !chatIsPresented {
@@ -212,18 +218,20 @@ struct ReaderContent: View {
                 .environment(\.leafTheme, theme)
             }
             recapOffer
+            portionFoot
         }
         .background(alignment: .bottom) {
             // The immersive launcher uses the empty footer as its resting reference.
             if !showsControls {
-                readerFooter { EmptyView() }.measureReaderControl(.footer)
+                readerFooter { portionLineView }.measureReaderControl(.footer)
                     .hidden().allowsHitTesting(false).accessibilityHidden(true)
             }
         }
         .background {
             GeometryReader { geometry in
                 Color.clear
-                    .onAppear { updateViewport(geometry.frame(in: .global)) }
+                    .onAppear { updateViewport(geometry.frame(in: .global)); bookSafeBottom = geometry.safeAreaInsets.bottom }
+                    .onChange(of: geometry.safeAreaInsets.bottom) { _, bottom in bookSafeBottom = bottom }
                     .onChange(of: geometry.frame(in: .global)) { _, frame in updateViewport(frame) }
             }
         }
@@ -312,6 +320,7 @@ struct ReaderContent: View {
             model.clearNativeSelection(); model.hideControls(); panel = nil
         }
         .onChange(of: model.reloadID) { _, _ in audio.stop(); chat.invalidateRecap() }
+        .modifier(PortionUpkeep(model: model, portion: portion))
         .onChange(of: model.selectionRequest) { _, request in
             guard let request else { return }
             chatButtonIsMoving = false
@@ -340,84 +349,92 @@ struct ReaderContent: View {
                 library.flush()
                 onOpenBook?(pendingSeriesBookID)
             }
-        }) { panel in
-            NavigationStack {
-                Group {
-                    switch panel {
-                    case .appearance: ReaderAppearancePanel()
-                    case .aiSettings: AISettingsView()
-                    case .audio:
-                        ReaderAudioSettings(session: audio, onStart: {
-                            audio.start(at: book.format == .pdf ? model.visiblePDFListeningPosition() : model.locator)
-                            self.panel = nil; model.hideControls()
-                        }, onResume: {
-                            audio.resumeSaved(); self.panel = nil; model.hideControls()
-                        })
-                    case .buttonAppearance: ReaderChatButtonSettings()
-                    case .annotation:
-                        if let annotation = model.annotationDraft {
-                            let saved = library.book(book.id)?.annotations.contains { $0.id == annotation.id } == true
-                            AnnotationEditorView(annotation: annotation, isSaved: saved, voiceFirst: model.annotationStartsWithVoice,
-                                onSave: { try await model.saveAnnotation($0, voiceDraft: $1) },
-                                onDelete: saved ? { try model.removeAnnotation(annotation.id) } : nil,
-                                onClose: { model.annotationDraft = nil; self.panel = nil })
-                                .id(annotation.id)
-                        }
-                    case .contents:
-                        ReaderContentsView(model: model, seriesID: book.series?.id) { self.panel = nil }
-                            .navigationDestination(for: SeriesRoute.self) { route in
-                                SeriesPageView(seriesID: route.id, currentBookID: book.id) { id in
-                                    if id != book.id { pendingSeriesBookID = id }
-                                    self.panel = nil
-                                }
-                                .toolbar {
-                                    ToolbarItem(placement: .cancellationAction) {
-                                        Button("Done") { self.panel = nil }
-                                            .accessibilityIdentifier("readerSeriesDone")
-                                    }
+        }) { panel in panelSheet(panel) }
+    }
+    private func panelSheet(_ panel: ReaderPanel) -> some View {
+        NavigationStack {
+            Group {
+                switch panel {
+                case .appearance: ReaderAppearancePanel()
+                case .aiSettings: AISettingsView()
+                case .audio:
+                    ReaderAudioSettings(session: audio, onStart: {
+                        audio.start(at: book.format == .pdf ? model.visiblePDFListeningPosition() : model.locator)
+                        self.panel = nil; model.hideControls()
+                    }, onResume: {
+                        audio.resumeSaved(); self.panel = nil; model.hideControls()
+                    })
+                case .buttonAppearance: ReaderChatButtonSettings()
+                case .annotation:
+                    if let annotation = model.annotationDraft {
+                        let saved = library.book(book.id)?.annotations.contains { $0.id == annotation.id } == true
+                        AnnotationEditorView(annotation: annotation, isSaved: saved, voiceFirst: model.annotationStartsWithVoice,
+                            onSave: { try await model.saveAnnotation($0, voiceDraft: $1) },
+                            onDelete: saved ? { try model.removeAnnotation(annotation.id) } : nil,
+                            onClose: { model.annotationDraft = nil; self.panel = nil })
+                            .id(annotation.id)
+                    }
+                case .contents:
+                    ReaderContentsView(model: model, seriesID: book.series?.id) { self.panel = nil }
+                        .navigationDestination(for: SeriesRoute.self) { route in
+                            SeriesPageView(seriesID: route.id, currentBookID: book.id) { id in
+                                if id != book.id { pendingSeriesBookID = id }
+                                self.panel = nil
+                            }
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("Done") { self.panel = nil }
+                                        .accessibilityIdentifier("readerSeriesDone")
                                 }
                             }
-                    case .bookmarks:
-                        if let current = library.book(book.id) {
-                            ReaderSavedPassagesView(book: current, onNavigate: { model.send("navigate", value: $0); self.panel = nil },
-                                onEdit: { model.editAnnotation($0.id) }, onDelete: { try model.removeAnnotation($0) },
-                                onRemoveBookmark: { library.removeBookmark(book.id, bookmarkID: $0) })
                         }
-                    case .footnote:
-                        if let note = model.footnote {
-                            FootnotePeekView(note: note) { self.panel = nil; model.showFootnoteInBook() }.id(note.id)
-                        }
-                    case .earlierMentions:
-                        if let request = model.earlierMentionsRequest {
-                            ReaderEarlierMentionsView(request: request, load: { try await model.loadEarlierMentions(request) }) { mention in
-                                model.visitEarlierMention(mention, from: request)
-                                self.panel = nil
-                            }.id(request.id)
-                        }
-                    case .places: WhereIReadView(edition: book.fingerprint)
+                case .bookmarks:
+                    if let current = library.book(book.id) {
+                        ReaderSavedPassagesView(book: current, onNavigate: { model.send("navigate", value: $0); self.panel = nil },
+                            onEdit: { model.editAnnotation($0.id) }, onDelete: { try model.removeAnnotation($0) },
+                            onRemoveBookmark: { library.removeBookmark(book.id, bookmarkID: $0) })
                     }
-                }.navigationBarTitleDisplayMode(.inline).toolbar {
-                    if panel != .appearance && panel != .annotation {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { self.panel = nil; if panel != .places { model.hideControls() } }
-                                .accessibilityIdentifier("readerPanelDone")
-                        }
+                case .footnote:
+                    if let note = model.footnote {
+                        FootnotePeekView(note: note) { self.panel = nil; model.showFootnoteInBook() }.id(note.id)
+                    }
+                case .earlierMentions:
+                    if let request = model.earlierMentionsRequest {
+                        ReaderEarlierMentionsView(request: request, load: { try await model.loadEarlierMentions(request) }) { mention in
+                            model.visitEarlierMention(mention, from: request)
+                            self.panel = nil
+                        }.id(request.id)
+                    }
+                case .places: WhereIReadView(edition: book.fingerprint)
+                case .portion:
+                    TodaysPortionSheet(source: model, portion: portion, syncStatus: sync.portionSyncStatus,
+                                       paceNote: { model.portionPaceNote() }, initialMinutes: portionMinutes) {
+                        self.panel = nil
+                    }
+                }
+            }.navigationBarTitleDisplayMode(.inline).toolbar {
+                if panel != .appearance && panel != .annotation && panel != .portion {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { self.panel = nil; if panel != .places { model.hideControls() } }
+                            .accessibilityIdentifier("readerPanelDone")
                     }
                 }
             }
-            // Read from here moves this open book, like a saved passage, and leaves the page to read.
-            .environment(\.readFromHere) { id, locator in
-                guard id == book.id else { return }
-                panelKeepsControls = false
-                model.send("navigate", value: locator); self.panel = nil
-            }
-            .environment(\.leafTheme, theme)
-            .preferredColorScheme(theme.colorScheme)
-            .tint(theme.accent)
-            .presentationDetents(panel == .appearance || panel == .footnote ? [.medium, .large] : [.large])
-            .presentationDragIndicator(panel == .appearance || panel == .footnote ? .visible : .automatic)
-            .presentationBackgroundInteraction(panel == .appearance ? .enabled(upThrough: .medium) : .disabled)
         }
+        // Read from here moves this open book, like a saved passage, and leaves the page to read.
+        .environment(\.readFromHere) { id, locator in
+            guard id == book.id else { return }
+            panelKeepsControls = false
+            model.send("navigate", value: locator); self.panel = nil
+        }
+        .environment(\.leafTheme, theme)
+        .preferredColorScheme(theme.colorScheme)
+        .tint(theme.accent)
+        // Today's portion opens at half height, unless accessibility text sizes need the whole sheet for Mark my stop.
+        .presentationDetents(panel == .appearance || panel == .footnote || (panel == .portion && !dynamicTypeSize.isAccessibilitySize)
+                             ? [.medium, .large] : [.large])
+        .presentationDragIndicator(panel == .appearance || panel == .footnote || panel == .portion ? .visible : .automatic)
+        .presentationBackgroundInteraction(panel == .appearance ? .enabled(upThrough: .medium) : .disabled)
     }
     private func updateViewport(_ frame: CGRect) {
         bookViewportHeight = frame.height
@@ -482,6 +499,50 @@ struct ReaderContent: View {
         model.toggleControls()
         return true
     }
+    // MARK: Today's portion
+
+    private var portionLine: PortionLine? {
+        guard model.isReady else { return nil }
+        return portion.line(state: model.portionStopState, progress: model.pageStartFraction)
+    }
+    @ViewBuilder private var portionLineView: some View {
+        if let line = portionLine {
+            ReaderPortionLine(line: line, onOpen: { openPortion(minutes: nil) }, onAction: { portionAction(line) })
+        }
+    }
+    /// Today's stop on the slider, while it is placed in the book.
+    private var portionTick: Double? {
+        guard let line = portionLine, line.showsTick, let stop = portion.shownStop else { return nil }
+        return stop.progress
+    }
+    /// "Today's stop" in the foot margin under the page's last line, reaching into the bottom safe area.
+    @ViewBuilder private var portionFoot: some View {
+        if showsPortionFoot {
+            VStack { Spacer(minLength: 0); ReaderPortionFoot() }
+                .padding(.bottom, max(2, (bookSafeBottom + verticalMargin) / 2 - 8))
+                .ignoresSafeArea(.container, edges: .bottom)
+                .environment(\.leafTheme, theme)
+                .transition(.opacity)
+        }
+    }
+    private var showsPortionFoot: Bool {
+        model.portionStopHasFoot && portion.shownStop != nil && !portion.unmatched && !showsControls && !chatIsPresented
+            && panel == nil && !audio.isPresented && model.isReady
+    }
+    private func openPortion(minutes: Int?) {
+        portionMinutes = minutes
+        panelKeepsControls = false
+        panel = .portion
+    }
+    private func portionAction(_ line: PortionLine) {
+        switch line {
+        case .passed(.minutes(let minutes)): openPortion(minutes: minutes)
+        case .passed: openPortion(minutes: nil)
+        case .unmatched: portion.retry()
+        case .markedFor: portion.refresh()
+        case .none, .before, .beyond: openPortion(minutes: nil)
+        }
+    }
     private var readerHeader: some View {
         VStack(spacing: 0) {
             HStack(spacing: 16) {
@@ -516,6 +577,7 @@ struct ReaderContent: View {
                         seeking = editing
                         if !editing { model.send("seek", value: seek) }
                     }.accessibilityIdentifier("readingProgress")
+                    .overlay { if let stop = portionTick { ReaderPortionTick(progress: stop) } }
                     Text(model.positionLabel).font(.caption.monospacedDigit()).frame(minWidth: 33).accessibilityIdentifier("readerProgressLabel")
                     Button { model.send("next") } label: { Image(systemName: "chevron.right").frame(width: 44, height: Self.progressButtonHeight) }.accessibilityLabel("Next page").accessibilityIdentifier("nextPage")
                 }.measureReaderControl(.progressRow)
@@ -586,6 +648,19 @@ private struct RecapUpkeep: ViewModifier {
             .onChange(of: shares) { _, shares in
                 if !shares { chat.invalidateRecap(because: RecapError.sharingOff.localizedDescription) }
             }
+    }
+}
+
+/// Today's portion: the book's stop is painted once the book is open, and announced once when it shows.
+private struct PortionUpkeep: ViewModifier {
+    @ObservedObject var model: ReaderModel
+    let portion: ReaderPortion
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.isReady) { _, ready in if ready { portion.open(model) } }
+            #if DEBUG
+            .overlay(alignment: .topTrailing) { if UITesting.flag(.portionProbe) { ReaderPortionProbe(model: model, portion: portion) } }
+            #endif
     }
 }
 

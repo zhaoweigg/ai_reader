@@ -3308,7 +3308,12 @@ final class LeafReaderUITests: XCTestCase {
                 // Use the uncovered part of the rendered book after the player changes docks.
                 let player = app.otherElements["readerAudioPlayer"]
                 let upper = chat.exists && player.exists ? player.frame.maxY : surface.frame.minY + 64
-                let lower = chat.exists ? chat.frame.minY : surface.frame.midY + 40
+                var lower = chat.exists ? chat.frame.minY : surface.frame.midY + 40
+                // Without Ask Leaf, the way back and the player sit low; tap the book above them.
+                // In landscape the way back reaches above the book's middle.
+                if !chat.exists {
+                    for other in [back, player] where other.exists && !other.frame.isEmpty { lower = min(lower, other.frame.minY - 4) }
+                }
                 XCTAssertGreaterThan(lower, upper)
                 let y = (upper + lower) / 2
                 app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: surface.frame.midX - window.minX, dy: y - window.minY)).tap()
