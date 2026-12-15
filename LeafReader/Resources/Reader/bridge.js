@@ -7,12 +7,14 @@ import { nearbyChatText } from './chat-context.js';
 import { earlierMentions, sectionText, textBoundary } from './book-text.js';
 import { applyChapterContrast } from './reader-colors.js';
 import { noteReference, peekNote } from './footnote-peek.js';
+import { createPortion } from './portion.js';
 
 const post = (type, detail = {}) => window.webkit?.messageHandlers?.leaf?.postMessage({ type, ...detail });
 const preferredColorScheme = value => value.colorScheme ?? (value.background === '#17232E' ? 'dark' : 'light');
 const escapeHTML = text => text.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let view;
 let annotationLayer;
+let portion;
 let searchGeneration;
 let earlierMentionsID;
 let earlierMentionsNavigation = Promise.resolve();
@@ -309,6 +311,7 @@ function applyPreferences(value) {
         a { color:${value.accent ?? (value.background === '#17232E' ? '#93CABB' : '#24776A')} !important; }
         img,svg { max-width:100%; }`);
     for (const { doc } of view.renderer.getContents?.() ?? []) applyChapterContrast(doc, { ...value, colorScheme });
+    portion?.refresh();
 }
 
 function flattenTOC(items = [], depth = 0) {
@@ -354,6 +357,7 @@ async function open(config) {
         readingViewport.append(view, readingTail);
         document.body.append(readingViewport);
         annotationLayer = createAnnotations(view, config.annotations, post);
+        portion = createPortion(view, { sanitize, preferences: () => preferences });
         view.addEventListener('load', ({ detail }) => {
             if (!detail.preload) post('selection', {text:''});
             observeReadingTouches(detail.doc, detail.index);
@@ -390,7 +394,8 @@ async function open(config) {
             if (renderer?.scrolled && section && section.current === section.total - 1 && scrolledToBookEnd(renderer, section.current)) fraction = 1;
             post('relocate', { locator:detail.cfi || `section:${fixedIndex}`, fraction,
                 chapterID:detail.tocItem?.id != null ? String(detail.tocItem.id) : null,
-                label:languageText(detail.tocItem?.label) || (view.isFixedLayout ? `Page ${fixedIndex + 1} of ${count}` : '') });
+                label:languageText(detail.tocItem?.label) || (view.isFixedLayout ? `Page ${fixedIndex + 1} of ${count}` : ''),
+                ...portion?.stopState() });
         });
         await view.open(book);
         view.renderer.addEventListener('scroll', noteReadingMotion);
@@ -419,7 +424,7 @@ async function open(config) {
             const changed = viewportStart && (next.index !== viewportStart.index || next.node !== viewportStart.node || next.offset !== viewportStart.offset);
             viewportStart = next;
             if (pageTurns === 0 && !continued && performance.now() < layoutSettlesAt) return;
-            if (reading && changed) post('readingActivity', {locator:view.lastLocation?.cfi ?? ''});
+            if (reading && changed) post('readingActivity', {locator:view.lastLocation?.cfi ?? '', stop:portion?.stopState()?.stop});
             // A link, a contents or search jump: what is read next does not follow from what was read before.
             // A reflow (font, margins, rotation) re-anchors the same passage and is not a jump.
             else if (!reading && changed && detail.reason !== 'anchor') post('readingJump');
@@ -450,6 +455,7 @@ function close() {
     post('selection', {text:''});
     searchGeneration = null;
     annotationLayer = null;
+    portion = null;
     const previous = view;
     view = null;
     previous?.close();
@@ -555,6 +561,13 @@ window.Leaf = { open, close, command, applyPreferences, search, tap, allowsReade
         if (view) { clearReadAloud(view); setReadingClearance({ height:readingClearance }); }
     },
     setAnnotations: ({ items }) => annotationLayer?.set(items),
+    // Today's portion: places in flowing text and the stroke at today's stop (portion.js).
+    portionStart: () => portion?.portionStart() ?? null,
+    portionText: config => portion?.portionText(config) ?? null,
+    portionLocate: config => portion?.portionLocate(config) ?? null,
+    portionAtProgress: config => portion?.portionAtProgress(config) ?? null,
+    cancelPortion: config => portion?.cancelPortion(config),
+    setPortionStop: config => portion?.setPortionStop(config) ?? { matched:false },
     clearSelection: () => {
         for (const {doc} of view?.renderer?.getContents?.() ?? []) doc?.getSelection()?.removeAllRanges();
         post('selection', {text:''});
