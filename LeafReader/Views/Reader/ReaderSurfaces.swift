@@ -260,6 +260,7 @@ struct PDFBookSurface: UIViewRepresentable {
     let theme: ReadingTheme
     var onReaderTap: (() -> Bool)? = nil
     var portionStopPage: Int? = nil
+    var returnPillFrame: CGRect? = nil
     func makeCoordinator() -> Coordinator { Coordinator(model) }
     func makeUIView(context: Context) -> PDFView {
         context.coordinator.onReaderTap = onReaderTap
@@ -278,7 +279,7 @@ struct PDFBookSurface: UIViewRepresentable {
     func updateUIView(_ view: PDFView, context: Context) {
         context.coordinator.onReaderTap = onReaderTap
         view.backgroundColor = UIColor(theme.background)
-        (view as? ReaderPDFView)?.setPortionCue(page: portionStopPage, theme: theme)
+        (view as? ReaderPDFView)?.setPortionCue(page: portionStopPage, theme: theme, returnPillFrame: returnPillFrame)
     }
     static func dismantleUIView(_ view: PDFView, coordinator: Coordinator) {
         coordinator.openTask?.cancel()

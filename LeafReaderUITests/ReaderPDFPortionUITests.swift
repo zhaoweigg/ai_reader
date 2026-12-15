@@ -79,6 +79,10 @@ final class ReaderPDFPortionUITests: XCTestCase {
         let bottom = try XCTUnwrap(Double(geometry.components(separatedBy: "bottom=").last ?? ""))
         XCTAssertGreaterThanOrEqual(cue.frame.minY, bottom + 2, "The cue must start below the PDF page")
         XCTAssertLessThanOrEqual(cue.frame.maxY, upperEdge, "The cue must clear the visible reading area")
+        let wayBack = app.buttons["returnToReading"], dismiss = app.buttons["dismissReturnPoint"]
+        if wayBack.exists, dismiss.exists {
+            XCTAssertFalse(cue.frame.intersects(wayBack.frame.union(dismiss.frame)), "The way-back pill must clear the cue")
+        }
         capture(name)
     }
 

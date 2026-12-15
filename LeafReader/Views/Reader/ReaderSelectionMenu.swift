@@ -818,6 +818,7 @@ final class ReaderPDFView: PDFView {
     }
     private let portionCue = ReaderPortionPDFCue()
     private var portionCuePage: Int?
+    private var portionReturnPill: CGRect?
     private var originalPageMargins: UIEdgeInsets?
     private weak var portionScroll: UIScrollView?
     private var portionScrollObservation: NSKeyValueObservation?
@@ -851,9 +852,10 @@ final class ReaderPDFView: PDFView {
         changingPDFLayout = wasChanging
     }
 
-    func setPortionCue(page index: Int?, theme: ReadingTheme) {
+    func setPortionCue(page index: Int?, theme: ReadingTheme, returnPillFrame: CGRect?) {
         guard index != nil || portionCuePage != nil else { return }
         portionCuePage = index
+        portionReturnPill = returnPillFrame
         portionCue.textColor = UIColor(theme.foreground)
         if index != nil, portionCue.superview == nil { addSubview(portionCue) }
         if originalPageMargins == nil { originalPageMargins = pageBreakMargins }
@@ -876,13 +878,18 @@ final class ReaderPDFView: PDFView {
                 MainActor.assumeIsolated { self?.positionPortionCue() }
             }
         }
-        portionCue.position(in: self, pageIndex: portionCuePage)
+        portionCue.position(in: self, pageIndex: portionCuePage, avoiding: portionReturnPill.map { convert($0, from: nil) })
     }
 
     private func applyPDFClearance() {
         let finalPage = document.map { $0.pageCount - 1 }
         let cueHeight = portionCuePage != nil && portionCuePage == finalPage ? portionCue.pageGap : 0
-        clearance.apply(readingClearance, to: self, portionCueHeight: cueHeight)
+        var height = readingClearance
+        if cueHeight > 0, let pill = portionReturnPill.map({ convert($0, from: nil) }),
+           bounds.maxX - pill.maxX < portionCue.minimumWidth + ReaderPortionPDFCue.pillGap {
+            height = max(height, bounds.maxY - pill.minY + ReaderPortionPDFCue.pillGap)
+        }
+        clearance.apply(height, to: self, portionCueHeight: cueHeight)
     }
 
     private func setPortionPageMargins(_ margins: UIEdgeInsets) {

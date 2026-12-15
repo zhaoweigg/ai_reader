@@ -66,6 +66,7 @@ struct ReaderContent: View {
     @State private var bookViewportFrame: CGRect = .zero
     @State private var chatFrame: CGRect?
     @State private var audioPlayerFrame: CGRect?
+    @State private var returnPillFrame: CGRect?
     @State private var controlHeights = ReaderControlHeights.defaultValue
     @State private var password = ""
     @State private var seek = 0.0
@@ -111,7 +112,7 @@ struct ReaderContent: View {
             ZStack {
                 if book.format == .pdf {
                     PDFBookSurface(model: model, url: url, theme: theme, onReaderTap: handleBookTap,
-                                   portionStopPage: model.pdfPortionStopIndex).id(model.reloadID)
+                                   portionStopPage: model.pdfPortionStopIndex, returnPillFrame: returnPillFrame).id(model.reloadID)
                 }
                 else { WebBookSurface(model: model, url: url, preferences: preferences, onReaderTap: handleBookTap).id(model.reloadID) }
                 if !model.isReady, model.error == nil, !model.isLocked {
@@ -209,6 +210,13 @@ struct ReaderContent: View {
                         ReaderReturnPill(label: point.isEarlierMentions ? "Return to reading" : "Back to \(point.label)",
                             onReturn: model.returnToReadingPoint, onDismiss: model.dismissReturnPoint)
                             .measureReaderControl(.returnPill)
+                            .background {
+                                if book.format == .pdf {
+                                    GeometryReader { geometry in
+                                        Color.clear.preference(key: ReaderReturnPillFrame.self, value: geometry.frame(in: .global))
+                                    }
+                                }
+                            }
                         Spacer(minLength: 0)
                     }
                 }
@@ -267,6 +275,7 @@ struct ReaderContent: View {
             updateSpokenClearance()
         }
         .onPreferenceChange(ReaderControlHeights.self) { controlHeights = $0 }
+        .onPreferenceChange(ReaderReturnPillFrame.self) { returnPillFrame = $0 }
         .onChange(of: chatIsPresented) { _, open in
             if !open { model.setReadingClearance(0) }
             updateSpokenClearance()

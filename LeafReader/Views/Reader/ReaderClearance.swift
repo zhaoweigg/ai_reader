@@ -11,6 +11,11 @@ struct ReaderAudioFrame: PreferenceKey {
     static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
 }
 
+struct ReaderReturnPillFrame: PreferenceKey {
+    static var defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
+}
+
 enum ReaderControl: Hashable {
     case header, headerTitle, footer, progressRow, returnPill
 }
