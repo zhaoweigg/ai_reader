@@ -59,6 +59,22 @@ final class LibraryPortionUITests: XCTestCase {
         add(evidence)
     }
 
+    @MainActor private func revealLandscapeShelf(_ app: XCUIApplication) {
+        // The tab bar initially covers most of the shelf in the short landscape viewport.
+        let shelf = app.scrollViews["continueReadingShelf"]
+        for _ in 0..<3 where visibleFrame(of: shelf, in: app).height < shelf.frame.height - 1 {
+            let top = app.navigationBars.firstMatch.frame.maxY
+            let bottom = app.tabBars.firstMatch.frame.minY
+            let target = (top + bottom) / 2
+            let limit = app.frame.height * 0.42
+            let distance = min(limit, max(-limit, target - shelf.frame.midY))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: distance < 0 ? 0.68 : 0.32))
+            start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertEqual(visibleFrame(of: shelf, in: app).height, shelf.frame.height, accuracy: 1)
+    }
+
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 5), element.identifier)
         let scroll = app.scrollViews["bookAbout"]
@@ -81,7 +97,10 @@ final class LibraryPortionUITests: XCTestCase {
     @MainActor func testPercentShelfAndAboutAcrossOrientations() {
         let app = launch("\(plan)|stop=@0.54|startDay=-1|reached=@0.1")
         for (direction, name): (UIDeviceOrientation, String) in [(.portrait, "portrait"), (.landscapeLeft, "landscape")] {
-            if direction.isLandscape { setReaderOrientation(direction, app: app) }
+            if direction.isLandscape {
+                setReaderOrientation(direction, app: app)
+                revealLandscapeShelf(app)
+            }
             hasLabel("To 54%", app.buttons["featuredBook"])
             assertShelfGeometry(app)
             capture("Percent shelf, \(name)")
@@ -100,7 +119,10 @@ final class LibraryPortionUITests: XCTestCase {
         let card = app.buttons["continueReading-\(pdf)"]
         let shelf = app.scrollViews["continueReadingShelf"]
         for (direction, name): (UIDeviceOrientation, String) in [(.portrait, "portrait"), (.landscapeLeft, "landscape")] {
-            if direction.isLandscape { setReaderOrientation(direction, app: app) }
+            if direction.isLandscape {
+                setReaderOrientation(direction, app: app)
+                revealLandscapeShelf(app)
+            }
             assertShelfGeometry(app)
             for _ in 0..<3 where visibleFrame(of: card, in: app).width < card.frame.width - 2 {
                 let start = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.3))
@@ -215,14 +237,18 @@ final class LibraryPortionUITests: XCTestCase {
         let download = downloadApp.buttons["aboutPortionDownload"]
         reveal(download, in: downloadApp)
         tapVisibleCentre(of: download, in: downloadApp)
-        XCTAssertTrue(downloadApp.webViews["bookWebView"].waitForExistence(timeout: 15), "Download opens the book in the reader")
+        let web = downloadApp.webViews["bookWebView"]
+        XCTAssertTrue(web.staticTexts.firstMatch.waitForExistence(timeout: 15), "Download renders the book in the reader")
         capture("Reader opened from iCloud-only plan")
         let close = downloadApp.buttons["closeBook"]
-        if !close.exists { downloadApp.webViews["bookWebView"].tap() }
+        for y in [0.5, 0.4] where !close.waitForExistence(timeout: 2) {
+            web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
+        }
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         close.tap()
         XCTAssertTrue(downloadApp.buttons["featuredBook"].waitForExistence(timeout: 5))
         openAbout(downloadApp)
         hasLabel("Syncs with your Leaf folder in iCloud Drive", element("aboutPortionSync", in: downloadApp))
+        capture("Downloaded date plan with sync status")
     }
 }
