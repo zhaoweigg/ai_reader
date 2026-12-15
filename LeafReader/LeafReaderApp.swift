@@ -46,13 +46,6 @@ struct LeafReaderApp: App {
             }
             if UITesting.flag(.chatRecovery) { chatProvider = UITestRecoveryChatProvider() }
             defaults = UITesting.defaults
-            // Launch arguments reach the standard defaults only; the per-test suite takes the reading paces from them.
-            let arguments = ProcessInfo.processInfo.arguments
-            for key in [PortionSettings.latinPaceKey, PortionSettings.cjkPaceKey] {
-                if let at = arguments.firstIndex(of: "-" + key), at + 1 < arguments.count, let pace = Double(arguments[at + 1]) {
-                    defaults.set(pace, forKey: key)
-                }
-            }
             if UITesting.flag(.syncFixture), let root {
                 syncFolder = UITestSyncFixture.seed(next: root)
                 defaults.set(false, forKey: ICloudSync.Keys.keepBooks)

@@ -338,8 +338,11 @@ enum PortionSettings {
     static func cjkPace(_ defaults: UserDefaults) -> Double { positive(defaults.object(forKey: cjkPaceKey)) ?? cjkPaceDefault }
     static func showsPace(_ defaults: UserDefaults) -> Bool { defaults.object(forKey: showPaceKey) as? Bool ?? true }
 
+    /// A number, or text holding one: a `-reading.pace.latin 30` launch argument arrives as text
+    /// and is found ahead of the stored value.
     private static func positive(_ value: Any?) -> Double? {
-        guard let number = (value as? NSNumber)?.doubleValue, number.isFinite, number > 0 else { return nil }
+        guard let number = (value as? NSNumber)?.doubleValue ?? (value as? String).flatMap(Double.init),
+              number.isFinite, number > 0 else { return nil }
         return number
     }
 }
