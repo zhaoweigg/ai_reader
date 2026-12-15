@@ -62,12 +62,13 @@ final class LibraryPortionUITests: XCTestCase {
     @MainActor private func revealShelf(_ app: XCUIApplication) {
         // The landscape header or larger Library text can put the shelf below the tab bar.
         let shelf = app.scrollViews["continueReadingShelf"]
-        for _ in 0..<3 where visibleFrame(of: shelf, in: app).height < shelf.frame.height - 1 {
+        for _ in 0..<4 where visibleFrame(of: shelf, in: app).height < shelf.frame.height - 1 {
             let top = app.navigationBars.firstMatch.frame.maxY
             let bottom = app.tabBars.firstMatch.frame.minY
             let target = (top + bottom) / 2
-            let limit = app.frame.height * 0.42
-            let distance = min(limit, max(-limit, target - shelf.frame.midY))
+            let delta = target - shelf.frame.midY
+            // A shorter drag can end before the scroll view recognises it.
+            let distance = min(app.frame.height * 0.42, max(26, abs(delta))) * (delta < 0 ? -1 : 1)
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: distance < 0 ? 0.68 : 0.32))
             start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
                         withVelocity: .slow, thenHoldForDuration: 0.1)
@@ -103,6 +104,7 @@ final class LibraryPortionUITests: XCTestCase {
             }
             hasLabel("To 54%", app.buttons["featuredBook"])
             assertShelfGeometry(app)
+            assertOnScreen(app.buttons["featuredBook"].staticTexts["To 54%"], in: app, "Percent caption, \(name)")
             capture("Percent shelf, \(name)")
         }
         setReaderOrientation(.portrait, app: app)
@@ -130,6 +132,7 @@ final class LibraryPortionUITests: XCTestCase {
             }
             XCTAssertEqual(visibleFrame(of: card, in: app).width, card.frame.width, accuracy: 2)
             hasLabel("Through p. 4", card)
+            assertOnScreen(card.staticTexts["Through p. 4"], in: app, "PDF caption, \(name)")
             capture("PDF page shelf, \(name)")
             if direction.isLandscape { break }
             for _ in 0..<3 where app.buttons["featuredBook"].frame.minX < 23 {
@@ -141,7 +144,9 @@ final class LibraryPortionUITests: XCTestCase {
         let date = element("aboutPortionDate", in: app)
         reveal(date, in: app)
         hasLabel("20 Dec · Ahead", date)
-        hasLabel("Through p. 4", element("aboutPortionToday", in: app))
+        let today = element("aboutPortionToday", in: app)
+        reveal(today, in: app)
+        hasLabel("Through p. 4", today)
         capture("PDF date plan, landscape")
     }
 
@@ -164,6 +169,7 @@ final class LibraryPortionUITests: XCTestCase {
         revealShelf(app)
         hasLabel("Past today's stop", app.buttons["featuredBook"])
         assertShelfGeometry(app)
+        assertOnScreen(app.buttons["featuredBook"].staticTexts["Past today's stop"], in: app, "Passed caption at largest text")
         capture("Passed shelf, largest text, Night")
         openAbout(app)
         let date = element("aboutPortionDate", in: app)

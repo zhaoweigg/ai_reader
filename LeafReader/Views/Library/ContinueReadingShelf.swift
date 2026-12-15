@@ -74,7 +74,7 @@ struct ContinueReadingShelf: View {
                                 .font(.caption.weight(.semibold)).foregroundStyle(Color(hex: "#B8DFD4"))
                             if let portion {
                                 Text(portion).font(.caption).foregroundStyle(.white.opacity(0.86))
-                                    .lineLimit(1).minimumScaleFactor(0.8)
+                                    .lineLimit(1).minimumScaleFactor(0.6)
                             }
                         }
                         if opened { ProgressView(value: min(book.progress, status.kind == .finished ? 1 : 0.99)).tint(Color(hex: "#B8DFD4")) }
