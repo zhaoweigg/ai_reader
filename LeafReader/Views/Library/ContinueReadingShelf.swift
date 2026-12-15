@@ -9,8 +9,10 @@ struct ContinueReadingShelf: View {
     static let spacing: CGFloat = 12
 
     @Environment(\.leafTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var journal: ReadingPlaceJournal
+    @EnvironmentObject private var portions: ReadingPortionStore
     /// In landscape the row's scroll view reaches under the trailing safe area to the window's edge,
     /// so the peek is measured from that edge: this is the distance from the row's laid-out end to it.
     @State private var trailingInset: CGFloat = 0
@@ -58,19 +60,28 @@ struct ContinueReadingShelf: View {
     private func card(_ book: Book, first: Bool) -> some View {
         let status = ReadingStatus(book)
         let opened = book.lastOpenedAt != nil
+        let portion = portionCaption(for: book)
         return VStack(alignment: .leading, spacing: 14) {
             Button { onOpen(book.id) } label: {
-                HStack(spacing: 22) {
+                HStack(spacing: typeSize.isAccessibilitySize ? 16 : 22) {
                     VStack(alignment: .leading, spacing: 10) {
                         caption(book, first: first).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.7))
                         Text(book.title).font(.system(size: 24, weight: .regular, design: .serif)).foregroundStyle(.white).lineLimit(3)
                         Text(book.author).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                         Spacer(minLength: 4)
-                        HStack(spacing: 6) { Text(opened ? status.label : "Open book"); Image(systemName: "arrow.up.right") }
-                            .font(.caption.weight(.semibold)).foregroundStyle(Color(hex: "#B8DFD4"))
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) { Text(opened ? status.label : "Open book"); Image(systemName: "arrow.up.right") }
+                                .font(.caption.weight(.semibold)).foregroundStyle(Color(hex: "#B8DFD4"))
+                            if let portion {
+                                Text(portion).font(.caption).foregroundStyle(.white.opacity(0.86))
+                                    .lineLimit(1).minimumScaleFactor(0.6)
+                            }
+                        }
                         if opened { ProgressView(value: min(book.progress, status.kind == .finished ? 1 : 0.99)).tint(Color(hex: "#B8DFD4")) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                    BookCover(book: book, coverURL: library.coverURL(book)).frame(width: 105).rotationEffect(.degrees(5))
+                    BookCover(book: book, coverURL: library.coverURL(book))
+                        .frame(width: typeSize.isAccessibilitySize ? 72 : 105)
+                        .rotationEffect(.degrees(5))
                 }
                 .contentShape(Rectangle())
             }
@@ -105,6 +116,15 @@ struct ContinueReadingShelf: View {
                 Button("View series", systemImage: "books.vertical") { onSeries(book) }
             }
         }
+    }
+
+    private func portionCaption(for book: Book) -> String? {
+        guard let record = portions.record(book.fingerprint), let plan = record.plan,
+              case .finishBy(let date) = plan.amount else { return nil }
+        if library.isDownloaded(book), let stop = record.libraryStopLabel(for: plan, on: PortionClock.today) {
+            return stop
+        }
+        return String(localized: "Finish by \(date.shortLabel)")
     }
 
     /// The first card keeps today's words; the others say when they were last read.
