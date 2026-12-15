@@ -55,6 +55,7 @@ extension ReaderModel {
     /// A seek, a contents or search jump, a link or a way back: reading does not continue from here.
     /// While narration plays the page moves by itself, and only the narration's own jumps count.
     func notePlaceJump() {
+        onPortionJump?()
         guard !isListening, !isPreview else { return }
         placeResumedAt = nil
         library.places?.jump()

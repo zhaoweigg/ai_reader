@@ -67,6 +67,12 @@ final class ReaderModel: NSObject, ObservableObject {
     var onPortionReading: ((PortionStopState) -> Void)?
     /// The stop shown in this book, painted again when the reader reloads.
     var portionStop: PortionPlace?
+    /// Called for each jump (the slider, Contents, a link, a way back), which never counts as reading through the stop.
+    var onPortionJump: (() -> Void)?
+    /// What the last minutes preview counted, for the sheet's pace note.
+    var lastPortionPlacement: Placement?
+    /// A fixed-layout book or comic: Today's portion is not offered.
+    @Published private(set) var isFixedLayout = false
     let bookID: UUID
     let library: LibraryStore
     let initialLocator: String?
@@ -476,7 +482,7 @@ final class ReaderModel: NSObject, ObservableObject {
             if message["locator"] != nil, let stop = (message["stop"] as? String).flatMap(PortionStopState.init) { onPortionReading?(stop) }
         case "readingJump": notePlaceJump()
         case "bridgeReady": openWebBook()
-        case "ready": isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer(); restorePortionStop()
+        case "ready": isFixedLayout = message["fixedLayout"] as? Bool ?? false; isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer(); restorePortionStop()
         case "footnote": if let note = ReaderFootnote(message: message) { footnote = note }
         case "annotationSelected": if let value = message["id"] as? String, let id = UUID(uuidString: value) { editAnnotation(id) }
         case "error": error = message["message"] as? String ?? "This book could not be opened. Try importing a fresh copy."; isSearching = false

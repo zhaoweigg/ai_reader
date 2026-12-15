@@ -435,7 +435,7 @@ async function open(config) {
         const location = config.locator;
         if (location?.startsWith('section:')) await view.goTo(Number(location.slice(8)));
         else await view.init({ lastLocation: location || undefined, showTextStart:true });
-        post('ready');
+        post('ready', { fixedLayout: Boolean(view.isFixedLayout) });
         // Cover extraction can fail independently of the text (for example an SVG cover).
         Promise.resolve(book.getCover?.()).then(blob => {
             if (!blob || blob.size > 8 * 1024 * 1024) return;
