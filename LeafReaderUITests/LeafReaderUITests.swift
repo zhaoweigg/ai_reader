@@ -126,7 +126,16 @@ final class LeafReaderUITests: XCTestCase {
             }
             return control.isHittable
         }
-        for _ in 0..<3 where !revealed() { form.swipeUp() }
+        for _ in 0..<4 where !revealed() {
+            guard byGeometry else { form.swipeUp(); continue }
+            // Drag half the visible form towards the control: it can be above as well as below.
+            let visible = form.frame.intersection(app.frame)
+            let up = !control.exists || control.frame.midY > visible.midY
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+                dx: visible.midX - app.frame.minX, dy: visible.minY + visible.height * (up ? 0.75 : 0.25) - app.frame.minY))
+            start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: visible.height * (up ? -0.5 : 0.5))),
+                        withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
         XCTAssertTrue(revealed(), "\(control.identifier): \(control.frame) in \(form.frame)")
     }
 
@@ -1914,7 +1923,17 @@ final class LeafReaderUITests: XCTestCase {
         let player = app.otherElements["readerAudioPlayer"], pause = app.buttons["audioPlayPause"]
         expectation(for: NSPredicate(format: "value == %@", "Listening"), evaluatedWith: player)
         waitForExpectations(timeout: 15)
-        app.buttons["playbackSpeed"].tap(); app.buttons["2×"].tap()
+        // The speed menu animates in; a tap on 2× before it settles leaves the menu open, and
+        // on return it covers the player, so the pause tap only closes it.
+        app.buttons["playbackSpeed"].tap()
+        let doubleSpeed = app.buttons["2×"]
+        XCTAssertTrue(doubleSpeed.waitForExistence(timeout: 5))
+        for _ in 0..<3 where doubleSpeed.exists {
+            Thread.sleep(forTimeInterval: 0.5)
+            tapVisibleCentre(of: doubleSpeed, in: app)
+            _ = doubleSpeed.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(doubleSpeed.exists, "Choosing a speed closes the menu")
         capture(flow + " narration before background")
         let backgroundedAt = ProcessInfo.processInfo.systemUptime
         XCUIDevice.shared.press(.home)

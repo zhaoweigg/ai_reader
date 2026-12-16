@@ -172,8 +172,11 @@ final class NextVolumeUITests: XCTestCase {
             readToTheEnd()
             // A finished volume reopened offers the next only at its end, so seek in this reading.
             try seekAwayWithTheCardKept()
-            app.buttons["returnToReading"].tap()
-            XCTAssertTrue(app.buttons["returnToReading"].waitForNonExistence(timeout: 5))
+            // Back to the end with the slider: the way back can point at an earlier place
+            // (it read "Back to 0%" here), and the place saved on closing must be the end.
+            showReaderControls(app)
+            app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 1)
+            hideReaderControls(app)
             readToTheEnd()
             // Dismissed, it stays away for this reading; reopening the volume offers it again.
             app.buttons["dismissNextVolume"].tap()
