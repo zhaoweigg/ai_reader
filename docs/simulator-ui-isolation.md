@@ -72,7 +72,19 @@ The coordinator grants the lease separately. Then a worker can run `python3 scri
 }
 ```
 
-This runner does not acquire or release ownership. Invoke it from the coordinator-managed main checkout: it uses its sibling canonical `simulator_lease.py` to validate the target worktree. Do not copy or replace a tracked guard inside a frozen feature checkout. It guards the lease, snapshots the keyboard key before mutation, starts one pinned xcodebuild process group, waits for actual process/runner exit, restores owned preferences and writes evidence. The coordinator must independently acknowledge START/RELEASE.
+This runner does not acquire or release ownership. Invoke it from the coordinator-managed main checkout: it uses its sibling canonical `simulator_lease.py` to validate the target worktree. Do not copy or replace a tracked guard inside a frozen feature checkout. It guards the lease, snapshots the keyboard key before mutation, makes the device silent (below), starts one pinned xcodebuild process group, waits for actual process/runner exit, restores owned preferences and the audio route and writes evidence. The coordinator must independently acknowledge START/RELEASE.
+
+### Silent audio
+
+Every job is silent. The Mac's default output is often the owner's headphones, and a simulator's audio follows that default unless it is routed elsewhere. Before launching, the runner:
+
+1. Picks a host output that can be muted and is neither the Mac's default output nor its alert output, preferring the built-in Speakers. Displays without a mute control never qualify.
+2. Mutes it and registers the job as a holder in `build/simulator-audio.json` next to the registry, under `build/simulator-audio.lock`. The first holder records the output's original mute; jobs on other slots share the same muted output. Holders whose runner process has died are dropped, and an output nobody holds gets its original mute back.
+3. Boots the leased device if needed and routes only that device's guest output there, through CoreSimulator's audio route (what Simulator's I/O > Audio Output menu sets). The helper is `scripts/simulator_audio.m`, compiled on first use into `build/simulator-audio/`. Route scope 2 is the guest's output; the follow-the-Mac-default value is `__sim__hostUseSystemDefaultDeviceUID`, which is what "default" restores (routing to nil would pin the current default device instead).
+
+While xcodebuild runs, a watcher checks every 2 s. If the muted output becomes the Mac's default or alert output it is unmuted at once; if it is unmuted, disappears, or the device's route moves, the runner stops the app and xcodebuild. At the end the route goes back to its saved value (after the lease guard) and the job leaves the holder list; the last holder restores the original mute. The evidence JSON records `audio`: the outputs before and after, the chosen output, the route before and after, and any guard trip.
+
+When no qualifying output exists (for example the Speakers are the default because headphones disconnected), a job with an audio case is refused before launch with an `AUDIO_REFUSED` event and exit 1: tell the coordinator instead of running it. A case counts as audio when its name matches Listen, narration, speech, voice, Kokoro, Now Playing, audio or sound, or when the job names a whole class or target. A spec can declare `"audio": true` or `false` to override. Jobs without audio cases still run, unrouted, with `audio.silenced` false.
 
 Only the controlled isolation experiment sets `"clipboard_probe": true` and provides `test_runner_env` with `LEAF_ISOLATION_SLOT`, a shared unique `LEAF_ISOLATION_RUN`, and (for paired runs) `LEAF_ISOLATION_BARRIER`. Ordinary Copy tests leave this option false; their clipboard is not seeded or required to remain unchanged. The clipboard probe restores text only and should run on disposable test simulators, not a clipboard holding non-text data.
 
