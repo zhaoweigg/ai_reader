@@ -172,6 +172,16 @@ final class TodaysPortionDateUITests: XCTestCase {
         }
     }
 
+    @MainActor private func readBack(_ pages: Int, _ app: XCUIApplication) {
+        for _ in 0..<pages {
+            showControls(app)
+            let slider = app.sliders["readingProgress"], before = slider.value as? String
+            app.buttons["Previous page"].tap()
+            let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !slider.exists || (slider.value as? String) != before }, object: nil)
+            _ = XCTWaiter.wait(for: [moved], timeout: 5)
+        }
+    }
+
     @MainActor private func progress(_ app: XCUIApplication) -> String {
         showControls(app)
         return app.sliders["readingProgress"].value as? String ?? "?"
@@ -403,8 +413,13 @@ final class TodaysPortionDateUITests: XCTestCase {
                          otherDevice: "plan=finishBy:+9|startDay=-1|start=@0|revision=2|edited=-60|today=none|when=background")
         openBook(app)
         _ = stopPercent(app)
-        readOn(1, app)
+        // Read a page back from the synced place (40%), not on: in this short book a page on is
+        // the last page on an iPhone 17e, and reaching the end finishes the book and its plan.
+        let opened = progress(app)
+        readBack(1, app)
         let place = progress(app)
+        XCTAssertNotEqual(place, opened, "A page was read before the other device's copy arrives")
+        lineDate(app, "Finish by 18 Dec")
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 2)
         app.activate()
