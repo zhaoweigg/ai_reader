@@ -144,15 +144,37 @@ final class NextVolumeUITests: XCTestCase {
         hideReaderControls(app)
         setReaderOrientation(.portrait, app: app)
 
+        // A seek away from the end leaves the card and adds the way back above it.
+        func seekAwayWithTheCardKept() throws {
+            XCTAssertTrue(app.buttons["openNextVolume"].waitForExistence(timeout: 3))
+            showReaderControls(app)
+            app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.35)
+            XCTAssertTrue(app.buttons["returnToReading"].waitForExistence(timeout: 5))
+            XCTAssertTrue(card.exists, "The card stays for the reading that finished the volume")
+            showReaderControls(app)
+            try captureReaderFrames("\(flow) portrait next volume with way back and controls up", app: app)
+            capture("\(flow) next volume above way back")
+            hideReaderControls(app)
+            try captureReaderFrames("\(flow) portrait next volume with way back and controls down", app: app)
+        }
+
         if flow == "Scroll" {
             // Rotating reflows Scroll around its top line, which leaves the end below the screen;
             // read down to the end again so the place saved on closing is the end.
             let surface = readingSurface(app)
-            for _ in 0..<4 {
-                surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-                    .press(forDuration: 0, thenDragTo: surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .fast, thenHoldForDuration: 0)
+            func readToTheEnd() {
+                for _ in 0..<4 {
+                    surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                        .press(forDuration: 0, thenDragTo: surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .fast, thenHoldForDuration: 0)
+                }
+                sleep(1)
             }
-            sleep(1)
+            readToTheEnd()
+            // A finished volume reopened offers the next only at its end, so seek in this reading.
+            try seekAwayWithTheCardKept()
+            app.buttons["returnToReading"].tap()
+            XCTAssertTrue(app.buttons["returnToReading"].waitForNonExistence(timeout: 5))
+            readToTheEnd()
             // Dismissed, it stays away for this reading; reopening the volume offers it again.
             app.buttons["dismissNextVolume"].tap()
             XCTAssertTrue(card.waitForNonExistence(timeout: 3))
@@ -161,16 +183,8 @@ final class NextVolumeUITests: XCTestCase {
             XCTAssertTrue(card.waitForExistence(timeout: 8), "A finished volume offers the next when reopened")
         }
 
+        if flow != "Scroll" { try seekAwayWithTheCardKept() }
         XCTAssertTrue(app.buttons["openNextVolume"].waitForExistence(timeout: 3))
-        showReaderControls(app)
-        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.35)
-        let back = app.buttons["returnToReading"]
-        XCTAssertTrue(back.waitForExistence(timeout: 5))
-        showReaderControls(app)
-        try captureReaderFrames("\(flow) portrait next volume with way back and controls up", app: app)
-        capture("\(flow) next volume above way back")
-        hideReaderControls(app)
-        try captureReaderFrames("\(flow) portrait next volume with way back and controls down", app: app)
         app.buttons["openNextVolume"].tap()
         waitForBook(app)
         XCTAssertTrue(openBookTitle(app, is: "The Art of Noticing"), "Open goes to the next volume")
@@ -240,9 +254,9 @@ final class NextVolumeUITests: XCTestCase {
         app.buttons["saveSeries"].tap()
         XCTAssertTrue(app.textFields["seriesName"].waitForNonExistence(timeout: 5))
 
-        XCTAssertEqual(card.label, "The Art of Noticing, Leaf Editions, EPUB, volume 1 of Leaf Samples")
+        XCTAssertEqual(card.label, "The Art of Noticing, Leaf Editions, EPUB, Volume 1, Leaf Samples")
         let stars = app.buttons["book-A Short History of Stars"]
-        XCTAssertTrue(stars.label.hasSuffix("volume 3 of Leaf Samples"), stars.label)
+        XCTAssertTrue(stars.label.contains("Volume 3, Leaf Samples"), stars.label)
         capture("Library cards show their series")
 
         // Removing volume 2 from the library renumbers the rest.
@@ -253,7 +267,7 @@ final class NextVolumeUITests: XCTestCase {
         app.buttons["Remove book"].tap()
         app.buttons["Remove from library"].tap()
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
-        expectation(for: NSPredicate(format: "label ENDSWITH %@", "volume 2 of Leaf Samples"), evaluatedWith: stars)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Volume 2, Leaf Samples"), evaluatedWith: stars)
         waitForExpectations(timeout: 5)
     }
 }

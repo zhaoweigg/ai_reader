@@ -200,7 +200,11 @@ final class LibraryLayoutUITests: XCTestCase {
     }
 
     @MainActor private func firstVisibleRow(_ app: XCUIApplication) throws -> [XCUIElement] {
-        let cards = onscreenCards(app)
+        // A row cut by the navigation bar shows only its taller cards (ones with a progress
+        // line), so count the first row that starts below the bar when there is one.
+        let top = app.navigationBars.firstMatch.frame.maxY
+        let onscreen = onscreenCards(app), whole = onscreen.filter { $0.frame.minY >= top - 1 }
+        let cards = whole.isEmpty ? onscreen : whole
         let first = try XCTUnwrap(cards.first, "At least one row of the local Library grid is visible")
         return cards.filter { abs($0.frame.minY - first.frame.minY) < 2 }.map(\.element)
     }
@@ -211,7 +215,19 @@ final class LibraryLayoutUITests: XCTestCase {
     }
 
     @MainActor private func scrollLibrary(_ app: XCUIApplication, by points: CGFloat) {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: points > 0 ? 0.78 : 0.30))
+        var start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: points > 0 ? 0.78 : 0.30))
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists, keyboard.frame.minY > app.frame.midY - 100 {
+            // A drag that starts on the software keyboard types ("Ft") instead of scrolling:
+            // drag in the strip between the bar and the keyboard, never further than it is tall.
+            let top = app.navigationBars.firstMatch.frame.maxY, room = keyboard.frame.minY - top
+            let y = top + room * (points > 0 ? 0.85 : 0.15)
+            start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.42, dy: y - app.frame.minY))
+            let distance = min(abs(points), room * 0.7) * (points > 0 ? 1 : -1)
+            start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                        withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0.25)
+            return
+        }
         start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -points)),
                     withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0.25)
     }

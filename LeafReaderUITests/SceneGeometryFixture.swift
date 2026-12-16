@@ -9,9 +9,12 @@ extension XCTestCase {
         visibleFrame(of: card, in: app)
     }
     @MainActor func tapVisibleLibraryCard(_ card: XCUIElement, app: XCUIApplication) {
-        // The library grid is lazy: on a large screen a second-row card starts far
-        // enough below the fold that it does not exist until the grid is scrolled.
-        for _ in 0..<3 where !card.waitForExistence(timeout: 5) { app.scrollViews.firstMatch.swipeUp() }
+        // The library grid is lazy: a card further down does not exist until the grid nears
+        // it. On a large screen that is a second-row card; at the largest text sizes on the
+        // iPhone 17e one card fills the screen, so it can take a swipe per card before it.
+        if !card.waitForExistence(timeout: 5) {
+            for _ in 0..<12 where !card.waitForExistence(timeout: 1.5) { app.scrollViews.firstMatch.swipeUp() }
+        }
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         for _ in 0..<6 {
             let frame = visibleLibraryCardFrame(card, app: app)
