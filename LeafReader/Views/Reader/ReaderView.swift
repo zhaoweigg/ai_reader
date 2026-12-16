@@ -243,7 +243,10 @@ struct ReaderContent: View {
         .background(alignment: .bottom) {
             // The immersive launcher uses the empty footer as its resting reference.
             if !showsControls {
-                readerFooter { portionLineView }.measureReaderControl(.footer)
+                readerFooter {
+                    // A hidden PDF portion row would raise the theme button into the landscape page-turn area.
+                    if book.format != .pdf { portionLineView }
+                }.measureReaderControl(.footer)
                     .hidden().allowsHitTesting(false).accessibilityHidden(true)
             }
         }
