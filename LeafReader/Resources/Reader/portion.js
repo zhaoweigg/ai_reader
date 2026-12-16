@@ -562,8 +562,8 @@ export function createPortion(view, { sanitize, preferences }) {
     }
 
     // ── Before, showing, past ───────────────────────────────────────────────
-    // A line rectangle in the top document's coordinates, when it is on screen.
-    function onScreen(content, rect) {
+    // A line rectangle and its viewport, in the top document's coordinates.
+    function screenGeometry(content, rect) {
         const frame = content.doc.defaultView?.frameElement;
         if (!frame || !rect) return null;
         const box = frame.getBoundingClientRect();
@@ -572,25 +572,31 @@ export function createPortion(view, { sanitize, preferences }) {
         const top = rect.top + box.top, bottom = rect.bottom + box.top;
         const area = { left: Math.max(0, clip?.left ?? 0), right: Math.min(innerWidth, clip?.right ?? innerWidth),
             top: Math.max(0, clip?.top ?? 0), bottom: Math.min(innerHeight, clip?.bottom ?? innerHeight) };
-        const visible = right > area.left + 1 && left < area.right - 1 && bottom > area.top + 1 && top < area.bottom - 1;
-        return visible ? { left, right, top, bottom, clip } : null;
+        const intersects = right > area.left + 1 && left < area.right - 1 && bottom > area.top + 1 && top < area.bottom - 1;
+        return { left, right, top, bottom, clip, area, intersects };
     }
-    // Where a line lies against the screen when no text of its section is on screen
-    // (a chapter's blank end in Scroll, an image page): before it, after it, or on it.
-    function sideOfScreen(content, rect) {
-        const frame = content.doc.defaultView?.frameElement;
-        if (!frame || !rect) return null;
-        const box = frame.getBoundingClientRect();
-        const clip = frame.getRootNode().getElementById?.('container')?.getBoundingClientRect()
-            ?? { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
-        if (view.renderer?.scrolled) {
-            if (rect.bottom + box.top <= Math.max(0, clip.top)) return 'past';
-            if (rect.top + box.top >= Math.min(innerHeight, clip.bottom)) return 'ahead';
+    function scrollStopState(content, { left, right, top, bottom, area }) {
+        // The stroke is centered on this line. A sliver at the leading edge
+        // can be visible before the reader has reached the stop.
+        const doc = content.doc;
+        const writingMode = doc.defaultView.getComputedStyle(doc.body ?? doc.documentElement).writingMode;
+        if (writingMode === 'vertical-rl' || writingMode === 'vertical-lr') {
+            // The paginator advances vertical Scroll from right to left.
+            const middle = (left + right) / 2;
+            if (middle > area.right) return 'past';
+            if (middle <= area.left) return 'ahead';
         } else {
-            const rtl = content.doc.defaultView.getComputedStyle(content.doc.body ?? content.doc.documentElement).direction === 'rtl';
-            const before = rect.right + box.left <= clip.left, after = rect.left + box.left >= clip.right;
-            if (before || after) return before !== rtl ? 'past' : 'ahead';
+            const middle = (top + bottom) / 2;
+            if (middle < area.top) return 'past';
+            if (middle >= area.bottom) return 'ahead';
         }
+        return 'showing';
+    }
+    // An image or blank page has no text range for the Pages comparison.
+    function sideOfPage(content, { left, right, clip }) {
+        const rtl = content.doc.defaultView.getComputedStyle(content.doc.body ?? content.doc.documentElement).direction === 'rtl';
+        const before = right <= (clip?.left ?? 0), after = left >= (clip?.right ?? innerWidth);
+        if (before || after) return before !== rtl ? 'past' : 'ahead';
         return 'showing';
     }
     function stopState() {
@@ -603,7 +609,7 @@ export function createPortion(view, { sanitize, preferences }) {
         const stopIndex = portion.stop.index;
         const stopContent = mounted(view, stopIndex);
         const stop = stopContent ? stopRange(stopContent) : null;
-        const line = stop ? onScreen(stopContent, lineRect(stop)) : null;
+        const line = stop ? screenGeometry(stopContent, lineRect(stop)) : null;
         // Pages: a turn past a chapter's last page first lands on the blank page beyond it
         // (and back from the first page on the one before it), which shows no text.
         const renderer = view.renderer;
@@ -612,18 +618,18 @@ export function createPortion(view, { sanitize, preferences }) {
         let value;
         if (stopIndex < index || (stopIndex === index && edge === 'end')) value = 'past';
         else if (stopIndex === index && edge === 'start') value = 'ahead';
-        else if (stopIndex < index) value = 'past';
-        else if (stopIndex > index) value = line ? 'showing' : 'ahead';
+        else if (renderer?.scrolled && line) value = scrollStopState(stopContent, line);
+        else if (stopIndex > index) value = line?.intersects ? 'showing' : 'ahead';
         else if (!stop) value = 'ahead';
-        else if (range.collapsed && !range.toString()) value = sideOfScreen(stopContent, lineRect(stop)) ?? 'ahead';
+        else if (range.collapsed && !range.toString()) value = line ? sideOfPage(stopContent, line) : 'ahead';
         else {
             const start = range.cloneRange(); start.collapse(true);
             const end = range.cloneRange(); end.collapse(false);
             if (stop.compareBoundaryPoints(Range.START_TO_START, start) <= 0) value = 'past';
-            else if (stop.compareBoundaryPoints(Range.START_TO_START, end) <= 0 || line) value = 'showing';
+            else if (stop.compareBoundaryPoints(Range.START_TO_START, end) <= 0 || line?.intersects) value = 'showing';
             else value = 'ahead';
         }
-        return { stop: value, stopFoot: value === 'showing' && Boolean(line) && footIsFree(line) };
+        return { stop: value, stopFoot: value === 'showing' && Boolean(line?.intersects) && footIsFree(line) };
     }
     // Whether the band under the text, above the reader's bottom edge, is clear of text.
     function footIsFree(line) {

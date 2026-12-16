@@ -1,9 +1,8 @@
 import Foundation
 import WebKit
 
-/// Where the screen is against today's stop: the page's text runs from `a` to `b`;
-/// past when `a` is at or after the stop, showing when the stop is after `a` and at or
-/// before `b` (or its line is on screen), otherwise ahead.
+/// Where the screen is against today's stop. Scroll uses the center of the
+/// stop's line in the viewport, and Pages uses the page's text range.
 enum PortionStopState: String { case ahead, showing, past }
 
 /// Readable text from a place forward (portion.js `portionText`). One `\n` per block
