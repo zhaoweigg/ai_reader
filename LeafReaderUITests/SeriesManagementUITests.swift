@@ -41,7 +41,7 @@ final class SeriesManagementUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
         let book = app.buttons["book-A Field Guide to Slow Days"]
-        XCTAssertTrue(book.label.contains("volume 2 of Harbour"), book.label)
+        XCTAssertTrue(book.label.contains("Volume 2, Harbour"), book.label)
         capture("Picker joins destination series")
     }
 
@@ -62,7 +62,8 @@ final class SeriesManagementUITests: XCTestCase {
         row.tap()
         alert.buttons["Move"].tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["book-Harbour Vol. 3"].label.contains("volume 3 of Harbour"))
+        let moved = app.buttons["book-Harbour Vol. 3"]
+        XCTAssertTrue(moved.label.contains("Volume 3, Harbour"), moved.label)
     }
 
     @MainActor func testSameNameMergeCancelWritesNothingThenConfirmKeepsDestinationOrder() {

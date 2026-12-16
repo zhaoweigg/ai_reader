@@ -247,7 +247,9 @@ final class ReadingPlacesUITests: XCTestCase {
         for _ in 0..<3 where !rows.firstMatch.isHittable { app.swipeUp() }
         XCTAssertEqual(rows.count, 1, rows.allElementsBoundByIndex.map(\.label).joined(separator: " / "))
         let row = rows.allElementsBoundByIndex.map(\.label).first { $0.contains("Bothell") } ?? ""
-        XCTAssertTrue(row.contains("Bothell") && row.contains("Washington, United States") && row.contains("Ch. "), row)
+        // Chapters are named as the book's contents name them (#209), not "Ch. 1".
+        XCTAssertTrue(row.contains("Bothell") && row.contains("Washington, United States") && row.contains("Begin where you are"), row)
+        XCTAssertFalse(row.contains("Ch. "), row)
         // The tiles count the rows: the Bothell visit and the last pages, wherever its chapters end.
         let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'timelineCell-' AND label CONTAINS ', mapped'"))
         XCTAssertGreaterThanOrEqual(tiles.count, 1)

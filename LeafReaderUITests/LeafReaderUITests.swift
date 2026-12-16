@@ -113,11 +113,30 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["closeBook"].exists)
     }
 
-    @MainActor private func revealAppearanceControl(_ app: XCUIApplication, _ control: XCUIElement) {
+    @MainActor private func revealAppearanceControl(_ app: XCUIApplication, _ control: XCUIElement, byGeometry: Bool = false) {
         let form = app.descendants(matching: .any)["appearanceForm"].firstMatch
         XCTAssertTrue(form.waitForExistence(timeout: 5))
-        for _ in 0..<3 where !control.isHittable { form.swipeUp() }
-        XCTAssertTrue(control.isHittable)
+        // In landscape iOS 27 reports fully visible controls as not hittable; there, judge by
+        // whether the control lies wholly inside the form on screen.
+        let revealed = {
+            guard !byGeometry else {
+                let frame = control.frame
+                return control.exists && frame.height > 0
+                    && frame.intersection(form.frame).intersection(app.frame).height >= frame.height - 1
+            }
+            return control.isHittable
+        }
+        for _ in 0..<4 where !revealed() {
+            guard byGeometry else { form.swipeUp(); continue }
+            // Drag half the visible form towards the control: it can be above as well as below.
+            let visible = form.frame.intersection(app.frame)
+            let up = !control.exists || control.frame.midY > visible.midY
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+                dx: visible.midX - app.frame.minX, dy: visible.minY + visible.height * (up ? 0.75 : 0.25) - app.frame.minY))
+            start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: visible.height * (up ? -0.5 : 0.5))),
+                        withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertTrue(revealed(), "\(control.identifier): \(control.frame) in \(form.frame)")
     }
 
     @MainActor func testLibraryReaderBookmarksAndAppearance() throws {
@@ -200,7 +219,9 @@ final class LeafReaderUITests: XCTestCase {
         app.selectTab("Settings")
         app.buttons["Night theme"].tap()
         orient(.landscapeLeft)
-        app.buttons["Sage theme"].tap()
+        // In landscape iOS 27 reports these fully visible tiles as not hittable, and its own
+        // tap then fails; tap the centre of what is on screen.
+        tapVisibleCentre(of: app.buttons["Sage theme"], in: app)
         XCTAssertTrue(app.buttons["Sage theme"].isSelected)
         capture("Landscape app theme selector")
         orient(.portrait)
@@ -213,12 +234,12 @@ final class LeafReaderUITests: XCTestCase {
         app.segmentedControls["appearanceTabs"].buttons["Themes"].tap()
         orient(.landscapeLeft)
 
-        revealAppearanceControl(app, app.buttons["Paper theme"])
-        app.buttons["Paper theme"].tap()
+        revealAppearanceControl(app, app.buttons["Paper theme"], byGeometry: true)
+        tapVisibleCentre(of: app.buttons["Paper theme"], in: app)
         XCTAssertTrue(app.buttons["Paper theme"].isSelected)
         capture("Landscape reader theme selector")
-        revealAppearanceControl(app, app.buttons["Dusk theme"])
-        app.buttons["Dusk theme"].tap()
+        revealAppearanceControl(app, app.buttons["Dusk theme"], byGeometry: true)
+        tapVisibleCentre(of: app.buttons["Dusk theme"], in: app)
         XCTAssertTrue(app.buttons["Dusk theme"].isSelected)
         orient(.portrait)
 
@@ -1902,7 +1923,17 @@ final class LeafReaderUITests: XCTestCase {
         let player = app.otherElements["readerAudioPlayer"], pause = app.buttons["audioPlayPause"]
         expectation(for: NSPredicate(format: "value == %@", "Listening"), evaluatedWith: player)
         waitForExpectations(timeout: 15)
-        app.buttons["playbackSpeed"].tap(); app.buttons["2×"].tap()
+        // The speed menu animates in; a tap on 2× before it settles leaves the menu open, and
+        // on return it covers the player, so the pause tap only closes it.
+        app.buttons["playbackSpeed"].tap()
+        let doubleSpeed = app.buttons["2×"]
+        XCTAssertTrue(doubleSpeed.waitForExistence(timeout: 5))
+        for _ in 0..<3 where doubleSpeed.exists {
+            Thread.sleep(forTimeInterval: 0.5)
+            tapVisibleCentre(of: doubleSpeed, in: app)
+            _ = doubleSpeed.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(doubleSpeed.exists, "Choosing a speed closes the menu")
         capture(flow + " narration before background")
         let backgroundedAt = ProcessInfo.processInfo.systemUptime
         XCUIDevice.shared.press(.home)
@@ -1933,7 +1964,9 @@ final class LeafReaderUITests: XCTestCase {
         let evidence = XCTAttachment(string: "flow=\(flow); homeAt=\(backgroundedAt); activatingAt=\(activationBeganAt); \(value)")
         evidence.name = flow + " background speech and lazy passage evidence"; evidence.lifetime = .keepAlways; add(evidence)
         if !finishedPDF {
-            pause.tap(); XCTAssertEqual(pause.label, "Resume listening")
+            pause.tap()
+            expectation(for: NSPredicate(format: "label == %@", "Resume listening"), evaluatedWith: pause)
+            waitForExpectations(timeout: 5)
             XCUIDevice.shared.press(.home); app.activate()
             XCTAssertEqual(pause.label, "Resume listening", "A user pause stays paused across background/foreground")
         }
