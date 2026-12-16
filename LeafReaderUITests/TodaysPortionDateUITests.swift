@@ -172,6 +172,23 @@ final class TodaysPortionDateUITests: XCTestCase {
         }
     }
 
+    /// Brings the book's Library card into view: on a smaller phone the grid starts under the
+    /// fold, so the Library is dragged up a little at a time.
+    @MainActor private func revealCard(_ app: XCUIApplication) -> XCUIElement {
+        let card = app.buttons["book-\(book)"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        for _ in 0..<5 where visibleFrame(of: card, in: app).height < 120 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        }
+        return card
+    }
+
+    @MainActor private func openFromLibrary(_ app: XCUIApplication) {
+        tapVisibleCentre(of: revealCard(app), in: app)
+        waitForBook(app)
+    }
+
     @MainActor private func progress(_ app: XCUIApplication) -> String {
         showControls(app)
         return app.sliders["readingProgress"].value as? String ?? "?"
@@ -353,31 +370,16 @@ final class TodaysPortionDateUITests: XCTestCase {
 
     @MainActor func testFinishUndoAndReadAgainFromTheLibrary() {
         let app = launch(fixture: "plan=finishBy:+3|startDay=-1|start=@0|day=-1")
-        let card = app.buttons["book-\(book)"]
-        // On a smaller phone the grid card starts under the fold: drag the Library up a little at a time.
-        func reveal() {
-            XCTAssertTrue(card.waitForExistence(timeout: 10))
-            for _ in 0..<5 where visibleFrame(of: card, in: app).height < 120 {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
-            }
-        }
         func menu(_ item: String) {
-            reveal()
-            pressVisibleCentre(of: card, in: app, duration: 1.2)
+            pressVisibleCentre(of: revealCard(app), in: app, duration: 1.2)
             XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), item)
             app.buttons[item].tap()
-        }
-        func openFromLibrary() {
-            reveal()
-            tapVisibleCentre(of: card, in: app)
-            waitForBook(app)
         }
         menu("Mark as finished")
         XCTAssertTrue(app.buttons["undoContinueReading"].waitForExistence(timeout: 5))
         app.buttons["undoContinueReading"].tap()
         // Undo brings the same plan back; its stop is worked out on opening.
-        openFromLibrary()
+        openFromLibrary(app)
         _ = stopPercent(app)
         lineDate(app, "Finish by 18 Dec")
         closeBook(app)
@@ -385,7 +387,7 @@ final class TodaysPortionDateUITests: XCTestCase {
         // Finished again, then Read again: no plan.
         menu("Mark as finished")
         menu("Read again")
-        openFromLibrary()
+        openFromLibrary(app)
         _ = line(app, contains: "Today's portion")
         XCTAssertFalse(app.staticTexts["portionLineDate"].exists)
         openSheet(app)
@@ -396,15 +398,19 @@ final class TodaysPortionDateUITests: XCTestCase {
     // MARK: Another device
 
     @MainActor func testAnotherDevicesChangeWinsAndAMergeWhileReadingMovesNothing() {
-        book = syncedBook
         // This device: Finish by 18 December. The other device moved it to 24 December an
-        // hour later, and its copy arrives while the book is open.
+        // hour later, and its copy arrives while the book is open. The book is the long EPUB,
+        // opened from the Library: the synced sample is one or two pages, so a page on is its
+        // end on an iPhone 17e, and reaching the end finishes the book and its plan.
         let app = launch(fixture: "plan=finishBy:+3|startDay=-1|start=@0|day=-1|edited=-7200",
                          otherDevice: "plan=finishBy:+9|startDay=-1|start=@0|revision=2|edited=-60|today=none|when=background")
-        openBook(app)
+        openFromLibrary(app)
         _ = stopPercent(app)
+        let opened = progress(app)
         readOn(1, app)
         let place = progress(app)
+        XCTAssertNotEqual(place, opened, "A page is read before the other device's copy arrives")
+        lineDate(app, "Finish by 18 Dec")
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 2)
         app.activate()
