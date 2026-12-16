@@ -319,12 +319,9 @@ struct ReaderChatLauncher: View {
                 .accessibilityValue(isMoving ? "Move mode" : "Stationary")
                 .accessibilityHint(isMoving ? "Drag to move. Tap elsewhere to finish." : "Opens your reading companion. Long press to move.")
                 .accessibilityIdentifier(location.identifier)
-                .accessibilityAction(named: "Move button") { isMoving = true }
-                .accessibilityAction(named: "Move left") { move(center, dx: -24, dy: 0, in: geometry.size) }
-                .accessibilityAction(named: "Move right") { move(center, dx: 24, dy: 0, in: geometry.size) }
-                .accessibilityAction(named: "Move up") { move(center, dx: 0, dy: -24, in: geometry.size) }
-                .accessibilityAction(named: "Move down") { move(center, dx: 0, dy: 24, in: geometry.size) }
-                .accessibilityAction(named: "Finish moving") { isMoving = false }
+                .modifier(ReaderChatMoveActions(isMoving: $isMoving) { dx, dy in
+                    move(center, dx: dx, dy: dy, in: geometry.size)
+                })
                 // The small button: a 44 pt target over the drawn 26 pt circle, riding the same orbit.
                 Button { toggleThemes() } label: { Color.clear.frame(width: 44, height: 44).contentShape(Circle()) }
                     .buttonStyle(.plain)
@@ -396,5 +393,21 @@ struct ReaderChatLauncher: View {
     private func move(_ center: CGPoint, dx: CGFloat, dy: CGFloat, in size: CGSize) {
         isMoving = true
         save(CGPoint(x: center.x + dx, y: center.y + dy), in: size)
+    }
+}
+
+// Type-check the VoiceOver action chain separately from the launcher body.
+private struct ReaderChatMoveActions: ViewModifier {
+    @Binding var isMoving: Bool
+    let move: (CGFloat, CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityAction(named: "Move button") { isMoving = true }
+            .accessibilityAction(named: "Move left") { move(-24, 0) }
+            .accessibilityAction(named: "Move right") { move(24, 0) }
+            .accessibilityAction(named: "Move up") { move(0, -24) }
+            .accessibilityAction(named: "Move down") { move(0, 24) }
+            .accessibilityAction(named: "Finish moving") { isMoving = false }
     }
 }
