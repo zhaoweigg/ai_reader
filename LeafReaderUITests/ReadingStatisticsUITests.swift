@@ -88,8 +88,15 @@ final class ReadingStatisticsUITests: XCTestCase {
         let confirm = app.buttons.matching(identifier: "confirmHistoryClear").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         capture("Night portrait - Confirm clearing reading history")
-        app.sheets.firstMatch.buttons.matching(identifier: "Cancel").firstMatch.tap()
-        XCTAssertTrue(clear.exists)
+        let cancel = app.buttons.matching(identifier: "cancelHistoryClear").firstMatch
+        if cancel.exists {
+            cancel.tap()
+        } else {
+            // In the compact popover, the system can omit Cancel and dismiss on an outside tap.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.89, dy: 0.48)).tap()
+        }
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        expectText("historyReceipt", "Since 7 Dec · 1 h 5 min · 4 questions", app: app)
         tapVisibleCentre(of: clear, in: app)
         confirm.tap()
         expectText("historyReceipt", "Since 13 Dec · 0 min · 0 questions", app: app)

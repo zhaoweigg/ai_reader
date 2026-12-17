@@ -47,6 +47,8 @@ private struct ReadingHistorySettingsPage: View {
                 do { try history.clearAll() }
                 catch { clearFailed = true }
             }.accessibilityIdentifier("confirmHistoryClear")
+            Button("Cancel", role: .cancel) {}
+                .accessibilityIdentifier("cancelHistoryClear")
         } message: {
             Text("This permanently clears recorded reading and listening time and Ask Leaf counts from \(device).")
         }
@@ -174,6 +176,7 @@ private struct ReadingHistoryBooksLeftOut: View {
                     }
                     .accessibilityIdentifier("confirmBookHistoryClear")
                 }
+                Button("Cancel", role: .cancel) {}
         } message: {
             Text("This permanently clears reading and listening time and Ask Leaf counts for this book.")
         }
