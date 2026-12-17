@@ -106,6 +106,16 @@ struct QuestionRecord: Codable, Identifiable, Equatable {
 
 struct RecapCount: Codable, Equatable { var day: LocalDay; var book: String?; var count: Int }
 
+struct HistoryGap: Codable, Equatable {
+    var from: LocalDay
+    var to: LocalDay?
+
+    func excludes(_ day: LocalDay) -> Bool {
+        guard from < day else { return false }
+        return to.map { day < $0 } ?? true
+    }
+}
+
 struct HistorySettings: Codable, Equatable {
     var enabled = false
     var offerAnswered = false     // Keep or Not now was chosen, or it was turned on in Settings
@@ -113,6 +123,7 @@ struct HistorySettings: Codable, Equatable {
     var leftOut: [String] = []    // fingerprints
     var since: LocalDay?          // the day recording began, or the history was last cleared
     var epoch = 0                 // goes up by one at every clear, of one book or of everything
+    var gaps: [HistoryGap]?       // nil in files from before gaps were tracked
 }
 
 // MARK: What the screens read
@@ -176,6 +187,7 @@ struct HistoryReceipt: Equatable { var since: LocalDay?; var minutes: Int; var q
     var today: LocalDay { get }
     var calendar: Calendar { get }            // decides the week's first day
     func week(containing day: LocalDay, rule: HistoryRule) -> WeekSummary
+    func recordingDays(among days: [LocalDay]) -> [LocalDay]
     func askLeaf(weekContaining day: LocalDay) -> AskLeafWeek
     func receipt(rule: HistoryRule) -> HistoryReceipt
     func hasHistory(book: String) -> Bool

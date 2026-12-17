@@ -130,9 +130,32 @@ final class ReadingHistoryStore: ObservableObject, ReadingHistoryQuerying, Readi
         var next = settings
         body(&next)
         guard next != settings else { return }
+        let wasRecording = settings.enabled && !settings.paused
+        let willRecord = next.enabled && !next.paused
+        if wasRecording, !willRecord {
+            next.gaps = (next.gaps ?? []) + [HistoryGap(from: today, to: nil)]
+        } else if !willRecord, settings.since == nil, next.since != nil,
+                  let yesterday = calendar.date(byAdding: .day, value: -1, to: now()) {
+            // Enabling history with Pause already on has no partially recorded first day.
+            next.gaps = [HistoryGap(from: LocalDay(yesterday, calendar: calendar), to: nil)]
+        } else if !wasRecording, willRecord {
+            if let open = next.gaps?.lastIndex(where: { $0.to == nil }) {
+                next.gaps?[open].to = today
+            } else if next.gaps?.isEmpty == true, let since = settings.since {
+                // A clear while recording was off removed the open gap and reset the start day.
+                next.gaps = [HistoryGap(from: since, to: today)]
+            }
+        }
+        next.gaps = recentGaps(next.gaps)
         settings = next
         persist([.state])
         subject.send()
+    }
+
+    private func recentGaps(_ gaps: [HistoryGap]?) -> [HistoryGap]? {
+        guard let cutoff = calendar.date(byAdding: .day, value: -14, to: now()) else { return gaps }
+        let first = LocalDay(cutoff, calendar: calendar)
+        return gaps?.filter { $0.to.map { $0 >= first } ?? true }
     }
 
     // MARK: Clearing
@@ -168,6 +191,7 @@ final class ReadingHistoryStore: ObservableObject, ReadingHistoryQuerying, Readi
         cards = [:]; spans = []; questions = []; recaps = []; finishes = []; open = nil
         settings.epoch += 1
         settings.since = today
+        settings.gaps = []
         let written = persist(keys)
         subject.send()
         if !written { throw Failure.writeFailed }
@@ -293,6 +317,16 @@ final class ReadingHistoryStore: ObservableObject, ReadingHistoryQuerying, Readi
         }
         return WeekSummary(days: days.map { row($0, book: nil) }, books: books,
                            outsideQuestions: asked.filter { $0.book == nil }.count, since: settings.since)
+    }
+
+    func recordingDays(among days: [LocalDay]) -> [LocalDay] {
+        guard isAvailable, let since = settings.since else { return [] }
+        let gaps = settings.gaps ?? []
+        // A clear during a pause erases the open gap and moves the history start forward.
+        if settings.gaps == [], !records(nil) {
+            return days.filter { $0 == since }
+        }
+        return days.filter { day in day >= since && !gaps.contains { $0.excludes(day) } }
     }
 
     func askLeaf(weekContaining day: LocalDay) -> AskLeafWeek {
