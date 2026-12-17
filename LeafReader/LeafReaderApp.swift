@@ -19,6 +19,7 @@ struct LeafReaderApp: App {
     @StateObject private var portions: ReadingPortionStore
     @StateObject private var history: ReadingHistoryStore
     @StateObject private var goals: ReadingGoalStore
+    @StateObject private var reminder: GoalReminder
     private let readingDefaults: UserDefaults
 
     init() {
@@ -158,6 +159,16 @@ struct LeafReaderApp: App {
         #endif
         libraryStore.goals = goalStore
         _goals = StateObject(wrappedValue: goalStore)
+        // Set reading goal: the reminder. Its centre is the notification delegate from launch, so a tap that opens Leaf arrives.
+        var reminderCenter: (any NotificationScheduling)?
+        #if DEBUG
+        reminderCenter = GoalReminderProbe.testCenter()
+        #endif
+        let goalReminder = GoalReminder(center: reminderCenter ?? SystemNotificationCenter(), defaults: defaults, calendar: goalCalendar, now: goalNow)
+        goalReminder.attach(goals: goalStore, library: { [weak libraryStore] in libraryStore?.books ?? [] })
+        // Every page turn, scroll or spoken passage on this iPhone: no reminder today.
+        libraryStore.onReading = { [weak goalReminder] _ in goalReminder?.noteReading(at: goalNow()) }
+        _reminder = StateObject(wrappedValue: goalReminder)
         var placeSchedule = ReadingPlaceCapture.Schedule()
         #if DEBUG
         // UI tests cannot wait ten minutes for a second checkpoint.
@@ -238,11 +249,12 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView(defaults: readingDefaults).environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).environment(\.readingHistory, history).environmentObject(goals).environment(\.readingGoals, goals).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView(defaults: readingDefaults).environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).environment(\.readingHistory, history).environmentObject(goals).environment(\.readingGoals, goals).environmentObject(reminder).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .environment(\.coverSearch, UITesting.isActive ? UITestCoverSearchClient() as any CoverSearching : CoverSearchClient())
             .background(UITestSceneGeometryBridge())
             .overlay(alignment: .topTrailing) { if UITesting.flag(.historyProbe) { ReadingClockProbe(clock: library.clock) } }
+            .overlay(alignment: .bottom) { if GoalReminderProbe.isShown { GoalReminderProbe(reminder: reminder, goals: goals).padding(.bottom, 64) } }
             .background(UITestScrollTouchProbe())
             #endif
     }
@@ -274,8 +286,10 @@ struct AppView: View {
     @EnvironmentObject private var discoverLists: DiscoverListsStore
     @EnvironmentObject private var sync: ICloudSync
     @EnvironmentObject private var placesRecovery: ReadingPlacesRecovery
+    @EnvironmentObject private var reminder: GoalReminder
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = AppTab.library
+    @State private var libraryTop = 0
     @State private var discoverStack = UUID()
     @StateObject private var discoverChat = TabChat()
     @StateObject private var goalLibraryVisibility: GoalLibraryVisibility
@@ -293,6 +307,7 @@ struct AppView: View {
                         onDiscover: { showCharts(bestsellers: false); catalog.show($0); tab = .discover },
                         onSearchCatalog: { showCharts(bestsellers: false); catalog.show(query: $0); tab = .discover },
                         onBestsellers: { showCharts(bestsellers: true); catalog.show(catalog.feed); tab = .discover })
+                .environment(\.libraryTopRequest, libraryTop)
                 .tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
             NavigationStack {
                 // Returning to the library also leaves the details of an added book.
@@ -334,7 +349,10 @@ struct AppView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             placesRecovery.candidate = { [weak sync] in sync?.readingPlacesRecoveryCandidate }
             placesRecovery.setForeground(phase == .active)
+            if phase == .active { reminder.cameToFront() } else { reminder.wentToBack() }
         }
+        // A tapped reminder opens the Library at its top; a book already open stays open above it.
+        .onChange(of: reminder.taps) { tab = .library; libraryTop += 1 }
         .readingPlacesPrivacyScope()
         .environment(\.leafTheme, theme)
         .environment(\.readFromHere) { id, locator in open(id, locator: locator, returnsToSaved: true) }

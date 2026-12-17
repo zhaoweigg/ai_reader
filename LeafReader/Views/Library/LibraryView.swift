@@ -101,6 +101,8 @@ struct LibraryView: View {
     private static let contentSpace = "libraryContent"
     /// The width of the shortcut row on screen, edge to edge.
     @State private var tileRowWidth: CGFloat = 0
+    /// Changes when a goal reminder is tapped: the Library returns to its top.
+    @Environment(\.libraryTopRequest) private var topRequest
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -109,7 +111,7 @@ struct LibraryView: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("A little room\nto read.").font(.system(size: 39, weight: .regular, design: .serif)).tracking(-1.3)
                         Text("Your books. Your pace.").font(.subheadline).foregroundStyle(.secondary)
-                    }.padding(.top, 8)
+                    }.padding(.top, 8).id("libraryTop")
                     libraryTiles
                     if showsHistoryOffer { ReadingHistoryOffer(history: history) }
                     // The shelves stay for every tab, format and search, so switching changes only
@@ -195,6 +197,10 @@ struct LibraryView: View {
                     proxy.scrollTo("libraryHeader", anchor: .top)
                 }
                 pendingGridAnchor = nil
+            }
+            .onChange(of: topRequest) {
+                goalBooksYear = nil; showingReadingStatistics = false; showingReadingPlaces = false; showingSeries = false
+                withAnimation { proxy.scrollTo("libraryTop", anchor: .top) }
             }
             // Searching keeps the search field in view.
             .onChange(of: query.isEmpty) { _, empty in if !empty { proxy.scrollTo("libraryHeader", anchor: .top) } }
