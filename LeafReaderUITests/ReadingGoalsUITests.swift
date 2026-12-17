@@ -186,6 +186,9 @@ final class ReadingGoalsUITests: XCTestCase {
         reveal(clear, in: app)
         tapVisibleCentre(of: clear, in: app)
         app.buttons["confirmHistoryClear"].firstMatch.tap()
+        let receipt = app.staticTexts["historyReceipt"]
+        XCTAssertTrue(receipt.label.hasSuffix(" · 0 min"))
+        app.navigationBars["Reading history"].buttons.firstMatch.tap()
         app.selectTab("Library")
         openFinished(app)
         let line = app.buttons["goalLine"]
