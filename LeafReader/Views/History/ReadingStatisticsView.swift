@@ -14,7 +14,11 @@ private struct ReadingStatisticsWeek: View {
     @EnvironmentObject private var library: LibraryStore
     @StateObject private var model: ReadingStatisticsModel
     @State private var selected: LocalDay?
+    @State private var showWeekGoal = false
+    @AppStorage(WeekGoal.defaultsKey) private var weekGoalData: Data?
+    @AppStorage("goals.showPace") private var showGoalPace = true
     let onOpenBook: (UUID) -> Void
+    private var weekGoal: WeekGoal? { WeekGoal.load(weekGoalData) }
 
     init(history: any ReadingHistoryQuerying, onOpenBook: @escaping (UUID) -> Void) {
         _model = StateObject(wrappedValue: ReadingStatisticsModel(history: history))
@@ -30,10 +34,27 @@ private struct ReadingStatisticsWeek: View {
             } else {
                 let week = model.week
                 let calendar = model.history.calendar
-                HistoryWeekHeading(range: ReadingHistoryWording.week(week.days, calendar: calendar),
-                                   total: ReadingHistoryWording.duration(minutes: week.total),
-                                   detail: ReadingHistoryWording.activeDays(week.activeDays, outOf: 7))
+                HistoryPair {
+                    HistoryWeekHeading(range: ReadingHistoryWording.week(week.days, calendar: calendar),
+                                       total: ReadingHistoryWording.duration(minutes: week.total),
+                                       detail: ReadingHistoryWording.activeDays(week.activeDays, outOf: 7))
+                } trailing: {
+                    if weekGoal == nil {
+                        Button { showWeekGoal = true } label: {
+                            Text("Set weekly goal").font(.subheadline)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).foregroundStyle(theme.accent)
+                        .accessibilityIdentifier("weekGoalEdit")
+                    }
+                }
                 HistoryLegend(read: week.read, listened: week.listened)
+                if let weekGoal {
+                    WeekGoalCard(goal: weekGoal, week: week, history: model.history, showPace: showGoalPace) {
+                        showWeekGoal = true
+                    }
+                }
                 HistoryWeekChart(days: week.days, calendar: calendar, selected: selected) { day in
                     selected = selected == day ? nil : day
                 }
@@ -48,6 +69,7 @@ private struct ReadingStatisticsWeek: View {
                 footer(week.since, calendar: calendar)
             }
         }
+        .sheet(isPresented: $showWeekGoal) { WeekGoalSheet(history: model.history, goal: weekGoal) }
     }
 
     private func booksCard(_ books: [BookWeek]) -> some View {

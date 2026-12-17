@@ -18,6 +18,7 @@ private struct ReadingHistorySettingsPage: View {
     let bookCard: (String) -> HistoryBookCard?
     @State private var confirmClear = false
     @State private var clearFailed = false
+    @AppStorage(WeekGoal.defaultsKey) private var weekGoalData: Data?
     private var history: any ReadingHistoryQuerying { model.history }
     private var device: String { ReadingHistoryWording.device }
 
@@ -50,7 +51,11 @@ private struct ReadingHistorySettingsPage: View {
             Button("Cancel", role: .cancel) {}
                 .accessibilityIdentifier("cancelHistoryClear")
         } message: {
-            Text("This permanently clears recorded reading and listening time and Ask Leaf counts from \(device).")
+            if WeekGoal.load(weekGoalData) != nil {
+                Text("This permanently clears recorded reading and listening time and Ask Leaf counts from \(device). Your weekly target stays and this week’s progress starts again.")
+            } else {
+                Text("This permanently clears recorded reading and listening time and Ask Leaf counts from \(device).")
+            }
         }
         .alert("Could not clear reading history", isPresented: $clearFailed) {
             Button("OK", role: .cancel) {}

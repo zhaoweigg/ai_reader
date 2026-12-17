@@ -3,6 +3,7 @@ import SwiftUI
 struct ReadingGoalsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.leafTheme) private var theme
+    @Environment(\.readingHistory) private var history
     @Environment(\.dynamicTypeSize) private var textSize
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var visibility: GoalLibraryVisibility
@@ -34,7 +35,11 @@ struct ReadingGoalsSheet: View {
                     if let draft {
                         targetCard(draft)
                         displayCard(draft)
-                        // Time each week has its own row and save action here (G-3).
+                        if let history {
+                            WeekGoalRow(history: history)
+                                .padding(.horizontal, 16)
+                                .background(theme.surface, in: .rect(cornerRadius: 18))
+                        }
                         Text(draft.year > goals.today.year
                              ? "The tile appears on 1 January. You can change these settings on this iPhone."
                              : "You can change these settings on this iPhone.")
