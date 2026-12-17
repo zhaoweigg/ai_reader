@@ -6,6 +6,7 @@ import UIKit
 /// Library separately and are never written to the history.
 @MainActor
 final class ReadingStatisticsModel: ObservableObject {
+    let objectWillChange = ObservableObjectPublisher()
     let history: any ReadingHistoryQuerying
     private var subscription: AnyCancellable?
     private let rule = HistoryRule()

@@ -8,19 +8,21 @@ final class ReadingStatisticsUITests: XCTestCase {
         expectText("historyActiveDays", "on 5 of 7 days", app: app)
         XCTAssertTrue(app.staticTexts["Read 1 h 30 min"].exists)
         XCTAssertTrue(app.staticTexts["Listened 45 min"].exists)
+        XCTAssertTrue(app.staticTexts["3 highlights saved this week, 1 of them has a note now."].exists)
+        XCTAssertTrue(app.staticTexts["No book finished."].exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "historyDay-")).count, 7)
         let thursday = app.buttons["historyDay-2026-12-10"]
         XCTAssertEqual(thursday.label, "Thursday 10 December")
         XCTAssertEqual(thursday.value as? String, "20 min · Listened 20 min")
         capture("Night portrait - week and patterned bars")
 
-        thursday.tap()
+        tapVisibleCentre(of: thursday, in: app)
         expectText("historySelectedDay", "Thursday 10 December · 20 min", app: app)
         let dayBook = app.buttons["historyDayBook-城南旧事"]
         reveal(dayBook, app: app)
         XCTAssertTrue(dayBook.label.contains("Asked Leaf once"), dayBook.label)
         capture("Night portrait - Thursday and its book")
-        dayBook.tap()
+        tapVisibleCentre(of: dayBook, in: app)
         expectText("historyTotal", "20 min", app: app)
         expectText("historyBookTitle", "城南旧事", app: app)
         assertChatHidden(app)
@@ -29,7 +31,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         let ferry = app.buttons["historyWeekBook-Night Ferry"]
         reveal(ferry, app: app)
         XCTAssertTrue(app.buttons["historyWeekBook-城南旧事"].exists)
-        ferry.tap()
+        tapVisibleCentre(of: ferry, in: app)
         expectText("historyTotal", "1 h 10 min", app: app)
         expectText("historyBookTitle", "Night Ferry", app: app)
         XCTAssertTrue(app.staticTexts["First recorded on 7 Dec. Reading before that was not recorded."].exists)
@@ -41,48 +43,56 @@ final class ReadingStatisticsUITests: XCTestCase {
         app.buttons["About this book"].tap()
         let history = app.buttons["aboutReadingHistory"]
         reveal(history, app: app)
-        history.tap()
+        tapVisibleCentre(of: history, in: app)
         expectText("historyTotal", "1 h 10 min", app: app)
         expectText("historyBookTitle", "Night Ferry", app: app)
         let resume = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Currently at ")).firstMatch
-        XCTAssertTrue(resume.exists)
+        XCTAssertEqual(resume.label, "Currently at 64% · 3 highlights")
         assertChatHidden(app)
     }
 
     @MainActor func testPauseLeaveOutAndClear() {
         let app = launch(theme: "night")
-        app.tabBars.buttons["Settings"].tap()
+        app.selectTab("Settings")
         let open = element("openReadingHistory", app: app)
-        reveal(open, app: app)
-        open.tap()
+        revealSettingsRow(open, app: app)
+        tapVisibleCentre(of: open, in: app)
         expectText("historyReceipt", "Since 7 Dec · 2 h 15 min · 9 questions", app: app)
         capture("Night portrait - Settings receipt and counting")
         let pause = app.buttons["openHistoryPause"]
         reveal(pause, app: app)
         capture("Night portrait - Settings counting and privacy controls")
-        pause.tap()
+        tapVisibleCentre(of: pause, in: app)
         flip(app.switches["historyPaused"], to: "1")
         back(app, from: "Pause reading history")
         let books = app.buttons["openHistoryLeftOut"]
         reveal(books, app: app)
-        books.tap()
+        tapVisibleCentre(of: books, in: app)
         let exclude = app.switches["historyLeftOut-Night Ferry"]
         reveal(exclude, app: app)
         flip(exclude, to: "1")
-        XCTAssertTrue(app.buttons["historyClearBook-Night Ferry"].exists, "Leaving out a book keeps its history.")
+        let clearBook = app.buttons["historyClearBook-Night Ferry"]
+        XCTAssertTrue(clearBook.exists, "Leaving out a book keeps its history.")
+        reveal(clearBook, app: app)
+        tapVisibleCentre(of: clearBook, in: app)
+        let confirmBook = app.buttons["confirmBookHistoryClear"]
+        XCTAssertTrue(confirmBook.waitForExistence(timeout: 5))
+        confirmBook.tap()
+        XCTAssertTrue(clearBook.waitForNonExistence(timeout: 5))
         back(app, from: "Books left out")
+        expectText("historyReceipt", "Since 7 Dec · 1 h 5 min · 4 questions", app: app)
 
         let clear = app.buttons["historyClear"]
         reveal(clear, app: app)
-        clear.tap()
+        tapVisibleCentre(of: clear, in: app)
         let confirm = app.buttons["confirmHistoryClear"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
         XCTAssertTrue(clear.exists)
-        clear.tap()
+        tapVisibleCentre(of: clear, in: app)
         confirm.tap()
         expectText("historyReceipt", "Since 13 Dec · 0 min · 0 questions", app: app)
-        app.tabBars.buttons["Library"].tap()
+        app.selectTab("Library")
         openStatistics(app)
         expectText("historyTotal", "0 min", app: app)
         XCTAssertFalse(app.buttons["openAskLeafHistory"].exists)
@@ -115,7 +125,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         reveal(tokens, app: app)
         XCTAssertFalse(app.staticTexts["claude-haiku-5-5"].exists)
         capture("Day portrait - Ask Leaf activity and tokens collapsed")
-        tokens.tap()
+        tapVisibleCentre(of: tokens, in: app)
         reveal(app.staticTexts["96K · 7K"], app: app)
         XCTAssertTrue(app.staticTexts["Reported for 19 of 21 model requests."].exists)
         capture("Day portrait - Ask Leaf token disclosure")
@@ -128,7 +138,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         openAskLeaf(app)
         let tokens = element("historyModelTokens", app: app)
         reveal(tokens, app: app)
-        tokens.tap()
+        tapVisibleCentre(of: tokens, in: app)
         reveal(app.staticTexts["Not reported"], app: app)
         XCTAssertTrue(app.staticTexts["Reported for 0 of 21 model requests."].exists)
         back(app, from: "Ask Leaf")
@@ -167,13 +177,13 @@ final class ReadingStatisticsUITests: XCTestCase {
         let thursday = app.buttons["historyDay-2026-12-10"]
         reveal(thursday, app: app)
         XCTAssertEqual(thursday.label, "Thursday 10 December")
-        thursday.tap()
+        tapVisibleCentre(of: thursday, in: app)
         reveal(element("historySelectedDay", app: app), app: app)
         capture("Black largest accessibility text - portrait day selection")
         setReaderOrientation(.landscapeLeft, app: app)
         reveal(app.buttons["historyDayBook-城南旧事"], app: app)
         capture("Black largest accessibility text - landscape day selection")
-        app.buttons["historyDayBook-城南旧事"].tap()
+        tapVisibleCentre(of: app.buttons["historyDayBook-城南旧事"], in: app)
         expectText("historyTotal", "20 min", app: app)
         capture("Black largest accessibility text - landscape book")
         assertChatHidden(app)
@@ -186,11 +196,11 @@ final class ReadingStatisticsUITests: XCTestCase {
         let thursday = app.buttons["historyDay-2026-12-10"]
         reveal(thursday, app: app)
         capture("Day landscape - week and patterned bars")
-        thursday.tap()
+        tapVisibleCentre(of: thursday, in: app)
         let dayBook = app.buttons["historyDayBook-城南旧事"]
         reveal(dayBook, app: app)
         capture("Day landscape - Thursday detail")
-        dayBook.tap()
+        tapVisibleCentre(of: dayBook, in: app)
         expectText("historyTotal", "20 min", app: app)
         reveal(app.staticTexts["historyTotal"], app: app)
         capture("Day landscape - book for Thursday")
@@ -219,6 +229,7 @@ final class ReadingStatisticsUITests: XCTestCase {
     @MainActor private func openStatistics(_ app: XCUIApplication) {
         let tiles = app.scrollViews["libraryTiles"]
         XCTAssertTrue(tiles.waitForExistence(timeout: 10))
+        for _ in 0..<5 where visibleFrame(of: tiles, in: app).height < 28 { app.swipeDown() }
         let tile = app.buttons["openReadingStatistics"]
         for _ in 0..<6 where visibleFrame(of: tile, in: app).width < 60 {
             let start = tiles.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5))
@@ -233,7 +244,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         let link = app.buttons["openAskLeafHistory"]
         reveal(link, app: app)
         XCTAssertTrue(link.label.contains("9 questions · 2 books"), link.label)
-        link.tap()
+        tapVisibleCentre(of: link, in: app)
         XCTAssertTrue(app.navigationBars["Ask Leaf"].waitForExistence(timeout: 5))
         assertChatHidden(app)
     }
@@ -265,13 +276,19 @@ final class ReadingStatisticsUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, app: XCUIApplication) {
-        let scroll = app.scrollViews.firstMatch
-        for _ in 0..<14 where !element.isHittable {
-            // Short drags keep the target from skipping past a short landscape viewport.
-            let from = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.79))
-            from.press(forDuration: 0, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.31)))
+        // Vanishing or overlapped XCUITest hit points on iOS 27 do not describe the visible row.
+        for _ in 0..<10 {
+            let visible = visibleFrame(of: element, in: app)
+            let target = element.exists ? element.frame : .zero
+            if !target.isEmpty && visible.height >= min(target.height, 44) && visible.width >= 20 { return }
+            let top = app.navigationBars.firstMatch.frame.maxY
+            let up = target.isEmpty || target.midY >= top
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: up ? 0.76 : 0.38))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: up ? 0.38 : 0.76))
+            start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
         }
-        XCTAssertTrue(element.isHittable, "\(element.identifier) is outside the viewport")
+        capture("Could not reveal \(element.identifier)")
+        XCTAssertGreaterThanOrEqual(visibleFrame(of: element, in: app).height, 20, element.identifier)
     }
 
     @MainActor private func flip(_ toggle: XCUIElement, to value: String) {

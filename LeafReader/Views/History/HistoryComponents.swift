@@ -12,6 +12,7 @@ struct HistoryPage<Content: View>: View {
                 .frame(maxWidth: 660, alignment: .leading)
                 .frame(maxWidth: .infinity)
         }
+        .foregroundStyle(theme.foreground, theme.foreground.opacity(0.76))
         .background(theme.canvas.ignoresSafeArea())
         .toolbarBackground(theme.canvas, for: .navigationBar)
         .navigationTitle(title)
@@ -49,6 +50,7 @@ struct HistoryHeading: View {
 }
 
 struct HistoryWeekHeading: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var totalSize = 40.0
     let range: String
     let total: String
@@ -56,8 +58,17 @@ struct HistoryWeekHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("This week · \(range)").font(.footnote.weight(.bold)).textCase(.uppercase)
-                .foregroundStyle(.secondary)
+            Group {
+                if textSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("This week")
+                        Text(range)
+                    }
+                } else {
+                    Text("This week · \(range)")
+                }
+            }
+            .font(.footnote.weight(.bold)).textCase(.uppercase).foregroundStyle(.secondary)
             Text(total).font(.system(size: totalSize, design: .serif))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("historyTotal")

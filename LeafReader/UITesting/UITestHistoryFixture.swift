@@ -62,6 +62,15 @@ enum UITestHistoryFixture {
                            ferryAuthor: ferryBook?.author, chengnanAuthor: chengnanBook?.author)
         store.seed(settings: records.settings, cards: records.cards, spans: records.spans,
                    questions: records.questions, recaps: records.recaps)
+        // The summary reads highlights and their notes from the Library, alongside the history fixture.
+        if let ferryBook, ferryBook.annotations.count == 2, let firstRecorded = records.settings.since?.date(in: store.calendar) {
+            library.update(ferryBook.id, { book in
+                for index in book.annotations.indices { book.annotations[index].createdAt = firstRecorded }
+                book.annotations[0].note = "Return to this passage"
+                book.annotations.append(BookAnnotation(text: "The harbour lights came on.", locator: "epubcfi(/6/2!/4/4)",
+                                                       chapter: "Chapter One", fraction: 0.05, createdAt: firstRecorded))
+            }, immediately: true)
+        }
     }
 
     struct Records {

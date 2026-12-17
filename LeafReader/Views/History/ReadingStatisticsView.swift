@@ -151,8 +151,8 @@ private struct ReadingStatisticsWeek: View {
                         Text(detail).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                             .accessibilityHidden(true)
-                    }
-                }.frame(minHeight: 0)
+                    }.layoutPriority(1)
+                }
             }
         }
         .buttonStyle(.plain)

@@ -21,7 +21,6 @@ struct HistoryWeekChart: View {
                 }
             }
         }
-        .accessibilityIdentifier(questions ? "historyQuestionChart" : "historyWeekChart")
     }
 
     private var columns: some View {
