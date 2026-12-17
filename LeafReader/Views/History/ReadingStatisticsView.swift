@@ -30,9 +30,9 @@ private struct ReadingStatisticsWeek: View {
             } else {
                 let week = model.week
                 let calendar = model.history.calendar
-                HistoryWeekHeading(range: HistoryText.week(week.days, calendar: calendar),
-                                   total: HistoryText.duration(week.total),
-                                   detail: HistoryText.activeDays(week.activeDays, outOf: 7))
+                HistoryWeekHeading(range: ReadingHistoryWording.week(week.days, calendar: calendar),
+                                   total: ReadingHistoryWording.duration(minutes: week.total),
+                                   detail: ReadingHistoryWording.activeDays(week.activeDays, outOf: 7))
                 HistoryLegend(read: week.read, listened: week.listened)
                 HistoryWeekChart(days: week.days, calendar: calendar, selected: selected) { day in
                     selected = selected == day ? nil : day
@@ -56,7 +56,7 @@ private struct ReadingStatisticsWeek: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("See the time you spend reading and listening, and the books behind it.")
                 Text("Includes counts of Ask Leaf questions. No question text is copied.")
-                Text("It stays on \(HistoryText.device(UIDevice.current.userInterfaceIdiom)) and in its backup.")
+                Text("It stays on \(ReadingHistoryWording.device) and in its backup.")
                     .historySecondaryForeground()
                 Button("Keep reading history") { model.history.answerOffer(keep: true) }
                     .buttonStyle(.borderedProminent)
@@ -82,8 +82,8 @@ private struct ReadingStatisticsWeek: View {
 
     private func dayCard(_ day: DayMinutes, books: [BookWeek], calendar: Calendar) -> some View {
         HistoryCard(outlined: true) {
-            let date = HistoryText.date(day.day, calendar: calendar, template: "EEEE d MMMM")
-            let time = HistoryText.duration(day.total)
+            let date = ReadingHistoryWording.date(day.day, calendar: calendar, template: "EEEE d MMMM")
+            let time = ReadingHistoryWording.duration(minutes: day.total)
             (Text(date).fontWeight(.semibold) + Text(" · \(time)").foregroundColor(theme.foreground.opacity(0.76)))
                 .font(.headline)
                 .padding(.bottom, 8)
@@ -109,7 +109,7 @@ private struct ReadingStatisticsWeek: View {
                 HistoryPair {
                     Text("Outside a book")
                 } trailing: {
-                    Text(HistoryText.asked(outside)).historySecondaryForeground()
+                    Text(ReadingHistoryWording.asked(outside)).historySecondaryForeground()
                 }
             }
         }
@@ -120,15 +120,15 @@ private struct ReadingStatisticsWeek: View {
         let read = cell?.read ?? book.read
         let listened = cell?.listened ?? book.listened
         let questions = cell?.questions ?? book.questions
-        let modes = HistoryText.modes(read: read, listened: listened)
-        let detail = [modes, (day != nil || modes.isEmpty) && questions > 0 ? HistoryText.asked(questions) : ""]
+        let modes = ReadingHistoryWording.modes(read: read, listened: listened)
+        let detail = [modes, (day != nil || modes.isEmpty) && questions > 0 ? ReadingHistoryWording.asked(questions) : ""]
             .filter { !$0.isEmpty }.joined(separator: " · ")
         let libraryBook = library.books.first { $0.fingerprint == book.id }
         return NavigationLink {
             ReadingBookHistoryView(fingerprint: book.id, day: day, onOpenBook: onOpenBook)
         } label: {
             HistoryBookRow(card: book.card, book: libraryBook, detail: detail,
-                           trailing: day == nil && read + listened > 0 ? HistoryText.duration(read + listened) : nil,
+                           trailing: day == nil && read + listened > 0 ? ReadingHistoryWording.duration(minutes: read + listened) : nil,
                            chevron: day != nil, mode: day == nil || (read > 0 && listened > 0) ? nil
                            : listened > 0 ? .listened : read > 0 ? .read : nil)
         }
@@ -137,9 +137,9 @@ private struct ReadingStatisticsWeek: View {
     }
 
     private func askLeafLink(_ week: WeekSummary) -> some View {
-        let questionCount = HistoryText.questions(week.questions)
+        let questionCount = ReadingHistoryWording.questions(week.questions)
         let books = week.books.filter { $0.questions > 0 }.count
-        let detail = books > 0 ? questionCount + " · " + HistoryText.books(books) : questionCount
+        let detail = books > 0 ? questionCount + " · " + ReadingHistoryWording.books(books) : questionCount
         return NavigationLink {
             AskLeafHistoryView(model: model)
         } label: {
@@ -162,7 +162,7 @@ private struct ReadingStatisticsWeek: View {
     private func libraryCard(_ facts: HistoryLibraryFacts) -> some View {
         HistoryCard {
             HistoryHeading(title: "From your library")
-            let highlights = HistoryText.highlights(facts.highlights)
+            let highlights = ReadingHistoryWording.highlights(facts.highlights)
             if facts.highlights == 0 {
                 Text("No highlights saved this week.").font(.subheadline).historySecondaryForeground()
             } else if facts.notes == 1 {
@@ -182,12 +182,12 @@ private struct ReadingStatisticsWeek: View {
         HistoryPair {
             VStack(alignment: .leading, spacing: 3) {
                 if let since {
-                    let date = HistoryText.date(since, calendar: calendar, template: "d MMM")
+                    let date = ReadingHistoryWording.date(since, calendar: calendar, template: "d MMM")
                     Text("Estimated · Since \(date)")
                 } else {
                     Text("Estimated")
                 }
-                Text("On \(HistoryText.device(UIDevice.current.userInterfaceIdiom)) and in its backup")
+                Text("On \(ReadingHistoryWording.device) and in its backup")
             }.historySecondaryForeground()
         } trailing: {
             NavigationLink("How it is counted") {

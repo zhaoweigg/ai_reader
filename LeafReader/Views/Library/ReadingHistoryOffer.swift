@@ -42,28 +42,3 @@ struct ReadingHistoryOffer: View {
             .accessibilityIdentifier("historyOfferNotNow")
     }
 }
-
-/// Words the history's screens share.
-enum ReadingHistoryWording {
-    /// "this iPhone" or "this iPad", by the kind of device, never its name.
-    static var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "this iPad" : "this iPhone" }
-
-    /// "2 h 15 min", "45 min", "1 h".
-    static func duration(minutes: Int) -> String {
-        let hours = minutes / 60, rest = minutes % 60
-        if hours == 0 { return "\(rest) min" }
-        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
-    }
-
-    /// "Since 7 Dec · 2 h 15 min · 9 questions". Questions are left out until there is one.
-    static func receipt(_ receipt: HistoryReceipt, calendar: Calendar = .current) -> String {
-        var parts: [String] = []
-        if let since = receipt.since, let date = since.date(in: calendar) {
-            let format = Date.FormatStyle(locale: calendar.locale ?? .autoupdatingCurrent, calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
-            parts.append("Since \(date.formatted(format))")
-        }
-        parts.append(duration(minutes: receipt.minutes))
-        if receipt.questions > 0 { parts.append(receipt.questions == 1 ? "1 question" : "\(receipt.questions) questions") }
-        return parts.joined(separator: " · ")
-    }
-}

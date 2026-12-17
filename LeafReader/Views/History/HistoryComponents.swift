@@ -108,8 +108,8 @@ struct HistoryLegend: View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 16))
         layout {
-            HistoryModeLabel(mode: .read, text: HistoryText.mode(.read, minutes: read))
-            HistoryModeLabel(mode: .listened, text: HistoryText.mode(.listened, minutes: listened))
+            HistoryModeLabel(mode: .read, text: ReadingHistoryWording.mode(.read, minutes: read))
+            HistoryModeLabel(mode: .listened, text: ReadingHistoryWording.mode(.listened, minutes: listened))
         }
         .font(.subheadline)
     }

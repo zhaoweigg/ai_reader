@@ -45,13 +45,13 @@ private struct ReadingBookHistoryPage: View {
                 let calendar = model.history.calendar
                 header(card, book: book)
                 if let day {
-                    HistoryHeading(title: LocalizedStringKey(HistoryText.date(day, calendar: calendar, template: "EEEE d MMMM")))
-                    Text(HistoryText.duration(read + listened)).font(.system(.largeTitle, design: .serif))
+                    HistoryHeading(title: LocalizedStringKey(ReadingHistoryWording.date(day, calendar: calendar, template: "EEEE d MMMM")))
+                    Text(ReadingHistoryWording.duration(minutes: read + listened)).font(.system(.largeTitle, design: .serif))
                         .accessibilityIdentifier("historyTotal")
                 } else {
-                    HistoryWeekHeading(range: HistoryText.week(week.days, calendar: calendar),
-                                       total: HistoryText.duration(read + listened),
-                                       detail: HistoryText.activeDays(days.filter { $0.total > 0 }.count))
+                    HistoryWeekHeading(range: ReadingHistoryWording.week(week.days, calendar: calendar),
+                                       total: ReadingHistoryWording.duration(minutes: read + listened),
+                                       detail: ReadingHistoryWording.activeDays(days.filter { $0.total > 0 }.count))
                 }
                 HistoryLegend(read: read, listened: listened)
                 if read + listened > 0 || questions > 0 {
@@ -62,7 +62,7 @@ private struct ReadingBookHistoryPage: View {
                     }
                 }
                 if let card {
-                    let first = HistoryText.date(card.firstRecorded, calendar: calendar, template: "d MMM")
+                    let first = ReadingHistoryWording.date(card.firstRecorded, calendar: calendar, template: "d MMM")
                     Text(card.startedHere ? "Started on \(first)." : "First recorded on \(first). Reading before that was not recorded.")
                         .font(.footnote).historySecondaryForeground()
                 }
@@ -92,7 +92,7 @@ private struct ReadingBookHistoryPage: View {
                 }
                 if let book {
                     let progress = book.progress.formatted(.percent.precision(.fractionLength(0)))
-                    let highlights = HistoryText.highlights(book.annotations.count)
+                    let highlights = ReadingHistoryWording.highlights(book.annotations.count)
                     Text("Currently at \(progress) · \(highlights)").font(.footnote).historySecondaryForeground()
                         .padding(.top, 3)
                 }
@@ -103,28 +103,28 @@ private struct ReadingBookHistoryPage: View {
     private func breakdown(_ days: [DayMinutes], questions: Int, calendar: Calendar) -> some View {
         HistoryCard {
             ForEach(days.filter { $0.total > 0 }) { cell in
-                let label = HistoryText.date(cell.day, calendar: calendar, template: "EEE d MMM")
+                let label = ReadingHistoryWording.date(cell.day, calendar: calendar, template: "EEE d MMM")
                 HistoryPair {
                     Text(label)
                 } trailing: {
                     VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
                         if cell.read > 0 {
-                            let time = HistoryText.duration(cell.read)
+                            let time = ReadingHistoryWording.duration(minutes: cell.read)
                             HistoryModeLabel(mode: .read, text: String(localized: "\(time) reading"))
                         }
                         if cell.listened > 0 {
-                            let time = HistoryText.duration(cell.listened)
+                            let time = ReadingHistoryWording.duration(minutes: cell.listened)
                             HistoryModeLabel(mode: .listened, text: String(localized: "\(time) listening"))
                         }
                     }
                 }
                 Divider()
             }
-            let questionDays = HistoryText.questionDays(days, calendar: calendar)
+            let questionDays = ReadingHistoryWording.questionDays(days, calendar: calendar)
             HistoryPair {
                 Text("Ask Leaf")
             } trailing: {
-                Text([HistoryText.questions(questions), questionDays].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text([ReadingHistoryWording.questions(questions), questionDays].filter { !$0.isEmpty }.joined(separator: " · "))
                     .historySecondaryForeground()
             }
         }

@@ -80,7 +80,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         confirmBook.tap()
         XCTAssertTrue(clearBook.waitForNonExistence(timeout: 5))
         back(app, from: "Books left out")
-        expectText("historyReceipt", "Since 7 Dec · 1 h 5 min · 4 questions", app: app)
+        expectText("historyReceipt", "Paused · Since 7 Dec · 1 h 5 min · 4 questions", app: app)
 
         let clear = app.buttons["historyClear"]
         reveal(clear, app: app)
@@ -96,10 +96,10 @@ final class ReadingStatisticsUITests: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.89, dy: 0.48)).tap()
         }
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
-        expectText("historyReceipt", "Since 7 Dec · 1 h 5 min · 4 questions", app: app)
+        expectText("historyReceipt", "Paused · Since 7 Dec · 1 h 5 min · 4 questions", app: app)
         tapVisibleCentre(of: clear, in: app)
         confirm.tap()
-        expectText("historyReceipt", "Since 13 Dec · 0 min · 0 questions", app: app)
+        expectText("historyReceipt", "Paused · Since 13 Dec · 0 min", app: app)
         back(app, from: "Reading history")
         app.selectTab("Library")
         openStatistics(app)
@@ -216,7 +216,63 @@ final class ReadingStatisticsUITests: XCTestCase {
         assertChatHidden(app)
     }
 
-    @MainActor private func launch(theme: String, fixture: String? = "week", largest: Bool = false) -> XCUIApplication {
+    @MainActor func testThreeRenderedPagesAppearInDayWeekAndBook() throws {
+        let fixture = try XCTUnwrap(Bundle(for: ReadingStatisticsUITests.self).url(forResource: "ContentsLocation", withExtension: "epub"))
+        let contents = try Data(contentsOf: fixture).base64EncodedString()
+        let app = launch(theme: "day", fixture: nil) { app in
+            app.launchArguments += ["-reader.scrolling", "NO"]
+            app.launchEnvironment["LEAF_UI_CONTENTS_BOOK"] = contents
+            app.launchEnvironment["LEAF_UI_CONTENTS_LOCATOR"] = "section:5"
+            app.launchEnvironment["LEAF_UI_HISTORY_ON"] = "1"
+            app.launchEnvironment["LEAF_UI_HISTORY_CLOCK"] = "12"
+            app.launchEnvironment["LEAF_UI_HISTORY_PROBE"] = "1"
+        }
+        tapVisibleLibraryCard(app.buttons["book-Contents Location"], app: app)
+        let book = app.webViews["bookWebView"]
+        XCTAssertTrue(book.waitForExistence(timeout: 15))
+        XCTAssertTrue(book.staticTexts.firstMatch.waitForExistence(timeout: 10))
+        let probe = element("historyProbe", app: app)
+        for turn in 0...3 {
+            if turn > 0 {
+                // Give every settled page enough confirmed time to survive rounding to whole minutes.
+                Thread.sleep(forTimeInterval: 2)
+                book.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            }
+            let confirmed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (probe.value as? String)?.split(separator: "\n").contains { $0 == "confirmations \(turn)" } == true
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [confirmed], timeout: 8), .completed, "Expected \(turn) settled turns")
+        }
+        book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        let close = app.buttons["closeBook"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        openStatistics(app)
+        let week = app.staticTexts["historyTotal"]
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        let total = week.label
+        XCTAssertNotEqual(total, "0 min", "Confirmed reading should contribute to the week")
+        let chartDays = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "historyDay-"))
+        XCTAssertEqual(chartDays.count, 7)
+        let recorded = chartDays.allElementsBoundByIndex.filter { ($0.value as? String)?.contains("Read ") == true }
+        XCTAssertEqual(recorded.count, 1)
+        let day = try XCTUnwrap(recorded.first)
+        XCTAssertEqual(day.value as? String, "\(total) · Read \(total)")
+        tapVisibleCentre(of: day, in: app)
+        let title = app.staticTexts["historySelectedDay"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertTrue(title.label.hasSuffix(" · " + total), title.label)
+        let row = app.buttons["historyWeekBook-Contents Location"]
+        reveal(row, app: app)
+        XCTAssertTrue(row.label.hasSuffix(total), row.label)
+        tapVisibleCentre(of: row, in: app)
+        expectText("historyTotal", total, app: app)
+        capture("Scaled clock - confirmed pages agree by week, day and book")
+        assertChatHidden(app)
+    }
+
+    @MainActor private func launch(theme: String, fixture: String? = "week", largest: Bool = false,
+                                   configure: (XCUIApplication) -> Void = { _ in }) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.theme", theme, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -229,6 +285,7 @@ final class ReadingStatisticsUITests: XCTestCase {
             "LEAF_UI_CHAT_MOCK": "1"
         ]
         app.launchEnvironment["LEAF_UI_HISTORY_FIXTURE"] = fixture
+        configure(app)
         app.launch()
         setReaderOrientation(.portrait, app: app)
         registerSceneGeometryCleanup(app: app)

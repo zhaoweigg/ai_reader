@@ -19,7 +19,7 @@ private struct ReadingHistorySettingsPage: View {
     @State private var confirmClear = false
     @State private var clearFailed = false
     private var history: any ReadingHistoryQuerying { model.history }
-    private var device: String { HistoryText.device(UIDevice.current.userInterfaceIdiom) }
+    private var device: String { ReadingHistoryWording.device }
 
     init(history: any ReadingHistoryQuerying, bookCard: @escaping (String) -> HistoryBookCard?) {
         _model = StateObject(wrappedValue: ReadingStatisticsModel(history: history))
@@ -36,7 +36,7 @@ private struct ReadingHistorySettingsPage: View {
                 }
                 ReadingHistoryCountingCard()
                 controls
-                Text("On \(device) and in its backup. Not synced. It holds no places and no text from your books or your questions. Ask Leaf cannot read it.")
+                Text("On \(device) and in its backup. Not synced. It holds no places and no text from your books or your questions, and Ask Leaf cannot read it.")
                     .font(.footnote).historySecondaryForeground()
             } else {
                 HistoryUnavailable()
@@ -58,16 +58,18 @@ private struct ReadingHistorySettingsPage: View {
     }
 
     private var receiptLine: some View {
-        let receipt = model.receipt
-        let recorded = [HistoryText.duration(receipt.minutes), HistoryText.questions(receipt.questions)]
-        let parts: [String] = if let since = receipt.since {
-            [String(localized: "Since \(HistoryText.date(since, calendar: history.calendar, template: "d MMM"))")] + recorded
-        } else {
-            recorded
-        }
-        return Text(parts.joined(separator: " · "))
+        Text(receiptText)
             .font(.footnote).historySecondaryForeground().padding(.top, 4)
             .accessibilityIdentifier("historyReceipt")
+    }
+
+    private var receiptText: String {
+        let receipt = model.receipt
+        let settings = history.settings
+        guard settings.enabled || receipt.since != nil else { return String(localized: "Off") }
+        let line = ReadingHistoryWording.receipt(receipt, calendar: history.calendar)
+        if !settings.enabled { return String(localized: "Off · \(line)") }
+        return settings.paused ? String(localized: "Paused · \(line)") : line
     }
 
     private var controls: some View {

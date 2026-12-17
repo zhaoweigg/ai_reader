@@ -46,8 +46,8 @@ struct HistoryLibraryFacts {
     var finished = 0
 }
 
-enum HistoryText {
-    static func duration(_ minutes: Int) -> String {
+enum ReadingHistoryWording {
+    static func duration(minutes: Int) -> String {
         let hours = minutes / 60
         let remainder = minutes % 60
         if hours == 0 { return String(localized: "\(remainder) min") }
@@ -84,9 +84,11 @@ enum HistoryText {
     }
 
     static func mode(_ mode: HistoryMode, minutes: Int) -> String {
-        let time = duration(minutes)
+        let time = duration(minutes: minutes)
         return mode == .read ? String(localized: "Read \(time)") : String(localized: "Listened \(time)")
     }
+
+    static var device: String { device(UIDevice.current.userInterfaceIdiom) }
 
     static func device(_ idiom: UIUserInterfaceIdiom) -> String {
         switch idiom {
@@ -94,6 +96,17 @@ enum HistoryText {
         case .pad: String(localized: "this iPad")
         default: String(localized: "this device")
         }
+    }
+
+    static func receipt(_ receipt: HistoryReceipt, calendar: Calendar = .current) -> String {
+        var parts: [String] = []
+        if let since = receipt.since {
+            let recorded = date(since, calendar: calendar, template: "d MMM")
+            parts.append(String(localized: "Since \(recorded)"))
+        }
+        parts.append(duration(minutes: receipt.minutes))
+        if receipt.questions > 0 { parts.append(questions(receipt.questions)) }
+        return parts.joined(separator: " · ")
     }
 
     static func tokens(_ count: Int?) -> String {
@@ -104,6 +117,7 @@ enum HistoryText {
     static func date(_ day: LocalDay, calendar: Calendar, template: String) -> String {
         guard let date = day.date(in: calendar) else { return "" }
         let formatter = DateFormatter()
+        formatter.locale = calendar.locale ?? .autoupdatingCurrent
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         if formatter.locale.language.languageCode?.identifier == "en" {

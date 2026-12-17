@@ -42,7 +42,7 @@ struct HistoryWeekChart: View {
                         .padding(.horizontal, 4)
                         .frame(height: plotHeight + 28)
                         Rectangle().fill(theme.foreground.opacity(0.18)).frame(height: 1)
-                        Text(HistoryText.date(day.day, calendar: calendar, template: "EEE"))
+                        Text(ReadingHistoryWording.date(day.day, calendar: calendar, template: "EEE"))
                             .fontWeight(selected == day.day ? .bold : .regular)
                             .foregroundStyle(theme.foreground.opacity(selected == day.day ? 1 : 0.76))
                             .lineLimit(1)
@@ -60,7 +60,7 @@ struct HistoryWeekChart: View {
         ForEach(days) { day in
             dayElement(day) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(HistoryText.date(day.day, calendar: calendar, template: "EEEE"))
+                    Text(ReadingHistoryWording.date(day.day, calendar: calendar, template: "EEEE"))
                         .fontWeight(selected == day.day ? .bold : .regular)
                     Text(daySummary(day)).font(.subheadline).historySecondaryForeground()
                     if amount(day) > 0 {
@@ -80,15 +80,15 @@ struct HistoryWeekChart: View {
     private func amount(_ day: DayMinutes) -> Int { questions ? day.questions : day.total }
 
     private func daySummary(_ day: DayMinutes) -> String {
-        if questions { return HistoryText.questions(day.questions) }
-        let total = HistoryText.duration(day.total)
-        let split = HistoryText.modes(read: day.read, listened: day.listened)
+        if questions { return ReadingHistoryWording.questions(day.questions) }
+        let total = ReadingHistoryWording.duration(minutes: day.total)
+        let split = ReadingHistoryWording.modes(read: day.read, listened: day.listened)
         return split.isEmpty ? total : total + " · " + split
     }
 
     @ViewBuilder private func dayElement<Content: View>(_ day: DayMinutes, @ViewBuilder content: () -> Content) -> some View {
-        let label = HistoryText.date(day.day, calendar: calendar, template: "EEEE d MMMM")
-        let id = (questions ? "historyQuestionDay-" : "historyDay-") + HistoryText.dayID(day.day)
+        let label = ReadingHistoryWording.date(day.day, calendar: calendar, template: "EEEE d MMMM")
+        let id = (questions ? "historyQuestionDay-" : "historyDay-") + ReadingHistoryWording.dayID(day.day)
         if let onSelect {
             Button { onSelect(day.day) } label: { content() }
                 .buttonStyle(.plain)
