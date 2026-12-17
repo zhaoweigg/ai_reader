@@ -155,7 +155,7 @@ final class ReadingGoalsUITests: XCTestCase {
         app.navigationBars.buttons["Edit goal"].tap()
         let stepper = app.steppers["goalTarget"]
         XCTAssertTrue(stepper.waitForExistence(timeout: 5))
-        stepper.buttons["Increment"].tap()
+        stepper.buttons["goalTarget-Increment"].tap()
         XCTAssertTrue(app.staticTexts["4 of 13 books in 2027 · Behind"].exists)
         capture("Edit target previews the updated pace")
         app.buttons["goalSave"].tap()
@@ -185,7 +185,7 @@ final class ReadingGoalsUITests: XCTestCase {
         let clear = app.buttons["historyClear"]
         reveal(clear, in: app)
         tapVisibleCentre(of: clear, in: app)
-        app.buttons["confirmHistoryClear"].tap()
+        app.buttons["confirmHistoryClear"].firstMatch.tap()
         app.selectTab("Library")
         openFinished(app)
         let line = app.buttons["goalLine"]
@@ -194,7 +194,7 @@ final class ReadingGoalsUITests: XCTestCase {
         let erase = app.buttons["goalErase"]
         reveal(erase, in: app)
         tapVisibleCentre(of: erase, in: app)
-        let confirm = app.buttons["confirmGoalErase"]
+        let confirm = app.buttons["confirmGoalErase"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         XCTAssertTrue(app.buttons["goalOffer"].waitForExistence(timeout: 5))
@@ -258,11 +258,16 @@ final class ReadingGoalsUITests: XCTestCase {
         tapVisibleCentre(of: card, in: app)
         let pdf = app.descendants(matching: .any)["bookPDFView"].firstMatch
         XCTAssertTrue(pdf.waitForExistence(timeout: 10))
-        let close = app.buttons["closeBook"]
-        if !close.exists { pdf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        showReaderControls(app, surface: pdf)
         app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.6)
-        if close.exists { pdf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        showReaderControls(app, surface: pdf)
+        XCTAssertEqual(app.staticTexts["readerChapterTitle"].label, "Page 3 of 4")
+        pdf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["closeBook"].waitForNonExistence(timeout: 3))
         for _ in 0..<4 { pdf.swipeUp() }
+        showReaderControls(app, surface: pdf)
+        XCTAssertEqual(app.staticTexts["readerChapterTitle"].label, "Page 4 of 4")
+        XCTAssertEqual(app.staticTexts["readerProgressLabel"].label, "100%")
         closeReader(app, surface: pdf)
         assertOneNewFinish(app, year: year)
     }
@@ -280,11 +285,20 @@ final class ReadingGoalsUITests: XCTestCase {
         return year
     }
 
-    @MainActor private func closeReader(_ app: XCUIApplication, surface: XCUIElement) {
+    @MainActor private func showReaderControls(_ app: XCUIApplication, surface: XCUIElement) {
         let close = app.buttons["closeBook"]
-        if !close.exists { surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        if !close.exists {
+            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if !close.waitForExistence(timeout: 2) {
+                surface.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.40)).tap()
+            }
+        }
         XCTAssertTrue(close.waitForExistence(timeout: 5))
-        close.tap()
+    }
+
+    @MainActor private func closeReader(_ app: XCUIApplication, surface: XCUIElement) {
+        showReaderControls(app, surface: surface)
+        app.buttons["closeBook"].tap()
     }
 
     @MainActor private func assertOneNewFinish(_ app: XCUIApplication, year: Int) {
@@ -298,6 +312,13 @@ final class ReadingGoalsUITests: XCTestCase {
         let segmented = app.segmentedControls["libraryFilter"]
         let tab = segmented.buttons["Finished"]
         reveal(tab, in: app)
+        // Bring the far-right segment above the floating Ask Leaf button on short iPhones.
+        let targetY = app.frame.minY + app.frame.height * 0.32
+        for _ in 0..<4 where tab.frame.midY > targetY + 15 {
+            let drag = app.coordinate(withNormalizedOffset: CGVector(dx: 0.46, dy: 0.72))
+            drag.press(forDuration: 0.05, thenDragTo: drag.withOffset(CGVector(dx: 0, dy: max(-320, targetY - tab.frame.midY))),
+                       withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
         tapVisibleCentre(of: tab, in: app)
         XCTAssertTrue(tab.isSelected)
     }

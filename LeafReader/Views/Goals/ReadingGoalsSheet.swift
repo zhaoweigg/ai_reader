@@ -106,18 +106,14 @@ struct ReadingGoalsSheet: View {
                 }
             }
             Text("How many books would you like to finish in \(String(draft.year))?")
-                .foregroundStyle(.secondary)
             HStack {
                 Text(String(draft.target))
                     .font(.system(size: targetSize, design: .serif))
                     .accessibilityHidden(true)
                 Spacer(minLength: 4)
-                Stepper(value: Binding(get: { draft.target }, set: { self.draft?.target = $0 }), in: ReadingGoalRules.targets) {
-                    Text("Book target").accessibilityValue("\(draft.target)")
-                }
+                Stepper("Book target", value: Binding(get: { draft.target }, set: { self.draft?.target = $0 }),
+                        in: ReadingGoalRules.targets)
                 .labelsHidden()
-                .accessibilityLabel("Book target")
-                .accessibilityValue("\(draft.target)")
                 .accessibilityIdentifier("goalTarget")
             }
             if let preview = editedPreview(draft) {
@@ -133,7 +129,6 @@ struct ReadingGoalsSheet: View {
             }
             Text("Counts books in Leaf that you finish or mark as finished. Leaf keeps a short list of them, with title and author, even after a book leaves your library.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
             syncLine
         }
         .padding(16)

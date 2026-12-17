@@ -34,6 +34,7 @@ struct GoalBooksView: View {
         .navigationTitle("Books in \(String(year))")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(theme.canvas, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if let goal, goal.phase != .closed {
                 ToolbarItem(placement: .topBarTrailing) { Button("Edit goal") { editing = true } }
@@ -103,6 +104,8 @@ struct GoalBooksView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(14)
+        .contentMargins(.top, 4, for: .scrollContent)
         .leafFormStyle()
     }
 
@@ -167,7 +170,7 @@ struct GoalBooksView: View {
                 Text(detail).font(.subheadline.weight(.semibold))
                 if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Button {
-                    withAnimation { showingPace.toggle() }
+                    showingPace.toggle()
                 } label: {
                     Label("How pace works", systemImage: showingPace ? "chevron.down" : "chevron.right")
                         .font(.subheadline)
@@ -219,8 +222,10 @@ struct GoalBooksView: View {
             !libraryBook.isFinished && libraryBook.lastOpenedAt != nil ? "Reading again now" : nil as String?
         } else { "No longer in your library" }
         return bookRow(book.title, fingerprint: book.book, detail: [date, residency].compactMap { $0 }.joined(separator: " · ")) {
-            Button("Take off", role: .destructive) {
+            Button(role: .destructive) {
                 perform { undo = try goals.takeOff(year: year, book: book.book) }
+            } label: {
+                Text("Take off").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("goalTakeOff-\(book.title)")
@@ -233,9 +238,13 @@ struct GoalBooksView: View {
             ? "Finished around \(day) on another device · date uncertain · not counted yet"
             : "Finished \(day) on another device · not counted yet"
         return bookRow(candidate.title, fingerprint: candidate.book, detail: detail) {
-            Button("Count it") { perform { try goals.count(candidate, year: year) } }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("goalCountIt-\(candidate.title)")
+            Button {
+                perform { try goals.count(candidate, year: year) }
+            } label: {
+                Text("Count it").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("goalCountIt-\(candidate.title)")
         }
         .swipeActions(allowsFullSwipe: false) {
             Button("Leave out") { perform { try goals.leaveOut(candidate, year: year) } }
@@ -256,7 +265,7 @@ struct GoalBooksView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            action().font(.subheadline).frame(minHeight: 44)
+            action().font(.subheadline)
         }
         .padding(.vertical, 5)
     }

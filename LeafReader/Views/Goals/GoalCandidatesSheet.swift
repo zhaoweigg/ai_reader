@@ -10,12 +10,16 @@ struct GoalCandidatesSheet: View {
     @State private var selected: Set<String> = []
 
     var body: some View {
+        let ordered = candidates.sorted { first, second in
+            if first.uncertain != second.uncertain { return !first.uncertain }
+            return first.day < second.day
+        }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Leaf shows \(candidates.count) \(candidates.count == 1 ? "book" : "books") as finished in \(String(year)). Tick the ones to count.")
                 VStack(spacing: 0) {
-                    ForEach(candidates) { candidate in
-                        if candidate.id != candidates.first?.id { Divider() }
+                    ForEach(ordered) { candidate in
+                        if candidate.id != ordered.first?.id { Divider() }
                         candidateRow(candidate)
                     }
                 }

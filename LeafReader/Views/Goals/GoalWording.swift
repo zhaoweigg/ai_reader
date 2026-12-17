@@ -16,16 +16,19 @@ enum GoalWording {
     static func line(_ goal: BooksGoalSummary, pace: PaceWord?, bundle: Bundle = .main) -> String {
         switch goal.phase {
         case .upcoming:
-            String(format: localized("%d books in %d · Starts 1 Jan", bundle), goal.target, goal.year)
+            String(format: localized(goal.target == 1 ? "%d book in %d · Starts 1 Jan" : "%d books in %d · Starts 1 Jan", bundle),
+                   goal.target, goal.year)
         case .closed:
             String(format: localized(goal.count == 1 ? "%d book in %d" : "%d books in %d", bundle),
                    goal.count, goal.year)
         case .open where goal.count > goal.target:
             String(format: localized("%d books in %d · goal was %d", bundle), goal.count, goal.year, goal.target)
         case .open where goal.count == goal.target:
-            String(format: localized("%d of %d books in %d · Goal met", bundle), goal.count, goal.target, goal.year)
+            String(format: localized(goal.target == 1 ? "%d of %d book in %d · Goal met" : "%d of %d books in %d · Goal met", bundle),
+                   goal.count, goal.target, goal.year)
         case .open:
-            withPace(String(format: localized("%d of %d books in %d", bundle), goal.count, goal.target, goal.year),
+            withPace(String(format: localized(goal.target == 1 ? "%d of %d book in %d" : "%d of %d books in %d", bundle),
+                                  goal.count, goal.target, goal.year),
                      pace, bundle: bundle)
         }
     }

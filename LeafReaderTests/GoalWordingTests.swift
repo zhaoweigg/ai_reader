@@ -24,6 +24,15 @@ final class GoalWordingTests: XCTestCase {
         XCTAssertEqual(GoalWording.offer(year: 2028, bundle: english), "Set a goal for 2028")
     }
 
+    func testOneBookTargetUsesSingular() throws {
+        let english = try language("en")
+        var single = goal(count: 0, phase: .upcoming)
+        single.target = 1
+        XCTAssertEqual(GoalWording.line(single, pace: nil, bundle: english), "1 book in 2027 · Starts 1 Jan")
+        single.phase = .open
+        XCTAssertEqual(GoalWording.line(single, pace: .onTrack, bundle: english), "0 of 1 book in 2027 · On track")
+    }
+
     func testChineseWordingAndVoiceOver() throws {
         let chinese = try language("zh-Hans")
         let open = goal(count: 3)

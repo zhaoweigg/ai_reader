@@ -407,8 +407,13 @@ struct LibraryView: View {
                             Spacer(minLength: 6)
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
                         }
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 10)
                         .frame(minHeight: 44)
+                        .overlay {
+                            if goalOnFinished == nil {
+                                Capsule().strokeBorder(theme.accent, lineWidth: 2)
+                            }
+                        }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

@@ -103,3 +103,6 @@
 "%d of %d books in %d · Goal met" = "%3$d 年读完 %1$d / %2$d 本 · 目标达成";
 "%d of %d books in %d" = "%3$d 年读完 %1$d / %2$d 本";
 "Your goal was %d" = "目标是 %d 本";
+"%d book in %d · Starts 1 Jan" = "%2$d 年读完 %1$d 本 · 1 月 1 日开始";
+"%d of %d book in %d · Goal met" = "%3$d 年读完 %1$d / %2$d 本 · 目标达成";
+"%d of %d book in %d" = "%3$d 年读完 %1$d / %2$d 本";

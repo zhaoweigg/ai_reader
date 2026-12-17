@@ -101,3 +101,6 @@
 "behind pace" = "behind pace";
 "%@. Show counted books." = "%@. Show counted books.";
 "%@, %@. Show counted books." = "%@, %@. Show counted books.";
+"%d book in %d · Starts 1 Jan" = "%d book in %d · Starts 1 Jan";
+"%d of %d book in %d · Goal met" = "%d of %d book in %d · Goal met";
+"%d of %d book in %d" = "%d of %d book in %d";
