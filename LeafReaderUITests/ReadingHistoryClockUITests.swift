@@ -124,6 +124,20 @@ final class ReadingHistoryClockUITests: XCTestCase {
         let to = book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.3 : 0.75))
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
     }
+    /// With Ask Leaf open a tap in the book shows or hides the controls, so turn the way a reader
+    /// would there: a swipe in Pages, a drag in Scroll, both in the book above the panel.
+    @MainActor private func turnAboveAskLeaf(_ app: XCUIApplication, flow: String) {
+        let book = surface(app), panel = app.otherElements["readerChatPanel"]
+        let panelTop = (panel.frame.minY - book.frame.minY) / book.frame.height
+        if flow == "Pages" {
+            let y = max(0.12, panelTop * 0.45)
+            book.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: y))
+                .press(forDuration: 0.02, thenDragTo: book.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: y)), withVelocity: .fast, thenHoldForDuration: 0)
+        } else {
+            book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: panelTop - 0.04))
+                .press(forDuration: 0.05, thenDragTo: book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: max(0.08, panelTop - 0.36))), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+    }
     @MainActor private func rotate(_ direction: UIDeviceOrientation, _ app: XCUIApplication) {
         setReaderOrientation(direction, app: app)
         Thread.sleep(forTimeInterval: 2)
@@ -171,7 +185,8 @@ final class ReadingHistoryClockUITests: XCTestCase {
         XCTAssertEqual(state.confirmations, 0, "Opening at the saved place confirms nothing: \(state.summary)")
         XCTAssertEqual(state.jumps, 0, "Opening is not a jump: \(state.summary)")
         func turn(forward: Bool) { flow == "Pages" ? tapTurn(app, forward: forward) : dragScroll(app, forward: forward) }
-        var count = 0, jumps = 0
+        // A slider drag can seek more than once; a jump files a span only when reading came before it.
+        var count = 0, jumps = 0, jumpsAfterReading = 0
         for index in 1...4 { turn(forward: true); count += 1; expectConfirmations(count, app, "\(flow) forward \(index)") }
         capture("\(flow) after four turns")
         turn(forward: false); count += 1; expectConfirmations(count, app, "\(flow) back one")
@@ -191,7 +206,7 @@ final class ReadingHistoryClockUITests: XCTestCase {
         app.buttons["openReaderChat"].tap()
         XCTAssertTrue(app.otherElements["readerChatPanel"].waitForExistence(timeout: 8))
         Thread.sleep(forTimeInterval: 2)
-        for index in 1...2 { turn(forward: true); count += 1; expectConfirmations(count, app, "\(flow) turn \(index) with Ask Leaf open") }
+        for index in 1...2 { turnAboveAskLeaf(app, flow: flow); count += 1; expectConfirmations(count, app, "\(flow) turn \(index) with Ask Leaf open") }
         XCTAssertTrue(app.otherElements["readerChatPanel"].exists, "Ask Leaf stays open through turns")
         state = probe(app)
         XCTAssertGreaterThan(state.openAskLeaf, 1, "Time with Ask Leaf open is kept apart: \(state.summary)")
@@ -216,20 +231,21 @@ final class ReadingHistoryClockUITests: XCTestCase {
         XCTAssertTrue(result.waitForExistence(timeout: 15))
         result.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 8))
-        jumps += 1
+        jumps += 1; jumpsAfterReading += 1
         state = expectProbe(app, "\(flow) a search result is a jump") { $0.jumps == jumps }
         expectConfirmations(count, app, "\(flow) after the search jump")
         showControls(app)
         app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.5)
-        jumps += 1
-        expectProbe(app, "\(flow) the slider is a jump") { $0.jumps == jumps }
+        jumps = expectProbe(app, "\(flow) the slider is a jump") { $0.jumps > jumps }.jumps
         expectConfirmations(count, app, "\(flow) after the slider")
+        jumps = probe(app).jumps
 
         // The start of the book: Contents to the first chapter, and back from there moves nothing.
         contentsJump(app)
         jumps += 1
-        expectProbe(app, "\(flow) Contents is a jump") { $0.jumps == jumps }
+        jumps = expectProbe(app, "\(flow) Contents is a jump") { $0.jumps >= jumps }.jumps
         expectConfirmations(count, app, "\(flow) after the Contents jump")
+        jumps = probe(app).jumps
         turn(forward: false)
         expectConfirmations(count, app, "\(flow) back at the start of the book")
         capture("\(flow) the start of the book")
@@ -238,8 +254,8 @@ final class ReadingHistoryClockUITests: XCTestCase {
         // The end of the book: reading onto it finishes the book, once.
         showControls(app)
         app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.97)
-        jumps += 1
-        expectProbe(app, "\(flow) the slider toward the end") { $0.jumps == jumps }
+        jumpsAfterReading += 1
+        expectProbe(app, "\(flow) the slider toward the end") { $0.jumps > jumps }
         for _ in 0..<10 where probe(app).finishes.isEmpty {
             turn(forward: true)
             Thread.sleep(forTimeInterval: 1.5)
@@ -253,7 +269,7 @@ final class ReadingHistoryClockUITests: XCTestCase {
         XCTAssertEqual(state.spans.reduce(0) { $0 + (Int($1.components(separatedBy: "|")[2]) ?? 0) }, read, "Every confirmation is in a span: \(state.summary)")
         XCTAssertEqual(state.spans.last?.components(separatedBy: "|")[3], "closed", state.summary)
         XCTAssertEqual(Set(state.spans.map { $0.components(separatedBy: "|")[6] }).count, 1, "One sitting: \(state.summary)")
-        XCTAssertEqual(state.spans.filter { $0.contains("|jump|") }.count, jumps, "One span closed by each jump: \(state.summary)")
+        XCTAssertEqual(state.spans.filter { $0.contains("|jump|") }.count, jumpsAfterReading, "A span closed by each jump that followed reading: \(state.summary)")
 
         // Reopening at the saved place, and leaving at once, earns nothing.
         let filed = state.spans.count
@@ -292,7 +308,8 @@ final class ReadingHistoryClockUITests: XCTestCase {
         // The slider is a jump; reading on from the start to the last page finishes the book.
         showControls(app)
         app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0)
-        expectProbe(app, "the slider is a jump") { $0.jumps == 1 }
+        // PDFKit pages through on the way, so one drag can be more than one jump; none earns anything.
+        expectProbe(app, "the slider is a jump") { $0.jumps >= 1 }
         expectConfirmations(count, app, "PDF after the slider")
         for _ in 0..<3 { page(true); expectConfirmations(count, app, "PDF reading on to page \(count)") }
         var state = probe(app)
@@ -422,10 +439,8 @@ final class ReadingHistoryOfferUITests: XCTestCase {
     @MainActor private func openHistorySettings(_ app: XCUIApplication) {
         app.selectTab("Settings")
         let row = app.buttons["openReadingHistory"]
-        for _ in 0..<12 where !(row.exists && row.frame.minY > app.frame.height * 0.15 && row.frame.maxY < app.frame.height * 0.82) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-                .press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
-        }
+        // Short drags at the side: a drag over the appearance sliders moves the slider, not the form.
+        revealSettingsRow(row, app: app)
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         tapVisibleCentre(of: row, in: app)
         XCTAssertTrue(app.switches["historyEnabled"].waitForExistence(timeout: 8))
