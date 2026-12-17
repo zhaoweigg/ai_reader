@@ -238,7 +238,7 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).environment(\.readingHistory, history).environmentObject(goals).environment(\.readingGoals, goals).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView(defaults: readingDefaults).environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).environment(\.readingHistory, history).environmentObject(goals).environment(\.readingGoals, goals).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .environment(\.coverSearch, UITesting.isActive ? UITestCoverSearchClient() as any CoverSearching : CoverSearchClient())
             .background(UITestSceneGeometryBridge())
@@ -278,10 +278,15 @@ struct AppView: View {
     @State private var tab = AppTab.library
     @State private var discoverStack = UUID()
     @StateObject private var discoverChat = TabChat()
+    @StateObject private var goalLibraryVisibility: GoalLibraryVisibility
     @State private var importing = false
     @State private var destination: ReadingDestination?
     @State private var pendingURLs: [URL] = []
     @State private var drainingImports = false
+
+    init(defaults: UserDefaults = .standard) {
+        _goalLibraryVisibility = StateObject(wrappedValue: GoalLibraryVisibility(defaults: defaults))
+    }
     var body: some View {
         TabView(selection: $tab) {
             LibraryView(onImport: { importing = true }, onOpen: { open($0) },
@@ -301,6 +306,7 @@ struct AppView: View {
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(AppTab.settings)
         }
+        .environmentObject(goalLibraryVisibility)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls): enqueue(urls)

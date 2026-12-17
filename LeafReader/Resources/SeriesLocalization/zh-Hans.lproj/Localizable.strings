@@ -82,3 +82,24 @@
 "Small covers" = "小封面";
 "%lld across" = "每行 %lld 本";
 "Favorite" = "已收藏";
+
+"Books · %d of %d" = "读完 · %d / %d 本";
+"Books · %d this year" = "今年读完 · %d 本";
+"Books this year, %d" = "今年读完 %d 本书";
+"Books this year, %d of %d" = "今年的目标是 %2$d 本，已读完 %1$d 本";
+"Ahead" = "超前";
+"On track" = "按计划";
+"Behind" = "落后";
+"ahead of pace" = "进度超前";
+"on track" = "进度符合计划";
+"behind pace" = "进度落后";
+"%@. Show counted books." = "%@。查看计入的书籍。";
+"%@, %@. Show counted books." = "%@，%@。查看计入的书籍。";
+"Set a goal for %d" = "设定 %d 年的目标";
+"%d books in %d · Starts 1 Jan" = "%2$d 年读完 %1$d 本 · 1 月 1 日开始";
+"%d book in %d" = "%2$d 年读完 %1$d 本";
+"%d books in %d" = "%2$d 年读完 %1$d 本";
+"%d books in %d · goal was %d" = "%2$d 年读完 %1$d 本 · 目标是 %3$d 本";
+"%d of %d books in %d · Goal met" = "%3$d 年读完 %1$d / %2$d 本 · 目标达成";
+"%d of %d books in %d" = "%3$d 年读完 %1$d / %2$d 本";
+"Your goal was %d" = "目标是 %d 本";
