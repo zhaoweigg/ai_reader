@@ -117,7 +117,6 @@ enum ReadingHistoryWording {
     static func date(_ day: LocalDay, calendar: Calendar, template: String) -> String {
         guard let date = day.date(in: calendar) else { return "" }
         let formatter = DateFormatter()
-        formatter.locale = calendar.locale ?? .autoupdatingCurrent
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         if formatter.locale.language.languageCode?.identifier == "en" {

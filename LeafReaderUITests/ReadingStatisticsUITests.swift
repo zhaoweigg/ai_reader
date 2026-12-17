@@ -6,6 +6,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         openStatistics(app)
         expectText("historyTotal", "2 h 15 min", app: app)
         expectText("historyActiveDays", "on 5 of 7 days", app: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "7–13 Dec 2026")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Read 1 h 30 min"].exists)
         XCTAssertTrue(app.staticTexts["Listened 45 min"].exists)
         XCTAssertTrue(app.staticTexts["3 highlights saved this week, 1 of them has a note now."].exists)
