@@ -49,6 +49,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         let resume = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Currently at ")).firstMatch
         XCTAssertEqual(resume.label, "Currently at 64% · 3 highlights")
         assertChatHidden(app)
+        capture("Night portrait - one book from About")
     }
 
     @MainActor func testPauseLeaveOutAndClear() {
@@ -61,7 +62,6 @@ final class ReadingStatisticsUITests: XCTestCase {
         capture("Night portrait - Settings receipt and counting")
         let pause = app.buttons["openHistoryPause"]
         reveal(pause, app: app)
-        capture("Night portrait - Settings counting and privacy controls")
         tapVisibleCentre(of: pause, in: app)
         flip(app.switches["historyPaused"], to: "1")
         back(app, from: "Pause reading history")
@@ -75,7 +75,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         XCTAssertTrue(clearBook.exists, "Leaving out a book keeps its history.")
         reveal(clearBook, app: app)
         tapVisibleCentre(of: clearBook, in: app)
-        let confirmBook = app.buttons["confirmBookHistoryClear"]
+        let confirmBook = app.buttons.matching(identifier: "confirmBookHistoryClear").firstMatch
         XCTAssertTrue(confirmBook.waitForExistence(timeout: 5))
         confirmBook.tap()
         XCTAssertTrue(clearBook.waitForNonExistence(timeout: 5))
@@ -85,13 +85,15 @@ final class ReadingStatisticsUITests: XCTestCase {
         let clear = app.buttons["historyClear"]
         reveal(clear, app: app)
         tapVisibleCentre(of: clear, in: app)
-        let confirm = app.buttons["confirmHistoryClear"]
+        let confirm = app.buttons.matching(identifier: "confirmHistoryClear").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        app.buttons["Cancel"].tap()
+        capture("Night portrait - Confirm clearing reading history")
+        app.sheets.firstMatch.buttons.matching(identifier: "Cancel").firstMatch.tap()
         XCTAssertTrue(clear.exists)
         tapVisibleCentre(of: clear, in: app)
         confirm.tap()
         expectText("historyReceipt", "Since 13 Dec · 0 min · 0 questions", app: app)
+        back(app, from: "Reading history")
         app.selectTab("Library")
         openStatistics(app)
         expectText("historyTotal", "0 min", app: app)

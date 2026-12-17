@@ -57,7 +57,7 @@ private struct ReadingStatisticsWeek: View {
                 Text("See the time you spend reading and listening, and the books behind it.")
                 Text("Includes counts of Ask Leaf questions. No question text is copied.")
                 Text("It stays on \(HistoryText.device(UIDevice.current.userInterfaceIdiom)) and in its backup.")
-                    .foregroundStyle(.secondary)
+                    .historySecondaryForeground()
                 Button("Keep reading history") { model.history.answerOffer(keep: true) }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
@@ -71,7 +71,7 @@ private struct ReadingStatisticsWeek: View {
         HistoryCard {
             HistoryHeading(title: "Books this week")
             if books.isEmpty {
-                Text("No reading or listening recorded this week.").font(.subheadline).foregroundStyle(.secondary)
+                Text("No reading or listening recorded this week.").font(.subheadline).historySecondaryForeground()
             }
             ForEach(books) { book in
                 Divider()
@@ -84,7 +84,7 @@ private struct ReadingStatisticsWeek: View {
         HistoryCard(outlined: true) {
             let date = HistoryText.date(day.day, calendar: calendar, template: "EEEE d MMMM")
             let time = HistoryText.duration(day.total)
-            (Text(date).fontWeight(.semibold) + Text(" · \(time)").foregroundStyle(.secondary))
+            (Text(date).fontWeight(.semibold) + Text(" · \(time)").foregroundColor(theme.foreground.opacity(0.76)))
                 .font(.headline)
                 .padding(.bottom, 8)
                 .accessibilityAddTraits(.isHeader)
@@ -97,7 +97,7 @@ private struct ReadingStatisticsWeek: View {
                 return lhs == rhs ? $0.questions > $1.questions : lhs > rhs
             }
             if matching.isEmpty && day.questions == 0 {
-                Text("No activity recorded on this day.").font(.subheadline).foregroundStyle(.secondary)
+                Text("No activity recorded on this day.").font(.subheadline).historySecondaryForeground()
             }
             ForEach(matching) { book in
                 Divider()
@@ -109,7 +109,7 @@ private struct ReadingStatisticsWeek: View {
                 HistoryPair {
                     Text("Outside a book")
                 } trailing: {
-                    Text(HistoryText.asked(outside)).foregroundStyle(.secondary)
+                    Text(HistoryText.asked(outside)).historySecondaryForeground()
                 }
             }
         }
@@ -148,8 +148,8 @@ private struct ReadingStatisticsWeek: View {
                     Text("Ask Leaf").font(.headline)
                 } trailing: {
                     HStack(spacing: 6) {
-                        Text(detail).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        Text(detail).historySecondaryForeground()
+                        Image(systemName: "chevron.right").font(.caption).historySecondaryForeground()
                             .accessibilityHidden(true)
                     }.layoutPriority(1)
                 }
@@ -164,16 +164,16 @@ private struct ReadingStatisticsWeek: View {
             HistoryHeading(title: "From your library")
             let highlights = HistoryText.highlights(facts.highlights)
             if facts.highlights == 0 {
-                Text("No highlights saved this week.").font(.subheadline).foregroundStyle(.secondary)
+                Text("No highlights saved this week.").font(.subheadline).historySecondaryForeground()
             } else if facts.notes == 1 {
-                Text("\(highlights) saved this week, 1 of them has a note now.").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(highlights) saved this week, 1 of them has a note now.").font(.subheadline).historySecondaryForeground()
             } else {
-                Text("\(highlights) saved this week, \(facts.notes) of them have notes now.").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(highlights) saved this week, \(facts.notes) of them have notes now.").font(.subheadline).historySecondaryForeground()
             }
             switch facts.finished {
-            case 0: Text("No book finished.").font(.subheadline).foregroundStyle(.secondary)
-            case 1: Text("1 book finished.").font(.subheadline).foregroundStyle(.secondary)
-            default: Text("\(facts.finished) books finished.").font(.subheadline).foregroundStyle(.secondary)
+            case 0: Text("No book finished.").font(.subheadline).historySecondaryForeground()
+            case 1: Text("1 book finished.").font(.subheadline).historySecondaryForeground()
+            default: Text("\(facts.finished) books finished.").font(.subheadline).historySecondaryForeground()
             }
         }
     }
@@ -188,7 +188,7 @@ private struct ReadingStatisticsWeek: View {
                     Text("Estimated")
                 }
                 Text("On \(HistoryText.device(UIDevice.current.userInterfaceIdiom)) and in its backup")
-            }.foregroundStyle(.secondary)
+            }.historySecondaryForeground()
         } trailing: {
             NavigationLink("How it is counted") {
                 HistoryPage(title: "How it is counted") { ReadingHistoryCountingCard() }
@@ -230,9 +230,9 @@ struct HistoryBookRow: View {
                     if !detail.isEmpty {
                         if let mode {
                             HistoryModeLabel(mode: mode, text: detail)
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).historySecondaryForeground()
                         } else {
-                            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                            Text(detail).font(.subheadline).historySecondaryForeground()
                         }
                     }
                 }
@@ -240,7 +240,7 @@ struct HistoryBookRow: View {
                 if let trailing { Text(trailing).font(.subheadline.weight(.semibold)).fixedSize() }
                 if chevron {
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                        .historySecondaryForeground().accessibilityHidden(true)
                 }
             }
         }

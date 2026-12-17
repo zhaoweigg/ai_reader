@@ -12,9 +12,10 @@ struct HistoryPage<Content: View>: View {
                 .frame(maxWidth: 660, alignment: .leading)
                 .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(theme.foreground, theme.foreground.opacity(0.76))
+        .foregroundStyle(theme.foreground)
         .background(theme.canvas.ignoresSafeArea())
         .toolbarBackground(theme.canvas, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -68,11 +69,11 @@ struct HistoryWeekHeading: View {
                     Text("This week · \(range)")
                 }
             }
-            .font(.footnote.weight(.bold)).textCase(.uppercase).foregroundStyle(.secondary)
+            .font(.footnote.weight(.bold)).textCase(.uppercase).historySecondaryForeground()
             Text(total).font(.system(size: totalSize, design: .serif))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("historyTotal")
-            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            Text(detail).font(.subheadline).historySecondaryForeground()
                 .accessibilityIdentifier("historyActiveDays")
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -173,5 +174,18 @@ struct HistoryStoredCover: View {
             }
         }
         .frame(width: width).accessibilityHidden(true)
+    }
+}
+
+
+extension View {
+    func historySecondaryForeground() -> some View { modifier(HistorySecondaryForeground()) }
+}
+
+private struct HistorySecondaryForeground: ViewModifier {
+    @Environment(\.leafTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(theme.foreground.opacity(0.76))
     }
 }

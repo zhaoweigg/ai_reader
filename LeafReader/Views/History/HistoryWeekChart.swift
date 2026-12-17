@@ -32,7 +32,7 @@ struct HistoryWeekChart: View {
                         VStack(spacing: 4) {
                             Spacer(minLength: 0)
                             Text(amount(day) == 0 ? "–" : amount(day).formatted())
-                                .foregroundStyle(.secondary)
+                                .historySecondaryForeground()
                             if amount(day) > 0 {
                                 bar(day, horizontal: false, length: plotHeight * Double(amount(day)) / maximum)
                             } else {
@@ -44,7 +44,7 @@ struct HistoryWeekChart: View {
                         Rectangle().fill(theme.foreground.opacity(0.18)).frame(height: 1)
                         Text(HistoryText.date(day.day, calendar: calendar, template: "EEE"))
                             .fontWeight(selected == day.day ? .bold : .regular)
-                            .foregroundStyle(selected == day.day ? .primary : .secondary)
+                            .foregroundStyle(theme.foreground.opacity(selected == day.day ? 1 : 0.76))
                             .lineLimit(1)
                             .padding(.top, 8)
                     }
@@ -62,7 +62,7 @@ struct HistoryWeekChart: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(HistoryText.date(day.day, calendar: calendar, template: "EEEE"))
                         .fontWeight(selected == day.day ? .bold : .regular)
-                    Text(daySummary(day)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(daySummary(day)).font(.subheadline).historySecondaryForeground()
                     if amount(day) > 0 {
                         GeometryReader { geometry in
                             bar(day, horizontal: true, length: geometry.size.width * Double(amount(day)) / maximum)

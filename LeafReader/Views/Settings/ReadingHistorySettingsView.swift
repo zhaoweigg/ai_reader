@@ -37,7 +37,7 @@ private struct ReadingHistorySettingsPage: View {
                 ReadingHistoryCountingCard()
                 controls
                 Text("On \(device) and in its backup. Not synced. It holds no places and no text from your books or your questions. Ask Leaf cannot read it.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).historySecondaryForeground()
             } else {
                 HistoryUnavailable()
             }
@@ -64,7 +64,7 @@ private struct ReadingHistorySettingsPage: View {
             recorded
         }
         return Text(parts.joined(separator: " · "))
-            .font(.footnote).foregroundStyle(.secondary).padding(.top, 4)
+            .font(.footnote).historySecondaryForeground().padding(.top, 4)
             .accessibilityIdentifier("historyReceipt")
     }
 
@@ -76,7 +76,7 @@ private struct ReadingHistorySettingsPage: View {
                         Toggle("Pause on \(device)", isOn: Binding(get: { history.settings.paused }, set: history.setPaused))
                             .accessibilityIdentifier("historyPaused")
                         Text("Pause recording reading, listening and Ask Leaf counts. You can resume any time.")
-                            .font(.subheadline).foregroundStyle(.secondary).padding(.top, 8)
+                            .font(.subheadline).historySecondaryForeground().padding(.top, 8)
                     }
                 }
             } label: {
@@ -107,7 +107,7 @@ private struct ReadingHistorySettingsPage: View {
             HStack(spacing: 5) {
                 Text(value)
                 Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
-            }.foregroundStyle(.secondary)
+            }.historySecondaryForeground()
         }
     }
 }
@@ -148,7 +148,7 @@ private struct ReadingHistoryBooksLeftOut: View {
         HistoryPage(title: "Books left out") {
             if history.isAvailable {
                 Text("Leaving a book out stops recording new activity for it. You can also clear what has already been recorded.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).historySecondaryForeground()
                 let excluded = Set(history.settings.leftOut).subtracting(owned.map(\.fingerprint)).sorted()
                 if owned.isEmpty && excluded.isEmpty {
                     HistoryCard { Text("No books to leave out.") }

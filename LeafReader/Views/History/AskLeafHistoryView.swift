@@ -19,7 +19,7 @@ struct AskLeafHistoryView: View {
                 activityCard(week)
                 tokensCard(week.models)
                 Text("Counts only. No question or answer text is kept here. Clearing a chat keeps these counts. Clear reading history removes them.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).historySecondaryForeground()
             } else {
                 HistoryUnavailable()
             }
@@ -66,7 +66,7 @@ struct AskLeafHistoryView: View {
                 .accessibilityIdentifier("historyAsked-\(way.rawValue)")
             }
             Text("\(week.dictated) of the \(week.total) used Leaf dictation.")
-                .font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
+                .font(.footnote).historySecondaryForeground().padding(.top, 8)
         }
     }
 
@@ -90,7 +90,7 @@ struct AskLeafHistoryView: View {
             }
             Text(week.recaps == 1 ? "1 recap this week, counted apart from your questions."
                  : "\(week.recaps) recaps this week, counted apart from your questions.")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).historySecondaryForeground()
         }
     }
 
@@ -99,31 +99,32 @@ struct AskLeafHistoryView: View {
             DisclosureGroup(isExpanded: $showsTokens) {
                 if showsTokens {
                     if models.isEmpty {
-                        Text("Not reported").font(.subheadline).foregroundStyle(.secondary).padding(.top, 8)
+                        Text("Not reported").font(.subheadline).historySecondaryForeground().padding(.top, 8)
                     }
                     ForEach(models, id: \.model) { entry in
                         Divider().padding(.top, 8)
                         HistoryPair {
                             Text("Model")
                         } trailing: {
-                            Text(entry.model).foregroundStyle(.secondary)
+                            Text(entry.model).historySecondaryForeground()
                         }
                         Divider()
                         HistoryPair {
                             Text("Tokens in · out")
                         } trailing: {
                             if entry.input == nil && entry.output == nil {
-                                Text("Not reported").foregroundStyle(.secondary)
+                                Text("Not reported").historySecondaryForeground()
                             } else {
                                 Text(HistoryText.tokens(entry.input) + " · " + HistoryText.tokens(entry.output))
-                                    .foregroundStyle(.secondary)
+                                    .historySecondaryForeground()
                             }
                         }
                         Text("Reported for \(entry.reported) of \(entry.requests) model requests.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).historySecondaryForeground()
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Text("Your provider bills you directly.").font(.footnote).foregroundStyle(.secondary)
-                        .padding(.top, 4)
+                    Text("Your provider bills you directly.").font(.footnote).historySecondaryForeground()
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
                 }
             } label: {
                 Text("Model and tokens").font(.headline).foregroundStyle(.primary).frame(minHeight: 44, alignment: .leading)

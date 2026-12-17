@@ -58,13 +58,13 @@ private struct ReadingBookHistoryPage: View {
                     breakdown(days, questions: questions, calendar: calendar)
                 } else {
                     HistoryCard {
-                        Text("No reading or listening recorded in this period.").foregroundStyle(.secondary)
+                        Text("No reading or listening recorded in this period.").historySecondaryForeground()
                     }
                 }
                 if let card {
                     let first = HistoryText.date(card.firstRecorded, calendar: calendar, template: "d MMM")
                     Text(card.startedHere ? "Started on \(first)." : "First recorded on \(first). Reading before that was not recorded.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).historySecondaryForeground()
                 }
                 if let book {
                     Button("Continue reading") { onOpenBook(book.id) }
@@ -88,12 +88,12 @@ private struct ReadingBookHistoryPage: View {
                     .font(.system(.title, design: .serif)).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("historyBookTitle")
                 if let author = book?.author ?? card?.author, !author.isEmpty {
-                    Text(author).font(.subheadline).foregroundStyle(.secondary)
+                    Text(author).font(.subheadline).historySecondaryForeground()
                 }
                 if let book {
                     let progress = book.progress.formatted(.percent.precision(.fractionLength(0)))
                     let highlights = HistoryText.highlights(book.annotations.count)
-                    Text("Currently at \(progress) · \(highlights)").font(.footnote).foregroundStyle(.secondary)
+                    Text("Currently at \(progress) · \(highlights)").font(.footnote).historySecondaryForeground()
                         .padding(.top, 3)
                 }
             }
@@ -125,7 +125,7 @@ private struct ReadingBookHistoryPage: View {
                 Text("Ask Leaf")
             } trailing: {
                 Text([HistoryText.questions(questions), questionDays].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .foregroundStyle(.secondary)
+                    .historySecondaryForeground()
             }
         }
     }

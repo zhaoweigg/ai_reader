@@ -314,7 +314,7 @@ struct LibraryView: View {
                 [filter.rawValue, format?.label, query.isEmpty ? nil : "matching “\(query)”", "sorted by \(sort.rawValue.lowercased())"]
                     .compactMap { $0 }.joined(separator: " · ")
             })
-        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingReadingStatistics && !showingSeries))
+        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingReadingStatistics && !showingSeries && aboutBook == nil))
     }
     /// Reading statistics: Keep reading history is offered once, until it is answered here or in
     /// Settings. UI tests see it only when they ask for it, so other Library layouts stay as they are.
@@ -487,7 +487,12 @@ struct LibraryView: View {
         .accessibilityValue(bookAccessibilityValue(book))
         .accessibilityIdentifier("book-\(book.title)")
         .contextMenu {
-            Button("About this book", systemImage: "info.circle") { searchFocused = false; aboutBook = book }
+            Button("About this book", systemImage: "info.circle") {
+                searchFocused = false
+                chat.close()
+                chat.isMoving = false
+                aboutBook = book
+            }
             if readingPlaces.hasPlaces(book) {
                 Button(String(localized: "bookMenu.whereIRead", defaultValue: "Where I read"),
                        systemImage: "mappin.and.ellipse") { openWhereIRead(book) }
