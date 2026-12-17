@@ -129,6 +129,19 @@ struct LeafReaderApp: App {
         #if DEBUG
         UITestHistoryFixture.seed(historyStore, library: libraryStore)
         #endif
+        var clockNow = ReadingClock.systemNow
+        #if DEBUG
+        if UITesting.flag(.historyOn) { historyStore.answerOffer(keep: true) }
+        // UI tests cannot wait five minutes for a sitting to end: the clock runs faster.
+        if let scale = UITesting.value(.historyClock).flatMap(Double.init), scale > 0 {
+            let base = ClockTime(steady: ProcessInfo.processInfo.systemUptime, wall: Date(), zone: .current)
+            clockNow = {
+                let elapsed = (ProcessInfo.processInfo.systemUptime - base.steady) * scale
+                return ClockTime(steady: base.steady + elapsed, wall: base.wall.addingTimeInterval(elapsed), zone: .current)
+            }
+        }
+        #endif
+        libraryStore.clock = ReadingClock(store: historyStore, now: clockNow)
         _history = StateObject(wrappedValue: historyStore)
         var placeSchedule = ReadingPlaceCapture.Schedule()
         #if DEBUG
@@ -210,10 +223,11 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).environment(\.readingHistory, history).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .environment(\.coverSearch, UITesting.isActive ? UITestCoverSearchClient() as any CoverSearching : CoverSearchClient())
             .background(UITestSceneGeometryBridge())
+            .overlay(alignment: .topTrailing) { if UITesting.flag(.historyProbe) { ReadingClockProbe(clock: library.clock) } }
             .background(UITestScrollTouchProbe())
             #endif
     }

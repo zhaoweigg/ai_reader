@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import WebKit
 import PDFKit
@@ -98,6 +99,11 @@ final class ReaderModel: NSObject, ObservableObject {
     /// the first reading reported, and by any jump; a remembered place (Read from here) has none.
     var placeResumedAt: Double?
     var placeOutlineRequested = false
+    /// Reading statistics: narration's state, followed in the background as well.
+    var historyListen: AnyCancellable?
+    /// Reading statistics: touches that began on the book, and Scroll's one-confirmation-per-drag gate.
+    var historyTouches = 0
+    var historyScrollGate = ScrollTurnGate()
 
     func setReadingClearance(_ height: CGFloat) {
         let next = max(0, height.isFinite ? height : 0)
@@ -484,15 +490,16 @@ final class ReaderModel: NSObject, ObservableObject {
         case "readingActivity":
             ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
             guard !isPreview else { break }
+            if message["locator"] == nil { historyTouches += 1 }
             let atEnd = fraction >= ContinueReadingRules.end, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)
             if message["fixed"] as? Bool != true, let stop = message["locator"] as? String { noteReadingStop(at: stop); notePortionReading(at: stop) }
             // Only a page that settled carries a locator; the touch that starts a turn does not.
-            if message["locator"] != nil { notePlaceReading(finishing: finishing) }
+            if message["locator"] != nil { notePlaceReading(finishing: finishing); noteHistoryTurn() }
             if message["locator"] != nil, let stop = (message["stop"] as? String).flatMap(PortionStopState.init) { onPortionReading?(stop) }
         case "readingJump": notePlaceJump()
         case "bridgeReady": openWebBook()
-        case "ready": isFixedLayout = message["fixedLayout"] as? Bool ?? false; isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer(); restorePortionStop()
+        case "ready": isFixedLayout = message["fixedLayout"] as? Bool ?? false; isReady = true; error = nil; synchronizeAnnotations(); applyReadingClearance(); confirmRecapOffer(); restorePortionStop(); noteHistoryOpened()
         case "footnote": if let note = ReaderFootnote(message: message) { footnote = note }
         case "annotationSelected": if let value = message["id"] as? String, let id = UUID(uuidString: value) { editAnnotation(id) }
         case "error": error = message["message"] as? String ?? "This book could not be opened. Try importing a fresh copy."; isSearching = false
@@ -596,6 +603,7 @@ final class ReaderModel: NSObject, ObservableObject {
         let resume = placeResumedAt
         pdfPageChanged()
         placeResumedAt = resume
+        noteHistoryOpened()
     }
     /// The page change a jump causes (the slider, Contents, search, a way back) is not reading.
     func notePDFJump(to page: PDFPage) {
@@ -633,6 +641,7 @@ final class ReaderModel: NSObject, ObservableObject {
             let atEnd = index == doc.pageCount - 1, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)
             notePlaceReading(finishing: finishing)
+            noteHistoryTurn()
         }
         clearReturnPointIfReached()
         synchronizeAnnotations()

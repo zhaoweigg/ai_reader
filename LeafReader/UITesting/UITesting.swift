@@ -84,6 +84,12 @@ enum UITestFlag: String, CaseIterable {
     case placesFixture = "LEAF_UI_PLACES_FIXTURE"
     // Where I read: Settings › Where I read lists what was recorded, for capture tests
     case placesProbe = "LEAF_UI_PLACES_PROBE"
+    // Reading statistics: Keep reading history is on from launch, the offer answered
+    case historyOn = "LEAF_UI_HISTORY_ON"
+    // Reading statistics: the reader shows what the clock was told and filed (ReadingClockProbe)
+    case historyProbe = "LEAF_UI_HISTORY_PROBE"
+    // Reading statistics: the Library offers Keep reading history (UI tests see it only with this flag)
+    case historyOffer = "LEAF_UI_HISTORY_OFFER"
     // Today's portion: an invisible element reporting the stop's state, foot label and stroke frame
     case portionProbe = "LEAF_UI_PORTION_PROBE"
     // Add Chinese names and a journal-only edition from another year to that fixture.
@@ -182,6 +188,8 @@ enum UITestValue: String, CaseIterable {
     case historyFixture = "LEAF_UI_HISTORY_FIXTURE"
     // Recap
     case recapClock = "LEAF_UI_RECAP_CLOCK"
+    // Reading statistics: the clock runs this many times faster than real time (ReadingClock)
+    case historyClock = "LEAF_UI_HISTORY_CLOCK"
     // Voice
     case voiceNotePermission = "LEAF_UI_VOICE_NOTE_PERMISSION"
     // Zlib

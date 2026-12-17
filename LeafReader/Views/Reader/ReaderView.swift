@@ -291,6 +291,7 @@ struct ReaderContent: View {
         .onPreferenceChange(ReaderControlHeights.self) { controlHeights = $0 }
         .onPreferenceChange(ReaderReturnPillFrame.self) { returnPillFrame = $0 }
         .onChange(of: chatIsPresented) { _, open in
+            model.noteHistoryAskLeaf(open)
             if !open { model.setReadingClearance(0) }
             updateSpokenClearance()
         }
@@ -317,19 +318,20 @@ struct ReaderContent: View {
             audio.reveal = { locator in await model?.revealReadAloud(at: locator) }
             audio.highlight = { passage, range, follow in model?.highlightReadAloud(passage, range: range, follow: follow) }
             audio.onSpoken = { [portionListen] spoken in
-                model?.noteListening(); model?.notePlaceListening(spoken); portionListen.noteSpoken(spoken)
+                model?.noteListening(); model?.notePlaceListening(spoken); model?.noteHistorySpoken(spoken); portionListen.noteSpoken(spoken)
             }
-            audio.onJump = { library.places?.jump() }
+            audio.onJump = { library.places?.jump(); model?.noteHistoryListenJump() }
             audio.clearSource = { model?.webView?.evaluateJavaScript("window.Leaf?.clearReadAloud()", completionHandler: nil) }
             audio.book = ReadAloudBookInfo(title: book.title, author: book.author, coverURL: library.coverURL(book))
-            if let model { portionListen.attach(audio: audio, keeper: portion, model: model) }
+            if let model { portionListen.attach(audio: audio, keeper: portion, model: model); model.attachHistoryListen(audio) }
             library.open(book.id)
         }
-        .onDisappear { audio.stop(); chat.invalidateRecap(); chat.close(); library.places?.stop(); library.flush() }
+        .onDisappear { model.noteHistoryClosed(); audio.stop(); chat.invalidateRecap(); chat.close(); library.places?.stop(); library.flush() }
         // Where I read: narration starting or pausing ends the stretch that was being recorded.
         .onChange(of: audio.isPlaying) { _, playing in model.isListening = playing; library.places?.stop() }
         #if DEBUG
         .overlay(alignment: .topLeading) { if UITesting.flag(.placesProbe) { ReadingPlacesProbe() } }
+        .overlay(alignment: .topTrailing) { if UITesting.flag(.historyProbe) { ReadingClockProbe(clock: library.clock) } }
         #endif
         .onChange(of: library.book(book.id)?.annotations ?? []) { _, _ in model.synchronizeAnnotations() }
         .onChange(of: model.annotationDraft) { _, draft in if draft != nil { panel = .annotation } }
@@ -365,9 +367,13 @@ struct ReaderContent: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { chatButtonIsMoving = false; chat.flush() }
             audio.setForeground(phase == .active)
+            model.noteHistoryScene(active: phase == .active, background: phase == .background)
         }
         // Only Where I read keeps the controls; a panel that takes its place does not inherit that.
-        .onChange(of: panel) { _, new in if let new, new != .places { panelKeepsControls = false } }
+        .onChange(of: panel) { _, new in
+            if let new, new != .places { panelKeepsControls = false }
+            model.noteHistoryCovered(new != nil)
+        }
         .sheet(item: $panel, onDismiss: {
             if panel != .footnote { model.footnote = nil }
             if panel != .earlierMentions { model.dismissEarlierMentions() }

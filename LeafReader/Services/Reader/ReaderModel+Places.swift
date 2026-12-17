@@ -28,34 +28,38 @@ extension ReaderModel {
     func notePlaceListening(_ spoken: ReadAloudSpokenPosition) {
         guard !isPreview, let places = library.places, places.isRecording, let book else { return }
         placeResumedAt = nil
-        let passage = spoken.passage
-        let position: CapturePosition
-        if let cursor = PDFLocator.cursor(passage.locator) {
-            guard let count = pdfView?.document?.pageCount, cursor.page < count else { return }
-            position = CapturePosition(locator: PDFLocator.position(page: cursor.page, offset: cursor.offset + spoken.offset),
-                                       fraction: count > 1 ? Double(cursor.page) / Double(count - 1) : 0,
-                                       chapterID: PDFLocator.page(cursor.page), chapter: "Page \(cursor.page + 1)", page: cursor.page + 1)
-        } else {
-            // Until the book's sections are known there is no honest position to record.
-            guard let section = Self.placeSection(of: passage.locator), section + 1 < placeSections.count else { preparePlaceOutline(); return }
-            let start = placeSections[section], end = placeSections[section + 1]
-            var within = 0.0
-            if let length = passage.chapterLength, length > 0 { within = Double((passage.chapterOffset ?? 0) + spoken.offset) / Double(length) }
-            let fraction = min(1, max(0, start + (end - start) * min(1, max(0, within))))
-            let chapters = placeEdition?.chapters ?? []
-            let chapter = chapters.last { $0.label == passage.label && $0.start <= fraction + 0.000_001 } ?? chapters.last { $0.start <= fraction + 0.000_001 }
-            let spokenSegment = passage.segments?.last { $0.offset <= spoken.offset }
-            position = CapturePosition(locator: spokenSegment?.locator ?? passage.locator, fraction: fraction, chapterID: chapter?.id ?? "",
-                                       chapter: passage.label.isEmpty ? chapter?.label ?? "" : passage.label, isApproximate: passage.chapterLength == nil)
-        }
+        guard let position = spokenPosition(spoken) else { return }
         notePlaceEdition(book)
         places.activity(edition: book.fingerprint, mode: .listened, at: position)
+    }
+
+    /// Where a spoken stretch is in the book, for Where I read and reading statistics. Nil until
+    /// the book's sections are known, since there is no honest position to record before then.
+    func spokenPosition(_ spoken: ReadAloudSpokenPosition) -> CapturePosition? {
+        let passage = spoken.passage
+        if let cursor = PDFLocator.cursor(passage.locator) {
+            guard let count = pdfView?.document?.pageCount, cursor.page < count else { return nil }
+            return CapturePosition(locator: PDFLocator.position(page: cursor.page, offset: cursor.offset + spoken.offset),
+                                   fraction: count > 1 ? Double(cursor.page) / Double(count - 1) : 0,
+                                   chapterID: PDFLocator.page(cursor.page), chapter: "Page \(cursor.page + 1)", page: cursor.page + 1)
+        }
+        guard let section = Self.placeSection(of: passage.locator), section + 1 < placeSections.count else { preparePlaceOutline(); return nil }
+        let start = placeSections[section], end = placeSections[section + 1]
+        var within = 0.0
+        if let length = passage.chapterLength, length > 0 { within = Double((passage.chapterOffset ?? 0) + spoken.offset) / Double(length) }
+        let fraction = min(1, max(0, start + (end - start) * min(1, max(0, within))))
+        let chapters = placeEdition?.chapters ?? []
+        let chapter = chapters.last { $0.label == passage.label && $0.start <= fraction + 0.000_001 } ?? chapters.last { $0.start <= fraction + 0.000_001 }
+        let spokenSegment = passage.segments?.last { $0.offset <= spoken.offset }
+        return CapturePosition(locator: spokenSegment?.locator ?? passage.locator, fraction: fraction, chapterID: chapter?.id ?? "",
+                               chapter: passage.label.isEmpty ? chapter?.label ?? "" : passage.label, isApproximate: passage.chapterLength == nil)
     }
 
     /// A seek, a contents or search jump, a link or a way back: reading does not continue from here.
     /// While narration plays the page moves by itself, and only the narration's own jumps count.
     func notePlaceJump() {
         onPortionJump?()
+        noteHistoryJump()
         guard !isListening, !isPreview else { return }
         placeResumedAt = nil
         library.places?.jump()

@@ -8,6 +8,7 @@ struct LibraryView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var readingPlaces: ReadingPlaceJournal
+    @EnvironmentObject private var history: ReadingHistoryStore
     @EnvironmentObject private var catalog: ZLibraryStore
     @EnvironmentObject private var discovery: BestsellerStore
     @EnvironmentObject private var sync: ICloudSync
@@ -95,6 +96,7 @@ struct LibraryView: View {
                         Text("Your books. Your pace.").font(.subheadline).foregroundStyle(.secondary)
                     }.padding(.top, 8)
                     libraryTiles
+                    if showsHistoryOffer { ReadingHistoryOffer(history: history) }
                     // The shelves stay for every tab, format and search, so switching changes only
                     // the grid below the tabs and nothing above them moves.
                     do {
@@ -309,6 +311,15 @@ struct LibraryView: View {
                     .compactMap { $0 }.joined(separator: " · ")
             })
         }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingSeries))
+    }
+    /// Reading statistics: Keep reading history is offered once, until it is answered here or in
+    /// Settings. UI tests see it only when they ask for it, so other Library layouts stay as they are.
+    private var showsHistoryOffer: Bool {
+        guard history.isAvailable, !history.settings.offerAnswered else { return false }
+        #if DEBUG
+        if UITesting.isActive { return UITesting.flag(.historyOffer) }
+        #endif
+        return true
     }
     /// Shortcuts above Continue reading, in one row that slides sideways. Every tile keeps its
     /// label on one line at any text size and the row runs to the screen edge; when the tiles
