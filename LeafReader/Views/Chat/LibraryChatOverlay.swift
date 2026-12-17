@@ -91,6 +91,7 @@ struct LibraryChatOverlay: View {
     var allowsBookComparison = false
     @Environment(\.leafTheme) private var theme
     @EnvironmentObject private var settings: AISettingsStore
+    @EnvironmentObject private var askLeafHistory: ReadingHistoryStore
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var catalog: ZLibraryStore
     @EnvironmentObject private var bestsellers: BestsellerStore
@@ -98,18 +99,30 @@ struct LibraryChatOverlay: View {
     @State private var panel: Panel?
     private enum Panel: String, Identifiable { case settings, button, compare; var id: String { rawValue } }
 
+    private func statistics(for screen: ChatScreen?) -> AskLeafCounter.Source {
+        let entry: QuestionRecord.Entry
+        switch screen?.name {
+        case "Library": entry = .library
+        case "Discover": entry = .discover
+        case "Bookmarks": entry = .bookmarks
+        default: entry = .other
+        }
+        return .init(writer: askLeafHistory, book: book, entry: entry)
+    }
+
     var body: some View {
         ResizableChatPanel(session: session, location: .library, fullHeight: fullHeight, bookTitle: book?.title ?? "",
             context: book == nil ? .general : .libraryBook, onChooseConversation: onChoose,
             onCompareBooks: allowsBookComparison ? { panel = .compare } : nil,
             onClose: onClose, onSettings: { session.stop(); panel = .settings }, onButtonSettings: { panel = .button },
             onSend: {
-                session.send(settings: settings, missingContextNotice: nil, app: ChatAppData(catalog: catalog, bestsellers: bestsellers, webNovels: webNovels, library: library), screen: screen?()) {
+                let tab = screen?()
+                session.send(settings: settings, missingContextNotice: nil, app: ChatAppData(catalog: catalog, bestsellers: bestsellers, webNovels: webNovels, library: library), screen: tab, statistics: statistics(for: tab)) {
                     // A quoted draft already has its own snapshot. Otherwise only
                     // the selected book's metadata is sent, never an unseen passage.
                     book.map { ReadingChatContext(title: $0.title, author: $0.author, chapter: "", text: "", source: "library_metadata", locator: "") }
                 }
-            })
+            }, statistics: statistics(for: screen?()))
         .onAppear {
             if allowsBookComparison { session.comparisonLibrary = library }
         }
@@ -118,7 +131,7 @@ struct LibraryChatOverlay: View {
                 CompareBooksView(books: library.books, canShare: settings.configuration.sharePage, isSending: session.isSending) { question in
                     panel = nil
                     session.comparisonLibrary = library
-                    session.send(settings: settings, comparison: question) { nil }
+                    session.send(settings: settings, comparison: question, statistics: statistics(for: screen?())) { nil }
                 }
             } else {
                 NavigationStack {

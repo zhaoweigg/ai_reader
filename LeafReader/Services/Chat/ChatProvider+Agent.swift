@@ -92,7 +92,7 @@ extension HTTPChatProvider: ToolChatProvider {
                     }
                     var decoder = ServerSentEventDecoder()
                     var state = AgentStreamState()
-                    var searches = 0
+                    var usedWebSearch = false
                     for try await line in lines {
                         try Task.checkCancellation()
                         guard let data = try decoder.consume(line) else { continue }
@@ -102,12 +102,12 @@ extension HTTPChatProvider: ToolChatProvider {
                                 state.textLength += text.count
                                 guard state.textLength <= 64000 else { throw ChatError.tooLarge }
                             case .toolCall: state.calls += 1
-                            case .webSearch(let query): if query != nil { searches += 1 }
+                            case .webSearch: usedWebSearch = true
                             case .usage, .imageStarted, .image, .imageToolRefused, .webSearchRefused, .providerContent, .diagnostic: break
                             case .finished:
                                 // A turn Claude paused while searching may hold no text yet.
                                 guard state.textLength > 0 || state.calls > 0 || state.paused else { throw ChatError.emptyResponse }
-                                if webSearch, searches == 0, allowTools {
+                                if webSearch, !usedWebSearch, allowTools {
                                     continuation.yield(.diagnostic(title: "Web search not used", detail: "offered and accepted; the model answered without searching"))
                                 }
                                 continuation.yield(event); continuation.finish(); return
@@ -178,7 +178,15 @@ extension HTTPChatProvider: ToolChatProvider {
                         if let failure = block["content"] as? [String: Any] {
                             return [.diagnostic(title: "Web search error", detail: failure["error_code"] as? String ?? "unknown")]
                         }
-                        return []
+                        // Claude closes the request block before it supplies these results.
+                        // Only a result list means the search succeeded.
+                        guard block["content"] is [[String: Any]], let id = block["tool_use_id"] as? String,
+                              let search = state.blocks.values.first(where: {
+                                  $0["type"] as? String == "server_tool_use" && $0["id"] as? String == id
+                                  && $0["name"] as? String == AgentTool.webSearchName
+                              }) else { return [] }
+                        let query = (search["input"] as? [String: Any])?["query"] as? String ?? ""
+                        return [.webSearch(query.trimmingCharacters(in: .whitespacesAndNewlines))]
                     default: break // Text, which the plain decoder below reads, and thinking.
                     }
                 }
@@ -217,10 +225,6 @@ extension HTTPChatProvider: ToolChatProvider {
                 if let raw = state.inputs.removeValue(forKey: index) {
                     let input = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] ?? [:]
                     state.blocks[index]?["input"] = input
-                }
-                if let block = state.blocks[index], block["type"] as? String == "server_tool_use", block["name"] as? String == AgentTool.webSearchName {
-                    let query = (block["input"] as? [String: Any])?["query"] as? String ?? ""
-                    events.append(.webSearch(query.trimmingCharacters(in: .whitespacesAndNewlines)))
                 }
                 if let call = state.pending.removeValue(forKey: index), !call.name.isEmpty {
                     events.append(.toolCall(AgentToolCall(id: call.id, name: call.name, arguments: call.arguments.isEmpty ? "{}" : call.arguments)))

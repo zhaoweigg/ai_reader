@@ -273,11 +273,15 @@ final class ReadingAgentTests: XCTestCase {
         XCTAssertEqual(plainEvents.dropFirst(), [.text("Hi"), .diagnostic(title: "Web search not used", detail: "offered and accepted; the model answered without searching"), .finished(truncated: false)])
         // A search Claude could not run comes back as an error object, logged for troubleshooting.
         let failed = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
-            #"{"type":"content_block_start","index":0,"content_block":{"type":"web_search_tool_result","tool_use_id":"s","content":{"type":"web_search_tool_result_error","error_code":"unavailable"}}}"#,
-            #"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Offline."}}"#, #"{"type":"message_stop"}"#].flatMap(line)))
+            #"{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"s","name":"web_search","input":{"query":"Unsuccessful search"}}}"#,
+            #"{"type":"content_block_stop","index":0}"#,
+            #"{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"s","content":{"type":"web_search_tool_result_error","error_code":"unavailable"}}}"#,
+            #"{"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":"Offline."}}"#, #"{"type":"message_stop"}"#].flatMap(line)))
         var failedEvents: [AgentEvent] = []
         for try await event in failed.streamAgent(system: "S", items: [.turn(ChatTurn(role: "user", content: "Q"))], tools: AgentTool.all + [AgentTool.webSearch], allowTools: true) { failedEvents.append(event) }
         XCTAssertTrue(failedEvents.contains(.diagnostic(title: "Web search error", detail: "unavailable")))
+        XCTAssertTrue(failedEvents.contains(.webSearch(nil)))
+        XCTAssertFalse(failedEvents.contains(.webSearch("Unsuccessful search")))
     }
 
     func testClaudeRefusingWebSearchIsAskedAgainWithoutItAndAPausedSearchGoesOn() async throws {
