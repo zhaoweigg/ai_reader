@@ -63,6 +63,7 @@ struct ResizableChatPanel: View {
     let onSend: () -> Void
     /// Recap of the last scene, in the reader only.
     var recap: ChatRecapAccess? = nil
+    var statistics: AskLeafCounter.Source? = nil
     @Environment(\.leafTheme) private var theme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage private var heightFraction: Double
@@ -74,9 +75,9 @@ struct ResizableChatPanel: View {
          context: ReaderChatPanel.Context = .reader, onChooseConversation: (() -> Void)? = nil,
          onCompareBooks: (() -> Void)? = nil,
          onClose: @escaping () -> Void, onSettings: @escaping () -> Void, onButtonSettings: @escaping () -> Void, onSend: @escaping () -> Void,
-         recap: ChatRecapAccess? = nil) {
+         recap: ChatRecapAccess? = nil, statistics: AskLeafCounter.Source? = nil) {
         self.session = session; self.location = location; self.fullHeight = fullHeight; self.bookTitle = bookTitle
-        self.recap = recap
+        self.recap = recap; self.statistics = statistics
         self.context = context; self.onChooseConversation = onChooseConversation; self.onCompareBooks = onCompareBooks
         self.onClose = onClose; self.onSettings = onSettings; self.onButtonSettings = onButtonSettings; self.onSend = onSend
         // Start the new reader dock at its approved size once. Subsequent user
@@ -98,7 +99,7 @@ struct ResizableChatPanel: View {
             let height = min(limits.upperBound, max(limits.lowerBound, resizedHeight ?? preferred))
             ReaderChatPanel(session: session, bookTitle: bookTitle, isComposing: composing, context: context, onChooseConversation: onChooseConversation,
                 onCompareBooks: onCompareBooks,
-                onClose: onClose, onSettings: onSettings, onButtonSettings: onButtonSettings, onSend: onSend, recap: recap,
+                onClose: onClose, onSettings: onSettings, onButtonSettings: onButtonSettings, onSend: onSend, recap: recap, statistics: statistics,
                 onResize: { translation, ended in
                     if resizeOrigin == nil { resizeOrigin = height }
                     let resized = min(limits.upperBound, max(limits.lowerBound, (resizeOrigin ?? height) - translation))
@@ -156,6 +157,7 @@ struct ReaderChatPanel: View {
     let onButtonSettings: () -> Void
     let onSend: () -> Void
     var recap: ChatRecapAccess? = nil
+    var statistics: AskLeafCounter.Source? = nil
     let onResize: (CGFloat, Bool) -> Void
     let onResizeStep: (CGFloat) -> Void
     let onResetSize: () -> Void
@@ -484,14 +486,14 @@ struct ReaderChatPanel: View {
                     HStack(spacing: 8) {
                         Text(error).font(.caption).foregroundStyle(.red).lineLimit(3).accessibilityIdentifier("readerChatError")
                             .contentShape(Rectangle()).onTapGesture(perform: focusComposer)
-                        if session.canRetry { Button("Retry") { session.retry(settings: settings) }.font(.caption.bold()) }
+                        if session.canRetry { Button("Retry") { session.retry(settings: settings, statistics: statistics) }.font(.caption.bold()) }
                     }
                     .frame(maxWidth: .infinity).background(composerFocusArea)
                 } else if let notice = session.notice {
                     HStack(spacing: 8) {
                         Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                             .contentShape(Rectangle()).onTapGesture(perform: focusComposer)
-                        if session.canRetry { Button("Retry") { session.retry(settings: settings) }.font(.caption.bold()) }
+                        if session.canRetry { Button("Retry") { session.retry(settings: settings, statistics: statistics) }.font(.caption.bold()) }
                     }
                     .frame(maxWidth: .infinity).background(composerFocusArea)
                 }
@@ -589,7 +591,12 @@ struct ReaderChatPanel: View {
             Button("Clear conversation", role: .destructive) { session.clear() }
                 .accessibilityIdentifier("confirmClearConversation")
             Button("Cancel", role: .cancel) {}
-        } message: { Text(context == .general ? "This deletes the general chat’s saved messages and draft from this device. Book conversations are kept." : "This deletes this book’s saved messages and draft from this device.") }
+        } message: {
+            let deletion = context == .general
+                ? "This deletes the general chat’s saved messages and draft from this device. Book conversations are kept."
+                : "This deletes this book’s saved messages and draft from this device."
+            Text(deletion + " Reading history keeps its counts of your questions.")
+        }
         .sheet(isPresented: $editsQuickPrompts) {
             NavigationStack { QuickPromptsEditor(closes: true) }
                 .environment(\.leafTheme, theme).tint(theme.accent)
@@ -615,7 +622,7 @@ struct ReaderChatPanel: View {
         if dictation.isActive { dictation.finish(); return }
         inputFocused = false
         dictation.start(draft: session.draft, language: DictationLanguage(rawValue: dictationLanguage) ?? .system, bookTitle: bookTitle, selectedText: session.selectedContext?.text) { [weak session] text in
-            session?.draft = text
+            session?.applyDictation(text)
         }
     }
 
@@ -634,7 +641,7 @@ struct ReaderChatPanel: View {
         return HStack(spacing: compact ? 4 : 8) {
             ForEach(Array(settings.quickPrompts.enumerated()), id: \.element.id) { index, prompt in
                 Button {
-                    if session.applyQuickPrompt(prompt.text(for: passage)) { send() }
+                    if session.applyQuickPrompt(prompt.text(for: passage), kind: .init(prompt)) { send() }
                 } label: {
                     quickPromptChip(compact: compact) { Text(prompt.label).font(.caption.weight(.medium)).lineLimit(1).fixedSize() }
                 }

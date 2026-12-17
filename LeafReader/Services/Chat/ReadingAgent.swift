@@ -382,7 +382,8 @@ enum ReadingAgentRunner {
                     limits: AgentLimits = AgentLimits(), recorder: AgentTraceRecorder? = nil, recovery: ChatRetryBudget? = nil,
                     onRetry: @escaping () -> Void = {}, onText: (String) -> Void, onWithdraw: () -> Void,
                     onImageStarted: () -> Void = {}, onImage: (Data) -> Void = { _ in },
-                    onImageRefused: (String) -> Void = { _ in }) async throws -> Outcome {
+                    onImageRefused: (String) -> Void = { _ in }, onRequestStarted: () -> Void = {},
+                    onRequest: (TokenUsage?) -> Void = { _ in }, onTool: ((String) -> Void)? = nil) async throws -> Outcome {
         let recovery = recovery ?? ChatRetryBudget()
         var items = request.turns.map(AgentItem.turn) + seed
         var used = 0
@@ -394,6 +395,8 @@ enum ReadingAgentRunner {
             }) { attempt in
                 var calls: [AgentToolCall] = [], text = "", images = 0, truncated = false, finished = false
                 var usage: TokenUsage?
+                onRequestStarted()
+                defer { onRequest(usage) }
                 var content: (data: Data, paused: Bool)?
                 do {
                     // This transcript is unchanged throughout recovery of this round.
@@ -408,7 +411,9 @@ enum ReadingAgentRunner {
                         case .imageStarted: onImageStarted()
                         case .image(let data): images += 1; onImage(data)
                         case .imageToolRefused(let reason): onImageRefused(reason)
-                        case .webSearch(let query): toolbox.searchedWeb(query, recorder: recorder)
+                        case .webSearch(let query):
+                            toolbox.searchedWeb(query, recorder: recorder)
+                            if query != nil { onTool?(AgentTool.webSearchName) }
                         case .webSearchRefused(let reason): recorder?.webSearchRefused(reason)
                         case .providerContent(let data, let paused): content = (data, paused)
                         case .diagnostic(let title, let detail): recorder?.note(title, detail: detail)
@@ -444,6 +449,8 @@ enum ReadingAgentRunner {
                 let output = used < limits.maxToolCalls ? try await toolbox.run(call)
                     : ReadingAgentToolbox.json(["error": "Tool limit reached. Answer with what you have found."])
                 used += 1
+                if let onTool, let object = try? JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any],
+                   object["error"] == nil { onTool(call.name) }
                 let bounded = String(output.prefix(limits.toolResultLimit))
                 recorder?.tool(call, output: bounded, seed: false)
                 toolbox.delivered(call, output: bounded)

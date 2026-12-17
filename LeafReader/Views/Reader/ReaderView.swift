@@ -59,6 +59,7 @@ struct ReaderContent: View {
     @StateObject private var portionListen = ReaderPortionListen()
     @EnvironmentObject private var aiSettings: AISettingsStore
     @EnvironmentObject private var agentTraces: AgentTraceStore
+    @EnvironmentObject private var askLeafHistory: ReadingHistoryStore
     // Read by Ask Leaf's app-wide tools.
     @EnvironmentObject private var catalog: ZLibraryStore
     @EnvironmentObject private var bestsellers: BestsellerStore
@@ -272,7 +273,7 @@ struct ReaderContent: View {
                     panel = .aiSettings
                 }, onButtonSettings: {
                     panel = .buttonAppearance
-                }, onSend: sendChat, recap: recapAccess)
+                }, onSend: sendChat, recap: recapAccess, statistics: askLeafStatistics)
                 // Dock the chat into the bottom container inset while still
                 // following the keyboard. This overlay never resizes the book.
                 .ignoresSafeArea(.container, edges: .bottom)
@@ -477,10 +478,14 @@ struct ReaderContent: View {
         model.spokenBottomClearance = ReaderClearance.height(book: bookViewportFrame,
             chat: chatIsPresented ? chatFrame : audioPlayerFrame)
     }
+    private var askLeafStatistics: AskLeafCounter.Source {
+        let progress = model.isReady && !model.isLocked && model.error == nil && !model.locator.isEmpty ? model.fraction : nil
+        return .init(writer: askLeafHistory, book: book, entry: .reader, progress: progress)
+    }
     private func sendChat() {
         chat.send(settings: aiSettings, app: ChatAppData(catalog: catalog, bestsellers: bestsellers, webNovels: webNovels, library: library, openBook: book.id), agentBook: { context in
             try await model.readingAgentBook(for: context)
-        }, traces: agentTraces) { try await model.readingChatContext() }
+        }, traces: agentTraces, statistics: askLeafStatistics) { try await model.readingChatContext() }
     }
     /// The offer is made only when a tap could actually send: a provider is set up and passages may be shared.
     private var recapCanBeSent: Bool {
@@ -518,7 +523,7 @@ struct ReaderContent: View {
         guard let current = library.book(book.id), let stop = RecapPolicy.stop(for: current) else {
             chat.declineRecap(RecapError.noStop.localizedDescription); return
         }
-        chat.startRecap(settings: aiSettings, coverage: stop.label) { [weak model] limit in
+        chat.startRecap(settings: aiSettings, coverage: stop.label, statistics: askLeafStatistics) { [weak model] limit in
             guard let model else { throw RecapError.cancelled }
             return try await model.recapSource(limit: limit)
         }

@@ -4,7 +4,15 @@ import UIKit
 @MainActor
 final class ReaderChatSession: ObservableObject {
     @Published private(set) var messages: [ReaderChatMessage] = []
-    @Published var draft = "" { didSet { if !restoring { draftDirty = true; scheduleCheckpoint() } } }
+    @Published var draft = "" {
+        didSet {
+            guard !restoring else { return }
+            if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                preparedPrompt = nil; draftDictated = false
+            }
+            draftDirty = true; scheduleCheckpoint()
+        }
+    }
     @Published private(set) var selectedContext: ReadingChatContext?
     @Published private(set) var isSending = false {
         didSet {
@@ -58,7 +66,11 @@ final class ReaderChatSession: ObservableObject {
     private var draftDirty = false
     private var selectionDirty = false
     /// The prompt last put in the draft for the reader, so the next one can replace it.
-    private var preparedPrompt: String?
+    private var preparedPrompt: (text: String, kind: QuestionRecord.Asked)?
+    private var draftDictated = false
+    private var countedQuestion: (id: UUID, recording: AskLeafCounter?)?
+    private var activeHistoryAttempt: AskLeafCounter.Attempt?
+    private var recapHistorySource: AskLeafCounter.Source?
     private var pendingMessageIDs = Set<UUID>()
     private var checkpoint: Task<Void, Never>?
     private var generation = UUID()
@@ -292,33 +304,38 @@ final class ReaderChatSession: ObservableObject {
     }
     func removeSelection() { selectedContext = nil; selectionDirty = true; flush() }
 
+    func applyDictation(_ text: String) {
+        if draft != text && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { draftDictated = true }
+        draft = text
+    }
+
     func prepareSelectionPrompt(_ intent: ReaderSelectionIntent) {
         guard let selection = selectedContext, intent != .ask else { return }
-        prepare(intent.prompt(for: selection.text), about: selection)
+        prepare(intent.prompt(for: selection.text), kind: .init(intent), about: selection)
     }
     /// Puts a quick prompt about the selected text in the draft, after anything the
     /// reader has typed. True when no reply is in flight, so the caller can send the
     /// draft at once; otherwise it waits there for the reader to send.
-    func applyQuickPrompt(_ prompt: String) -> Bool {
+    func applyQuickPrompt(_ prompt: String, kind: QuestionRecord.Asked = .shortcut) -> Bool {
         let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let selection = selectedContext, !prompt.isEmpty else { return false }
-        prepare(prompt, about: selection)
+        prepare(prompt, kind: kind, about: selection)
         return !isSending
     }
     /// A prepared prompt replaces the one prepared before it instead of piling up.
-    private func prepare(_ prompt: String, about selection: ReadingChatContext) {
+    private func prepare(_ prompt: String, kind: QuestionRecord.Asked, about selection: ReadingChatContext) {
         let current = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let presets = ([preparedPrompt].compactMap { $0 } + [ReaderSelectionIntent.explain, .summarize, .translate].map { $0.prompt(for: selection.text) }).filter { !$0.isEmpty }
+        let presets = ([preparedPrompt?.text].compactMap { $0 } + [ReaderSelectionIntent.explain, .summarize, .translate].map { $0.prompt(for: selection.text) }).filter { !$0.isEmpty }
         if current.isEmpty || presets.contains(current) { draft = prompt }
         else if let previous = presets.first(where: { current.hasSuffix("\n\n" + $0) }) {
             draft = String(current.dropLast(previous.count)) + prompt
         }
         else if !current.hasSuffix(prompt) { draft += "\n\n" + prompt }
-        preparedPrompt = prompt
+        preparedPrompt = (prompt, kind)
         flush()
     }
 
-    func send(settings: AISettingsStore, missingContextNotice: String? = "No readable page text was found. This question is sent without a passage; you can paste one yourself.", app: ChatAppData? = nil, agentBook: (@MainActor (ReadingChatContext) async throws -> ReadingAgentBook?)? = nil, screen: ChatScreen? = nil, traces: AgentTraceStore? = nil, comparison: LibraryBookComparison.Question? = nil, context: @escaping @MainActor () async throws -> ReadingChatContext?) {
+    func send(settings: AISettingsStore, missingContextNotice: String? = "No readable page text was found. This question is sent without a passage; you can paste one yourself.", app: ChatAppData? = nil, agentBook: (@MainActor (ReadingChatContext) async throws -> ReadingAgentBook?)? = nil, screen: ChatScreen? = nil, traces: AgentTraceStore? = nil, comparison: LibraryBookComparison.Question? = nil, statistics: AskLeafCounter.Source? = nil, context: @escaping @MainActor () async throws -> ReadingChatContext?) {
         let question = comparison?.text ?? draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isSending, !question.isEmpty else { return }
         guard flush() else { return }
@@ -326,18 +343,25 @@ final class ReaderChatSession: ObservableObject {
         let provider: (any ChatProvider)?
         do { provider = comparison == nil ? try settings.provider() : nil }
         catch { self.error = error.localizedDescription; return }
-        let sharePage = settings.configuration.sharePage
+        let configuration = settings.configuration
+        let sharePage = configuration.sharePage
         replySettings = settings
         recap = nil; recapInput = nil
         // Retries reuse the book access of the reader that sent the question.
         if comparison == nil {
             self.app = app; self.agentBook = agentBook; self.screen = screen; traceStore = traces
         }
-        adopt(settings.configuration)
+        adopt(configuration)
         let selected = selectedContext
+        let recording = statistics?.recording(outsideBook: comparison != nil)
+        let asked: QuestionRecord.Asked
+        if comparison == nil, let preparedPrompt, question.contains(preparedPrompt.text) {
+            asked = question == preparedPrompt.text ? preparedPrompt.kind : .other
+        } else { asked = .ownWords }
+        let dictated = comparison == nil && draftDictated
         if hasNewerMessages { loadLatest(); guard historyError == nil else { return } }
         start { [weak self] token in
-            guard let self else { return }
+            guard let self, self.generation == token else { return }
             // The question and a reply placeholder show at once. Reading the page and
             // looking through the book can take seconds; they attach to the question
             // before the request leaves, and the placeholder names what is happening.
@@ -347,8 +371,9 @@ final class ReaderChatSession: ObservableObject {
             let priorDraft = self.draft
             self.messages.append(message)
             let replyID = self.appendReply()
-            self.pendingQuestion = (message.id, replyID, priorDraft)
+            self.pendingQuestion = (message.id, replyID, priorDraft, self.preparedPrompt, self.draftDictated)
             self.setSavedDraft(nextDraft)
+            if nextDraft.isEmpty { self.preparedPrompt = nil; self.draftDictated = false }
             do {
                 var snapshot: ReadingChatContext?
                 if comparison == nil && sharePage {
@@ -364,12 +389,14 @@ final class ReaderChatSession: ObservableObject {
                     self.withdrawPending(); self.isSending = false; self.task = nil; return
                 }
                 self.pendingQuestion = nil
+                let counted = self.history != nil && recording?.beginQuestion(message.id, asked: asked, dictated: dictated) == true
+                self.countedQuestion = (message.id, counted ? recording : nil)
                 self.selectedContext = nextSelection; self.selectionDirty = false
                 if comparison == nil {
                     if !sharePage && selected != nil { self.notice = "Selected text was not sent because passage sharing is off." }
                     if sharePage && (snapshot?.isEmpty ?? true) { self.notice = missingContextNotice }
                 }
-                await self.respond(provider: provider, token: token, sharePage: sharePage, replyID: replyID)
+                await self.respond(provider: provider, token: token, configuration: configuration, replyID: replyID)
             } catch {
                 guard self.generation == token else { return }
                 self.withdrawPending()
@@ -378,7 +405,8 @@ final class ReaderChatSession: ObservableObject {
         }
     }
     /// A question whose passage is still being gathered: nothing has left the device.
-    private var pendingQuestion: (question: UUID, reply: UUID, draft: String)?
+    private var pendingQuestion: (question: UUID, reply: UUID, draft: String,
+                                  prepared: (text: String, kind: QuestionRecord.Asked)?, dictated: Bool)?
     private func appendReply() -> UUID {
         let id = UUID()
         messages.append(ReaderChatMessage(id: id, isUser: false, text: "", state: .streaming))
@@ -390,29 +418,39 @@ final class ReaderChatSession: ObservableObject {
         pendingQuestion = nil; activity = nil
         messages.removeAll { $0.id == pending.question || $0.id == pending.reply }
         setSavedDraft(pending.draft)
+        preparedPrompt = pending.prepared; draftDictated = pending.dictated
     }
 
-    func retry(settings: AISettingsStore) {
+    func retry(settings: AISettingsStore, statistics: AskLeafCounter.Source? = nil) {
         guard canRetry, flush() else { return }
         do {
-            let isComparison = messages.last(where: \.isUser)?.comparison != nil
+            let question = messages.last(where: \.isUser)
+            let isComparison = question?.comparison != nil
             let provider = isComparison ? nil : try settings.provider()
             replySettings = settings
             if let id = messages.last?.id { try history?.remove(id) }
             messages.removeLast() // Retain the original question and passage snapshot.
             let configuration = settings.configuration
             adopt(configuration)
-            start { [weak self] token in await self?.respond(provider: provider, token: token, sharePage: configuration.sharePage) }
+            if let question, question.id != countedQuestion?.id {
+                // An older or synced turn can only update an existing local count.
+                countedQuestion = (question.id, statistics?.recording(outsideBook: isComparison))
+            }
+            start { [weak self] token in await self?.respond(provider: provider, token: token, configuration: configuration) }
         } catch { self.error = error.localizedDescription }
     }
 
     func stop() {
         let waitingToResume = resumeOnForeground
         resumeOnForeground = false
-        if waitingToResume && !isSending { notice = "Response stopped."; flush() }
+        if waitingToResume && !isSending {
+            if let countedQuestion { countedQuestion.recording?.markStopped(countedQuestion.id) }
+            notice = "Response stopped."; flush()
+        }
         guard isSending else { return }
         flushPendingText()
         generation = UUID(); task?.cancel(); task = nil; isSending = false
+        finishHistoryAttempt(.stopped)
         // A recap has nothing in the conversation until it is complete: stopping one leaves no trace.
         if recapIsRunning { recap = nil; recapInput = nil; activity = nil; flush(); return }
         if let recorder = activeRecorder {
@@ -464,7 +502,9 @@ final class ReaderChatSession: ObservableObject {
     }
     /// Asks the provider for a recap of the text `source` returns, which must end before
     /// the reader's stop named by `coverage`. `source` receives the most characters it may return.
-    func startRecap(settings: AISettingsStore, coverage: String, source: @escaping @MainActor (Int) async throws -> RecapSource) {
+    func startRecap(settings: AISettingsStore, coverage: String, statistics: AskLeafCounter.Source? = nil, source: @escaping @MainActor (Int) async throws -> RecapSource) {
+        guard !isSending else { return }
+        recapHistorySource = statistics
         runRecap(settings: settings, coverage: coverage, input: nil, source: source)
     }
     /// Sends the same bounded text again after a failure.
@@ -482,6 +522,7 @@ final class ReaderChatSession: ObservableObject {
         adopt(settings.configuration)
         if hasNewerMessages { loadLatest(); guard historyError == nil else { return } }
         let limit = min(RecapPolicy.windowCharacters, contextLimits.characters)
+        let recording = recapHistorySource?.recording()
         // Shown at once, before any text has been read from the book.
         recap = .running(coverage: coverage); recapInput = input
         start { [weak self] token in
@@ -520,6 +561,7 @@ final class ReaderChatSession: ObservableObject {
                 reply.recap = checked.recap; reply.passages = checked.passages
                 self.messages.append(contentsOf: [question, reply])
                 self.changed(question); self.changed(reply)
+                recording?.noteRecap()
                 self.recap = nil; self.recapInput = nil
             } catch {
                 guard self.generation == token else { return }
@@ -574,6 +616,7 @@ final class ReaderChatSession: ObservableObject {
             try history?.clear()
             ChatImageStore.remove(pictures, in: imageDirectory)
             pendingMessageIDs = []; setSavedDraft(""); selectedContext = nil; selectionDirty = false
+            preparedPrompt = nil; draftDictated = false; countedQuestion = nil; recapHistorySource = nil
             messages = []; error = nil; notice = nil; historyReadable = true; historyError = nil
             recap = nil; recapInput = nil
             oldest = nil; newest = nil; sequences = [:]; hasEarlierMessages = false; hasNewerMessages = false
@@ -590,7 +633,9 @@ final class ReaderChatSession: ObservableObject {
         let token = UUID(); generation = token
         task = Task { await operation(token) }
     }
-    private func respond(provider: (any ChatProvider)?, token: UUID, sharePage: Bool, replyID: UUID? = nil) async {
+    private func respond(provider: (any ChatProvider)?, token: UUID, configuration: ChatConfiguration, replyID: UUID? = nil) async {
+        guard generation == token else { return }
+        let sharePage = configuration.sharePage
         let id = replyID ?? UUID()
         // The request is built from the latest messages, however far back the reader
         // had scrolled and loaded before asking.
@@ -601,10 +646,16 @@ final class ReaderChatSession: ObservableObject {
             history.removeAll { $0.comparisonEvidence != nil }
             for index in history.indices { history[index].context = nil }
         }
+        if let countedQuestion {
+            activeHistoryAttempt = countedQuestion.recording?.attempt(countedQuestion.id,
+                provider: configuration.provider, model: configuration.profile.model)
+        }
+        let historyAttempt = activeHistoryAttempt
         if replyID == nil { messages.append(ReaderChatMessage(id: id, isUser: false, text: "", state: .streaming)) }
         changed(messages.last!)
         guard flush() else {
             messages[messages.count - 1].state = .failed; changed(messages.last!)
+            finishHistoryAttempt(.failed)
             notice = "The reply has not been sent. Retry after saving your conversation."
             isSending = false; task = nil; return
         }
@@ -661,7 +712,10 @@ final class ReaderChatSession: ObservableObject {
                     }, onWithdraw: { [weak self] in self?.withdraw(id, token: token) },
                     onImageStarted: { [weak self] in self?.drawing(id, token: token) },
                     onImage: { [weak self] data in try? self?.attachImage(data, to: id, token: token) },
-                    onImageRefused: { [weak self] reason in self?.imageToolRefused(reason, token: token) })
+                    onImageRefused: { [weak self] reason in self?.imageToolRefused(reason, token: token) },
+                    onRequestStarted: { historyAttempt?.requestStarted() },
+                    onRequest: { historyAttempt?.requestFinished($0) },
+                    onTool: historyAttempt.map { $0.usedTool })
                     trace.steps += toolbox.steps; truncated = outcome.truncated
                     passages = toolbox.passages(progress: asked?.context?.progress)
                 } catch ReadingAgentError.toolsUnsupported {
@@ -679,6 +733,7 @@ final class ReaderChatSession: ObservableObject {
             }
             flushPendingText()
             guard generation == token, let index = messages.firstIndex(where: { $0.id == id }) else { return }
+            finishHistoryAttempt(truncated ? .cutShort : .answered)
             if asked?.comparison == nil { messages[index].trace = trace }
             if let recorder { traceStore?.add(recorder.finish(outcome: truncated ? .truncated : .complete)) }
             if truncated {
@@ -693,6 +748,7 @@ final class ReaderChatSession: ObservableObject {
             changed(messages[index])
         } catch {
             guard generation == token else { return }
+            finishHistoryAttempt(.failed)
             flushPendingText()
             if let index = messages.firstIndex(where: { $0.id == id }) {
                 messages[index].state = .failed
@@ -722,6 +778,11 @@ final class ReaderChatSession: ObservableObject {
             }
         }
         if generation == token { activeRecorder = nil; activity = nil; isSending = false; task = nil; flush(); refreshLatest() }
+    }
+
+    private func finishHistoryAttempt(_ outcome: QuestionRecord.Outcome) {
+        activeHistoryAttempt?.finish(outcome)
+        activeHistoryAttempt = nil
     }
 
     private func compare(_ question: LibraryBookComparison.Question, settings: AISettingsStore?, id: UUID, token: UUID, recovery: ChatRetryBudget) async throws -> Bool {
@@ -757,10 +818,14 @@ final class ReaderChatSession: ObservableObject {
     /// Streams a plain request into a reply; returns whether it was truncated.
     private func streamAttempt(_ request: ChatRequest, provider: any ChatProvider, into id: UUID, token: UUID,
                                recorder: AgentTraceRecorder?, attempt: ChatRetryBudget.Attempt) async throws -> Bool {
+        guard generation == token else { throw CancellationError() }
         var answer = ""
+        let historyAttempt = activeHistoryAttempt
+        historyAttempt?.requestStarted()
+        var usage: TokenUsage?
+        defer { historyAttempt?.requestFinished(usage) }
         // A traced reply streams through the agent interface without tools, which also reports token usage.
         if let recorder, let tools = provider as? any ToolChatProvider {
-            var usage: TokenUsage?
             for try await event in tools.streamAgent(system: request.system, items: request.turns.map(AgentItem.turn), tools: [], allowTools: false) {
                 try Task.checkCancellation()
                 attempt.received = true
