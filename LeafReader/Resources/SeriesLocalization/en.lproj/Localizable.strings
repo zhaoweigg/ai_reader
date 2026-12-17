@@ -80,3 +80,27 @@
 "Small covers" = "Small covers";
 "%lld across" = "%lld across";
 "Favorite" = "Favorite";
+
+"Set a goal for %d" = "Set a goal for %d";
+"%d books in %d · Starts 1 Jan" = "%d books in %d · Starts 1 Jan";
+"%d book in %d" = "%d book in %d";
+"%d books in %d" = "%d books in %d";
+"%d books in %d · goal was %d" = "%d books in %d · goal was %d";
+"%d of %d books in %d · Goal met" = "%d of %d books in %d · Goal met";
+"%d of %d books in %d" = "%d of %d books in %d";
+"Your goal was %d" = "Your goal was %d";
+"Books · %d of %d" = "Books · %d of %d";
+"Books · %d this year" = "Books · %d this year";
+"Books this year, %d" = "Books this year, %d";
+"Books this year, %d of %d" = "Books this year, %d of %d";
+"Ahead" = "Ahead";
+"On track" = "On track";
+"Behind" = "Behind";
+"ahead of pace" = "ahead of pace";
+"on track" = "on track";
+"behind pace" = "behind pace";
+"%@. Show counted books." = "%@. Show counted books.";
+"%@, %@. Show counted books." = "%@, %@. Show counted books.";
+"%d book in %d · Starts 1 Jan" = "%d book in %d · Starts 1 Jan";
+"%d of %d book in %d · Goal met" = "%d of %d book in %d · Goal met";
+"%d of %d book in %d" = "%d of %d book in %d";

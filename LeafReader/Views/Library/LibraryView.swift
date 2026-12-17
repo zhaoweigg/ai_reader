@@ -1,6 +1,12 @@
+import Combine
 import SwiftUI
 
 private enum LibraryFilter: String, CaseIterable { case all = "All books", reading = "Reading", favorites = "Favorites", finished = "Finished" }
+private struct LibraryGoalSetup: Identifiable {
+    let year: Int
+    var id: Int { year }
+}
+
 private enum LibrarySort: String, CaseIterable { case recent = "Recently opened", added = "Recently added", title = "Title", author = "Author" }
 
 struct LibraryView: View {
@@ -9,6 +15,9 @@ struct LibraryView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var readingPlaces: ReadingPlaceJournal
     @EnvironmentObject private var history: ReadingHistoryStore
+    @Environment(\.readingGoals) private var goals
+    @EnvironmentObject private var goalLibraryVisibility: GoalLibraryVisibility
+    @AppStorage("goals.showPace") private var showGoalPace = true
     @EnvironmentObject private var catalog: ZLibraryStore
     @EnvironmentObject private var discovery: BestsellerStore
     @EnvironmentObject private var sync: ICloudSync
@@ -43,6 +52,11 @@ struct LibraryView: View {
     @State private var seriesBook: Book?
     @State private var showingReadingPlaces = false
     @State private var showingReadingStatistics = false
+    @State private var goalOnLibrary: BooksGoalSummary?
+    @State private var goalOnFinished: BooksGoalSummary?
+    @State private var goalOfferYear: Int?
+    @State private var goalBooksYear: Int?
+    @State private var goalSetup: LibraryGoalSetup?
     @State private var showingSeries = false
     @State private var initialSeriesID: UUID?
 
@@ -140,6 +154,7 @@ struct LibraryView: View {
                         Picker("Library filter", selection: $filter) {
                             ForEach(LibraryFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }.pickerStyle(.segmented).accessibilityIdentifier("libraryFilter")
+                        if filter == .finished { finishedGoals }
                         if let format {
                             Button { self.format = nil } label: { Label("\(format.label) only", systemImage: "xmark.circle.fill").font(.caption) }
                         }
@@ -190,6 +205,16 @@ struct LibraryView: View {
             }
             }
             .background(theme.canvas)
+            .navigationDestination(item: $goalBooksYear) { year in
+                if let goals { GoalBooksView(goals: goals, year: year) }
+            }
+            .sheet(item: $goalSetup) { setup in
+                if let goals { ReadingGoalsSheet(goals: goals, initialYear: setup.year) }
+            }
+            .onAppear(perform: refreshGoals)
+            .onReceive(goals?.changes ?? Empty().eraseToAnyPublisher()) { refreshGoals() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in refreshGoals() }
+            .onChange(of: library.books) { refreshGoals() }
             .navigationDestination(isPresented: $showingReadingStatistics) {
                 ReadingStatisticsView(onOpenBook: openBook)
             }
@@ -227,7 +252,10 @@ struct LibraryView: View {
             .task(id: catalog.shelfContext) { await catalog.loadShelf() }
             .task { await discovery.loadShelf() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await catalog.loadShelf() } }
+                if phase == .active {
+                    refreshGoals()
+                    Task { await catalog.loadShelf() }
+                }
             }
             .sheet(item: $bestsellerBook) { entry in
                 NavigationStack {
@@ -314,8 +342,99 @@ struct LibraryView: View {
                 [filter.rawValue, format?.label, query.isEmpty ? nil : "matching “\(query)”", "sorted by \(sort.rawValue.lowercased())"]
                     .compactMap { $0 }.joined(separator: " · ")
             })
-        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingReadingStatistics && !showingSeries && aboutBook == nil))
+        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingReadingStatistics && !showingSeries && goalBooksYear == nil && goalSetup == nil && aboutBook == nil))
     }
+    private func refreshGoals() {
+        guard let goals, goals.isAvailable else {
+            goalOnLibrary = nil
+            goalOnFinished = nil
+            goalOfferYear = nil
+            return
+        }
+        let today = goals.today
+        let current = goals.summary(year: today.year, library: library.books)
+        let upcoming = today.month == 12 ? goals.summary(year: today.year + 1, library: library.books) : nil
+        let recent = goals.years.last { $0 < today.year }
+        goalOnLibrary = current?.phase == .open ? current : nil
+        goalOnFinished = current ?? upcoming ?? recent.flatMap { goals.summary(year: $0, library: library.books) }
+        if today.month == 12 {
+            goalOfferYear = upcoming == nil ? today.year + 1 : nil
+        } else {
+            goalOfferYear = current == nil ? today.year : nil
+        }
+    }
+
+    private func paceWord(for goal: BooksGoalSummary) -> PaceWord? {
+        guard showGoalPace, let goals else { return nil }
+        return GoalPace.books(goal, today: goals.today, calendar: goals.calendar).word
+    }
+
+    @ViewBuilder private var finishedGoals: some View {
+        if goalOnFinished != nil || goalOfferYear != nil {
+            VStack(spacing: 6) {
+                if let goal = goalOnFinished {
+                    Button { openGoalBooks(year: goal.year) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(GoalWording.line(goal, pace: paceWord(for: goal))).font(.subheadline.weight(.semibold))
+                                if goal.phase == .closed {
+                                    Text(GoalWording.closedTarget(goal)).font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer(minLength: 6)
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
+                        .padding(13)
+                        .background(theme.surface, in: .rect(cornerRadius: 14))
+                        .overlay {
+                            if goal.phase != .closed {
+                                RoundedRectangle(cornerRadius: 14).strokeBorder(theme.accent, lineWidth: 2)
+                            }
+                        }
+                        .contentShape(.rect(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("goalLine")
+                }
+                if let year = goalOfferYear {
+                    Button {
+                        closeChatForGoal()
+                        goalSetup = LibraryGoalSetup(year: year)
+                    } label: {
+                        HStack {
+                            Text(GoalWording.offer(year: year)).font(.subheadline.weight(.semibold))
+                            Spacer(minLength: 6)
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 44)
+                        .overlay {
+                            if goalOnFinished == nil {
+                                Capsule().strokeBorder(theme.accent, lineWidth: 2)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(theme.accent)
+                    .accessibilityIdentifier("goalOffer")
+                }
+            }
+        }
+    }
+
+    private func closeChatForGoal() {
+        searchFocused = false
+        chat.close()
+        chat.isMoving = false
+    }
+
+    private func openGoalBooks(year: Int) {
+        closeChatForGoal()
+        goalBooksYear = year
+    }
+
     /// Reading statistics: Keep reading history is offered once, until it is answered here or in
     /// Settings. UI tests see it only when they ask for it, so other Library layouts stay as they are.
     private var showsHistoryOffer: Bool {
@@ -325,12 +444,17 @@ struct LibraryView: View {
         #endif
         return true
     }
-    /// Shortcuts above Continue reading, in one row that slides sideways. Every tile keeps its
-    /// label on one line at any text size and the row runs to the screen edge; when the tiles
-    /// do not all fit, a tile is always cut by the edge (see `LibraryTileRow`).
+    /// Shortcuts above Continue reading, in one row that slides sideways. The goal label can
+    /// wrap at accessibility text sizes. The row runs to the screen edge and peeks the next
+    /// tile when they do not all fit (see `LibraryTileRow`).
     private var libraryTiles: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LibraryTileRow(visibleWidth: tileRowWidth, leading: 24, spacing: 12) {
+                if let goal = goalOnLibrary, goalLibraryVisibility.shows(goal) {
+                    GoalLibraryTile(goal: goal, pace: paceWord(for: goal), rowWidth: tileRowWidth) {
+                        openGoalBooks(year: goal.year)
+                    }
+                }
                 libraryTile("Reading places", icon: "map", identifier: "openReadingPlaces") {
                     searchFocused = false; chat.close(); chat.isMoving = false; showingReadingPlaces = true
                 }

@@ -6,6 +6,8 @@ struct SettingsView: View {
     @EnvironmentObject private var places: ReadingPlaceCapture
     @ObservedObject private var diagnostics = ReaderScrollDiagnostics.shared
     @EnvironmentObject private var history: ReadingHistoryStore
+    @Environment(\.readingGoals) private var goals
+    @State private var showingGoals = false
     private var historyState: String { !history.settings.enabled ? "Off" : history.settings.paused ? "Paused" : "On" }
     var body: some View {
         NavigationStack {
@@ -26,6 +28,12 @@ struct SettingsView: View {
                         NavigationLink { ReadingHistorySettingsView() } label: {
                             LabeledContent { Text(historyState) } label: { Label("Reading history", systemImage: "clock") }
                         }.accessibilityIdentifier("openReadingHistory")
+                        if goals?.isAvailable == true {
+                            Button { showingGoals = true } label: {
+                                Label("Reading goals", systemImage: "book")
+                            }
+                            .accessibilityIdentifier("openReadingGoals")
+                        }
                     }
                     Section("Reading companion") {
                         NavigationLink("Floating button") { ReaderChatButtonSettings() }.accessibilityIdentifier("openChatButtonSettings")
@@ -70,6 +78,9 @@ struct SettingsView: View {
                     }
                 }.listRowBackground(theme.surface)
             }.leafFormStyle().navigationTitle("Settings").toolbarBackground(theme.canvas, for: .navigationBar)
+            .sheet(isPresented: $showingGoals) {
+                if let goals { ReadingGoalsSheet(goals: goals) }
+            }
         }
     }
     private func formatRow(_ title: String, _ detail: String) -> some View {
