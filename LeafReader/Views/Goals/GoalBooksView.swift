@@ -95,8 +95,16 @@ struct GoalBooksView: View {
                     Text(syncDescription)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("goalSyncLine")
-                    Button("End goal and erase this list", role: .destructive) { confirmingErase = true }
-                        .padding(.vertical, 5).accessibilityIdentifier("goalErase")
+                    Button(role: .destructive) {
+                        confirmingErase = true
+                    } label: {
+                        Text("End goal and erase this list")
+                            .padding(.top, 5)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("goalErase")
                 }
                 .font(.subheadline)
                 .listRowBackground(Color.clear)

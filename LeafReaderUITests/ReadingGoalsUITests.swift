@@ -198,6 +198,8 @@ final class ReadingGoalsUITests: XCTestCase {
         tapVisibleCentre(of: line, in: app)
         let erase = app.buttons["goalErase"]
         reveal(erase, in: app)
+        XCTAssertGreaterThanOrEqual(erase.frame.height, 44)
+        capture("Goal preserved after clearing reading history")
         tapVisibleCentre(of: erase, in: app)
         let confirm = app.buttons["confirmGoalErase"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
