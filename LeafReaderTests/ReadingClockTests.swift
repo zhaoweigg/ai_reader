@@ -300,6 +300,25 @@ final class ReadingClockTests: XCTestCase {
         XCTAssertEqual(scroll(slow, gated: true).map(\.turns), scroll(slow, gated: false).map(\.turns))
         XCTAssertEqual(minutes(of: quickGated), minutes(of: quickRaw))
     }
+    func testAScrollSettlingRightAfterAJumpIsWhereTheJumpLandedNotATurn() {
+        // A search result at 40 s scrolls the page into place 0.2 s later, with no touch on the book;
+        // the reader's own drag at 50 s is a turn.
+        let history = RecordingHistory()
+        var now = 0.0
+        let clock = ReadingClock(store: history) { [zone] in ClockTime(steady: 1_000 + now, wall: Date(timeIntervalSince1970: 1_797_000_000 + now), zone: zone) }
+        var gate = ScrollTurnGate()
+        clock.opened(card, at: place(0.1))
+        now = 30; if gate.admits(touch: 1, at: 1_000 + now) { clock.turned(to: place(0.11)) }
+        now = 40; gate.jumped(touch: 1, at: 1_000 + now); clock.jumped()
+        now = 40.2
+        XCTAssertFalse(gate.admits(touch: 1, at: 1_000 + now), "The landing is not a turn")
+        now = 50
+        XCTAssertTrue(gate.admits(touch: 2, at: 1_000 + now), "A new drag after the jump is a turn")
+        clock.turned(to: place(0.6))
+        clock.closed()
+        XCTAssertEqual(history.spans.map(\.end), [.jump, .closed])
+        XCTAssertEqual(history.spans.map(\.turns), [1, 1])
+    }
     private func minutes(of spans: [ReadingSpan]) -> Int { Int((spans.reduce(0) { $0 + shown($1) } / 60).rounded()) }
 
     // MARK: Listening

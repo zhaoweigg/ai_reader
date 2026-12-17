@@ -38,7 +38,11 @@ extension ReaderModel {
         clock.turned(to: historyPlace)
     }
 
-    func noteHistoryJump() { historyClock?.jumped() }
+    func noteHistoryJump(now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard let clock = historyClock else { return }
+        historyScrollGate.jumped(touch: historyTouches, at: now)
+        clock.jumped()
+    }
 
     /// A spoken stretch: the place is the spoken passage, wherever the page is.
     func noteHistorySpoken(_ spoken: ReadAloudSpokenPosition) {
@@ -90,5 +94,12 @@ struct ScrollTurnGate {
         lastTouch = touch
         lastAt = now
         return true
+    }
+
+    /// A jump (search, Contents, a link, the slider) can settle as a scroll once it lands: with no new
+    /// touch, that is where the jump put the reader, not a turn.
+    mutating func jumped(touch: Int, at now: TimeInterval) {
+        lastTouch = touch
+        lastAt = now
     }
 }
