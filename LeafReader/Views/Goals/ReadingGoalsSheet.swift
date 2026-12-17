@@ -139,7 +139,13 @@ struct ReadingGoalsSheet: View {
         if syncState == .off {
             VStack(alignment: .leading, spacing: 4) {
                 Text("On this iPhone and in its backup")
-                NavigationLink("Set up sync") { ICloudSyncView() }
+                NavigationLink {
+                    ICloudSyncView()
+                } label: {
+                    Text("Set up sync")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+                        .contentShape(Rectangle())
+                }
             }
             .font(.subheadline)
             .accessibilityIdentifier("goalSyncLine")

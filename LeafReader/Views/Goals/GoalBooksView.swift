@@ -183,6 +183,8 @@ struct GoalBooksView: View {
                     Label("How pace works", systemImage: showingPace ? "chevron.down" : "chevron.right")
                         .font(.subheadline)
                         .labelStyle(PaceHelpLabel())
+                        .frame(minHeight: 44, alignment: .top)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).foregroundStyle(theme.accent)
                 .accessibilityIdentifier("goalPaceHelp")
@@ -291,11 +293,13 @@ struct GoalBooksView: View {
             HStack {
                 Text("Book taken off")
                 Spacer()
-                Button("Undo") {
+                Button {
                     perform {
                         try goals.undo(undo)
                         self.undo = nil
                     }
+                } label: {
+                    Text("Undo").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("goalUndo")
             }

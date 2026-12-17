@@ -90,12 +90,19 @@ final class ReadingGoalsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Reading again now")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "No longer in your library")).firstMatch.exists)
         capture("Mock 5 The books that count")
+        let help = app.buttons["goalPaceHelp"]
+        XCTAssertGreaterThanOrEqual(help.frame.height, 44)
+        tapVisibleCentre(of: help, in: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Through yesterday")).firstMatch.exists)
+        tapVisibleCentre(of: help, in: app)
         let takeOff = app.buttons["goalTakeOff-The Glass Orchard"]
         reveal(takeOff, in: app)
         tapVisibleCentre(of: takeOff, in: app)
         expectCount("2 of 12", app)
         XCTAssertTrue(app.staticTexts["On track"].exists)
-        app.buttons["goalUndo"].tap()
+        let undo = app.buttons["goalUndo"]
+        XCTAssertGreaterThanOrEqual(undo.frame.height, 44)
+        undo.tap()
         expectCount("3 of 12", app)
         XCTAssertTrue(app.staticTexts["1 ahead of an even pace"].exists)
 
