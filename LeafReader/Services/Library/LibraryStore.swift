@@ -18,6 +18,8 @@ final class LibraryStore: ObservableObject {
     var places: ReadingPlaceCapture?
     /// Today's portion: a finish ends a book's plan, Read again clears it, removing the book removes it.
     var portions: ReadingPortionStore?
+    /// Reading statistics: the open book reports reading and listening to it; finishes are logged through it.
+    var clock: ReadingClock?
 
     init(root: URL? = nil, seedSamples: Bool = true,
          metadataLoader: @escaping (Book, URL) async throws -> BookMetadata = { book, url in try await BookMetadataLoader.load(book, from: url) }) {
