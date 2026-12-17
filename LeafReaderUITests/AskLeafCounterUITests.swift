@@ -17,7 +17,8 @@ final class AskLeafCounterUITests: XCTestCase {
         XCTAssertTrue(message.waitForExistence(timeout: 5))
         capture("Clear conversation explains that reading history keeps counts")
         app.buttons["confirmClearConversation"].firstMatch.tap()
-        XCTAssertFalse(app.textViews.containing(NSPredicate(format: "label == %@", "Outside a book question")).firstMatch.exists)
+        let question = app.textViews.containing(NSPredicate(format: "label == %@", "Outside a book question")).firstMatch
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
     }
 
     @MainActor private func launch() -> XCUIApplication {
