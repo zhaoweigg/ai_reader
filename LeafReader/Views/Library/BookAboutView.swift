@@ -13,6 +13,7 @@ struct BookAboutView: View {
     let bookID: UUID
     let onOpenBook: (UUID) -> Void
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var statisticsHistory: ReadingHistoryStore
     @EnvironmentObject private var journal: ReadingPlaceJournal
     @EnvironmentObject private var reviews: BookReviewStore
     @EnvironmentObject private var sync: ICloudSync
@@ -54,6 +55,9 @@ struct BookAboutView: View {
                         .accessibilityIdentifier("aboutViewSeries")
                     }
                     if journal.hasPlaces(book) { whereIReadLink(book) }
+                    if statisticsHistory.settings.enabled || statisticsHistory.hasHistory(book: book.fingerprint) {
+                        historyLink(book)
+                    }
                     descriptionSection
                     scoresSection(book)
                     if book.isFinished || !(book.verdict?.isEmpty ?? true) { verdictSection(book) }
@@ -134,6 +138,22 @@ struct BookAboutView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("aboutWhereIRead")
+    }
+
+    private func historyLink(_ book: Book) -> some View {
+        NavigationLink {
+            ReadingBookHistoryView(fingerprint: book.fingerprint, onOpenBook: onOpenBook)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.bar").font(.title3).foregroundStyle(theme.accent).frame(width: 28)
+                Text("Reading history").font(.body.weight(.semibold)).foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .padding(16).background(theme.surface, in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("aboutReadingHistory")
     }
 
     private func finishedButton(_ book: Book) -> some View {

@@ -1,0 +1,134 @@
+import SwiftUI
+
+struct AskLeafHistoryView: View {
+    @ObservedObject var model: ReadingStatisticsModel
+    @EnvironmentObject private var library: LibraryStore
+    @State private var showsTokens = false
+    private static let ways: [QuestionRecord.Asked] = [.explain, .translate, .summarize, .ownWords, .shortcut, .other]
+
+    var body: some View {
+        HistoryPage(title: "Ask Leaf") {
+            if model.history.isAvailable {
+                let week = model.askLeaf
+                let calendar = model.history.calendar
+                HistoryWeekHeading(range: HistoryText.week(week.days, calendar: calendar),
+                                   total: HistoryText.questions(week.total), detail: outcomes(week))
+                HistoryWeekChart(days: week.days, calendar: calendar, questions: true)
+                booksCard(week.books, calendar: calendar)
+                askedCard(week)
+                activityCard(week)
+                tokensCard(week.models)
+                Text("Counts only. No question or answer text is kept here. Clearing a chat keeps these counts. Clear reading history removes them.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                HistoryUnavailable()
+            }
+        }
+    }
+
+    private func outcomes(_ week: AskLeafWeek) -> String {
+        var values = [HistoryText.activeDays(week.days.filter { $0.questions > 0 }.count, outOf: 7)]
+        if week.answered > 0 { values.append(String(localized: "\(week.answered) answered")) }
+        if week.cutShort > 0 { values.append(String(localized: "\(week.cutShort) cut short")) }
+        if week.failed > 0 { values.append(String(localized: "\(week.failed) failed")) }
+        if week.stopped > 0 { values.append(String(localized: "\(week.stopped) stopped")) }
+        if week.unresolved > 0 { values.append(String(localized: "\(week.unresolved) unresolved")) }
+        return values.joined(separator: " · ")
+    }
+
+    private func booksCard(_ books: [AskLeafBook], calendar: Calendar) -> some View {
+        HistoryCard {
+            HistoryHeading(title: "By book")
+            ForEach(books.indices, id: \.self) { index in
+                let entry = books[index]
+                let book = entry.card.flatMap { card in library.books.first { $0.fingerprint == card.fingerprint } }
+                Divider()
+                HistoryBookRow(card: entry.card, book: book,
+                               detail: HistoryText.questionDays(entry.days, calendar: calendar),
+                               trailing: entry.days.reduce(0) { $0 + $1.questions }.formatted())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("historyQuestionsByBook-\(entry.card?.title ?? "outside")")
+            }
+        }
+    }
+
+    private func askedCard(_ week: AskLeafWeek) -> some View {
+        HistoryCard {
+            HistoryHeading(title: "How you asked")
+            ForEach(Self.ways.filter { week.asked[$0, default: 0] > 0 }, id: \.self) { way in
+                Divider()
+                HistoryPair {
+                    Text(wayLabel(way))
+                } trailing: {
+                    Text(week.asked[way, default: 0].formatted())
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("historyAsked-\(way.rawValue)")
+            }
+            Text("\(week.dictated) of the \(week.total) used Leaf dictation.")
+                .font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
+        }
+    }
+
+    private func wayLabel(_ way: QuestionRecord.Asked) -> LocalizedStringKey {
+        switch way {
+        case .explain: "Explain"
+        case .translate: "Translate"
+        case .summarize: "Summarize"
+        case .ownWords: "In your own words"
+        case .shortcut: "Your shortcuts"
+        case .other: "Other"
+        }
+    }
+
+    private func activityCard(_ week: AskLeafWeek) -> some View {
+        HistoryCard {
+            HistoryHeading(title: "What Leaf did")
+            if week.answered > 0 {
+                Text("For \(week.searchedOrRead) of \(week.answered) answers, Leaf searched the book or read a passage.")
+                    .font(.subheadline).padding(.bottom, 6)
+            }
+            Text(week.recaps == 1 ? "1 recap this week, counted apart from your questions."
+                 : "\(week.recaps) recaps this week, counted apart from your questions.")
+                .font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
+    private func tokensCard(_ models: [ModelTokens]) -> some View {
+        HistoryCard {
+            DisclosureGroup(isExpanded: $showsTokens) {
+                if showsTokens {
+                    if models.isEmpty {
+                        Text("Not reported").font(.subheadline).foregroundStyle(.secondary).padding(.top, 8)
+                    }
+                    ForEach(models, id: \.model) { entry in
+                        Divider().padding(.top, 8)
+                        HistoryPair {
+                            Text("Model")
+                        } trailing: {
+                            Text(entry.model).foregroundStyle(.secondary)
+                        }
+                        Divider()
+                        HistoryPair {
+                            Text("Tokens in · out")
+                        } trailing: {
+                            if entry.input == nil && entry.output == nil {
+                                Text("Not reported").foregroundStyle(.secondary)
+                            } else {
+                                Text(HistoryText.tokens(entry.input) + " · " + HistoryText.tokens(entry.output))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Text("Reported for \(entry.reported) of \(entry.requests) model requests.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Text("Your provider bills you directly.").font(.footnote).foregroundStyle(.secondary)
+                        .padding(.top, 4)
+                }
+            } label: {
+                Text("Model and tokens").font(.headline).foregroundStyle(.primary).frame(minHeight: 44, alignment: .leading)
+                    .accessibilityIdentifier("historyModelTokens")
+            }
+        }
+    }
+}

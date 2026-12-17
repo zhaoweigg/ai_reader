@@ -38,7 +38,7 @@ final class LibraryLayoutUITests: XCTestCase {
 
     @MainActor private func checkTileRow(theme: String, largest: Bool, chinese: Bool = false) {
         let app = launch(theme: theme, largest: largest, chinese: chinese, extraTiles: true)
-        let ids = ["openReadingPlaces", "openSeries", "libraryExtraTile-1", "libraryExtraTile-2"]
+        let ids = ["openReadingPlaces", "openSeries", "openReadingStatistics", "libraryExtraTile-1", "libraryExtraTile-2"]
         let tiles = ids.map { app.buttons[$0] }
         for tile in tiles { XCTAssertTrue(tile.waitForExistence(timeout: 5), tile.identifier) }
         XCTAssertEqual(app.buttons["openReadingPlaces"].label, chinese ? "阅读地点" : "Reading places")
@@ -57,7 +57,7 @@ final class LibraryLayoutUITests: XCTestCase {
         }
         for (left, right) in zip(tiles, tiles.dropFirst()) { XCTAssertLessThan(left.frame.maxX, right.frame.minX) }
         // The last tile is past the edge, and the one at the edge shows part of itself.
-        let last = tiles[3]
+        let last = tiles[tiles.count - 1]
         XCTAssertLessThan(visibleFrame(of: last, in: app).width, last.frame.width - 1, "The last tile starts past the edge")
         XCTAssertTrue(tiles.contains { let w = visibleFrame(of: $0, in: app).width; return w > 8 && w < $0.frame.width - 1 },
                       "A tile peeks in at the edge")
