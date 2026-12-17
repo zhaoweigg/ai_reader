@@ -83,7 +83,7 @@ final class WeekGoalUITests: XCTestCase {
     }
 
     func testShowPaceAndHistoryOffThroughReadingGoals() {
-        let app = launch(theme: "paper")
+        let app = launch(theme: "paper", withYearGoal: true)
         openStatistics(app)
         setCustom(150, in: app)
         XCTAssertTrue(element("weekGoalPace", in: app).exists)
@@ -91,7 +91,8 @@ final class WeekGoalUITests: XCTestCase {
         let pace = app.switches["goalShowPace"]
         reveal(pace, in: app)
         flip(pace, to: "0")
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["goalSave"].tap()
+        XCTAssertTrue(app.navigationBars["Reading goals"].waitForNonExistence(timeout: 5))
         openStatistics(app)
         expect("weekGoalTotal", "2 h 15 min of 2 h 30 min", in: app)
         XCTAssertFalse(element("weekGoalPace", in: app).exists)
@@ -109,20 +110,23 @@ final class WeekGoalUITests: XCTestCase {
         let row = app.buttons["goalWeekRow"]
         reveal(row, in: app)
         XCTAssertTrue(row.label.contains("Minutes need reading history"), row.label)
+        XCTAssertFalse(row.label.contains("2 h 30 min"), row.label)
         tapVisibleCentre(of: row, in: app)
         XCTAssertTrue(app.staticTexts["Minutes need reading history."].waitForExistence(timeout: 5))
         capture("Paper - Time each week with history off")
-        app.buttons["Cancel"].firstMatch.tap()
+        app.navigationBars["Time each week"].buttons["Cancel"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         tapVisibleCentre(of: row, in: app)
         app.buttons["weekGoalEnableHistory"].tap()
-        app.buttons["Cancel"].firstMatch.tap()
-        app.buttons["Done"].firstMatch.tap()
+        app.navigationBars["Time each week"].buttons["Cancel"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("2 h 30 min"), row.label)
+        app.navigationBars["Reading goals"].buttons["Cancel"].tap()
         openStatistics(app)
         expect("weekGoalTotal", "2 h 15 min of 2 h 30 min", in: app)
     }
 
-    private func launch(theme: String) -> XCUIApplication {
+    private func launch(theme: String, withYearGoal: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.theme", theme, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -130,9 +134,13 @@ final class WeekGoalUITests: XCTestCase {
             "LEAF_UI_TEST_ID": UUID().uuidString,
             "LEAF_UI_HISTORY_FIXTURE": "week",
             "LEAF_UI_PLACES_FIXTURE": "1",
-            "LEAF_UI_COVER_FIXTURE": "1",
             "LEAF_UI_CHAT_MOCK": "1"
         ]
+        if withYearGoal {
+            app.launchEnvironment["LEAF_UI_GOAL_FIXTURE"] = "feb"
+        } else {
+            app.launchEnvironment["LEAF_UI_COVER_FIXTURE"] = "1"
+        }
         app.launch()
         return app
     }

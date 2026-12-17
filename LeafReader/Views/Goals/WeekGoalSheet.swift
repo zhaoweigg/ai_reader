@@ -190,7 +190,7 @@ struct WeekGoalRow: View {
                     }
                 }
             } trailing: {
-                if let goal {
+                if model.history.settings.enabled, let goal {
                     Text(ReadingHistoryWording.duration(minutes: goal.minutes)).historySecondaryForeground()
                 }
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(theme.accent)
