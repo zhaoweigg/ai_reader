@@ -6,6 +6,7 @@ import SwiftUI
 struct ReadingHistoryOffer: View {
     @Environment(\.leafTheme) private var theme
     let history: any ReadingHistoryQuerying
+    var allowsDecline = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -14,11 +15,15 @@ struct ReadingHistoryOffer: View {
             Text("Leaf can note how long you read and listen, and in which books, so you can look back on your weeks.")
             Text("It stays on \(ReadingHistoryWording.device) and in its backup. It uses no location and is separate from Where I read.")
             Text("Includes counts of Ask Leaf questions. No question text is copied.")
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { keep; notNow }
-                VStack(alignment: .leading, spacing: 8) { keep; notNow }
+            if allowsDecline {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { keep; notNow }
+                    VStack(alignment: .leading, spacing: 8) { keep; notNow }
+                }
+                .padding(.top, 4)
+            } else {
+                keep.padding(.top, 4)
             }
-            .padding(.top, 4)
             Text("You can change this in Settings at any time.").font(.footnote).foregroundStyle(.secondary)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -27,14 +32,14 @@ struct ReadingHistoryOffer: View {
         .background(theme.surface, in: .rect(cornerRadius: 16))
         .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(theme.accent.opacity(0.45), lineWidth: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("historyOffer")
+        .accessibilityIdentifier(allowsDecline ? "historyOffer" : "statisticsHistoryOffer")
     }
     private var keep: some View {
         Button { history.answerOffer(keep: true) } label: {
             Text("Keep reading history").font(.body.weight(.semibold)).padding(.horizontal, 6)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).tint(theme.accent)
-        .accessibilityIdentifier("historyOfferKeep")
+        .accessibilityIdentifier(allowsDecline ? "historyOfferKeep" : "enableHistoryFromStatistics")
     }
     private var notNow: some View {
         Button("Not now") { history.answerOffer(keep: false) }

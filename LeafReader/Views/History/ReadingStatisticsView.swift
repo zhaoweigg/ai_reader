@@ -26,7 +26,7 @@ private struct ReadingStatisticsWeek: View {
             if !model.history.isAvailable {
                 HistoryUnavailable()
             } else if !model.history.settings.enabled {
-                offer
+                ReadingHistoryOffer(history: model.history, allowsDecline: false)
             } else {
                 let week = model.week
                 let calendar = model.history.calendar
@@ -47,23 +47,6 @@ private struct ReadingStatisticsWeek: View {
                 libraryCard(model.libraryFacts(library.books, during: week.days))
                 footer(week.since, calendar: calendar)
             }
-        }
-    }
-
-    private var offer: some View {
-        HistoryCard {
-            HistoryHeading(title: "Keep reading history")
-            VStack(alignment: .leading, spacing: 8) {
-                Text("See the time you spend reading and listening, and the books behind it.")
-                Text("Includes counts of Ask Leaf questions. No question text is copied.")
-                Text("It stays on \(ReadingHistoryWording.device) and in its backup.")
-                    .historySecondaryForeground()
-                Button("Keep reading history") { model.history.answerOffer(keep: true) }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .foregroundStyle(theme.onAccent)
-                    .accessibilityIdentifier("enableHistoryFromStatistics")
-            }.font(.subheadline)
         }
     }
 

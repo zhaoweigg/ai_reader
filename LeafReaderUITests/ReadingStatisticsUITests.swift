@@ -172,6 +172,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         let app = launch(theme: "day", fixture: nil)
         openStatistics(app)
         XCTAssertTrue(app.staticTexts["Includes counts of Ask Leaf questions. No question text is copied."].exists)
+        XCTAssertTrue(app.staticTexts["It stays on this iPhone and in its backup. It uses no location and is separate from Where I read."].exists)
         XCTAssertFalse(app.buttons["openAskLeafHistory"].exists)
         app.buttons["enableHistoryFromStatistics"].tap()
         expectText("historyTotal", "0 min", app: app)
