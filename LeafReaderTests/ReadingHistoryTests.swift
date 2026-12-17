@@ -143,7 +143,7 @@ final class ReadingHistoryTests: XCTestCase {
         XCTAssertEqual(reopened.week(containing: day(10), rule: HistoryRule()).total, 0)
     }
 
-    func testRecordingDaysTrackDisablingAcrossPauseAndPruneClosedGaps() {
+    func testRecordingDaysTrackDisablingAcrossPause() {
         var now = date(7)
         let history = ReadingHistoryStore(calendar: mondayFirst, now: { now })
         history.setEnabled(true)
@@ -157,13 +157,35 @@ final class ReadingHistoryTests: XCTestCase {
         history.setPaused(false)
         XCTAssertEqual(history.settings.gaps, [HistoryGap(from: day(8), to: day(11))])
         XCTAssertEqual(history.recordingDays(among: (7...13).map { day($0) }), [7, 8, 11, 12, 13].map { day($0) })
+    }
 
-        now = date(25)
+    func testGapRetentionKeepsBothPreviousCalendarWeeksLateInTheCurrentWeek() {
+        var now = date(1)
+        let history = ReadingHistoryStore(calendar: mondayFirst, now: { now })
+        history.setEnabled(true)
+        now = date(3)
         history.setPaused(true)
-        XCTAssertEqual(history.settings.gaps, [HistoryGap(from: day(8), to: day(11)), HistoryGap(from: day(25), to: nil)])
-        now = date(26)
+        now = date(5)
         history.setPaused(false)
-        XCTAssertEqual(history.settings.gaps, [HistoryGap(from: day(25), to: day(26))])
+        now = date(6)
+        history.setPaused(true)
+        now = date(7)
+        history.setPaused(false)
+        now = date(8)
+        history.setPaused(true)
+        now = date(11)
+        history.setPaused(false)
+
+        // On Sunday the older full week starts on the 7th. The gap closed on the
+        // 11th still makes two of its days unknown, even though it closed 16 days ago.
+        now = date(27)
+        history.setLeftOut(ferry, true)
+        XCTAssertEqual(history.settings.gaps, [HistoryGap(from: day(6), to: day(7)), HistoryGap(from: day(8), to: day(11))])
+        XCTAssertEqual(history.recordingDays(among: (7...13).map { day($0) }), [7, 8, 11, 12, 13].map { day($0) })
+
+        now = date(28)
+        history.setLeftOut(ferry, false)
+        XCTAssertEqual(history.settings.gaps, [])
     }
 
     func testClearAllResetsRecordingDaysWhileHistoryIsPaused() throws {

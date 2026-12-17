@@ -153,8 +153,9 @@ final class ReadingHistoryStore: ObservableObject, ReadingHistoryQuerying, Readi
     }
 
     private func recentGaps(_ gaps: [HistoryGap]?) -> [HistoryGap]? {
-        guard let cutoff = calendar.date(byAdding: .day, value: -14, to: now()) else { return gaps }
-        let first = LocalDay(cutoff, calendar: calendar)
+        guard let earlier = calendar.date(byAdding: .weekOfYear, value: -2, to: now()),
+              let first = HistoryCounting.week(containing: LocalDay(earlier, calendar: calendar), calendar: calendar).first
+        else { return gaps }
         return gaps?.filter { $0.to.map { $0 >= first } ?? true }
     }
 
