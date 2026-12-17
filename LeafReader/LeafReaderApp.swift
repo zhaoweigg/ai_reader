@@ -18,6 +18,7 @@ struct LeafReaderApp: App {
     @StateObject private var placesRecovery: ReadingPlacesRecovery
     @StateObject private var portions: ReadingPortionStore
     @StateObject private var history: ReadingHistoryStore
+    @StateObject private var goals: ReadingGoalStore
     private let readingDefaults: UserDefaults
 
     init() {
@@ -143,6 +144,20 @@ struct LeafReaderApp: App {
         #endif
         libraryStore.clock = ReadingClock(store: historyStore, now: clockNow)
         _history = StateObject(wrappedValue: historyStore)
+        // Set reading goal keeps the counted-books list in Application Support, in the device backup,
+        // and in the sync folder when sync is on. It works with reading history off.
+        var goalCalendar = ReadingGoalStore.gregorian()
+        var goalNow: () -> Date = Date.init
+        #if DEBUG
+        if UITestGoalFixture.isActive { goalCalendar = ReadingGoalStore.gregorian(.current) }
+        if let clock = UITestGoalFixture.clock(calendar: goalCalendar) { goalNow = clock }
+        #endif
+        let goalStore = ReadingGoalStore(directory: ReadingGoalStore.directory(in: root), defaults: defaults, calendar: goalCalendar, now: goalNow)
+        #if DEBUG
+        UITestGoalFixture.seed(goalStore, library: libraryStore)
+        #endif
+        libraryStore.goals = goalStore
+        _goals = StateObject(wrappedValue: goalStore)
         var placeSchedule = ReadingPlaceCapture.Schedule()
         #if DEBUG
         // UI tests cannot wait ten minutes for a second checkpoint.
@@ -194,7 +209,7 @@ struct LeafReaderApp: App {
         let syncState = root.map { $0.appendingPathComponent("SyncState", isDirectory: true) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LeafSync", isDirectory: true)
         _sync = StateObject(wrappedValue: ICloudSync(library: libraryStore, defaults: defaults, stateDirectory: syncState, folderOverride: syncFolder,
-                                                     portions: portionStore))
+                                                     portions: portionStore, goals: goalStore))
         // The recorder is configured on every launch so Settings › Diagnostics
         // can turn it on and off; the drift UI tests start with it on, so its
         // observer recognizer is proven not to change how reader taps behave.
@@ -223,7 +238,7 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).environment(\.readingHistory, history).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).environment(\.readingHistory, history).environmentObject(goals).environment(\.readingGoals, goals).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .environment(\.coverSearch, UITesting.isActive ? UITestCoverSearchClient() as any CoverSearching : CoverSearchClient())
             .background(UITestSceneGeometryBridge())

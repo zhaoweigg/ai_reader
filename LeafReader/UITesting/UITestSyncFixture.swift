@@ -31,6 +31,7 @@ enum UITestSyncFixture {
             if UITesting.flag(.savedSearchFixture) { try seedSavedSearch(in: folder) }
             if UITesting.flag(.syncOtherDevice) { imitateOtherDevice(in: folder) }
             UITestPortionFixture.seedOtherDevice(in: folder)
+            UITestGoalFixture.seedOtherDevice(in: folder)
             return folder.root
         } catch { return nil }
     }
