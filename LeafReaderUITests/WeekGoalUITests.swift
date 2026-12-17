@@ -28,7 +28,7 @@ final class WeekGoalUITests: XCTestCase {
         let end = app.buttons["End goal"].firstMatch
         reveal(end, in: app)
         tapVisibleCentre(of: end, in: app)
-        app.buttons["weekGoalConfirmEnd"].tap()
+        app.buttons.matching(identifier: "weekGoalConfirmEnd").firstMatch.tap()
         XCTAssertTrue(element("weekGoalCard", in: app).waitForNonExistence(timeout: 5))
         expect("historyTotal", "2 h 15 min", in: app)
     }
@@ -63,7 +63,7 @@ final class WeekGoalUITests: XCTestCase {
         back(from: "Pause reading history", in: app)
         tapRevealed(app.buttons["openHistoryLeftOut"], in: app)
         tapRevealed(app.buttons["historyClearBook-Night Ferry"], in: app)
-        app.buttons["confirmBookHistoryClear"].tap()
+        app.buttons.matching(identifier: "confirmBookHistoryClear").firstMatch.tap()
         XCTAssertTrue(app.buttons["historyClearBook-Night Ferry"].waitForNonExistence(timeout: 5))
         back(from: "Books left out", in: app)
         back(from: "Reading history", in: app)
@@ -74,7 +74,7 @@ final class WeekGoalUITests: XCTestCase {
         tapRevealed(app.buttons["historyClear"], in: app)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Your weekly target stays")).firstMatch.exists)
         capture("Day - Clear history keeps the target")
-        app.buttons["confirmHistoryClear"].tap()
+        app.buttons.matching(identifier: "confirmHistoryClear").firstMatch.tap()
         expect("historyReceipt", "Since 13 Dec · 0 min", in: app)
         back(from: "Reading history", in: app)
         openStatistics(app)
