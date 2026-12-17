@@ -72,7 +72,7 @@ final class WeekGoalUITests: XCTestCase {
 
         openHistorySettings(app)
         tapRevealed(app.buttons["historyClear"], in: app)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Your weekly target stays")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Your weekly target stays")).firstMatch.exists)
         capture("Day - Clear history keeps the target")
         app.buttons["confirmHistoryClear"].tap()
         expect("historyReceipt", "Since 13 Dec · 0 min", in: app)
@@ -138,7 +138,10 @@ final class WeekGoalUITests: XCTestCase {
     }
 
     private func setCustom(_ minutes: Int, in app: XCUIApplication) {
-        tapVisibleCentre(of: app.buttons["weekGoalEdit"], in: app)
+        let edit = app.buttons["weekGoalEdit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(visibleFrame(of: edit, in: app).height, 44, "Weekly goal control needs a 44-point tap target.")
+        tapVisibleCentre(of: edit, in: app)
         let save = app.buttons["weekGoalSave"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         app.buttons["Custom"].tap()

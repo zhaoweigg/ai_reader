@@ -47,8 +47,11 @@ struct WeekGoalSheet: View {
                 Text("Each week starts fresh. On \(ReadingHistoryWording.device) and in its backup.")
                     .font(.footnote).historySecondaryForeground()
                 if goal != nil {
-                    Button("End goal", role: .destructive) { confirmEnd = true }
-                        .buttonStyle(.plain).foregroundStyle(.red).frame(minHeight: 44)
+                    Button(role: .destructive) { confirmEnd = true } label: {
+                        Text("End goal").frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                        .buttonStyle(.plain).foregroundStyle(.red)
                         .confirmationDialog("End weekly goal?", isPresented: $confirmEnd, titleVisibility: .visible) {
                             Button("End goal", role: .destructive) {
                                 goalData = nil

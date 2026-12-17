@@ -43,6 +43,7 @@ private struct ReadingStatisticsWeek: View {
                         Button { showWeekGoal = true } label: {
                             Text("Set weekly goal").font(.subheadline)
                                 .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).foregroundStyle(theme.accent)
                         .accessibilityIdentifier("weekGoalEdit")
