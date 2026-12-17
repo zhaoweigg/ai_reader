@@ -178,6 +178,8 @@ enum UITestValue: String, CaseIterable {
     case portionClock = "LEAF_UI_PORTION_CLOCK"
     // Today's portion, with the sync fixture: the record another device left in its folder
     case portionOtherDevice = "LEAF_UI_PORTION_OTHER_DEVICE"
+    // Reading statistics: "week" or "noTokens", the records of 7–13 December 2026 (UITestHistoryFixture)
+    case historyFixture = "LEAF_UI_HISTORY_FIXTURE"
     // Recap
     case recapClock = "LEAF_UI_RECAP_CLOCK"
     // Voice
