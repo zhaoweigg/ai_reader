@@ -14,6 +14,7 @@ final class ReadingHistoryClockUITests: XCTestCase {
         var locator: String? = "section:5"
         var speech = false
         var speed = "1"
+        var background = false
     }
 
     @MainActor private func launch(_ setup: Setup) -> XCUIApplication {
@@ -32,6 +33,7 @@ final class ReadingHistoryClockUITests: XCTestCase {
             if let locator = setup.locator { app.launchEnvironment["LEAF_UI_CONTENTS_LOCATOR"] = locator }
         }
         if setup.speech { app.launchEnvironment["LEAF_UI_APPLE_SPEECH"] = "1" }
+        if setup.background { app.launchEnvironment["LEAF_UI_BACKGROUND_AUDIO"] = "1" }
         app.launch()
         setReaderOrientation(.portrait, app: app)
         registerSceneGeometryCleanup(app: app)
@@ -330,6 +332,59 @@ final class ReadingHistoryClockUITests: XCTestCase {
     }
 
     // MARK: P2, listening is one span within 10 % of its wall time
+
+    /// Listened seconds so far: the filed listened spans and the open one.
+    private func listened(_ state: Probe) -> Double {
+        let filed = state.spans.map { $0.components(separatedBy: "|") }.filter { $0[0] == "listened" }.reduce(0) { $0 + (Double($1[1]) ?? 0) }
+        let open = state.open.dropFirst("open ".count).components(separatedBy: "|")
+        return filed + (open.first == "listened" ? Double(open.count > 1 ? open[1] : "") ?? 0 : 0)
+    }
+
+    /// The plan's Listen list: a turn by hand while speaking adds no reading; playback goes on counting
+    /// in the background; pausing stops the count.
+    @MainActor func testATurnWhileSpeakingAddsNoReadingBackgroundCountsAndPausingStops() {
+        let app = launch(Setup(book: nil, speech: true, background: true))
+        openBook(app, title: "The Art of Noticing")
+        showControls(app)
+        app.buttons["Listen"].tap()
+        XCTAssertTrue(app.buttons["listenFromPage"].waitForExistence(timeout: 8))
+        app.buttons["listenFromPage"].tap()
+        let player = app.otherElements["readerAudioPlayer"]
+        expectation(for: NSPredicate(format: "value == %@", "Listening"), evaluatedWith: player)
+        waitForExpectations(timeout: 20)
+        expectProbe(app, "listening is under way", timeout: 20) { $0.open.hasPrefix("open listened|") }
+        Thread.sleep(forTimeInterval: 6)
+
+        // A turn by hand while speaking is not reading.
+        tapTurn(app, forward: true)
+        var state = expectProbe(app, "a turn while speaking is set aside") { $0.ignored >= 1 }
+        XCTAssertEqual(state.confirmations, 0, "No reading while listening: \(state.summary)")
+        XCTAssertFalse(state.spans.contains { $0.hasPrefix("read|") && !$0.hasPrefix("read|0.0|0|") }, "No read span: \(state.summary)")
+
+        // In the background playback goes on counting.
+        let before = listened(probe(app)), homeAt = Date()
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        Thread.sleep(forTimeInterval: 20)
+        app.activate()
+        let away = Date().timeIntervalSince(homeAt)
+        state = expectProbe(app, "the time away was listened", timeout: 20) { self.listened($0) >= before + away * 0.8 }
+        let note = XCTAttachment(string: "before \(before) s, away \(String(format: "%.1f", away)) s\n\(state.summary)")
+        note.name = "Clock: listening in the background"; note.lifetime = .keepAlways; add(note)
+        XCTAssertEqual(state.confirmations, 0, state.summary)
+
+        // Pausing stops the count.
+        XCTAssertTrue(app.buttons["audioPlayPause"].waitForExistence(timeout: 5))
+        app.buttons["audioPlayPause"].tap()
+        expectation(for: NSPredicate(format: "value != %@", "Listening"), evaluatedWith: player)
+        waitForExpectations(timeout: 10)
+        let paused = expectProbe(app, "the listened span is filed at the pause") { !$0.open.hasPrefix("open listened|") }
+        Thread.sleep(forTimeInterval: 8)
+        state = probe(app)
+        XCTAssertEqual(listened(state), listened(paused), accuracy: 0.5, "Nothing counts while paused: \(state.summary)")
+        capture("Listening paused")
+        if app.buttons["stopListening"].exists { app.buttons["stopListening"].tap() }
+    }
 
     @MainActor func testListeningOverThreePassagesIsOneSpanCloseToWallTime() {
         let app = launch(Setup(book: nil, speech: true, speed: "2"))
