@@ -555,7 +555,9 @@ final class ReadingHistoryOfferUITests: XCTestCase {
         expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle); waitForExpectations(timeout: 5)
         XCTAssertEqual(receipt(app), since)
         // Clear, with its confirmation.
-        app.buttons["historyClear"].tap()
+        let clear = app.buttons["historyClear"]
+        revealSettingsRow(clear, app: app)
+        tapVisibleCentre(of: clear, in: app)
         // The confirmation dialog's button is reported twice (the sheet and its action); tap the one on screen.
         let confirms = app.buttons.matching(identifier: "confirmHistoryClear")
         XCTAssertTrue(confirms.firstMatch.waitForExistence(timeout: 5))

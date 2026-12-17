@@ -28,7 +28,7 @@ struct LibraryView: View {
     @State private var visibleBookIDs: Set<UUID> = []
     @State private var pendingGridAnchor: UUID?
     @State private var deleting: Book?
-    @State private var deletingWithPlaces: Book?
+    @State private var deletingWithHistory: Book?
     @StateObject private var chat = TabChat()
     @State private var catalogBook: ZLibraryBook?
     @State private var bestsellerBook: BestsellerBook?
@@ -42,6 +42,7 @@ struct LibraryView: View {
     @Environment(\.readFromHere) private var readFromHere
     @State private var seriesBook: Book?
     @State private var showingReadingPlaces = false
+    @State private var showingReadingStatistics = false
     @State private var showingSeries = false
     @State private var initialSeriesID: UUID?
 
@@ -189,6 +190,9 @@ struct LibraryView: View {
             }
             }
             .background(theme.canvas)
+            .navigationDestination(isPresented: $showingReadingStatistics) {
+                ReadingStatisticsView(onOpenBook: openBook)
+            }
             .navigationDestination(isPresented: $showingReadingPlaces) { LibraryReadingPlacesView() }
             .navigationDestination(isPresented: $showingSeries) {
                 SeriesListView(onImport: onImport, onOpen: openBook, initialSeriesID: initialSeriesID)
@@ -291,11 +295,11 @@ struct LibraryView: View {
             .safeAreaInset(edge: .bottom) {
                 if library.isImporting { HStack { ProgressView(); Text("Importing books… \(library.importCount) added").font(.subheadline) }.padding().frame(maxWidth: .infinity).background(.regularMaterial) }
             }
-            .sheet(item: $deletingWithPlaces) { book in
-                ReadingPlacesBookRemoval(book: book, syncIsConnected: sync.isConnected,
-                                         cancel: { deletingWithPlaces = nil }) {
+            .sheet(item: $deletingWithHistory) { book in
+                LibraryBookRemoval(book: book, syncIsConnected: sync.isConnected,
+                                         cancel: { deletingWithHistory = nil }) {
                     library.remove(book.id)
-                    deletingWithPlaces = nil
+                    deletingWithHistory = nil
                 }
             }
             .alert("Remove \(deleting?.title ?? "book")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { book in
@@ -310,7 +314,7 @@ struct LibraryView: View {
                 [filter.rawValue, format?.label, query.isEmpty ? nil : "matching “\(query)”", "sorted by \(sort.rawValue.lowercased())"]
                     .compactMap { $0 }.joined(separator: " · ")
             })
-        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingSeries))
+        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingReadingStatistics && !showingSeries && aboutBook == nil))
     }
     /// Reading statistics: Keep reading history is offered once, until it is answered here or in
     /// Settings. UI tests see it only when they ask for it, so other Library layouts stay as they are.
@@ -332,6 +336,12 @@ struct LibraryView: View {
                 }
                 libraryTile("Series · \(library.seriesCount)", icon: "books.vertical", identifier: "openSeries") {
                     openSeries(nil)
+                }
+                libraryTile("Reading statistics", icon: "chart.bar", identifier: "openReadingStatistics") {
+                    searchFocused = false
+                    chat.close()
+                    chat.isMoving = false
+                    showingReadingStatistics = true
                 }
                 #if DEBUG
                 if UITesting.flag(.libraryExtraTiles) {
@@ -477,7 +487,12 @@ struct LibraryView: View {
         .accessibilityValue(bookAccessibilityValue(book))
         .accessibilityIdentifier("book-\(book.title)")
         .contextMenu {
-            Button("About this book", systemImage: "info.circle") { searchFocused = false; aboutBook = book }
+            Button("About this book", systemImage: "info.circle") {
+                searchFocused = false
+                chat.close()
+                chat.isMoving = false
+                aboutBook = book
+            }
             if readingPlaces.hasPlaces(book) {
                 Button(String(localized: "bookMenu.whereIRead", defaultValue: "Where I read"),
                        systemImage: "mappin.and.ellipse") { openWhereIRead(book) }
@@ -532,8 +547,12 @@ struct LibraryView: View {
     }
 
     private func requestRemoval(_ book: Book) {
-        if readingPlaces.hasHistory(edition: book.fingerprint) || !readingPlaces.isAvailable { deletingWithPlaces = book }
-        else { deleting = book }
+        if readingPlaces.hasHistory(edition: book.fingerprint) || !readingPlaces.isAvailable
+            || history.hasHistory(book: book.fingerprint) || !history.isAvailable {
+            deletingWithHistory = book
+        } else {
+            deleting = book
+        }
     }
 
     private func openBook(_ id: UUID) { chat.close(); onOpen(id) }
