@@ -384,8 +384,10 @@ final class TodaysPortionDateUITests: XCTestCase {
         lineDate(app, "Finish by 18 Dec")
         closeBook(app)
 
-        // Finished again, then Read again: no plan.
+        // Finished again, then Read again: no plan. The Undo bar leaves with an animation 6 s
+        // after Mark as finished; a menu tap that lands during it is lost, so wait it out.
         menu("Mark as finished")
+        XCTAssertTrue(app.buttons["undoContinueReading"].waitForNonExistence(timeout: 8))
         menu("Read again")
         openFromLibrary(app)
         _ = line(app, contains: "Today's portion")

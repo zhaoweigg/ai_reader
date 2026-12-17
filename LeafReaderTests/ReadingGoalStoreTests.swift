@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import LeafReader
 
@@ -49,6 +50,27 @@ final class ReadingGoalStoreTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: goalFile(f).path), "No file until a goal is set")
         XCTAssertEqual(f.goals.years, [])
         XCTAssertNil(f.goals.summary(year: year, library: f.library.books))
+    }
+
+    /// With no goal, the Library's finish, Undo, Mark as unfinished and Read again reach the store
+    /// and change nothing: no file is written, nothing is published, no sync is asked for.
+    func testWithNoGoalTheFinishPathsWriteNoFileAndPublishNothing() throws {
+        let f = try fixture()
+        var changes = 0, published = 0, willChange = 0
+        f.goals.onChange = { changes += 1 }
+        let a = f.goals.changes.sink { published += 1 }
+        let b = f.goals.objectWillChange.sink { willChange += 1 }
+        defer { a.cancel(); b.cancel() }
+        let undo = try XCTUnwrap(f.library.markFinished(f.book("Alpha").id))
+        f.library.undo(undo)
+        f.library.markFinished(f.book("Alpha").id)
+        f.library.markUnfinished(f.book("Alpha").id)
+        f.library.markFinished(f.book("Beta").id)
+        f.library.readAgain(f.book("Beta").id)
+        f.library.noteReading(f.book("Gamma").id, at: 1, atEnd: true)
+        XCTAssertEqual([changes, published, willChange], [0, 0, 0])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ReadingGoalStore.directory(in: f.root).path), "Not even the folder")
+        XCTAssertTrue(f.goals.file.isEmpty)
     }
 
     // MARK: What counts
