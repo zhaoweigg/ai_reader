@@ -101,6 +101,9 @@ final class ReaderModel: NSObject, ObservableObject {
     var placeOutlineRequested = false
     /// Reading statistics: narration's state, followed in the background as well.
     var historyListen: AnyCancellable?
+    /// Reading statistics: touches that began on the book, and Scroll's one-confirmation-per-drag gate.
+    var historyTouches = 0
+    var historyScrollGate = ScrollTurnGate()
 
     func setReadingClearance(_ height: CGFloat) {
         let next = max(0, height.isFinite ? height : 0)
@@ -487,6 +490,7 @@ final class ReaderModel: NSObject, ObservableObject {
         case "readingActivity":
             ReaderScrollDiagnostics.shared.note("bridge", ["type": type]); hideControls()
             guard !isPreview else { break }
+            if message["locator"] == nil { historyTouches += 1 }
             let atEnd = fraction >= ContinueReadingRules.end, finishing = atEnd && book?.isFinished == false
             library.noteReading(bookID, at: fraction, atEnd: atEnd)
             if message["fixed"] as? Bool != true, let stop = message["locator"] as? String { noteReadingStop(at: stop); notePortionReading(at: stop) }

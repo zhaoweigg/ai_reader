@@ -5,6 +5,8 @@ struct SettingsView: View {
     @EnvironmentObject private var sync: ICloudSync
     @EnvironmentObject private var places: ReadingPlaceCapture
     @ObservedObject private var diagnostics = ReaderScrollDiagnostics.shared
+    @EnvironmentObject private var history: ReadingHistoryStore
+    private var historyState: String { !history.settings.enabled ? "Off" : history.settings.paused ? "Paused" : "On" }
     var body: some View {
         NavigationStack {
             Form {
@@ -19,6 +21,11 @@ struct SettingsView: View {
                         NavigationLink { ReadingPlacesSettingsView() } label: {
                             LabeledContent { Text(!places.isEnabled ? "Off" : places.isPaused ? "Paused" : "On") } label: { Label("Where I read", systemImage: "map") }
                         }.accessibilityIdentifier("openReadingPlaces")
+                    }
+                    Section("Reading history") {
+                        NavigationLink { ReadingHistorySettingsView() } label: {
+                            LabeledContent { Text(historyState) } label: { Label("Reading history", systemImage: "clock") }
+                        }.accessibilityIdentifier("openReadingHistory")
                     }
                     Section("Reading companion") {
                         NavigationLink("Floating button") { ReaderChatButtonSettings() }.accessibilityIdentifier("openChatButtonSettings")

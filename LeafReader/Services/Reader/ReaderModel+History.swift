@@ -30,8 +30,13 @@ extension ReaderModel {
         clock.opened(card, at: historyPlace)
     }
 
-    /// A settled turn or scroll, or a PDF page reached by reading.
-    func noteHistoryTurn() { historyClock?.turned(to: historyPlace) }
+    /// A settled turn or scroll, or a PDF page reached by reading. In Scroll, one drag can settle
+    /// twice (see `ScrollTurnGate`).
+    func noteHistoryTurn(now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard let clock = historyClock else { return }
+        if preferences?.scrolling == true, pdfView == nil, !historyScrollGate.admits(touch: historyTouches, at: now) { return }
+        clock.turned(to: historyPlace)
+    }
 
     func noteHistoryJump() { historyClock?.jumped() }
 
@@ -66,5 +71,24 @@ extension ReaderModel {
     func noteHistoryClosed() {
         historyListen = nil
         historyClock?.closed()
+    }
+}
+
+/// Reading statistics, Scroll: a drag that crosses a chapter divider settles twice, once as the next
+/// chapter comes in and again at rest. A settled scroll with no new touch since the last confirmation,
+/// and under three seconds after it, is the same turn: it is not passed on, and the next confirmation
+/// takes in its time, so minutes do not change; only the turn count and the page times do. Every
+/// new drag is its own turn however soon it comes.
+struct ScrollTurnGate {
+    static let sameTurnSeconds = 3.0
+    private var lastTouch: Int?
+    private var lastAt = -Double.infinity
+
+    /// `touch` counts the touches that began on the book so far.
+    mutating func admits(touch: Int, at now: TimeInterval) -> Bool {
+        if touch == lastTouch, now - lastAt < Self.sameTurnSeconds { return false }
+        lastTouch = touch
+        lastAt = now
+        return true
     }
 }

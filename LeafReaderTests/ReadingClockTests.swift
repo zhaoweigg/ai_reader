@@ -252,6 +252,56 @@ final class ReadingClockTests: XCTestCase {
         XCTAssertEqual(history.spans[0].end, .closed)
     }
 
+    // MARK: Scroll: one drag, one turn
+
+    /// Feeds settled scrolls (seconds after opening, touches so far) through the Scroll gate, or not.
+    private func scroll(_ events: [(at: Double, touch: Int)], gated: Bool) -> [ReadingSpan] {
+        let history = RecordingHistory()
+        var now = 0.0
+        let clock = ReadingClock(store: history) { [zone] in ClockTime(steady: 1_000 + now, wall: Date(timeIntervalSince1970: 1_797_000_000 + now), zone: zone) }
+        var gate = ScrollTurnGate()
+        clock.opened(card, at: place(0.1))
+        for event in events {
+            now = event.at
+            if !gated || gate.admits(touch: event.touch, at: 1_000 + now) { clock.turned(to: place(event.at / 1_000)) }
+        }
+        now += 20
+        clock.turned(to: place(0.9))
+        clock.closed()
+        return history.spans
+    }
+
+    func testADragThatSettlesTwiceAcrossAChapterDividerIsOneTurnWithTheSameMinutes() {
+        // Drags at 30 s and 60 s; the second crosses a divider and settles again 1.2 s later.
+        let events = [(at: 30.0, touch: 1), (at: 60.0, touch: 2), (at: 61.2, touch: 2)]
+        let gated = scroll(events, gated: true), raw = scroll(events, gated: false)
+        XCTAssertEqual(gated.map(\.turns), [3])
+        XCTAssertEqual(raw.map(\.turns), [4])
+        XCTAssertEqual(gated.map(\.seconds), raw.map(\.seconds), "Merging turns never changes the time")
+        XCTAssertEqual(gated[0].seconds, 81.2, accuracy: 0.001)
+    }
+
+    func testAFastSkimmersDragsUnderThreeSecondsApartKeepTheirMinutesAndTurns() {
+        // Every drag is a new touch: each is its own turn, however soon it comes.
+        let events = (1...30).map { (at: Double($0) * 2, touch: $0) }
+        let gated = scroll(events, gated: true), raw = scroll(events, gated: false)
+        XCTAssertEqual(gated.map(\.turns), raw.map(\.turns))
+        XCTAssertEqual(gated.map(\.seconds), raw.map(\.seconds))
+        XCTAssertEqual(gated[0].seconds, 80, accuracy: 0.001)
+    }
+
+    func testNextScreenPressesWithoutATouchMergeOnlyWhenUnderThreeSecondsApart() {
+        // The Next page control: no touch on the book. One second apart they merge; four seconds apart they count.
+        let quick = (1...6).map { (at: 10 + Double($0), touch: 0) }
+        let slow = (1...6).map { (at: 10 + Double($0) * 4, touch: 0) }
+        let quickGated = scroll(quick, gated: true), quickRaw = scroll(quick, gated: false)
+        XCTAssertEqual(quickGated.map(\.seconds), quickRaw.map(\.seconds))
+        XCTAssertLessThan(quickGated[0].turns, quickRaw[0].turns)
+        XCTAssertEqual(scroll(slow, gated: true).map(\.turns), scroll(slow, gated: false).map(\.turns))
+        XCTAssertEqual(minutes(of: quickGated), minutes(of: quickRaw))
+    }
+    private func minutes(of spans: [ReadingSpan]) -> Int { Int((spans.reduce(0) { $0 + shown($1) } / 60).rounded()) }
+
     // MARK: Listening
 
     func testAShortPassageChangeKeepsOneSpanAndEarnsNothing() {
@@ -332,6 +382,19 @@ final class ReadingClockTests: XCTestCase {
         advance(40); clock.spoke(at: place(0.2)); clock.listen(.paused, at: nil)
         XCTAssertEqual(history.spans.map(\.seconds), [40])
         XCTAssertEqual(history.spans.map(\.end), [.stopped])
+    }
+
+    // MARK: The receipt
+
+    func testTheReceiptLineReadsSinceMinutesAndQuestions() {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = zone; calendar.locale = Locale(identifier: "en_GB")
+        let since = LocalDay(year: 2026, month: 12, day: 7)
+        XCTAssertEqual(ReadingHistoryWording.duration(minutes: 135), "2 h 15 min")
+        XCTAssertEqual(ReadingHistoryWording.duration(minutes: 45), "45 min")
+        XCTAssertEqual(ReadingHistoryWording.duration(minutes: 120), "2 h")
+        XCTAssertEqual(ReadingHistoryWording.receipt(HistoryReceipt(since: since, minutes: 135, questions: 9), calendar: calendar), "Since 7 Dec · 2 h 15 min · 9 questions")
+        XCTAssertEqual(ReadingHistoryWording.receipt(HistoryReceipt(since: since, minutes: 0, questions: 1), calendar: calendar), "Since 7 Dec · 0 min · 1 question")
+        XCTAssertEqual(ReadingHistoryWording.receipt(HistoryReceipt(since: since, minutes: 3, questions: 0), calendar: calendar), "Since 7 Dec · 3 min")
     }
 
     // MARK: Days and zones

@@ -42,10 +42,13 @@ final class ReadingHistoryClockUITests: XCTestCase {
 
     struct Probe {
         var confirmations = -1, ignored = -1, jumps = -1
+        var finishes: [String] = []
         var open = ""
         /// Filed spans: "mode|seconds|turns|end|ask leaf|last page|sitting|quiet|listen notes".
         var spans: [String] = []
-        var summary: String { "confirmations \(confirmations) ignored \(ignored) jumps \(jumps) \(open) spans \(spans)" }
+        var summary: String { "confirmations \(confirmations) ignored \(ignored) jumps \(jumps) finishes \(finishes) \(open) spans \(spans)" }
+        /// Seconds with Ask Leaf open in the open span.
+        var openAskLeaf: Double { Double(open.components(separatedBy: "|").dropFirst(4).first ?? "") ?? -1 }
         func fields(_ index: Int) -> [String] { spans[index].components(separatedBy: "|") }
     }
     @MainActor private func probe(_ app: XCUIApplication) -> Probe {
@@ -56,6 +59,8 @@ final class ReadingHistoryClockUITests: XCTestCase {
         func number(_ name: String) -> Int { lines.first { $0.hasPrefix(name + " ") }.flatMap { Int($0.dropFirst(name.count + 1)) } ?? -1 }
         probe.confirmations = number("confirmations"); probe.ignored = number("ignored"); probe.jumps = number("jumps")
         probe.open = lines.first { $0.hasPrefix("open ") } ?? ""
+        let finished = lines.first { $0.hasPrefix("finishes ") }.map { String($0.dropFirst("finishes ".count)) } ?? "-"
+        probe.finishes = finished == "-" || finished.isEmpty ? [] : finished.components(separatedBy: ",")
         probe.spans = lines.filter { $0.contains("|") && !$0.hasPrefix("open ") }
         return probe
     }
@@ -109,7 +114,8 @@ final class ReadingHistoryClockUITests: XCTestCase {
     /// Pages: a tap at the page's edge, as a reader turns.
     @MainActor private func tapTurn(_ app: XCUIApplication, forward: Bool) {
         hideControls(app)
-        surface(app).coordinate(withNormalizedOffset: CGVector(dx: forward ? 0.92 : 0.08, dy: 0.5)).tap()
+        // High on the page: the floating Ask Leaf button rests on the right edge, lower down.
+        surface(app).coordinate(withNormalizedOffset: CGVector(dx: forward ? 0.92 : 0.08, dy: 0.25)).tap()
     }
     /// Scroll: a finger drag of about half a screen.
     @MainActor private func dragScroll(_ app: XCUIApplication, forward: Bool) {
@@ -150,20 +156,22 @@ final class ReadingHistoryClockUITests: XCTestCase {
         XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 10))
     }
 
-    // MARK: P1, one confirmation per turn
+    // MARK: P1 and the reading list, Pages and Scroll
 
-    @MainActor func testEachTurnConfirmsOnceInPages() { verifyOneConfirmationPerTurn(flow: "Pages") }
-    @MainActor func testEachScrollConfirmsOnceInScroll() { verifyOneConfirmationPerTurn(flow: "Scroll") }
+    @MainActor func testEachTurnConfirmsOnceInPages() { verifyReadingFlow("Pages") }
+    @MainActor func testEachScrollConfirmsOnceInScroll() { verifyReadingFlow("Scroll") }
 
-    /// The fixture's chapters are about a screen long, so most turns cross a chapter edge.
-    @MainActor private func verifyOneConfirmationPerTurn(flow: String) {
+    /// The fixture's chapters are about a screen long, so most turns cross a chapter edge. Opening at the
+    /// saved place, rotation, a font change, dragging the floating button, search, the slider and Contents
+    /// confirm nothing; turns with Ask Leaf open are kept apart; the start and the end of the book; reopening.
+    @MainActor private func verifyReadingFlow(_ flow: String) {
         let app = launch(Setup(flow: flow))
         openBook(app)
         var state = probe(app)
-        XCTAssertEqual(state.confirmations, 0, "Opening confirms nothing: \(state.summary)")
+        XCTAssertEqual(state.confirmations, 0, "Opening at the saved place confirms nothing: \(state.summary)")
         XCTAssertEqual(state.jumps, 0, "Opening is not a jump: \(state.summary)")
         func turn(forward: Bool) { flow == "Pages" ? tapTurn(app, forward: forward) : dragScroll(app, forward: forward) }
-        var count = 0
+        var count = 0, jumps = 0
         for index in 1...4 { turn(forward: true); count += 1; expectConfirmations(count, app, "\(flow) forward \(index)") }
         capture("\(flow) after four turns")
         turn(forward: false); count += 1; expectConfirmations(count, app, "\(flow) back one")
@@ -176,19 +184,85 @@ final class ReadingHistoryClockUITests: XCTestCase {
         largerText(app)
         expectConfirmations(count, app, "\(flow) larger text")
         turn(forward: true); count += 1; expectConfirmations(count, app, "\(flow) a turn after the font change")
+        XCTAssertEqual(probe(app).jumps, 0, "Rotation and a font change are not jumps: \(probe(app).summary)")
+
+        // Ask Leaf open: turns go on and their time is kept apart.
+        hideControls(app)
+        app.buttons["openReaderChat"].tap()
+        XCTAssertTrue(app.otherElements["readerChatPanel"].waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 2)
+        for index in 1...2 { turn(forward: true); count += 1; expectConfirmations(count, app, "\(flow) turn \(index) with Ask Leaf open") }
+        XCTAssertTrue(app.otherElements["readerChatPanel"].exists, "Ask Leaf stays open through turns")
         state = probe(app)
-        XCTAssertEqual(state.jumps, 0, "Rotation and a font change are not jumps: \(state.summary)")
+        XCTAssertGreaterThan(state.openAskLeaf, 1, "Time with Ask Leaf open is kept apart: \(state.summary)")
+        capture("\(flow) turning with Ask Leaf open")
+        app.buttons["closeReaderChat"].tap()
+        XCTAssertTrue(app.buttons["openReaderChat"].waitForExistence(timeout: 8))
+
+        // Dragging the floating button moves it and confirms nothing.
+        let launcher = app.buttons["openReaderChat"], book = surface(app)
+        launcher.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.65, thenDragTo: book.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+        launcher.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: book.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.6)).tap()
+        expectConfirmations(count, app, "\(flow) the floating button dragged")
+
+        // Search, the slider and Contents are jumps.
+        showControls(app)
+        app.buttons["Contents"].tap()
+        let field = app.searchFields["Search this book"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        field.tap(); field.typeText("阅读位置\n")
+        let result = app.buttons.matching(identifier: "contentsSearchResult").element(boundBy: 3)
+        XCTAssertTrue(result.waitForExistence(timeout: 15))
+        result.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 8))
+        jumps += 1
+        state = expectProbe(app, "\(flow) a search result is a jump") { $0.jumps == jumps }
+        expectConfirmations(count, app, "\(flow) after the search jump")
+        showControls(app)
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.5)
+        jumps += 1
+        expectProbe(app, "\(flow) the slider is a jump") { $0.jumps == jumps }
+        expectConfirmations(count, app, "\(flow) after the slider")
+
+        // The start of the book: Contents to the first chapter, and back from there moves nothing.
         contentsJump(app)
-        state = expectProbe(app, "the Contents jump") { $0.jumps == 1 }
-        XCTAssertEqual(state.confirmations, count, "A jump confirms nothing: \(state.summary)")
-        turn(forward: true); count += 1; expectConfirmations(count, app, "\(flow) a turn after the jump")
+        jumps += 1
+        expectProbe(app, "\(flow) Contents is a jump") { $0.jumps == jumps }
+        expectConfirmations(count, app, "\(flow) after the Contents jump")
+        turn(forward: false)
+        expectConfirmations(count, app, "\(flow) back at the start of the book")
+        capture("\(flow) the start of the book")
+        turn(forward: true); count += 1; expectConfirmations(count, app, "\(flow) a turn from the start")
+
+        // The end of the book: reading onto it finishes the book, once.
+        showControls(app)
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0.97)
+        jumps += 1
+        expectProbe(app, "\(flow) the slider toward the end") { $0.jumps == jumps }
+        for _ in 0..<10 where probe(app).finishes.isEmpty {
+            turn(forward: true)
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        state = probe(app)
+        XCTAssertEqual(state.finishes, ["byReading"], "Reading onto the end finishes the book: \(state.summary)")
+        capture("\(flow) the end of the book")
+        let read = state.confirmations
         closeBook(app)
-        state = expectProbe(app, "the spans filed at closing") { $0.spans.count == 2 }
-        XCTAssertEqual(state.fields(0)[2], "\(count - 1)", "Turns before the jump: \(state.summary)")
-        XCTAssertEqual(state.fields(0)[3], "jump", state.summary)
-        XCTAssertEqual(state.fields(1)[2], "1", state.summary)
-        XCTAssertEqual(state.fields(1)[3], "closed", state.summary)
-        XCTAssertEqual(Set([state.fields(0)[6], state.fields(1)[6]]).count, 1, "One sitting: \(state.summary)")
+        state = expectProbe(app, "\(flow) spans filed at closing") { $0.open == "open -" && !$0.spans.isEmpty }
+        XCTAssertEqual(state.spans.reduce(0) { $0 + (Int($1.components(separatedBy: "|")[2]) ?? 0) }, read, "Every confirmation is in a span: \(state.summary)")
+        XCTAssertEqual(state.spans.last?.components(separatedBy: "|")[3], "closed", state.summary)
+        XCTAssertEqual(Set(state.spans.map { $0.components(separatedBy: "|")[6] }).count, 1, "One sitting: \(state.summary)")
+        XCTAssertEqual(state.spans.filter { $0.contains("|jump|") }.count, jumps, "One span closed by each jump: \(state.summary)")
+
+        // Reopening at the saved place, and leaving at once, earns nothing.
+        let filed = state.spans.count
+        openBook(app)
+        Thread.sleep(forTimeInterval: 2)
+        closeBook(app)
+        state = probe(app)
+        XCTAssertEqual(state.confirmations, read, state.summary)
+        XCTAssertEqual(state.spans.count, filed, "Opening and leaving files nothing: \(state.summary)")
     }
 
     /// PDF: the sample's four pages, turned with the page buttons, then rotated.
@@ -214,13 +288,21 @@ final class ReadingHistoryClockUITests: XCTestCase {
         let pdf = surface(app)
         pdf.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.9))
             .press(forDuration: 0.05, thenDragTo: pdf.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.1)), withVelocity: .slow, thenHoldForDuration: 0.2)
-        Thread.sleep(forTimeInterval: 2)
-        let swiped = probe(app)
-        let note = XCTAttachment(string: "PDF swipe: \(swiped.summary)"); note.name = "Clock: PDF swipe"; note.lifetime = .keepAlways; add(note)
-        XCTAssertGreaterThanOrEqual(swiped.confirmations, count, swiped.summary)
+        count += 1; expectConfirmations(count, app, "PDF a swipe to the next page")
+        // The slider is a jump; reading on from the start to the last page finishes the book.
+        showControls(app)
+        app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 0)
+        expectProbe(app, "the slider is a jump") { $0.jumps == 1 }
+        expectConfirmations(count, app, "PDF after the slider")
+        for _ in 0..<3 { page(true); expectConfirmations(count, app, "PDF reading on to page \(count)") }
+        var state = probe(app)
+        XCTAssertEqual(state.finishes, ["byReading"], "The last page reached by reading finishes the book: \(state.summary)")
+        capture("PDF the last page")
         closeBook(app)
-        let state = expectProbe(app, "the span filed at closing") { $0.spans.count == 1 }
-        XCTAssertEqual(state.fields(0)[2], "\(swiped.confirmations)", state.summary)
+        state = expectProbe(app, "the spans filed at closing") { $0.spans.count == 2 }
+        XCTAssertEqual(state.fields(0)[3], "jump", state.summary)
+        XCTAssertEqual(state.fields(1)[3], "closed", state.summary)
+        XCTAssertEqual((Int(state.fields(0)[2]) ?? 0) + (Int(state.fields(1)[2]) ?? 0), count, state.summary)
     }
 
     // MARK: P2, listening is one span within 10 % of its wall time
@@ -263,5 +345,153 @@ final class ReadingHistoryClockUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(seconds, elapsed * 0.9, "Listened seconds within 10 % of the span's wall time: \(state.summary)")
         XCTAssertLessThanOrEqual(seconds, elapsed + 0.5, state.summary)
         XCTAssertGreaterThanOrEqual(seconds, wall * 0.85, "Close to the time the test saw: \(state.summary), wall \(wall)")
+    }
+}
+
+/// Reading statistics, the offer and the small Settings screen (RS-2). The Library offers Keep reading
+/// history once, between the tiles and Continue reading; history is off until it is kept.
+/// `LEAF_UI_HISTORY_OFFER` shows the offer (other UI tests never see it).
+final class ReadingHistoryOfferUITests: XCTestCase {
+    @MainActor private func launch(_ app: XCUIApplication = XCUIApplication(), id: String = UUID().uuidString, theme: String = "day") -> XCUIApplication {
+        continueAfterFailure = false
+        app.launchArguments = ["--ui-testing", "-reader.scrolling", "NO", "-reader.theme", theme]
+        app.launchEnvironment["LEAF_UI_TEST_ID"] = id
+        app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
+        app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
+        app.launchEnvironment["LEAF_UI_HISTORY_OFFER"] = "1"
+        app.launchEnvironment["LEAF_UI_HISTORY_PROBE"] = "1"
+        // A minute of reading in three seconds, so the receipt shows minutes.
+        app.launchEnvironment["LEAF_UI_HISTORY_CLOCK"] = "20"
+        app.launch()
+        setReaderOrientation(.portrait, app: app)
+        registerSceneGeometryCleanup(app: app)
+        return app
+    }
+    @MainActor private func confirmations(_ app: XCUIApplication) -> Int {
+        let element = app.descendants(matching: .any)["historyProbe"].firstMatch
+        guard element.waitForExistence(timeout: 10), let value = element.value as? String else { return -1 }
+        return value.split(separator: "\n").first { $0.hasPrefix("confirmations ") }.flatMap { Int($0.dropFirst("confirmations ".count)) } ?? -1
+    }
+    @MainActor private func offer(_ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)["historyOffer"].firstMatch }
+
+    /// The offer's buttons, scrolled fully on screen above the tab bar.
+    @MainActor private func revealOffer(_ app: XCUIApplication) {
+        let keep = app.buttons["historyOfferKeep"], notNow = app.buttons["historyOfferNotNow"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 15))
+        let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.frame.maxY
+        for _ in 0..<6 where notNow.frame.maxY > bottom - 8 || keep.frame.maxY > bottom - 8 {
+            app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0, thenDragTo: app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
+    }
+    /// Where the offer sits: below the tile row, above Continue reading, the tiles unchanged.
+    @MainActor private func checkPlacement(_ app: XCUIApplication, _ name: String) {
+        let card = offer(app), tiles = app.descendants(matching: .any)["libraryTiles"].firstMatch
+        let shelf = app.descendants(matching: .any)["continueReadingShelf"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        XCTAssertTrue(tiles.exists)
+        XCTAssertGreaterThanOrEqual(card.frame.minY, tiles.frame.maxY, "The offer is below the tiles")
+        if shelf.exists { XCTAssertLessThanOrEqual(card.frame.maxY, shelf.frame.minY + 1, "The offer is above Continue reading") }
+        XCTAssertTrue(app.buttons["openReadingPlaces"].exists && app.buttons["openSeries"].exists, "The tile row keeps its tiles")
+        XCTAssertGreaterThanOrEqual(card.frame.minX, app.frame.minX); XCTAssertLessThanOrEqual(card.frame.maxX, app.frame.maxX)
+        for text in ["Keep a reading history?", "It stays on this iPhone and in its backup. It uses no location and is separate from Where I read.",
+                     "Includes counts of Ask Leaf questions. No question text is copied."] {
+            XCTAssertTrue(card.staticTexts[text].exists, "The offer says “\(text)”")
+        }
+        capture(name)
+    }
+    @MainActor private func openFeaturedAndTurn(_ app: XCUIApplication, pages: Int) {
+        app.selectTab("Library")
+        let featured = app.buttons["featuredBook"]
+        XCTAssertTrue(featured.waitForExistence(timeout: 15))
+        tapVisibleLibraryCard(featured, app: app)
+        XCTAssertTrue(app.staticTexts["Opening your book…"].waitForNonExistence(timeout: 60))
+        let web = app.webViews["bookWebView"]
+        XCTAssertTrue(web.waitForExistence(timeout: 20))
+        XCTAssertTrue(web.staticTexts.firstMatch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        for _ in 0..<pages {
+            web.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.25)).tap()
+            Thread.sleep(forTimeInterval: 3)
+        }
+        if !app.buttons["closeBook"].exists { web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap() }
+        XCTAssertTrue(app.buttons["closeBook"].waitForExistence(timeout: 5))
+        app.buttons["closeBook"].tap()
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 10))
+    }
+    @MainActor private func openHistorySettings(_ app: XCUIApplication) {
+        app.selectTab("Settings")
+        let row = app.buttons["openReadingHistory"]
+        for _ in 0..<12 where !(row.exists && row.frame.minY > app.frame.height * 0.15 && row.frame.maxY < app.frame.height * 0.82) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        tapVisibleCentre(of: row, in: app)
+        XCTAssertTrue(app.switches["historyEnabled"].waitForExistence(timeout: 8))
+    }
+    @MainActor private func receipt(_ app: XCUIApplication) -> String { app.staticTexts["historyReceipt"].label }
+
+    @MainActor func testTheOfferIsShownOnceAndNotNowHidesItForGoodAndRecordsNothing() {
+        let id = UUID().uuidString
+        var app = launch(id: id)
+        checkPlacement(app, "Library with the reading history offer")
+        revealOffer(app)
+        app.buttons["historyOfferNotNow"].tap()
+        XCTAssertTrue(offer(app).waitForNonExistence(timeout: 5), "Not now hides the offer")
+        openFeaturedAndTurn(app, pages: 2)
+        XCTAssertEqual(confirmations(app), 0, "Nothing is recorded after Not now")
+        // Answered for good: a new launch does not offer it again, and Settings says Off.
+        app.terminate()
+        app = launch(XCUIApplication(), id: id)
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(offer(app).exists, "The offer is made once")
+        openHistorySettings(app)
+        XCTAssertEqual(app.switches["historyEnabled"].value as? String, "0")
+        XCTAssertEqual(receipt(app), "Off")
+        capture("Reading history settings, off")
+    }
+
+    @MainActor func testKeepTurnsItOnAndSettingsTurnsItOffAndOnAndClears() {
+        let id = UUID().uuidString
+        var app = launch(id: id, theme: "night")
+        checkPlacement(app, "Library with the reading history offer, Night")
+        revealOffer(app)
+        app.buttons["historyOfferKeep"].tap()
+        XCTAssertTrue(offer(app).waitForNonExistence(timeout: 5), "Keep hides the offer")
+        openFeaturedAndTurn(app, pages: 3)
+        XCTAssertEqual(confirmations(app), 3, "Kept: each turn is recorded")
+        openHistorySettings(app)
+        let toggle = app.switches["historyEnabled"]
+        XCTAssertEqual(toggle.value as? String, "1")
+        let since = receipt(app)
+        XCTAssertTrue(since.hasPrefix("Since "), since)
+        XCTAssertTrue(since.contains(" min") && !since.hasSuffix(" 0 min"), "The receipt shows the minutes read: \(since)")
+        XCTAssertTrue(app.staticTexts["On this iPhone and in its backup. Not synced. It holds no places and no text from your books or your questions, and Ask Leaf cannot read it."].exists)
+        capture("Reading history settings, on")
+        // Off and on again; the history stays.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: toggle); waitForExpectations(timeout: 5)
+        XCTAssertTrue(receipt(app).hasPrefix("Off · Since "), receipt(app))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle); waitForExpectations(timeout: 5)
+        XCTAssertEqual(receipt(app), since)
+        // Clear, with its confirmation.
+        app.buttons["historyClear"].tap()
+        let confirm = app.buttons["confirmHistoryClear"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        capture("Clear reading history confirmation")
+        confirm.tap()
+        expectation(for: NSPredicate { _, _ in self.receipt(app).hasSuffix(" 0 min") }, evaluatedWith: nil); waitForExpectations(timeout: 5)
+        XCTAssertTrue(receipt(app).hasPrefix("Since "), receipt(app))
+        // Kept across launches, and not offered again.
+        app.terminate()
+        app = launch(XCUIApplication(), id: id, theme: "night")
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(offer(app).exists, "The offer is made once")
+        openHistorySettings(app)
+        XCTAssertEqual(app.switches["historyEnabled"].value as? String, "1")
     }
 }

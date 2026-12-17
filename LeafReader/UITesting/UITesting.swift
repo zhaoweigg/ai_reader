@@ -88,6 +88,8 @@ enum UITestFlag: String, CaseIterable {
     case historyOn = "LEAF_UI_HISTORY_ON"
     // Reading statistics: the reader shows what the clock was told and filed (ReadingClockProbe)
     case historyProbe = "LEAF_UI_HISTORY_PROBE"
+    // Reading statistics: the Library offers Keep reading history (UI tests see it only with this flag)
+    case historyOffer = "LEAF_UI_HISTORY_OFFER"
     // Today's portion: an invisible element reporting the stop's state, foot label and stroke frame
     case portionProbe = "LEAF_UI_PORTION_PROBE"
     // Add Chinese names and a journal-only edition from another year to that fixture.

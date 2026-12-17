@@ -23,7 +23,9 @@ struct ReadingClockProbe: View {
         }
         let filed = clock.filed.map(line)
         let open = clock.openSpan.map { "open " + line($0) } ?? "open -"
-        return (["confirmations \(clock.confirmations)", "ignored \(clock.ignoredTurns)", "jumps \(clock.jumps)", open] + filed).joined(separator: "\n")
+        let finishes = (clock.store as? ReadingHistoryStore)?.finishes.map(\.kind.rawValue).joined(separator: ",") ?? "-"
+        return (["confirmations \(clock.confirmations)", "ignored \(clock.ignoredTurns)", "jumps \(clock.jumps)", "finishes \(finishes)", open] + filed)
+            .joined(separator: "\n")
     }
     private static func format(_ seconds: Double) -> String { String(format: "%.1f", seconds) }
 }
