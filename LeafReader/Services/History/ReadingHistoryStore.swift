@@ -366,17 +366,16 @@ final class ReadingHistoryStore: ObservableObject, ReadingHistoryQuerying, Readi
     nonisolated static func month(_ day: LocalDay) -> String { String(format: "%04d-%02d", day.year, day.month) }
 
     private struct SchemaProbe: Decodable { var schema: Int }
-    private struct StateFile: Codable { var schema = ReadingHistoryStore.schema; var settings: HistorySettings }
-    private struct BooksFile: Codable { var schema = ReadingHistoryStore.schema; var books: Lossy<HistoryBookCard> }
-    private struct SpansFile: Codable { var schema = ReadingHistoryStore.schema; var spans: Lossy<ReadingSpan> }
-    private struct OpenFile: Codable { var schema = ReadingHistoryStore.schema; var epoch: Int; var span: ReadingSpan }
+    private struct StateFile: Codable { var settings: HistorySettings }
+    private struct BooksFile: Codable { var books: Lossy<HistoryBookCard> }
+    private struct SpansFile: Codable { var spans: Lossy<ReadingSpan> }
+    private struct OpenFile: Codable { var epoch: Int; var span: ReadingSpan }
     private struct QuestionsFile: Codable {
-        var schema = ReadingHistoryStore.schema
         var questions: Lossy<QuestionRecord>
         var recaps: Lossy<RecapCount>
     }
-    private struct FinishesFile: Codable { var schema = ReadingHistoryStore.schema; var finishes: Lossy<FinishEvent> }
-    private struct InstallFile: Codable { var schema = ReadingHistoryStore.schema; var install: UUID }
+    private struct FinishesFile: Codable { var finishes: Lossy<FinishEvent> }
+    private struct InstallFile: Codable { var install: UUID }
 
     private enum ReadFailure: Error { case newer, damaged }
 
@@ -525,8 +524,18 @@ final class ReadingHistoryStore: ObservableObject, ReadingHistoryQuerying, Readi
         return dirty.isEmpty
     }
 
-    /// What a file holds now, or nil when it should not exist.
+    /// What a file holds now, or nil when it should not exist. Every file starts with its
+    /// schema, ahead of whatever the encoder writes.
     private func contents(_ key: FileKey, encoder: JSONEncoder) throws -> Data? {
+        guard let body = try body(key, encoder: encoder) else { return nil }
+        var data = Data(#"{"schema":\#(Self.schema)"#.utf8)
+        let fields = body.dropFirst()
+        if fields.first != UInt8(ascii: "}") { data.append(UInt8(ascii: ",")) }
+        data.append(contentsOf: fields)
+        return data
+    }
+
+    private func body(_ key: FileKey, encoder: JSONEncoder) throws -> Data? {
         switch key {
         case .state:
             return try encoder.encode(StateFile(settings: settings))

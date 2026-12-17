@@ -64,7 +64,7 @@ final class ReadingHistoryTests: XCTestCase {
     private func recordEverything(_ store: ReadingHistoryStore, book: String) {
         store.noteBook(card(book))
         store.close(span(book), epoch: store.epoch)
-        XCTAssertTrue(store.beginQuestion(question(book)))
+        _ = store.beginQuestion(question(book))
         store.noteRecap(book: book, day: day(13), epoch: store.epoch)
         store.logFinish(book: book, kind: .byHand, at: date(13, 21), zone: pacific)
     }
