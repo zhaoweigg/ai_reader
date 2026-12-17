@@ -171,18 +171,25 @@ final class WeekGoalUITests: XCTestCase {
     }
 
     private func openHistorySettings(_ app: XCUIApplication) {
-        app.selectTab("Settings")
+        openSettings(app)
         let row = element("openReadingHistory", in: app)
         revealSettingsRow(row, app: app)
         tapVisibleCentre(of: row, in: app)
     }
 
     private func openReadingGoals(_ app: XCUIApplication) {
-        app.selectTab("Settings")
+        openSettings(app)
         let row = element("openReadingGoals", in: app)
         revealSettingsRow(row, app: app)
         tapVisibleCentre(of: row, in: app)
         XCTAssertTrue(app.navigationBars["Reading goals"].waitForExistence(timeout: 5))
+    }
+
+    private func openSettings(_ app: XCUIApplication) {
+        if app.navigationBars["Reading statistics"].exists {
+            back(from: "Reading statistics", in: app)
+        }
+        app.selectTab("Settings")
     }
 
     private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {

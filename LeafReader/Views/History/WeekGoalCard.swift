@@ -63,6 +63,8 @@ struct WeekGoalCard: View {
     private func progress(mark: Double?) -> some View {
         let fraction = min(1, Double(week.total) / Double(goal.minutes))
         let markFraction = mark.map { $0 / (Double(goal.minutes) * 60) }
+        let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
+        let progressText = fraction.formatted(percent)
         return GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(theme.foreground.opacity(0.12)).frame(height: 9)
@@ -79,8 +81,8 @@ struct WeekGoalCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Weekly goal progress")
         .accessibilityValue(markFraction.map { mark in
-            String(localized: "\(fraction.formatted(.percent)) · Even pace through yesterday: \(mark.formatted(.percent))")
-        } ?? fraction.formatted(.percent))
+            String(localized: "\(progressText) · Even pace through yesterday: \(mark.formatted(percent))")
+        } ?? progressText)
         .accessibilityIdentifier("weekGoalProgress")
     }
 
