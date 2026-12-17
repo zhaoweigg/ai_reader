@@ -35,9 +35,13 @@ struct WeekGoalSheet: View {
                         Text("Minutes need reading history.").font(.headline)
                         Text("Leaf uses the time you read and listen on \(ReadingHistoryWording.device).")
                             .font(.subheadline).historySecondaryForeground().padding(.top, 5)
-                        Button("Keep reading history") { history.setEnabled(true) }
-                            .buttonStyle(.borderedProminent).tint(theme.accent).padding(.top, 12)
-                            .accessibilityIdentifier("weekGoalEnableHistory")
+                        Button {
+                            history.setEnabled(true)
+                        } label: {
+                            Text("Keep reading history").foregroundStyle(theme.onAccent)
+                        }
+                        .buttonStyle(.borderedProminent).controlSize(.large).tint(theme.accent).padding(.top, 12)
+                        .accessibilityIdentifier("weekGoalEnableHistory")
                     }
                 }
                 targetPicker
