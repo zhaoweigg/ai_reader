@@ -158,9 +158,15 @@ final class ReadingHistoryClockUITests: XCTestCase {
     @MainActor private func contentsJump(_ app: XCUIApplication) {
         showControls(app)
         app.buttons["Contents"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'contentsChapter-'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 8))
-        row.tap()
+        // Contents opens at the chapter being read; the list's top is the book's first chapter.
+        XCTAssertTrue(app.buttons["currentContentsChapter"].waitForExistence(timeout: 8))
+        let row = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^第1章[^0-9].*")).firstMatch
+        for _ in 0..<8 where !(row.exists && row.frame.minY > app.frame.height * 0.15) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+                .press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        }
+        XCTAssertTrue(row.exists, "The first chapter's row")
+        tapVisibleCentre(of: row, in: app)
         XCTAssertTrue(app.buttons["Contents"].waitForNonExistence(timeout: 8) || !app.navigationBars["Contents"].exists)
         Thread.sleep(forTimeInterval: 2)
     }
@@ -495,8 +501,10 @@ final class ReadingHistoryOfferUITests: XCTestCase {
         XCTAssertEqual(receipt(app), since)
         // Clear, with its confirmation.
         app.buttons["historyClear"].tap()
-        let confirm = app.buttons["confirmHistoryClear"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        // The confirmation dialog's button is reported twice (the sheet and its action); tap the one on screen.
+        let confirms = app.buttons.matching(identifier: "confirmHistoryClear")
+        XCTAssertTrue(confirms.firstMatch.waitForExistence(timeout: 5))
+        let confirm = confirms.allElementsBoundByIndex.first { $0.frame.height > 0 && visibleFrame(of: $0, in: app).height > 0 && $0.isHittable } ?? confirms.firstMatch
         capture("Clear reading history confirmation")
         confirm.tap()
         expectation(for: NSPredicate { _, _ in self.receipt(app).hasSuffix(" 0 min") }, evaluatedWith: nil); waitForExpectations(timeout: 5)
