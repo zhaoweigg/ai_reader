@@ -22,6 +22,8 @@ final class ICloudSync: ObservableObject {
     private let library: LibraryStore
     /// Today's portion: its records travel beside the books they belong to.
     private let portions: ReadingPortionStore?
+    /// Set reading goal: one counted-books list for every year, never tied to a book record.
+    private let goals: ReadingGoalStore?
     private let defaults: UserDefaults
     private let stateDirectory: URL
     private var folder: SyncFolder?
@@ -36,8 +38,8 @@ final class ICloudSync: ObservableObject {
     }
 
     init(library: LibraryStore, defaults: UserDefaults, stateDirectory: URL, folderOverride: URL? = nil,
-         portions: ReadingPortionStore? = nil) {
-        self.library = library; self.portions = portions; self.defaults = defaults; self.stateDirectory = stateDirectory
+         portions: ReadingPortionStore? = nil, goals: ReadingGoalStore? = nil) {
+        self.library = library; self.portions = portions; self.goals = goals; self.defaults = defaults; self.stateDirectory = stateDirectory
         keepBooks = defaults.object(forKey: Keys.keepBooks) as? Bool ?? true
         lastSynced = defaults.object(forKey: Keys.lastSynced) as? Date
         if let folderOverride { connect(folderOverride, persist: false) }
@@ -49,6 +51,8 @@ final class ICloudSync: ObservableObject {
         }
         library.onSave = { [weak self] in self?.schedule(after: 2) }
         portions?.onChange = { [weak self] in self?.schedule(after: 2) }
+        goals?.onChange = { [weak self] in self?.schedule(after: 2) }
+        goals?.setSyncConnected(folder != nil)
         stampSettings()
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stampSettings() }
@@ -68,6 +72,7 @@ final class ICloudSync: ObservableObject {
         scopedRoot = nil; folder = nil; folderName = nil
         defaults.removeObject(forKey: Keys.bookmark)
         try? FileManager.default.removeItem(at: baselineURL)
+        goals?.setSyncConnected(false)
         status = .off
     }
 
@@ -78,6 +83,7 @@ final class ICloudSync: ObservableObject {
         if persist, let bookmark = try? url.bookmarkData() { defaults.set(bookmark, forKey: Keys.bookmark) }
         folder = SyncFolder(root: url)
         folderName = FileManager.default.displayName(atPath: url.path)
+        goals?.setSyncConnected(true)
         status = lastSynced == nil ? .syncing : .upToDate
         timer?.invalidate()
         // Other devices' changes arrive through iCloud Drive without notice; check once a minute.
@@ -134,12 +140,14 @@ final class ICloudSync: ObservableObject {
         let voiceNotesDirectory = library.disk?.voiceNotesDirectory
         let customCoversDirectory = library.disk?.customCoversDirectory
         let localPortions = portions?.records
+        // A goal file a newer Leaf wrote on this device is left out of the sync altogether.
+        let localGoals = goals?.isAvailable == true ? goals?.file : nil
         do {
             let result = try await Task.detached(priority: .utility) {
                 try Self.exchange(folder: folder, local: local, baseline: baseline, localFiles: localFiles,
                                   localCovers: localCovers, coversDirectory: coversDirectory,
                                   settings: settings, chats: archive == nil ? nil : chats, voiceNotesDirectory: voiceNotesDirectory,
-                                  customCoversDirectory: customCoversDirectory, portions: localPortions)
+                                  customCoversDirectory: customCoversDirectory, portions: localPortions, goals: localGoals)
             }.value
             adopt(result)
             for conversation in result.chats { try archive?.adopt(conversation) }
@@ -163,6 +171,8 @@ final class ICloudSync: ObservableObject {
         var portions: [String: PortionRecord] = [:]
         /// Books removed on some device: their portion records go too.
         var removedPortions: Set<String> = []
+        /// Set reading goal: the counted-books list merged with every copy in iCloud Drive.
+        var goals: BooksGoalFile?
     }
 
     /// Reads, merges and writes every record. Runs off the main actor; file
@@ -170,7 +180,8 @@ final class ICloudSync: ObservableObject {
     nonisolated static func exchange(folder: SyncFolder, local: [Book], baseline: SyncBaseline, localFiles: [String: URL],
                                      localCovers: [String: URL], coversDirectory: URL?, settings: SyncedSettings,
                                      chats: [SyncedConversation]?, voiceNotesDirectory: URL? = nil, customCoversDirectory: URL? = nil,
-                                     portions: [String: PortionRecord]? = nil, now: Date = Date()) throws -> Exchange {
+                                     portions: [String: PortionRecord]? = nil, goals: BooksGoalFile? = nil,
+                                     now: Date = Date()) throws -> Exchange {
         try folder.prepare()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let decoder = JSONDecoder()
@@ -323,7 +334,34 @@ final class ICloudSync: ObservableObject {
         return Exchange(records: records, newCovers: newCovers, settings: mergedSettings, chats: mergedChats, baseline: nextBaseline,
                         cloudBytes: folder.size(of: folder.books) + folder.size(of: folder.covers) + folder.size(of: folder.voiceNotes)
                             + folder.size(of: folder.customCovers),
-                        portions: mergedPortions, removedPortions: removedPortions)
+                        portions: mergedPortions, removedPortions: removedPortions,
+                        goals: goals.flatMap { exchangeGoals(local: $0, folder: folder) })
+    }
+
+    /// The counted-books list: this device's file merged with every copy in iCloud Drive, written
+    /// back when that changed anything. Never blocks the rest of the sync: when iCloud Drive
+    /// cannot be read, or a later version of Leaf wrote a copy, the list is left alone until next
+    /// time, and that copy is never overwritten. Nothing is written before any goal was set.
+    nonisolated static func exchangeGoals(local: BooksGoalFile, folder: SyncFolder) -> BooksGoalFile? {
+        let url = folder.goalBooks
+        guard let stored = try? folder.readAllVersions(url) else { return nil }
+        var versions: [BooksGoalFile] = []
+        for data in stored {
+            switch ReadingGoalStore.decode(data) {
+            case .newer: return nil
+            case .damaged: continue // left out of the merge and replaced
+            case .file(let file): versions.append(file)
+            }
+        }
+        let remote = versions.dropFirst().reduce(versions.first) { $0?.merged(with: $1) }
+        let merged = versions.reduce(local) { $0.merged(with: $1) }.merged(with: BooksGoalFile())
+        if merged.isEmpty, stored.isEmpty { return merged }
+        if merged != remote || stored.count > 1 {
+            try? FileManager.default.createDirectory(at: folder.goals, withIntermediateDirectories: true)
+            if let data = try? ReadingGoalStore.encode(merged), (try? folder.write(data, to: url)) != nil { folder.resolveConflicts(url) }
+            else { return nil }
+        }
+        return merged
     }
 
     enum PortionOutcome: Equatable { case merged(PortionRecord), removed, skipped }
@@ -405,6 +443,7 @@ final class ICloudSync: ObservableObject {
         adoptSettings(result.settings)
         // Only the stored records change: the page, Listen and its pause are the reader's.
         portions?.adopt(result.portions, removed: result.removedPortions)
+        if let merged = result.goals { goals?.adopt(merged) }
         saveBaseline(result.baseline)
     }
 

@@ -188,6 +188,15 @@ enum UITestValue: String, CaseIterable {
     case historyFixture = "LEAF_UI_HISTORY_FIXTURE"
     // Recap
     case recapClock = "LEAF_UI_RECAP_CLOCK"
+    // Set reading goal (UITestGoalFixture): "2027-02-11" makes noon of that day today for the goal store
+    case goalClock = "LEAF_UI_GOAL_CLOCK"
+    // Set reading goal: "december", "feb", "june" or "closed", the goal and Library of plan section 3.8
+    case goalFixture = "LEAF_UI_GOAL_FIXTURE"
+    // Set reading goal, with the sync fixture: "takeOff", "erase" or "target", the goal file another
+    // device left in the folder; ",background" leaves it when Leaf first goes to the background
+    case goalOtherDevice = "LEAF_UI_GOAL_OTHER_DEVICE"
+    // Set reading goal's reminder: "fake", a recording notification centre and a probe; "system", the real one
+    case goalReminder = "LEAF_UI_GOAL_REMINDER"
     // Reading statistics: the clock runs this many times faster than real time (ReadingClock)
     case historyClock = "LEAF_UI_HISTORY_CLOCK"
     // Voice

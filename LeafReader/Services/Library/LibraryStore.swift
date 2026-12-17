@@ -20,6 +20,10 @@ final class LibraryStore: ObservableObject {
     var portions: ReadingPortionStore?
     /// Reading statistics: the open book reports reading and listening to it; finishes are logged through it.
     var clock: ReadingClock?
+    /// Set reading goal: finishes and their corrections are written to the counted-books list as they happen.
+    var goals: (any ReadingGoalWriting)?
+    /// Every page turn, scroll or spoken passage, before the 20 s guard on the last-read time.
+    var onReading: ((Date) -> Void)?
 
     init(root: URL? = nil, seedSamples: Bool = true,
          metadataLoader: @escaping (Book, URL) async throws -> BookMetadata = { book, url in try await BookMetadataLoader.load(book, from: url) }) {
@@ -180,6 +184,7 @@ final class LibraryStore: ObservableObject {
             books = try UITestShelfFixture.library(books, count: count, disk: disk)
         }
         if UITesting.flag(.placesFixture) { books = try UITestPlacesFixture.books(books, disk: disk) }
+        if UITestGoalFixture.fixture != nil { books = try UITestGoalFixture.books(books, disk: disk) }
         if UITesting.flag(.coverFixture) {
             let fixture = disk.root.appendingPathComponent("城南旧事.txt")
             try Data("城南旧事\n\n惠安馆\n\n我常常想，那时候的北京城南，冬阳底下的骆驼队走过来，伴着叮当的铃声。\n".utf8).write(to: fixture)

@@ -53,6 +53,7 @@ struct ICloudSyncView: View {
                 Label("Highlights and notes", systemImage: "highlighter")
                 Label("Ask Leaf conversations", systemImage: "bubble.left.and.bubble.right")
                 Label("Reading, voice and AI settings", systemImage: "slider.horizontal.3")
+                Label("Reading goals and the books that count", systemImage: "target")
             }
             Section {
                 Label("API keys and sign-ins", systemImage: "key")

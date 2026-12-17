@@ -92,6 +92,7 @@ extension LibraryStore {
     func noteReading(_ id: UUID, at fraction: Double, atEnd: Bool) {
         guard let book = book(id) else { return }
         let now = Date()
+        onReading?(now)
         let finishes = atEnd && !book.isFinished
         let stale = book.lastReadAt.map { now.timeIntervalSince($0) >= ContinueReadingRules.readStampInterval } ?? true
         let returns = book.shelfRemovedAt.map { (book.lastReadAt ?? .distantPast) <= $0 } ?? false
@@ -101,7 +102,10 @@ extension LibraryStore {
             if finishes { book.finishedAt = now; book.finishedUpdatedAt = now }
         }, immediately: finishes)
         // Finishing ends a Today's portion plan, kept for Undo.
-        if finishes { portions?.bookFinished(book.fingerprint); clock?.logFinish(book: book.fingerprint, kind: .byReading) }
+        if finishes {
+            portions?.bookFinished(book.fingerprint); clock?.logFinish(book: book.fingerprint, kind: .byReading)
+            goals?.bookFinished(book, at: now, zone: .current, kind: .byReading)
+        }
     }
 
     /// Marks a book finished by hand, at any place. Returns what Undo needs.
@@ -112,12 +116,16 @@ extension LibraryStore {
         update(id, { $0.finishedAt = now; $0.finishedUpdatedAt = now }, immediately: true)
         undo.portionPlanID = portions?.bookFinished(book.fingerprint)
         clock?.logFinish(book: book.fingerprint, kind: .byHand)
+        goals?.bookFinished(book, at: now, zone: .current, kind: .byHand)
         return undo
     }
     func markUnfinished(_ id: UUID) {
-        guard let book = book(id), book.isFinished else { return }
-        update(id, { $0.finishedAt = nil; $0.finishedUpdatedAt = Date() }, immediately: true)
+        guard let book = book(id), let finishedAt = book.finishedAt else { return }
+        let now = Date()
+        update(id, { $0.finishedAt = nil; $0.finishedUpdatedAt = now }, immediately: true)
         clock?.logFinish(book: book.fingerprint, kind: .undone)
+        // Set reading goal: the correction names this one finish; an earlier real one stays.
+        goals?.finishTakenBack(book: book.fingerprint, finishedAt: finishedAt, at: now)
         // Taking back a mistaken finish also brings back the plan it ended.
         portions?.undoFinish(book.fingerprint, planID: portions?.record(book.fingerprint)?.restorable?.id)
     }
@@ -133,6 +141,7 @@ extension LibraryStore {
     func undo(_ change: ContinueReadingUndo) {
         let now = Date()
         let wasFinished = book(change.bookID)?.isFinished == true
+        let finishedAt = book(change.bookID)?.finishedAt
         update(change.bookID, { book in
             switch change.action {
             case .finished: book.finishedAt = change.finishedAt; book.finishedUpdatedAt = now
@@ -142,7 +151,10 @@ extension LibraryStore {
         if change.action == .finished, let book = book(change.bookID) {
             portions?.undoFinish(book.fingerprint, planID: change.portionPlanID)
             // Reading statistics: an undo cancels the finish it takes back.
-            if wasFinished, !book.isFinished { clock?.logFinish(book: book.fingerprint, kind: .undone) }
+            if wasFinished, !book.isFinished {
+                clock?.logFinish(book: book.fingerprint, kind: .undone)
+                if let finishedAt { goals?.finishTakenBack(book: book.fingerprint, finishedAt: finishedAt, at: now) }
+            }
         }
     }
     /// Starts a finished book over: back on the shelf first, at the beginning, notes kept.

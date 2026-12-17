@@ -16,6 +16,7 @@ final class ICloudSyncTests: XCTestCase {
         let defaults: UserDefaults
         let root: URL
         let portions: ReadingPortionStore
+        let goals: ReadingGoalStore?
         func chats(_ conversation: String) throws -> ChatHistoryStore {
             try ChatHistoryStore(directory: root.appendingPathComponent("ChatHistory", isDirectory: true), conversation: conversation)
         }
@@ -32,7 +33,8 @@ final class ICloudSyncTests: XCTestCase {
         for url in cleanup { try? FileManager.default.removeItem(at: url) }
     }
 
-    private func device(keepBooks: Bool = true, automaticSync: Bool = false) throws -> Device {
+    private func device(keepBooks: Bool = true, automaticSync: Bool = false, connected: Bool = true, withGoals: Bool = true,
+                        goalZone: TimeZone = .current, goalNow: @escaping () -> Date = Date.init) throws -> Device {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("LeafSyncDevice-\(UUID().uuidString)", isDirectory: true)
         cleanup.append(root)
         let library = LibraryStore(root: root, seedSamples: false, metadataLoader: { _, _ in BookMetadata(title: nil, author: nil, cover: nil) })
@@ -40,10 +42,14 @@ final class ICloudSyncTests: XCTestCase {
         defaults.set(keepBooks, forKey: ICloudSync.Keys.keepBooks)
         let portions = ReadingPortionStore(directory: ReadingPortionStore.directory(in: root))
         library.portions = portions
-        let sync = ICloudSync(library: library, defaults: defaults, stateDirectory: root.appendingPathComponent("SyncState"), folderOverride: folder,
-                              portions: portions)
-        if !automaticSync { library.onSave = nil; portions.onChange = nil } // Most cases sync explicitly.
-        return Device(library: library, sync: sync, defaults: defaults, root: root, portions: portions)
+        // Set reading goal; a device without it stands for an older Leaf.
+        let goals = withGoals ? ReadingGoalStore(directory: ReadingGoalStore.directory(in: root), defaults: defaults,
+                                                 calendar: ReadingGoalStore.gregorian(goalZone), now: goalNow) : nil
+        library.goals = goals
+        let sync = ICloudSync(library: library, defaults: defaults, stateDirectory: root.appendingPathComponent("SyncState"),
+                              folderOverride: connected ? folder : nil, portions: portions, goals: goals)
+        if !automaticSync { library.onSave = nil; portions.onChange = nil; goals?.onChange = nil } // Most cases sync explicitly.
+        return Device(library: library, sync: sync, defaults: defaults, root: root, portions: portions, goals: goals)
     }
 
     private func importBook(_ device: Device) async throws -> Book {
@@ -608,5 +614,302 @@ extension ICloudSyncTests {
         XCTAssertEqual(tablet.portions.today(book.fingerprint)?.script, .cjk)
         XCTAssertNil(tablet.defaults.object(forKey: PortionSettings.askedLatinKey))
         XCTAssertNil(tablet.defaults.object(forKey: PortionSettings.pendingQuestionKey))
+    }
+}
+
+// MARK: Set reading goal across devices
+
+/// The counted-books list between two devices sharing one folder: the eleven "Across devices"
+/// checks of the write-up, P2, and how the list keeps out of the way of the rest of the sync.
+extension ICloudSyncTests {
+    private var year: Int { Calendar(identifier: .gregorian).component(.year, from: Date()) }
+
+    private func importText(_ device: Device, _ title: String) async throws -> Book {
+        let url = device.root.appendingPathComponent("\(title).txt")
+        try Data("\(title)\n\nA book for the reading goal sync test: \(title).".utf8).write(to: url)
+        await device.library.importBooks([url])
+        return try XCTUnwrap(device.library.books.first { $0.fingerprint == (try LibraryDisk.fingerprint(url)) })
+    }
+    private func book(_ device: Device, _ fingerprint: String) throws -> Book {
+        try XCTUnwrap(device.library.books.first { $0.fingerprint == fingerprint })
+    }
+    private func counted(_ device: Device, year: Int? = nil) -> [String] {
+        device.goals?.summary(year: year ?? self.year, library: device.library.books)?.counted.map(\.book) ?? []
+    }
+    private func syncBoth(_ first: Device, _ second: Device) async {
+        await first.sync.syncNow(); await second.sync.syncNow(); await first.sync.syncNow()
+    }
+
+    func testGoalTwoOfflineDevicesFinishingDifferentBooksBothCountInEitherOrder() async throws {
+        for phoneFirst in [true, false] {
+            setUpFolderAgain()
+            let phone = try device(), tablet = try device()
+            let a = try await importText(phone, "Orchard"), b = try await importText(tablet, "Harbour")
+            try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+            await phone.sync.syncNow(); await tablet.sync.syncNow()
+            // Offline: each finishes its own book.
+            phone.library.markFinished(a.id)
+            tablet.library.markFinished(try book(tablet, b.fingerprint).id)
+            if phoneFirst { await syncBoth(phone, tablet) } else { await syncBoth(tablet, phone) }
+            XCTAssertEqual(Set(counted(phone)), [a.fingerprint, b.fingerprint])
+            XCTAssertEqual(Set(counted(tablet)), [a.fingerprint, b.fingerprint])
+            XCTAssertEqual(phone.goals?.file, tablet.goals?.file)
+            XCTAssertEqual(phone.goals?.syncState, .synced); XCTAssertEqual(tablet.goals?.syncState, .synced)
+        }
+    }
+
+    func testGoalTheSameBookFinishedOnTwoOfflineDevicesCountsOnceWithTheEarlierFinish() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        await syncBoth(phone, tablet)
+        tablet.library.markFinished(try book(tablet, a.fingerprint).id)
+        try await Task.sleep(for: .milliseconds(20))
+        phone.library.markFinished(a.id)
+        let earlier = try XCTUnwrap(tablet.library.books.first?.finishedAt)
+        await syncBoth(phone, tablet)
+        for device in [phone, tablet] {
+            let summary = try XCTUnwrap(device.goals?.summary(year: year, library: device.library.books))
+            XCTAssertEqual(summary.count, 1)
+            XCTAssertEqual(device.goals?.file.goal(year)?.countedFinishes.first?.at, earlier)
+            XCTAssertEqual(summary.waiting, [])
+        }
+    }
+
+    func testGoalFinishOnThePhoneThenReadAgainOnTheTabletWhileOfflineStaysCounted() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        phone.library.markFinished(a.id)
+        await syncBoth(phone, tablet)
+        tablet.library.readAgain(try book(tablet, a.fingerprint).id)
+        await syncBoth(tablet, phone)
+        XCTAssertNil(try book(phone, a.fingerprint).finishedAt, "Read again reached the phone's Library")
+        XCTAssertEqual(counted(phone), [a.fingerprint]); XCTAssertEqual(counted(tablet), [a.fingerprint])
+    }
+
+    /// P2: a correction made on another device finds the finish it names. The tablet knows only
+    /// the book's Finished date, which must be the phone's instant exactly after the JSON trips.
+    func testGoalP2MarkAsUnfinishedOnTheTabletTakesTheFinishOffThePhone() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        await syncBoth(phone, tablet)
+        phone.library.markFinished(a.id)
+        await syncBoth(phone, tablet)
+        let instant = try XCTUnwrap(phone.goals?.file.goal(year)?.finishes.first?.at)
+        XCTAssertEqual(try book(tablet, a.fingerprint).finishedAt, instant, "Equal to the instant, not within a second")
+        tablet.library.markUnfinished(try book(tablet, a.fingerprint).id)
+        XCTAssertEqual(counted(tablet), [])
+        await syncBoth(tablet, phone)
+        XCTAssertEqual(counted(phone), [], "The finish goes on the phone too")
+        XCTAssertEqual(phone.goals?.file.goal(year)?.corrections.count, 1)
+    }
+
+    func testGoalTakeOffWhileTheOtherIsOfflineStaysOffAfterRepeatedUpdatesAndUndoPutsItBack() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard"), b = try await importText(phone, "Harbour")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        phone.library.markFinished(a.id); phone.library.markFinished(b.id)
+        await syncBoth(phone, tablet)
+        let before = try Data(contentsOf: SyncFolder(root: folder).goalBooks)
+        let undo = try XCTUnwrap(try phone.goals?.takeOff(year: year, book: a.fingerprint))
+        await syncBoth(phone, tablet)
+        XCTAssertEqual(counted(tablet), [b.fingerprint])
+        // The same old update turns up again, as from an old copy of the folder.
+        for _ in 0..<2 {
+            try before.write(to: SyncFolder(root: folder).goalBooks)
+            await syncBoth(tablet, phone)
+            XCTAssertEqual(counted(tablet), [b.fingerprint]); XCTAssertEqual(counted(phone), [b.fingerprint])
+        }
+        // A relaunch and a reimport leave it off.
+        let reopened = ReadingGoalStore(directory: ReadingGoalStore.directory(in: tablet.root), defaults: tablet.defaults)
+        XCTAssertEqual(reopened.summary(year: year, library: tablet.library.books)?.count, 1)
+        tablet.library.remove(try book(tablet, a.fingerprint).id)
+        _ = try await importText(tablet, "Orchard")
+        XCTAssertEqual(counted(tablet), [b.fingerprint])
+        // Undo straight after Take off puts it back on both.
+        try phone.goals?.undo(undo)
+        await syncBoth(phone, tablet)
+        XCTAssertEqual(Set(counted(tablet)), [a.fingerprint, b.fingerprint])
+        XCTAssertEqual(Set(counted(phone)), [a.fingerprint, b.fingerprint])
+    }
+
+    func testGoalTheNumberChangedOnOneDeviceWhileABookIsAddedOnTheOtherBothSurvive() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        await syncBoth(phone, tablet)
+        try phone.goals?.setTarget(year: year, 20)
+        tablet.library.markFinished(try book(tablet, a.fingerprint).id)
+        await syncBoth(tablet, phone)
+        for device in [phone, tablet] {
+            XCTAssertEqual(device.goals?.summary(year: year, library: device.library.books)?.target, 20)
+            XCTAssertEqual(counted(device), [a.fingerprint])
+        }
+    }
+
+    func testGoalEraseWhileTheOtherIsOfflineThenANewGoalForTheSameYearNeverBringsTheOldTitlesBack() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard"), b = try await importText(phone, "Harbour")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        phone.library.markFinished(a.id)
+        await syncBoth(phone, tablet)
+        // The tablet, offline, keeps writing to the old goal.
+        tablet.library.markFinished(try book(tablet, b.fingerprint).id)
+        try phone.goals?.erase(year: year)
+        await phone.sync.syncNow()
+        try phone.goals?.setGoal(year: year, target: 5, count: [], leaveOut: [])
+        await syncBoth(phone, tablet); await tablet.sync.syncNow()
+        for device in [phone, tablet] {
+            let goal = try XCTUnwrap(device.goals?.file.goal(year))
+            XCTAssertEqual(goal.generation, 1); XCTAssertEqual(goal.target.value, 5)
+            XCTAssertEqual(goal.finishes, [], "The old titles never return")
+        }
+        let text = try String(contentsOf: SyncFolder(root: folder).goalBooks, encoding: .utf8)
+        XCTAssertFalse(text.contains("Orchard")); XCTAssertFalse(text.contains("Harbour"))
+        XCTAssertFalse(text.contains(a.fingerprint)); XCTAssertFalse(text.contains(b.fingerprint))
+        // Harbour, finished on the tablet in the old goal, is a Library finish the new goal can offer.
+        XCTAssertEqual(phone.goals?.summary(year: year, library: phone.library.books)?.waiting.map(\.book).contains(b.fingerprint), true)
+    }
+
+    func testGoalSyncSwitchedOnWithAListOnEachDeviceGivesOneMergedListAndLeftOutBooksStayOut() async throws {
+        let phone = try device(connected: false), tablet = try device(connected: false)
+        let a = try await importText(phone, "Orchard"), b = try await importText(phone, "Harbour")
+        let c = try await importText(tablet, "Cedar"), d = try await importText(tablet, "Harbour")
+        XCTAssertEqual(b.fingerprint, d.fingerprint)
+        phone.library.markFinished(a.id); phone.library.markFinished(b.id)
+        tablet.library.markFinished(c.id); tablet.library.markFinished(d.id)
+        let phoneCandidates = try XCTUnwrap(phone.goals?.candidates(year: year, library: phone.library.books))
+        try phone.goals?.setGoal(year: year, target: 12, count: phoneCandidates, leaveOut: [])
+        let tabletCandidates = try XCTUnwrap(tablet.goals?.candidates(year: year, library: tablet.library.books))
+        try tablet.goals?.setGoal(year: year, target: 10, count: tabletCandidates.filter { $0.book == c.fingerprint },
+                                  leaveOut: tabletCandidates.filter { $0.book == d.fingerprint })
+        XCTAssertEqual(phone.goals?.syncState, .off)
+        phone.sync.choose(folder); tablet.sync.choose(folder)
+        await syncBoth(phone, tablet)
+        for device in [phone, tablet] {
+            let goal = try XCTUnwrap(device.goals?.file.goal(year))
+            XCTAssertEqual(device.goals?.file.goals.count, 1, "One goal: both set generation 0")
+            XCTAssertEqual(Set(counted(device)), [a.fingerprint, c.fingerprint], "Harbour, left out on the tablet, stays out")
+            XCTAssertEqual(goal.countedFinishes.count, 2, "No doubles")
+        }
+        XCTAssertEqual(phone.goals?.file, tablet.goals?.file)
+    }
+
+    func testGoalAFinishWithNoRecordForTheGoalIsOfferedOnceAndNotCountedUntilConfirmed() async throws {
+        // The tablet runs an older Leaf, with no goals at all.
+        let phone = try device(), tablet = try device(withGoals: false)
+        let a = try await importText(phone, "Orchard"), b = try await importText(phone, "Harbour")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        await syncBoth(phone, tablet)
+        tablet.library.markFinished(try book(tablet, a.fingerprint).id)
+        tablet.library.markFinished(try book(tablet, b.fingerprint).id)
+        await syncBoth(tablet, phone)
+        var summary = try XCTUnwrap(phone.goals?.summary(year: year, library: phone.library.books))
+        XCTAssertEqual(summary.count, 0)
+        XCTAssertEqual(Set(summary.waiting.map(\.book)), [a.fingerprint, b.fingerprint])
+        try phone.goals?.count(try XCTUnwrap(summary.waiting.first { $0.book == a.fingerprint }), year: year)
+        try phone.goals?.leaveOut(try XCTUnwrap(summary.waiting.first { $0.book == b.fingerprint }), year: year)
+        // A second device with goals sees the decisions, not the offers.
+        let laptop = try device()
+        await syncBoth(phone, laptop)
+        for device in [phone, laptop] {
+            summary = try XCTUnwrap(device.goals?.summary(year: year, library: device.library.books))
+            XCTAssertEqual(summary.counted.map(\.book), [a.fingerprint]); XCTAssertEqual(summary.waiting, [], "Offered once")
+        }
+    }
+
+    func testGoalACorrectionThatCannotBeTiedToOneFinishChangesNothing() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        phone.library.markFinished(a.id)
+        await syncBoth(phone, tablet)
+        let finish = try XCTUnwrap(phone.goals?.file.goal(year)?.finishes.first)
+        tablet.goals?.finishTakenBack(book: a.fingerprint, finishedAt: finish.at.addingTimeInterval(-90), at: Date())
+        tablet.goals?.finishTakenBack(book: "another-book", finishedAt: finish.at, at: Date())
+        await syncBoth(tablet, phone)
+        XCTAssertEqual(phone.goals?.file.goal(year)?.corrections.count, 2, "Filed, and harmless")
+        XCTAssertEqual(counted(phone), [a.fingerprint]); XCTAssertEqual(counted(tablet), [a.fingerprint])
+    }
+
+    func testGoalAFinishJustBeforeMidnightOn31DecemberSeenFromAnotherTimeZoneStaysInTheOldYear() async throws {
+        let beijing = TimeZone(secondsFromGMT: 8 * 3600)!, pacific = TimeZone(secondsFromGMT: -8 * 3600)!
+        let lateNight = ReadingGoalStore.gregorian(beijing).date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 23, minute: 58))!
+        let phone = try device(goalZone: beijing, goalNow: { lateNight.addingTimeInterval(-3600) })
+        let tablet = try device(goalZone: pacific, goalNow: { lateNight.addingTimeInterval(3600) })
+        let a = try await importText(phone, "Orchard")
+        try phone.goals?.setGoal(year: 2026, target: 12, count: [], leaveOut: [])
+        try phone.goals?.setGoal(year: 2027, target: 12, count: [], leaveOut: [])
+        phone.goals?.bookFinished(a, at: lateNight, zone: beijing, kind: .byReading)
+        await syncBoth(phone, tablet)
+        XCTAssertEqual(LocalDay(lateNight, calendar: ReadingGoalStore.gregorian(pacific)), LocalDay(year: 2026, month: 12, day: 31))
+        let old = try XCTUnwrap(tablet.goals?.summary(year: 2026, library: tablet.library.books))
+        XCTAssertEqual(old.counted.map(\.day), [LocalDay(year: 2026, month: 12, day: 31)])
+        XCTAssertEqual(tablet.goals?.summary(year: 2027, library: tablet.library.books)?.count, 0)
+        // A finish eight hours later in Beijing is 2027 there and stays 2027, though it is still 31 December in the Pacific.
+        let newYear = lateNight.addingTimeInterval(8 * 3600)
+        phone.goals?.bookFinished(try await importText(phone, "Harbour"), at: newYear, zone: beijing, kind: .byReading)
+        await syncBoth(phone, tablet)
+        XCTAssertEqual(LocalDay(newYear, calendar: ReadingGoalStore.gregorian(pacific)).year, 2026)
+        XCTAssertEqual(tablet.goals?.summary(year: 2027, library: tablet.library.books)?.count, 1)
+    }
+
+    // MARK: Keeping out of the way
+
+    func testGoalAFileFromALaterVersionIsNeverOverwrittenAndNeverBlocksTheSync() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        phone.library.markFinished(a.id)
+        let goalsFolder = SyncFolder(root: folder)
+        try goalsFolder.prepare()
+        let newer = Data(#"{"schema":2,"goals":[],"erased":{},"weeks":[]}"#.utf8)
+        try newer.write(to: goalsFolder.goalBooks)
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        XCTAssertEqual(phone.sync.status, .upToDate); XCTAssertEqual(tablet.sync.status, .upToDate)
+        XCTAssertEqual(try Data(contentsOf: goalsFolder.goalBooks), newer, "Never overwritten")
+        XCTAssertNotNil(tablet.library.books.first { $0.fingerprint == a.fingerprint }, "The books still sync")
+        XCTAssertEqual(counted(phone), [a.fingerprint], "This device's list stays as it was")
+        XCTAssertEqual(phone.goals?.syncState, .waiting)
+        XCTAssertNil(tablet.goals?.summary(year: year, library: tablet.library.books))
+    }
+
+    func testGoalAChangeSchedulesASync() async throws {
+        let phone = try device(automaticSync: true)
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        let url = SyncFolder(root: folder).goalBooks
+        try await eventually(timeout: 8) { FileManager.default.fileExists(atPath: url.path) }
+        try await eventually(timeout: 3) { phone.goals?.syncState == .synced }
+    }
+
+    func testGoalRemovingABookKeepsItsCountedFinishOnEveryDevice() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        phone.library.markFinished(a.id)
+        await syncBoth(phone, tablet)
+        phone.library.remove(a.id)
+        await syncBoth(phone, tablet)
+        XCTAssertNil(tablet.library.books.first { $0.fingerprint == a.fingerprint }, "Removed everywhere")
+        XCTAssertEqual(counted(tablet), [a.fingerprint]); XCTAssertEqual(counted(phone), [a.fingerprint])
+        XCTAssertEqual(tablet.goals?.summary(year: year, library: tablet.library.books)?.counted.first?.title, "Orchard")
+    }
+
+    func testGoalNothingIsWrittenToTheFolderBeforeAGoalIsSet() async throws {
+        let phone = try device()
+        let a = try await importText(phone, "Orchard")
+        phone.library.markFinished(a.id)
+        await phone.sync.syncNow()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: SyncFolder(root: folder).goalBooks.path))
+        XCTAssertEqual(phone.goals?.syncState, .synced)
+    }
+
+    /// A fresh shared folder, for a case that runs twice.
+    private func setUpFolderAgain() {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("LeafSyncTests-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        cleanup.append(folder)
     }
 }
