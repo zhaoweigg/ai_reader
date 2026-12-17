@@ -17,6 +17,7 @@ struct LeafReaderApp: App {
     @StateObject private var placeCapture: ReadingPlaceCapture
     @StateObject private var placesRecovery: ReadingPlacesRecovery
     @StateObject private var portions: ReadingPortionStore
+    @StateObject private var history: ReadingHistoryStore
     private let readingDefaults: UserDefaults
 
     init() {
@@ -118,6 +119,17 @@ struct LeafReaderApp: App {
         UITestPortionFixture.seed(portionStore, library: libraryStore)
         #endif
         _portions = StateObject(wrappedValue: portionStore)
+        // Reading statistics keep their own files in Application Support, in the device backup.
+        var historyCalendar = Calendar.autoupdatingCurrent
+        var historyNow: () -> Date = Date.init
+        #if DEBUG
+        if UITestHistoryFixture.isActive { historyCalendar = UITestHistoryFixture.calendar; historyNow = UITestHistoryFixture.clock(calendar: historyCalendar) }
+        #endif
+        let historyStore = ReadingHistoryStore(directory: ReadingHistoryStore.directory(in: root), calendar: historyCalendar, now: historyNow)
+        #if DEBUG
+        UITestHistoryFixture.seed(historyStore, library: libraryStore)
+        #endif
+        _history = StateObject(wrappedValue: historyStore)
         var placeSchedule = ReadingPlaceCapture.Schedule()
         #if DEBUG
         // UI tests cannot wait ten minutes for a second checkpoint.
@@ -198,7 +210,7 @@ struct LeafReaderApp: App {
     }
 
     private var libraryView: some View {
-        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+        AppView().environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
             #if DEBUG
             .environment(\.coverSearch, UITesting.isActive ? UITestCoverSearchClient() as any CoverSearching : CoverSearchClient())
             .background(UITestSceneGeometryBridge())
