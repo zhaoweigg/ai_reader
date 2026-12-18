@@ -36,6 +36,16 @@ final class FeatureGuideBundleTests: XCTestCase {
         XCTAssertEqual(search.results(for: "朗读").first?.id, "listen.start")
         XCTAssertEqual(search.results(for: "阅读时间").first?.id, "history.recording")
         XCTAssertTrue(search.results(for: "指南").map(\.id).contains("settings.guide"))
+        for (query, id) in [
+            ("书架", "library.search"), ("阅读记录", "history.recording"), ("书单", "discover.lists"),
+            ("提醒我", "goals.reminder"), ("连续阅读", "history.statistics"),
+            ("怎么导入书", "library.adding"), ("怎么换字体", "reader.appearance"), ("夜间模式怎么开", "reader.themes"),
+            ("怎么导出笔记", "notes.export"), ("書籤", "notes.bookmarks"), ("朗讀", "listen.start"), ("字體", "reader.appearance"),
+            ("國語", "ask-leaf.dictation"), ("廣東話", "ask-leaf.dictation"),
+        ] {
+            XCTAssertEqual(search.results(for: query).first?.id, id, query)
+        }
+        XCTAssertTrue(search.results(for: "天马行空乱写").isEmpty)
         let han = #"\p{Han}"#
         for entry in catalog.entries {
             XCTAssertTrue(entry.searchWords["zh-Hans"]?.contains { $0.range(of: han, options: .regularExpression) != nil } == true, entry.id)

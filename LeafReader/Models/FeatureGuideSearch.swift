@@ -26,6 +26,7 @@ struct FeatureGuideSearch {
             return Document(
                 entry: entry,
                 position: position,
+                chineseWords: entry.searchWords["zh-Hans", default: []].map(Self.compact),
                 tiers: [
                     [copy.title],
                     entry.controls,
@@ -71,15 +72,39 @@ struct FeatureGuideSearch {
         }
 
         var seen = Set<String>()
-        return matches.map(\.document.entry).filter { seen.insert($0.id).inserted }
+        let found = matches.isEmpty ? entries(namedIn: fullQuery) : matches.map(\.document.entry)
+        return found.filter { seen.insert($0.id).inserted }
+    }
+
+    /// A Chinese question such as 怎么换字体 is one run of characters that no field holds whole.
+    /// Finds the entries whose Chinese search words it contains, the longest word first.
+    private func entries(namedIn question: String) -> [FeatureGuideEntry] {
+        guard Self.hasHan(question) else { return [] }
+        var named: [(entry: FeatureGuideEntry, length: Int, position: Int)] = []
+        for document in documents {
+            let words = document.chineseWords.filter { question.contains($0) }
+            guard let length = words.map(\.count).max() else { continue }
+            named.append((document.entry, length, document.position))
+        }
+        return named.sorted { ($1.length, $0.position) < ($0.length, $1.position) }.map(\.entry)
     }
 
     private static let searchLocale = Locale(identifier: "en_US_POSIX")
     // Han words can be written continuously or with spaces; a change of script starts a new term.
     private static let termPattern = try! NSRegularExpression(pattern: #"\p{Han}+(?: \p{Han}+)*|[^\p{Han} ]+"#)
 
+    private static func hasHan(_ text: String) -> Bool {
+        text.unicodeScalars.contains(where: \.properties.isIdeographic)
+    }
+
+    /// Traditional characters become Simplified, so 書籤 finds 书签.
+    private static func simplified(_ text: String) -> String {
+        guard hasHan(text) else { return text }
+        return text.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? text
+    }
+
     private static func normalize(_ text: String) -> String {
-        text.precomposedStringWithCompatibilityMapping
+        simplified(text.precomposedStringWithCompatibilityMapping)
             .folding(options: [.caseInsensitive], locale: searchLocale)
             // The iPhone keyboard types a curly apostrophe; some control labels have a straight one.
             .replacingOccurrences(of: "’", with: "'")
@@ -94,6 +119,7 @@ struct FeatureGuideSearch {
     private struct Document {
         let entry: FeatureGuideEntry
         let position: Int
+        let chineseWords: [String]
         let tiers: [[String]]
     }
 

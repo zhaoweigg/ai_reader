@@ -40,7 +40,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         open(door.token, app: app)
         XCTAssertTrue(app.navigationBars[door.page].waitForExistence(timeout: 6))
         let prompts = app.buttons["openQuickPrompts"]
-        revealSettingsRow(prompts, app: app)
+        bring(prompts, app: app)
         tapVisibleCentre(of: prompts, in: app)
         XCTAssertTrue(app.navigationBars[door.page].waitForNonExistence(timeout: 6))
         back(app)
@@ -80,7 +80,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         XCTAssertFalse(element("guide-open-goals", app: app).exists)
         capture("Reading goals unavailable")
         for _ in 0..<3 { back(app) }
-        revealSettingsRow(app.buttons["openReadingHistory"], app: app)
+        bring(app.buttons["openReadingHistory"], app: app)
         XCTAssertFalse(app.buttons["openReadingGoals"].exists)
     }
 
@@ -234,6 +234,38 @@ final class FeatureGuideDoorsUITests: XCTestCase {
             capture("guide-search-\(name)")
             if name == "listen" { element("guide-search-reset", app: app).tap() }
         }
+        element("guide-search-reset", app: app).tap()
+        field.tap()
+        field.typeText("怎么换字体\n")
+        XCTAssertTrue(element("guide-result-reader.appearance", app: app).waitForExistence(timeout: 5))
+        capture("guide-search-question")
+        // Each of these opens the entry its readers mean first.
+        for (query, id) in [("书架", "library.search"), ("阅读记录", "history.recording"), ("书单", "discover.lists"),
+                            ("提醒我", "goals.reminder"), ("连续阅读", "history.statistics")] {
+            element("guide-search-reset", app: app).tap()
+            field.tap()
+            field.typeText(query + "\n")
+            XCTAssertTrue(element("guide-result-\(id)", app: app).waitForExistence(timeout: 5), query)
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'guide-result-'")).firstMatch.identifier, "guide-result-\(id)", query)
+        }
+        element("guide-result-history.statistics", app: app).tap()
+        back(app)
+        element("guide-search-reset", app: app).tap()
+        field.tap()
+        field.typeText("remind me to read\n")
+        element("guide-result-goals.reminder", app: app).tap()
+        assertEntry("Reminder", app: app)
+        let detail = app.buttons.containing(.staticText, identifier: "More detail").firstMatch
+        scrollTo(detail, app: app)
+        detail.tap()
+        // The card has finished opening when what follows it has stopped moving.
+        Thread.sleep(forTimeInterval: 1.5)
+        scrollTo(app.staticTexts["Related entries"], app: app)
+        capture("guide-entry-more-detail")
+        back(app)
+        element("guide-search-reset", app: app).tap()
+        field.tap()
+        field.typeText("阅读时间\n")
         element("guide-result-history.recording", app: app).tap()
         assertEntry("Reading history", app: app)
         capture("guide-entry-history")
@@ -270,8 +302,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
                 // The Library's Reading places tile and the Settings row share an identifier.
                 let found = app.descendants(matching: .any).matching(identifier: control.accessibilityID)
                     .matching(NSPredicate(format: "label CONTAINS %@", control.shown)).firstMatch
-                if page == "SettingsView" || page == "AISettingsView" || page == "AgentTroubleshootingSection" { revealSettingsRow(found, app: app) }
-                else { for _ in 0..<8 where !found.waitForExistence(timeout: 2) { app.swipeUp(velocity: .slow) } }
+                if !found.waitForExistence(timeout: 2) || page == "SettingsView" { bring(found, app: app) }
                 XCTAssertTrue(found.exists, "\(page): \(control.accessibilityID) named \(control.shown)")
                 seen.append("\(control.entryID): \(page) / \(control.shown) (\(control.accessibilityID)) at \(found.frame)")
             }
@@ -490,14 +521,38 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         // The Library's Reading places tile shares the Where I read row's identifier.
         let rows = app.buttons.matching(identifier: id)
         let row = (id == "openReadingPlaces" ? rows.matching(NSPredicate(format: "label BEGINSWITH 'Where I read'")) : rows).firstMatch
-        revealSettingsRow(row, app: app)
+        bring(row, app: app)
         tapVisibleCentre(of: row, in: app)
+    }
+    /// Brings a Form row on screen from anywhere in the Form: first on from here, then from its top.
+    /// A Form drops the rows it has scrolled away from, at times between two questions about one row,
+    /// so every look is one snapshot.
+    @MainActor private func bring(_ row: XCUIElement, app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let top = app.frame.height * 0.14, bottom = app.frame.height * 0.86
+        for pass in 0..<2 {
+            if pass == 1 { for _ in 0..<12 { app.swipeDown(velocity: .fast) } }
+            var last: CGRect?, still = 0
+            for _ in 0..<45 {
+                let frame = row.exists ? (try? row.snapshot())?.frame : nil
+                if let frame, frame.height > 0 {
+                    let shown = frame.intersection(CGRect(x: 0, y: top, width: app.frame.width, height: bottom - top)).height
+                    if shown >= min(frame.height, 44) - 1 { return }
+                    still = frame == last ? still + 1 : 0
+                    if still == 3 { break }
+                }
+                last = frame
+                let up = (frame?.midY ?? .infinity) > (top + bottom) / 2
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: up ? 0.66 : 0.4))
+                    .press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: up ? 0.4 : 0.66)),
+                           withVelocity: .default, thenHoldForDuration: 0)
+            }
+        }
+        XCTAssertTrue(visibleFrame(of: row, in: app).height >= 20, "\(row) did not come on screen", file: file, line: line)
     }
     @MainActor private func openGuide(_ app: XCUIApplication) {
         app.selectTab("Settings")
         let row = app.buttons["openLeafGuide"]
-        for _ in 0..<8 where !row.waitForExistence(timeout: 2) { app.swipeDown(velocity: .fast) }
-        revealSettingsRow(row, app: app)
+        bring(row, app: app)
         tapVisibleCentre(of: row, in: app)
         XCTAssertTrue(app.textFields["guide-search"].waitForExistence(timeout: 8))
     }
@@ -561,8 +616,10 @@ final class FeatureGuideDoorsUITests: XCTestCase {
             return visibleFrame(of: target, in: app).height >= min(target.frame.height, 44) - 1
         }
         for _ in 0..<24 where !shown() {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-                .press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)), withVelocity: .default, thenHoldForDuration: 0)
+            // The guide's home keeps its place, so a row can be above what shows as well as below.
+            let up = !target.exists || target.frame.midY > app.frame.midY
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.8 : 0.5))
+                .press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.55 : 0.75)), withVelocity: .default, thenHoldForDuration: 0)
         }
         XCTAssertTrue(shown(), "\(target) did not come on screen", file: file, line: line)
         Thread.sleep(forTimeInterval: 0.5)

@@ -66,6 +66,37 @@ final class FeatureGuideSearchTests: XCTestCase {
         XCTAssertEqual(search(entries, for: "archive"), [])
     }
 
+    func testChineseQuestionsFallBackToTheWordsTheyContain() throws {
+        let entries = try [
+            entry("appearance", title: "Appearance", chinese: ["字体", "字号"]),
+            entry("themes", title: "Themes", chinese: ["夜间模式", "主题"]),
+            entry("night", title: "Night", chinese: ["夜间"]),
+            entry("export", title: "Export", chinese: ["导出", "导出笔记"]),
+            entry("notes", title: "Notes", chinese: ["笔记"])
+        ]
+        XCTAssertEqual(search(entries, for: "怎么换字体"), ["appearance"])
+        // The longest word first.
+        XCTAssertEqual(search(entries, for: "夜间模式怎么开"), ["themes", "night"])
+        XCTAssertEqual(search(entries, for: "怎么导出笔记？"), ["export", "notes"])
+        // An ordinary result is never joined by looser ones.
+        XCTAssertEqual(search(entries, for: "夜间模式"), ["themes"])
+        XCTAssertEqual(search(entries, for: "导出笔记"), ["export"])
+        XCTAssertEqual(search(entries, for: "天马行空"), [])
+        XCTAssertEqual(search(entries, for: "how do i export"), [])
+    }
+
+    func testTraditionalAndSimplifiedSpellingsMatchEachOther() throws {
+        let entries = try [
+            entry("bookmarks", title: "Bookmarks", chinese: ["书签"]),
+            entry("listen", title: "Listen", chinese: ["朗读"]),
+            entry("dictation", title: "Dictation", chinese: ["國語", "廣東話"])
+        ]
+        for (query, id) in [("書籤", "bookmarks"), ("书签", "bookmarks"), ("朗讀", "listen"), ("國語", "dictation"),
+                            ("国语", "dictation"), ("廣東話", "dictation"), ("怎麼朗讀", "listen")] {
+            XCTAssertEqual(search(entries, for: query), [id], query)
+        }
+    }
+
     func testReturnsOneRowPerIDWithoutMergingDuplicateTitles() throws {
         let entries = try [
             entry("first", title: "What is kept", controls: ["What is kept"], body: "What is kept"),
