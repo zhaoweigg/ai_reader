@@ -37,7 +37,7 @@ final class PDFListenFollowTests: XCTestCase {
 
     /// A PDF of four pages of text, opened in a window as the reader opens one, with Listen, Reading
     /// statistics, the reading goal and Where I read connected as `ReaderView` connects them.
-    private func open(pages: Int = 4, size: CGSize = CGSize(width: 420, height: 595), fontSize: CGFloat = 14) async throws -> Rig {
+    private func open(pages: Int = 4, size: CGSize = CGSize(width: 420, height: 595), fontSize: CGFloat = 14, file: URL? = nil) async throws -> Rig {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let disk = try LibraryDisk(root: root)
         let source = root.appendingPathComponent("Narrated pages.pdf")
@@ -50,6 +50,7 @@ final class PDFListenFollowTests: XCTestCase {
                 }
             }
         }
+        if let file { try FileManager.default.removeItem(at: source); try FileManager.default.copyItem(at: file, to: source) }
         let book = try disk.prepareImport(source, existing: [])
         try disk.save([book])
         let library = LibraryStore(root: root, seedSamples: false)
@@ -507,42 +508,34 @@ final class PDFListenFollowTests: XCTestCase {
     func testProbeLines() async throws {
         func look(_ page: PDFPage, _ what: String) {
             let text = (page.string ?? "") as NSString
-            var bad: [Int] = [], sample = ""
+            var bad: [Int] = [], sample = "", ownBad = 0
             for index in 0..<min(text.length, 400) {
                 guard let selection = page.selection(for: NSRange(location: index, length: 1)) else { bad.append(index); continue }
                 let own = page.characterBounds(at: index)
+                if !own.minX.isFinite || own.isEmpty { ownBad += 1 }
                 selection.extendForLineBoundaries()
                 let line = selection.bounds(for: page)
-                if line.isNull || line.width < own.width * 1.5 {
+                if line.isNull || !line.minX.isFinite || line.width < own.width * 1.2 {
                     bad.append(index)
-                    if sample.isEmpty { sample = "at \(index) own \(own) extended \(line) string \(String(describing: selection.string)) pages \(selection.pages.count) byPoint \(String(describing: page.selectionForLine(at: CGPoint(x: own.midX, y: own.midY))?.bounds(for: page)))" }
+                    if bad.count == 5 {
+                        let range = NSRange(location: index, length: min(12, text.length - index))
+                        sample = "at \(index) own \(own) extended \(line) \(String(describing: selection.string)) twelve \(String(describing: page.selection(for: range)?.bounds(for: page))) word \(String(describing: page.selectionForWord(at: CGPoint(x: own.midX, y: own.midY))?.bounds(for: page))) rect \(String(describing: page.selection(for: own.insetBy(dx: -40, dy: 0))?.bounds(for: page)))"
+                    }
                 }
             }
-            print("LINES \(what): \(text.length) characters, bad \(bad.count) \(bad.prefix(12)) \(sample)")
+            print("LINES \(what): \(text.length) characters, bad \(bad.count), own bad \(ownBad) \(sample)")
         }
-        let sea = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 420, height: 595)).pdfData { context in
-            for page in 1...3 {
-                context.beginPage()
-                for line in 1...14 { ("Page \(page), line \(line), by the sea." as NSString).draw(at: CGPoint(x: 40, y: 26 + (line - 1) * 40), withAttributes: [.font: UIFont.systemFont(ofSize: 20)]) }
+        let files = ["bash", "License", "Acknowledgments", "Sample"].map { URL(fileURLWithPath: "/tmp/leaf-pdfs/\($0).pdf") }
+        for file in [nil, nil] + files.map(Optional.some) + [Bundle.main.url(forResource: "Notes from the Coast", withExtension: "pdf") ?? Bundle.main.url(forResource: "Notes from the Coast", withExtension: "pdf", subdirectory: "Samples")] {
+            let rig = try await open(file: file), name = file?.lastPathComponent ?? "fixture"
+            for wait in [0, 300, 300, 600, 1500] {
+                try await Task.sleep(for: .milliseconds(wait))
+                for index in 0..<min(2, rig.view.document?.pageCount ?? 0) { look(try XCTUnwrap(rig.view.document?.page(at: index)), "\(name) page \(index + 1), \(wait) ms later") }
             }
+            rig.session.start(at: PDFLocator.position(page: 0, offset: 0)); try await Task.sleep(for: .milliseconds(1500))
+            for index in 0..<min(2, rig.view.document?.pageCount ?? 0) { look(try XCTUnwrap(rig.view.document?.page(at: index)), "\(name) page \(index + 1), Listen started") }
+            let fresh = try XCTUnwrap(PDFDocument(url: try XCTUnwrap(rig.view.document?.documentURL)))
+            look(try XCTUnwrap(fresh.page(at: 0)), "\(name) page 1 of a document of its own")
         }
-        for page in 0..<3 { look(try XCTUnwrap(PDFDocument(data: sea)?.page(at: page)), "sea, document gone, page \(page + 1)") }
-        let held = try XCTUnwrap(PDFDocument(data: sea))
-        for page in 0..<3 { look(try XCTUnwrap(held.page(at: page)), "sea, document held, page \(page + 1)") }
-        let first = try XCTUnwrap(held.page(at: 0))
-        _ = first.thumbnail(of: CGSize(width: 300, height: 440), for: .cropBox); look(first, "sea after a thumbnail")
-        _ = first.selection(for: first.bounds(for: .cropBox)); look(first, "sea after a page selection")
-        if let sample = Bundle.main.urls(forResourcesWithExtension: "pdf", subdirectory: nil)?.first ?? Bundle.main.url(forResource: "Notes from the Coast", withExtension: "pdf", subdirectory: "Samples"), let coast = PDFDocument(url: sample) {
-            for page in 0..<coast.pageCount { look(try XCTUnwrap(coast.page(at: page)), "\(sample.lastPathComponent) page \(page + 1)") }
-        } else { print("LINES no sample") }
-        // In the reader, as it opens and as Listen starts.
-        let rig = try await open()
-        let shown = try XCTUnwrap(rig.view.document?.page(at: 0))
-        look(shown, "reader, open")
-        _ = rig.model.visiblePDFListeningPosition(); look(shown, "reader, after the visible place")
-        rig.model.synchronizeAnnotations(); look(shown, "reader, annotations")
-        rig.session.start(at: PDFLocator.position(page: 0, offset: 0)); try await Task.sleep(for: .milliseconds(400)); look(shown, "reader, Listen started")
-        rig.view.highlightedSelections = nil; look(shown, "reader, no highlight")
-        try await Task.sleep(for: .seconds(2)); look(shown, "reader, later")
     }
 }
