@@ -313,4 +313,72 @@ final class PDFListenFollowTests: XCTestCase {
         try await swipe(rig, to: rig.last)
         XCTAssertEqual(rig.isFinished, true)
     }
+
+    // MARK: The spoken line and what covers the book
+
+    /// Speaks the line `offset` characters into a page, and says where it is on the screen.
+    @discardableResult
+    private func speakLine(_ rig: Rig, page index: Int, offset: Int, follow: Bool = true) async throws -> CGRect {
+        let document = try XCTUnwrap(rig.view.document)
+        let passage = try await PDFReadAloudSource.passage(in: document, at: PDFLocator.position(page: index, offset: offset))
+        rig.model.highlightReadAloud(try XCTUnwrap(passage), range: NSRange(location: 0, length: 4), follow: follow)
+        rig.view.layoutIfNeeded()
+        return try spokenLine(rig)
+    }
+    private func spokenLine(_ rig: Rig) throws -> CGRect {
+        let selection = try XCTUnwrap(rig.view.highlightedSelections?.first), page = try XCTUnwrap(selection.pages.first)
+        return rig.view.convert(selection.bounds(for: page), from: page)
+    }
+    /// Where each line of a page begins in its text.
+    private func lineStarts(_ rig: Rig, page index: Int) throws -> [Int] {
+        let text = try XCTUnwrap(rig.view.document?.page(at: index)?.string) as NSString
+        return (1...12).map { text.range(of: "Page \(index + 1), line \($0):").location }.filter { $0 != NSNotFound }
+    }
+
+    func testFollowKeepsTheSpokenLineAboveThePlayer() async throws {
+        let rig = try await open()
+        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view))
+        // The player above the bottom controls.
+        let covered: CGFloat = 240
+        rig.model.spokenBottomClearance = covered
+        for page in [0, 1, rig.last] {
+            for offset in try lineStarts(rig, page: page) {
+                let line = try await speakLine(rig, page: page, offset: offset)
+                let place = "page \(page + 1), character \(offset): \(line) in \(rig.view.bounds.size)"
+                XCTAssertGreaterThanOrEqual(line.minY, -1, place)
+                XCTAssertLessThanOrEqual(line.maxY, rig.view.bounds.height - covered + 1, "Behind the player: \(place)")
+                // Another word of a line in clear view moves nothing.
+                let before = scroll.contentOffset
+                try await speakLine(rig, page: page, offset: offset + 8)
+                XCTAssertEqual(scroll.contentOffset, before, place)
+            }
+        }
+    }
+
+    func testProbe() async throws {
+        let rig = try await open()
+        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view))
+        func state(_ what: String) { print("PROBE \(what): offset \(scroll.contentOffset) inset \(scroll.contentInset) adj \(scroll.adjustedContentInset) size \(scroll.contentSize) bounds \(scroll.bounds.size) scale \(rig.view.scaleFactor) view \(rig.view.bounds)") }
+        state("open")
+        for offset in try lineStarts(rig, page: 0) { let l = try await speakLine(rig, page: 0, offset: offset); state("1x p0 \(offset) line \(l)") }
+        for offset in try lineStarts(rig, page: 3) { let l = try await speakLine(rig, page: 3, offset: offset); state("1x p3 \(offset) line \(l)") }
+        rig.view.scaleFactor = rig.view.scaleFactor * 2.5
+        rig.view.layoutIfNeeded(); state("zoom")
+        for x: CGFloat in [0, 200, 580] {
+            scroll.contentOffset.x = x; state("x \(x)")
+            for offset in try lineStarts(rig, page: 1).prefix(4) { let l = try await speakLine(rig, page: 1, offset: offset); state("2.5x p1 \(offset) line \(l)") }
+        }
+        rig.view.autoScales = true; rig.view.layoutIfNeeded(); try await settle(rig); state("back")
+        scroll.contentInset.top = 150; state("top inset set")
+        scroll.contentOffset.y = -150; state("moved up"); try await settle(rig); state("settled")
+        rig.view.scaleFactor *= 1.5; try await settle(rig); state("scaled")
+        for (pages, size) in [(1, CGSize(width: 420, height: 300)), (1, CGSize(width: 420, height: 595)), (2, CGSize(width: 595, height: 200))] {
+            let small = try await open(pages: pages, size: size)
+            let inner = try XCTUnwrap(Self.scrollView(in: small.view)); try await settle(small)
+            let page = try XCTUnwrap(small.view.document?.page(at: 0))
+            print("PROBE small \(pages) \(size): offset \(inner.contentOffset) inset \(inner.contentInset) size \(inner.contentSize) bounds \(inner.bounds.size) paper \(small.view.convert(page.bounds(for: .cropBox), from: page))")
+            inner.contentInset.top += 150; inner.contentInset.bottom += 100; try await settle(small)
+            print("PROBE small after: offset \(inner.contentOffset) inset \(inner.contentInset) paper \(small.view.convert(page.bounds(for: .cropBox), from: page))")
+        }
+    }
 }
