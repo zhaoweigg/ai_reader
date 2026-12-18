@@ -325,6 +325,12 @@ final class PDFListenFollowTests: XCTestCase {
         rig.view.layoutIfNeeded()
         return try spokenLine(rig)
     }
+    private func speakBreak(_ rig: Rig, page index: Int, offset: Int) async throws {
+        let document = try XCTUnwrap(rig.view.document), text = try XCTUnwrap(document.page(at: index)?.string) as NSString
+        XCTAssertEqual(text.substring(with: NSRange(location: offset, length: 1)).trimmingCharacters(in: .whitespacesAndNewlines), "")
+        let passage = ReadAloudPassage(text: "\n", locator: PDFLocator.position(page: index, offset: offset), nextLocator: "", language: "", label: "")
+        rig.model.highlightReadAloud(passage, range: NSRange(location: 0, length: 1), follow: true)
+    }
     private func spokenLine(_ rig: Rig) throws -> CGRect {
         let selection = try XCTUnwrap(rig.view.highlightedSelections?.first), page = try XCTUnwrap(selection.pages.first)
         return rig.view.convert(selection.bounds(for: page), from: page)
@@ -350,6 +356,9 @@ final class PDFListenFollowTests: XCTestCase {
                 // Another word of a line in clear view moves nothing.
                 let before = scroll.contentOffset
                 try await speakLine(rig, page: page, offset: offset + 8)
+                XCTAssertEqual(scroll.contentOffset, before, place)
+                // Neither does the line break after it, which has no place on the page.
+                if offset > 0 { try await speakBreak(rig, page: page, offset: offset - 1) }
                 XCTAssertEqual(scroll.contentOffset, before, place)
             }
         }
@@ -395,7 +404,7 @@ final class PDFListenFollowTests: XCTestCase {
         rig.model.spokenBottomClearance = 130
         let lines = try lineStarts(rig, page: 1)
         try await speakLine(rig, page: 1, offset: lines[0])
-        let low = try await speakLine(rig, page: 1, offset: lines[10])
+        let low = try await speakLine(rig, page: 1, offset: lines[11])
         XCTAssertGreaterThan(low.maxY, rig.view.bounds.height - 260, "Low on the page")
         let before = scroll.contentOffset.y
         rig.model.spokenBottomClearance = 260
@@ -457,12 +466,13 @@ final class PDFListenFollowTests: XCTestCase {
         for (pages, size) in [(1, CGSize(width: 420, height: 300)), (1, CGSize(width: 420, height: 595)), (2, CGSize(width: 595, height: 200))] {
             let rig = try await open(pages: pages, size: size)
             let scroll = try XCTUnwrap(Self.scrollView(in: rig.view)); try await settle(rig)
-            let page = try XCTUnwrap(rig.view.document?.page(at: pages - 1)), text = try XCTUnwrap(page.string) as NSString
+            let page = try XCTUnwrap(rig.view.document?.page(at: pages - 1)), paper = page.bounds(for: .cropBox)
+            let last = try XCTUnwrap(try lineStarts(rig, page: pages - 1).last { paper.contains(page.characterBounds(at: $0)) })
             func state(_ what: String) { print("PROBE \(pages) \(size) \(what): offset \(scroll.contentOffset) inset \(scroll.contentInset) size \(scroll.contentSize) paper \(rig.view.convert(page.bounds(for: .cropBox), from: page))") }
             state("open")
             for bottom: CGFloat in [130, 240, 300, 400] {
                 rig.model.spokenBottomClearance = bottom; try await settle(rig)
-                let line = try await speakLine(rig, page: pages - 1, offset: text.length - 20); try await settle(rig)
+                let line = try await speakLine(rig, page: pages - 1, offset: last); try await settle(rig)
                 state("bottom \(bottom): clear to \(658 - bottom), was \(line.maxY), now \(try spokenLine(rig).maxY)")
             }
             for extra: CGFloat in [360, 376, 380, 390] { scroll.contentInset.bottom = extra; rig.view.layoutIfNeeded(); state("raw inset \(extra)") }

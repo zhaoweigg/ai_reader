@@ -893,7 +893,7 @@ final class ReaderPDFView: PDFView {
             if let offset = scrollOffset { report["offset"] = [offset.x, offset.y] }
             if let selection = highlightedSelections?.first, let page = selection.pages.first {
                 let line = convert(convert(selection.bounds(for: page), from: page), to: nil)
-                report["line"] = [line.minX, line.minY, line.width, line.height]
+                if !line.isNull, !line.isInfinite { report["line"] = [line.minX, line.minY, line.width, line.height] }
                 report["text"] = selection.string ?? ""
             }
             return (try? JSONSerialization.data(withJSONObject: report)).map { String(decoding: $0, as: UTF8.self) }

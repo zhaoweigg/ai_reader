@@ -15,7 +15,10 @@ import PDFKit
             selection.extendForLineBoundaries()
             selection.color = UIColor.systemYellow.withAlphaComponent(0.48)
             pdfView.highlightedSelections = [selection]
-            (pdfView as? ReaderPDFView)?.followSpoken(follow ? (selection.bounds(for: page), page) : nil)
+            let line = selection.bounds(for: page)
+            // A line break or a space can have no place on the page: the line before it is still the one to follow.
+            if follow, line.isEmpty || line.isInfinite || line.isNull { return }
+            (pdfView as? ReaderPDFView)?.followSpoken(follow ? (line, page) : nil)
             return
         }
         guard let webView else { spokenHighlightLocator = nil; spokenHighlightView = nil; return }
