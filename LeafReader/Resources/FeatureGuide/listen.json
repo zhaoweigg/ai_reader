@@ -28,7 +28,7 @@
           "default": [
             {
               "label": "Opening the sheet",
-              "value": "Does not start the voice."
+              "value": "Audio starts only when you choose where to begin."
             }
           ],
           "limits": [
@@ -84,7 +84,10 @@
           "读出来",
           "播放",
           "文字转语音",
-          "从选中文字朗读"
+          "从选中文字朗读",
+          "怎么听书",
+          "朗读设置",
+          "继续听书"
         ]
       },
       "firstVersion": "1.12.0",
@@ -213,7 +216,9 @@
           "定时关闭",
           "睡眠定时",
           "重新朗读",
-          "无法播放语音"
+          "无法播放语音",
+          "跳过一段",
+          "退回上一段"
         ]
       },
       "firstVersion": "1.12.0",
@@ -316,9 +321,16 @@
           "中文语音",
           "普通话",
           "音色",
-          "语言",
           "语音不可用",
-          "自动选择语音"
+          "自动选择语音",
+          "发音人",
+          "语音包",
+          "朗读声音",
+          "听书声音",
+          "换声音",
+          "男声",
+          "女声",
+          "朗读语言"
         ]
       },
       "firstVersion": "1.12.0",
@@ -400,7 +412,10 @@
           "加快",
           "放慢",
           "播放速度",
-          "两倍"
+          "两倍",
+          "朗读速度",
+          "听书速度",
+          "听书倍速"
         ]
       },
       "firstVersion": "1.12.0",
@@ -484,9 +499,11 @@
           "自动翻页",
           "自动滚动",
           "高亮当前行",
-          "跟读",
           "逐行",
-          "同步显示"
+          "朗读跟随",
+          "朗读高亮",
+          "自动滚屏",
+          "滚动跟随"
         ]
       },
       "firstVersion": "1.12.0",
@@ -657,7 +674,11 @@
           "熄屏",
           "耳机",
           "锁屏播放",
-          "车载"
+          "车载",
+          "后台听书",
+          "锁屏听书",
+          "后台朗读",
+          "蓝牙耳机"
         ]
       },
       "firstVersion": "1.25.0",
@@ -739,7 +760,9 @@
           "电话",
           "闹钟",
           "耳机断开",
-          "为什么停了"
+          "为什么停了",
+          "朗读停止",
+          "听书中断"
         ]
       },
       "firstVersion": "1.12.0",
@@ -824,7 +847,7 @@
         "en": {
           "title": "What can be listened to",
           "summary": [
-            "Any book with real text: EPUB, Kindle files, FB2, TXT, Markdown, HTML, RTF, and PDFs with a text layer."
+            "Leaf can read text in EPUB, unprotected Kindle files, FB2, TXT, Markdown, HTML, RTF and PDFs with a text layer."
           ],
           "where": [
             {
@@ -967,7 +990,8 @@
           "隐私",
           "保存位置",
           "存储",
-          "听到哪里"
+          "听到哪里",
+          "听书位置"
         ]
       },
       "firstVersion": "1.12.0",

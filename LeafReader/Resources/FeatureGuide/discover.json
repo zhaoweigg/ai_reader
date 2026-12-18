@@ -205,7 +205,11 @@
           "茅盾文学奖",
           "加载更多",
           "缓存首页",
-          "最多100本"
+          "最多100本",
+          "书单",
+          "推荐书单",
+          "书城",
+          "书店"
         ]
       },
       "firstVersion": "1.7.0",
@@ -325,7 +329,10 @@
           "作者",
           "排序",
           "搜索结果",
-          "书库未找到"
+          "书库未找到",
+          "下载图书",
+          "电子书下载",
+          "搜索书"
         ]
       },
       "firstVersion": "1.8.4",
@@ -564,11 +571,11 @@
           "版本",
           "简介",
           "文件大小",
-          "语言",
           "取消下载",
           "图书详情",
           "保持页面打开",
-          "已保存的会话"
+          "已保存的会话",
+          "图书语言"
         ]
       },
       "firstVersion": "1.7.0",
@@ -808,7 +815,14 @@
           "网址已保存",
           "网站日志",
           "重新连接",
-          "同步的网址"
+          "同步的网址",
+          "注册",
+          "镜像",
+          "域名",
+          "网站地址",
+          "连不上",
+          "无法访问",
+          "加载失败"
         ]
       },
       "firstVersion": "1.7.0",
@@ -915,7 +929,7 @@
         "en": {
           "title": "Discover on the Library tab",
           "summary": [
-            "The Library shows a Z-Library shelf and a Bestsellers shelf above Your library.",
+            "The Z-Library and Bestsellers shelves appear above Your library when available.",
             "Leaf automatically asks Z-Library for a search when no book in your whole Library matches."
           ],
           "where": [
@@ -1002,11 +1016,11 @@
           "为你推荐",
           "热门",
           "畅销书",
-          "书架",
           "书库首页",
           "自动联网",
           "全书库搜索",
-          "本地匹配被隐藏"
+          "本地匹配被隐藏",
+          "推荐书架"
         ]
       },
       "firstVersion": "1.16.0",

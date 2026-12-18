@@ -211,7 +211,8 @@
           "保留书籍",
           "同步状态",
           "录音缺失",
-          "录音找不到"
+          "录音找不到",
+          "占用空间"
         ]
       },
       "firstVersion": "1.22.0",
@@ -321,13 +322,13 @@
           "default": [
             {
               "label": "Until you turn sync on",
-              "value": "Nothing is copied."
+              "value": "Leaf doesn’t sync your library. Where I read can still save a separate recovery copy."
             }
           ],
           "limits": [
             {
               "label": "Settings",
-              "value": "One travels only after you have changed it somewhere."
+              "value": "A setting syncs only after you change it on a device."
             },
             {
               "label": "The same file on two devices",
@@ -385,7 +386,7 @@
             },
             {
               "label": "1.75.0",
-              "value": "The books goal."
+              "value": "Books goal sync. You can set the goal from 1.76.0."
             }
           ]
         }
@@ -414,7 +415,11 @@
           "笔记同步",
           "设置同步",
           "密钥",
-          "另一台没有"
+          "另一台没有",
+          "进度同步",
+          "同步进度",
+          "书签同步",
+          "同步书籍"
         ]
       },
       "firstVersion": "1.22.0",
@@ -935,7 +940,14 @@
           "迁移",
           "转移数据",
           "重装",
-          "导出全部"
+          "导出全部",
+          "换机",
+          "备份恢复",
+          "云备份",
+          "数据丢失",
+          "恢复数据",
+          "导出数据",
+          "卸载"
         ]
       },
       "firstVersion": "1.22.0",

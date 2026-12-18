@@ -132,7 +132,12 @@
           "入门",
           "怎么用",
           "指南",
-          "说明书"
+          "说明书",
+          "功能介绍",
+          "教程",
+          "使用教程",
+          "怎么使用",
+          "如何使用"
         ]
       },
       "firstVersion": null,
@@ -375,7 +380,7 @@
             },
             {
               "label": "Library and Discover",
-              "value": "Ask Z-Library and the list sites for lists as soon as they are on screen. With a Z-Library account, chart books in view are looked up there too. Searches on Discover go to Z-Library. Downloads come from Z-Library, or from Project Gutenberg or its mirror for free books."
+              "value": "They ask Z-Library and the list sites for lists as soon as they are on screen. With a Z-Library account, chart books in view are looked up there too. Searches on Discover go to Z-Library. Downloads come from Z-Library, or from Project Gutenberg or its mirror for free books."
             },
             {
               "label": "A Library search",
@@ -417,7 +422,7 @@
           "kept": [
             {
               "label": "Stays here",
-              "value": "Reading history, the weekly goal and the reminder are not sent anywhere. They can be part of the phone’s backup."
+              "value": "Leaf doesn’t sync Reading history, your weekly goal or your reminder. Your phone’s backup can include them."
             },
             {
               "label": "Keys and sign-ins",
@@ -477,7 +482,9 @@
           "离开设备",
           "书评数据",
           "书库搜索隐私",
-          "封面图片网站"
+          "封面图片网站",
+          "个人信息",
+          "追踪"
         ]
       },
       "firstVersion": null,

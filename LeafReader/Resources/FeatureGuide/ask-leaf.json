@@ -100,7 +100,9 @@
           "透明度",
           "挡住文字",
           "小按钮",
-          "叶子按钮"
+          "叶子按钮",
+          "悬浮球",
+          "悬浮窗"
         ]
       },
       "firstVersion": "1.1.0",
@@ -330,7 +332,9 @@
           "清除对话",
           "删除聊天",
           "切换书",
-          "清除聊天记录"
+          "清除聊天记录",
+          "清空聊天",
+          "清空对话"
         ]
       },
       "firstVersion": "1.2.0",
@@ -524,12 +528,16 @@
           "语音输入",
           "听写",
           "麦克风",
-          "说话提问",
           "语音转文字",
           "普通话",
           "粤语",
           "国语",
-          "听写语言"
+          "听写语言",
+          "语音提问",
+          "语音识别",
+          "广东话",
+          "廣東話",
+          "國語"
         ]
       },
       "firstVersion": "1.20.0",
@@ -630,9 +638,9 @@
           "回答",
           "复制回答",
           "保存图片",
-          "格式",
           "哪个模型",
-          "出错"
+          "出错",
+          "回答格式"
         ]
       },
       "firstVersion": "1.2.0",
@@ -804,8 +812,8 @@
           "剧情回顾",
           "忘了",
           "上一幕",
-          "提醒我",
-          "之前发生了什么"
+          "之前发生了什么",
+          "上次讲到哪了"
         ]
       },
       "firstVersion": "1.58.0",
@@ -981,9 +989,9 @@
           "书库聊天",
           "推荐书",
           "读什么",
-          "我的书",
           "发现页提问",
-          "书签页提问"
+          "书签页提问",
+          "书库提问"
         ]
       },
       "firstVersion": "1.10.3",
@@ -1146,7 +1154,19 @@
           "人工智能设置",
           "费用",
           "订阅",
-          "保存所选模型"
+          "保存所选模型",
+          "API 密钥",
+          "秘钥",
+          "大模型",
+          "自定义模型",
+          "接口地址",
+          "国产模型",
+          "收费",
+          "付费",
+          "ChatGPT",
+          "DeepSeek",
+          "换模型",
+          "切换模型"
         ]
       },
       "firstVersion": "1.2.0",
@@ -1366,7 +1386,7 @@
         "en": {
           "title": "What is sent with a question",
           "summary": [
-            "Your question goes to the AI provider you set up, with the passage you selected or the page on screen.",
+            "Your AI provider receives your question and recent chat. With Include current passage on, Leaf can add selected or visible text from the book.",
             "A typed question goes when you tap Send. Translate, a quick prompt, Recap the last scene and Summarize reviews with Ask Leaf send as soon as you tap them."
           ],
           "where": [
@@ -1469,7 +1489,10 @@
           "离开手机",
           "发送内容",
           "共享",
-          "书签和笔记信息"
+          "书签和笔记信息",
+          "发送原文",
+          "上传原文",
+          "共享当前段落"
         ]
       },
       "firstVersion": "1.2.0",
@@ -1984,7 +2007,9 @@
           "模板",
           "提示词",
           "摘要",
-          "概括"
+          "概括",
+          "快捷提示词",
+          "自定义提示词"
         ]
       },
       "firstVersion": "1.39.0",
@@ -2283,8 +2308,9 @@
           "排查问题",
           "发送了什么",
           "令牌",
-          "记录",
-          "旧版跟踪记录"
+          "旧版跟踪记录",
+          "请求记录",
+          "AI 日志"
         ]
       },
       "firstVersion": "1.19.0",

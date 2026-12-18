@@ -8,7 +8,7 @@
         "en": {
           "title": "Reading history",
           "summary": [
-            "Leaf can keep a record of how long you read and listen, in which books, and how many questions you ask Ask Leaf.",
+            "Leaf can track reading and listening time by book and count your questions in Ask Leaf.",
             "It is off until you turn it on. It does not sync, but it can be part of the phone’s backup."
           ],
           "where": [
@@ -44,7 +44,7 @@
             },
             {
               "label": "Not in it",
-              "value": "Places, book text, and the words of your questions and answers. Ask Leaf cannot read it."
+              "value": "Places, book text, and the words of your questions and answers. Ask Leaf can’t read your reading history."
             },
             {
               "label": "One date kept either way",
@@ -89,7 +89,11 @@
           "读了多久",
           "听书时长",
           "阅读统计",
-          "开启"
+          "开启",
+          "记录",
+          "读书记录",
+          "读书时长",
+          "读书时间"
         ]
       },
       "firstVersion": "1.73.0",
@@ -217,7 +221,16 @@
           "分钟",
           "小时",
           "周报",
-          "连续天数"
+          "连续天数",
+          "连续阅读",
+          "打卡",
+          "时间",
+          "阅读时间统计",
+          "时长统计",
+          "阅读天数",
+          "阅读数据",
+          "年度报告",
+          "阅读报告"
         ]
       },
       "firstVersion": "1.74.0",
@@ -235,7 +248,7 @@
         "en": {
           "title": "One book’s history",
           "summary": [
-            "How long you read and listened to one book this week, by day, with your Ask Leaf questions."
+            "How long you read and listened to one book this week, by day, with your Ask Leaf question counts."
           ],
           "where": [
             {
@@ -386,10 +399,10 @@
           "问题数量",
           "令牌",
           "用量",
-          "模型",
           "问了多少",
           "AI 用量",
-          "提问方式"
+          "提问方式",
+          "模型用量"
         ]
       },
       "firstVersion": "1.74.0",
@@ -406,7 +419,7 @@
         "en": {
           "title": "How time is counted",
           "summary": [
-            "Reading time is an estimate. A page earns time only when you leave it by turning or scrolling on.",
+            "Reading time is an estimate. A page earns time when you leave it by turning or scrolling on.",
             "Listening counts the time Leaf is actually speaking."
           ],
           "where": [
@@ -569,7 +582,8 @@
           "不记录这本书",
           "清除历史",
           "删除阅读记录",
-          "重置统计"
+          "重置统计",
+          "删除记录"
         ]
       },
       "firstVersion": "1.73.0",
