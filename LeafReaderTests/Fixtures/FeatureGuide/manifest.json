@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "overviewArea": "overview",
+  "groups": [
+    {
+      "id": "library",
+      "name": "Library",
+      "areas": [
+        "history",
+        "goals"
+      ]
+    },
+    {
+      "id": "in-a-book",
+      "name": "In a book",
+      "areas": [
+        "listen"
+      ]
+    },
+    {
+      "id": "more",
+      "name": "More in Leaf",
+      "areas": [
+        "sync",
+        "settings"
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "file": "overview.json"
+    },
+    {
+      "id": "listen",
+      "name": "Listen",
+      "file": "listen.json"
+    },
+    {
+      "id": "history",
+      "name": "Reading statistics",
+      "file": "history.json"
+    },
+    {
+      "id": "goals",
+      "name": "Reading goals",
+      "file": "goals.json"
+    },
+    {
+      "id": "sync",
+      "name": "Sync and backup",
+      "file": "sync.json"
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "file": "settings.json"
+    }
+  ]
+}

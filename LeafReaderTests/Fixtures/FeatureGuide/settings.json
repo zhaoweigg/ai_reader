@@ -1,0 +1,61 @@
+{
+  "area": "settings",
+  "entries": [
+    {
+      "id": "ai.settings",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "AI settings",
+          "summary": [
+            "AI settings is a test fixture."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings → AI settings"
+            }
+          ],
+          "default": [
+            {
+              "label": "Fixture default",
+              "value": "The synthetic control starts off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Test scope",
+              "value": "Uses local fixture data."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The example preference is kept locally."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "First version unknown"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "AI settings"
+      ],
+      "searchWords": {
+        "en": [
+          "ai settings"
+        ],
+        "zh-Hans": [
+          "人工智能"
+        ]
+      },
+      "firstVersion": null,
+      "related": [],
+      "destination": "ai"
+    }
+  ]
+}

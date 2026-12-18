@@ -1,0 +1,61 @@
+{
+  "area": "overview",
+  "entries": [
+    {
+      "id": "places.setup",
+      "area": "overview",
+      "copy": {
+        "en": {
+          "title": "Where I read",
+          "summary": [
+            "Where I read is a test fixture."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings → Where I read"
+            }
+          ],
+          "default": [
+            {
+              "label": "Fixture default",
+              "value": "The synthetic control starts off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Test scope",
+              "value": "Uses local fixture data."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The example preference is kept locally."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.8.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Where I read"
+      ],
+      "searchWords": {
+        "en": [
+          "where i read"
+        ],
+        "zh-Hans": [
+          "阅读地点"
+        ]
+      },
+      "firstVersion": "1.8.0",
+      "related": [],
+      "destination": "places"
+    }
+  ]
+}

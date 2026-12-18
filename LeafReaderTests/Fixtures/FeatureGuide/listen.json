@@ -1,0 +1,62 @@
+{
+  "area": "listen",
+  "entries": [
+    {
+      "id": "listen.start",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "Listen",
+          "summary": [
+            "Listen is a test fixture."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings → Listen"
+            }
+          ],
+          "default": [
+            {
+              "label": "Fixture default",
+              "value": "The synthetic control starts off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Test scope",
+              "value": "Uses local fixture data."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The example preference is kept locally."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.9.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Listen"
+      ],
+      "searchWords": {
+        "en": [
+          "listen"
+        ],
+        "zh-Hans": [
+          "朗读"
+        ]
+      },
+      "firstVersion": "1.9.0",
+      "related": [
+        "history.recording"
+      ]
+    }
+  ]
+}
