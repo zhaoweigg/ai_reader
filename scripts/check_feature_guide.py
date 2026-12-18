@@ -8,6 +8,7 @@ import plistlib
 import re
 import subprocess
 import sys
+from xml.parsers.expat import ExpatError
 
 GUIDE = "LeafReader/Resources/FeatureGuide"
 AUTHORING = "docs/feature-guide"
@@ -255,7 +256,7 @@ def check_inventory(base, head, old_areas, old, areas, entries):
 
 class Snapshot:
     def __init__(self, ref):
-        self.sha = git("rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+        self.sha = git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").decode().strip()
 
     def read(self, path):
         return git("show", f"{self.sha}:{path}")
@@ -345,7 +346,7 @@ def check_mapping(mapping, entries, head):
     require(entry_id in entries, field, "mapped entry does not exist")
     source = string(mapping["source"], f"{field}.source")
     path = PurePosixPath(source)
-    require(path.parts[0] == "LeafReader" and ".." not in path.parts and path.suffix == ".swift",
+    require(path.parts[:1] == ("LeafReader",) and ".." not in path.parts and path.suffix == ".swift",
             f"{field}.source", "expected a LeafReader Swift source path")
     page = string(mapping["page"], f"{field}.page")
     label = string(mapping["label"], f"{field}.label")
@@ -384,7 +385,11 @@ def check_mapping(mapping, entries, head):
         require(translation == rendered, field, f"English localization resolves to {translation!r}, expected {rendered!r}")
 
     literal = SUBSTITUTION.sub(lambda match: "\\(" + match[1] + ")", key or label)
-    literals = page_literals(head.read(source).decode("utf-8"), page)
+    try:
+        source_text = head.read(source).decode("utf-8")
+    except (GuideError, UnicodeError) as exc:
+        raise GuideError(f"{field}.source: cannot read {source} on head ({exc})") from exc
+    literals = page_literals(source_text, page)
     accepted = {literal}
     if key is not None:
         accepted.add(lookup)
@@ -410,7 +415,7 @@ def check_controls(base, head, old, entries):
 def plist_version(data, field):
     try:
         record = plistlib.loads(data)
-    except (plistlib.InvalidFileException, ValueError) as exc:
+    except (plistlib.InvalidFileException, ExpatError, ValueError) as exc:
         raise GuideError(f"{field}: invalid property list ({exc})") from exc
     require(isinstance(record, dict), field, "expected a bundle information dictionary")
     return version(record.get(APP_VERSION), f"{field}.{APP_VERSION}")
@@ -467,11 +472,6 @@ def check_built_files(app, expected):
 
 
 def run(base, head, app):
-    require(git("rev-parse", "--is-shallow-repository").strip() == b"false", "Git", "full history is needed to verify releases")
-    # Require the candidate to include current main so base-to-head changes
-    # describe what will ship rather than also listing changes it has omitted.
-    merge_base = git("merge-base", base.sha, head.sha).decode().strip()
-    require(merge_base == base.sha, "Git", "head must include base; rebase or merge current main")
     old_areas, old = catalog(base)
     areas, entries = catalog(head)
     if app:
@@ -482,6 +482,11 @@ def run(base, head, app):
             check_versions(base, head, entries, app)
         print("Feature guide: no guide content; nothing to check.")
         return
+    require(git("rev-parse", "--is-shallow-repository").strip() == b"false", "Git", "full history is needed to verify releases")
+    # Require the candidate to include current main so base-to-head changes
+    # describe what will ship rather than also listing changes it has omitted.
+    merge_base = git("merge-base", base.sha, head.sha).decode().strip()
+    require(merge_base == base.sha, "Git", "head must include base; rebase or merge current main")
     check_inventory(base, head, old_areas, old, areas, entries)
     check_declarations(base, head, old, entries)
     check_controls(base, head, old, entries)
