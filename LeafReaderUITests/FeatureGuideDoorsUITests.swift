@@ -314,6 +314,23 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         closeHelp(app)
     }
 
+    /// Searches whose first result was a neighbouring entry before the last word changes.
+    @MainActor func testChineseSearchesForBackgroundListeningAndDeletingANote() {
+        let app = launch()
+        app.selectTab("Settings")
+        openGuide(app)
+        let field = app.textFields["guide-search"]
+        for (query, id, name) in [("后台", "listen.background", "background"), ("怎么删掉书里的笔记", "notes.written", "delete-note")] {
+            let reset = element("guide-search-reset", app: app)
+            if reset.exists { reset.tap() }
+            field.tap()
+            field.typeText(query + "\n")
+            XCTAssertTrue(element("guide-result-\(id)", app: app).waitForExistence(timeout: 5), query)
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'guide-result-'")).firstMatch.identifier, "guide-result-\(id)", query)
+            capture("guide-search-\(name)")
+        }
+    }
+
     // MARK: Every mapped control
 
     private struct Mapping: Decodable {

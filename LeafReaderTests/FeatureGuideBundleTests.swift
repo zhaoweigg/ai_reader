@@ -59,9 +59,20 @@ final class FeatureGuideBundleTests: XCTestCase {
             ("删除", "library.removing"), ("功能介绍", "overview.features"), ("介绍", "overview.features"),
             ("國語", "ask-leaf.dictation"), ("廣東話", "ask-leaf.dictation"), ("朗讀", "listen.start"),
             ("字體", "reader.appearance"), ("夜间模式怎么开", "reader.themes"), ("怎么导出笔记", "notes.export"),
+            ("收听", "listen.background"), ("锁屏收听", "listen.background"), ("后台", "listen.background"),
+            ("后台能听吗", "listen.background"), ("复制段落", "reader.selection"), ("怎么复制段落", "reader.selection"),
+            ("书签和笔记", "notes.bookmarks"), ("下载超时", "discover.book-page"), ("本地匹配被隐藏", "library.search"),
+            ("书库未找到", "library.search"), ("自动查评分", "library.about"), ("全书库搜索", "library.search"),
+            ("怎么删除书里的笔记", "notes.written"), ("怎么删除书中的高亮", "notes.highlights"), ("怎么删除书里的书签", "notes.bookmarks"),
+            ("删除书", "library.removing"), ("删掉书", "library.removing"), ("怎么删除书", "library.removing"),
+            ("怎么删书", "library.removing"), ("怎么删除书架上的书", "library.removing"), ("怎么删掉书签", "notes.bookmarks"),
+            ("怎么删掉笔记", "notes.written"), ("怎么删掉高亮", "notes.highlights"), ("怎么删掉书里的笔记", "notes.written"),
+            ("怎么删掉书中的高亮", "notes.highlights"), ("怎么删掉书上的书签", "notes.bookmarks"), ("怎么删掉对话", "ask-leaf.panel"),
+            ("怎么删掉书", "library.removing"), ("怎么删掉这本书", "library.removing"), ("听写语言", "ask-leaf.dictation"),
         ] {
             XCTAssertEqual(search.results(for: query).first?.id, id, query)
         }
+        XCTAssertEqual(search.results(for: "书签和笔记").prefix(2).map(\.id), ["notes.bookmarks", "notes.written"])
         XCTAssertTrue(search.results(for: "天马行空乱写").isEmpty)
         let han = #"\p{Han}"#
         for entry in catalog.entries {

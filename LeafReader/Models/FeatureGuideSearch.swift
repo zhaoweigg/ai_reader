@@ -77,7 +77,7 @@ struct FeatureGuideSearch {
     }
 
     /// Words about using any feature. Beside another search word, they say nothing about which one.
-    private static let generalWords: Set<String> = ["怎么用", "怎么使用", "如何使用", "功能", "功能介绍", "介绍", "帮助", "设置", "删除"]
+    private static let generalWords: Set<String> = ["怎么用", "怎么使用", "如何使用", "功能", "功能介绍", "介绍", "帮助", "设置", "删除", "删掉"]
 
     /// A Chinese question such as 怎么换字体 is one run of characters that no field holds whole.
     /// Finds the entries whose Chinese search words it contains, the longest word first. A general
