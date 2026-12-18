@@ -238,7 +238,7 @@ final class FeatureGuideUITests: XCTestCase {
         scrollTo(row, in: app)
         row.tap()
         XCTAssertEqual(element("guide-entry-title", in: app).label, "What leaves the device")
-        readThrough("overview.privacy-ax5", pages: 40, in: app)
+        readThrough("overview.privacy-ax5", pages: 70, in: app)
     }
 
     @MainActor

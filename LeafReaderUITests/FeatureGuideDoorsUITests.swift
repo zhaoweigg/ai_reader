@@ -156,6 +156,11 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         XCTAssertEqual(model.value as? String, typed.replacingOccurrences(of: "X", with: "XY"))
 
         back(app)
+        // iOS can offer to save what was typed in a password field, over the page.
+        for owner in [XCUIApplication(bundleIdentifier: "com.apple.springboard"), app] {
+            let decline = owner.buttons["Not Now"].firstMatch
+            if decline.waitForExistence(timeout: 2) { decline.tap(); break }
+        }
         openSettingsRow("openAISettings", app: app)
         XCTAssertTrue(model.waitForExistence(timeout: 6))
         XCTAssertEqual(model.value as? String, original, "Help saved nothing")

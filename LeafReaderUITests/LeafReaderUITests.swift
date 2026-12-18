@@ -1463,7 +1463,8 @@ final class LeafReaderUITests: XCTestCase {
     @MainActor func testOpenAISettingsShowSyncedChangesButKeepUnsavedEdits() {
         continueAfterFailure = false
         let app = launchApp(mockChat: false, syncFixture: true, otherDeviceSettings: true)
-        XCTAssertTrue(app.buttons["book-A Field Guide to Slow Days"].waitForExistence(timeout: 15), "The first sync has finished")
+        // The book's own card is below a small screen, where the grid has not made it yet.
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15), "The first sync has finished")
         app.selectTab("Settings")
         revealSettingsRow(app.buttons["openAISettings"], app: app)
         app.buttons["openAISettings"].tap()
