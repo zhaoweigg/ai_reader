@@ -152,7 +152,7 @@ final class PDFTablePageUITests: XCTestCase {
         app.buttons["markSpokenSentence"].tap(); Thread.sleep(forTimeInterval: 0.6)
         app.buttons["audioPlayPause"].tap(); Thread.sleep(forTimeInterval: 1)
         capture("Marked while listening")
-        app.buttons["audioStop"].tap()
+        app.buttons["stopListening"].tap()
         reopen(app, "The mark after reopening")
         XCTAssertTrue(savedPassages(app, "The mark in Bookmarks").contains { $0.contains("Chapter") })
     }
@@ -173,7 +173,7 @@ final class PDFTablePageUITests: XCTestCase {
         }, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [spoken], timeout: 10), .completed, "\(what): Listen marks a line, not \(report(app))")
         app.buttons["audioPlayPause"].tap(); capture("\(what): Listen")
-        app.buttons["audioStop"].tap()
+        app.buttons["stopListening"].tap()
         reopen(app, "\(what): after reopening")
     }
     @MainActor func testAPictureOfAPageInABookWithText() { usePicture(Self.pictures(with: true), page: 2, "Picture in a book with text") }
@@ -185,7 +185,11 @@ final class PDFTablePageUITests: XCTestCase {
         capture("Fields")
         point(60, 595 - 217, app).tap(); Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4), "The text field takes the keyboard")
-        if app.keyboards.firstMatch.exists { app.typeText("Harbor") }
+        // PDFKit's own field is not an element that can be typed into; its keyboard can be tapped.
+        for letter in "dock" {
+            let keys = app.keyboards.keys, key = [String(letter), letter.uppercased()].map { keys[$0] }.first { $0.exists }
+            key?.tap()
+        }
         capture("Typed in the field")
         print("FIELDS typed: \(app.textFields.allElementsBoundByIndex.map { "\($0.value ?? "nil")" }) \(app.textViews.allElementsBoundByIndex.map { "\($0.value ?? "nil")" })")
         point(200, 595 - 60, app).tap(); Thread.sleep(forTimeInterval: 1)

@@ -11,7 +11,7 @@ import UIKit
 /// only pictures are then read here, one at a time, by a view that is never on the screen.
 ///
 /// Apple does not document any of this. `PDFPageLinesTests` fails when a new iOS does it another
-/// way, and `works()` asks the iOS that Leaf runs on before a PDF is opened this way.
+/// way, and `PDFPictureCheck` asks the iOS that Leaf runs on before a PDF is opened this way.
 @MainActor final class PDFPictureReader {
     private lazy var view = Self.makeView()
     private var looked: Set<Int> = []
@@ -50,33 +50,17 @@ import UIKit
         view.document = alone
         view.layoutIfNeeded()
         defer { view.document = nil }
-        let end = ContinuousClock.now + .seconds(seconds)
-        while !page.hasText, ContinuousClock.now < end {
+        // Counted, not timed: while Leaf is in the background neither iOS nor this goes on.
+        for _ in 0..<Int(seconds * 10) where !page.hasText {
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
         }
         return page.hasText
     }
 
-    // MARK: Whether this iOS does it this way
-
-    private static let key = "pdf.readsPicturesOn"
-    private static var asking: Task<Void, Never>?
-    /// This iOS has shown that a page that is only a picture gets its text from here.
-    static var works: Bool { UserDefaults.standard.string(forKey: key) == ProcessInfo.processInfo.operatingSystemVersionString }
-
-    /// Asks once for each version of iOS, with a page made here, and waits a moment for the answer.
-    /// Until the answer is yes, PDFs open the way iOS does it by itself.
-    static func check() async {
-        guard !works else { return }
-        let question = asking ?? Task {
-            if let page = PDFDocument(data: picture())?.page(at: 0), await read(page, in: makeView(), seconds: 10) {
-                UserDefaults.standard.set(ProcessInfo.processInfo.operatingSystemVersionString, forKey: key)
-            }
-            asking = nil
-        }
-        asking = question
-        let end = ContinuousClock.now + .seconds(3)
-        while asking != nil, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+    /// Whether a page that is only a picture gets its text from here on this iOS, tried with a page made here.
+    static func readsOwnPicture() async -> Bool {
+        guard let page = PDFDocument(data: picture())?.page(at: 0) else { return false }
+        return await read(page, in: makeView(), seconds: 10)
     }
     private static func picture() -> Data {
         let paper = CGRect(x: 0, y: 0, width: 420, height: 595)
@@ -88,6 +72,45 @@ import UIKit
             }
         }
         return UIGraphicsPDFRenderer(bounds: paper).pdfData { $0.beginPage(); image.draw(in: paper) }
+    }
+}
+
+/// Asks the iOS that Leaf runs on whether `PDFPictureReader` can read a picture there, and remembers
+/// the answer: a yes for this version of iOS, a no also only for this build of Leaf. Without a yes,
+/// PDFs open the way iOS shows them by itself.
+@MainActor final class PDFPictureCheck {
+    static var shared = PDFPictureCheck()
+    private let defaults: UserDefaults
+    private let reads: () async -> Bool
+    private var asking: Task<Void, Never>?
+    private static let iOS = ProcessInfo.processInfo.operatingSystemVersionString
+    private static let iOSAndLeaf = "\(iOS), \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")"
+
+    init(defaults: UserDefaults = .standard, reads: @escaping () async -> Bool = PDFPictureReader.readsOwnPicture) {
+        self.defaults = defaults; self.reads = reads
+    }
+    var saysYes: Bool { defaults.string(forKey: "pdf.readsPictures") == Self.iOS }
+    var saysNo: Bool { defaults.string(forKey: "pdf.doesNotReadPictures") == Self.iOSAndLeaf }
+
+    /// Called when Leaf has started: asks, or asks again after a no. Nothing waits for it here.
+    func start() {
+        guard !saysYes, asking == nil else { return }
+        asking = Task(priority: .utility) {
+            if await reads() {
+                defaults.set(Self.iOS, forKey: "pdf.readsPictures")
+                defaults.removeObject(forKey: "pdf.doesNotReadPictures")
+            } else {
+                defaults.set(Self.iOSAndLeaf, forKey: "pdf.doesNotReadPictures")
+            }
+            asking = nil
+        }
+    }
+    /// Called before a PDF opens. It waits only while there is no answer yet, and 3 seconds at most.
+    func answer() async {
+        guard !saysYes, !saysNo else { return }
+        start()
+        let end = ContinuousClock.now + .seconds(3)
+        while asking != nil, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
     }
 }
 

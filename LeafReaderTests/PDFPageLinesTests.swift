@@ -88,6 +88,10 @@ final class PDFPageLinesTests: XCTestCase {
     }
     private static let guards = "On this iOS a contents page in a PDF loses its lines again: a held row selects pages of text, and Listen marks one letter. See PDFPictureReader."
 
+    func testThisIOSReadsAPictureForLeaf() async throws {
+        let reads = await PDFPictureReader.readsOwnPicture()
+        XCTAssertTrue(reads, "This iOS does not give a page the text it reads on a copy of it. Leaf then opens PDFs as iOS shows them, and contents pages lose their lines. See PDFPictureReader.")
+    }
     func testAContentsPageKeepsItsLines() async throws {
         let rig = try await open(Self.book([.contents, .contents, .contents])), unseen = try XCTUnwrap(PDFDocument(data: Self.book([.contents, .contents, .contents])))
         for index in 0..<3 {
@@ -102,16 +106,14 @@ final class PDFPageLinesTests: XCTestCase {
         let rig = try await open(Self.book([.contents, .picture], password: "harbor"), password: "harbor")
         let page = try await show(rig, page: 0)
         XCTAssertEqual(Self.lost(page), 0, Self.guards)
-        print("LOCKED scale \(rig.view.scaleFactor) offset \((rig.view as? ReaderPDFView)?.scrollOffset ?? .zero)")
         let picture = try await show(rig, page: 1)
         XCTAssertGreaterThan(picture.numberOfCharacters, 300, "The picture of a page is read")
     }
     /// Selects, highlights and reads aloud on a page that is only a picture.
     private func usePicture(_ rig: Rig, page index: Int, _ what: String) async throws {
         let page = try await show(rig, page: index)
-        let lines = PlainPDF.prose(page: index + 1, lines: 12, width: 34), start = Date()
+        let lines = PlainPDF.prose(page: index + 1, lines: 12, width: 34)
         try await wait("\(what): iOS reads the picture") { page.numberOfCharacters > 0 }
-        print("PICTURE \(what): \(page.numberOfCharacters) letters, \(Int(Date().timeIntervalSince(start) * 1000)) ms after the first 3 s, lost \(Self.lost(page))")
         let word = try XCTUnwrap(lines[2].split(separator: " ").first.map(String.init))
         let selection = try XCTUnwrap(page.selectionForWord(at: CGPoint(x: 46, y: 595 - 50 - 60 - 10)), what)
         XCTAssertEqual(selection.string, word, what)
@@ -140,24 +142,43 @@ final class PDFPageLinesTests: XCTestCase {
     }
     func testABookOfPicturesIsReadAsIOSReadsIt() async throws {
         let rig = try await open(Self.book([.picture, .picture, .picture]))
+        XCTAssertNil((rig.view as? ReaderPDFView)?.pictureReader, "Nothing is changed for a book of scans")
         try await usePicture(rig, page: 0, "book of scans")
         try await usePicture(rig, page: 2, "book of scans")
     }
 
-    /// Temporary: what else the analysis gives a page, and what it costs to look at one.
-    func testProbeFields() async throws {
-        let file = try XCTUnwrap(PDFDocument(data: PlainPDF.data([["Name: ______________________", "Address: ___________________", "www.example.com and mail@example.com", "I agree", "Signed on the pier"]], fontSize: 16, top: 80, spacing: 60)))
-        let field = PDFAnnotation(bounds: CGRect(x: 60, y: 120, width: 240, height: 28), forType: .widget, withProperties: nil)
-        field.widgetFieldType = .text; field.fieldName = "town"; file.page(at: 0)?.addAnnotation(field)
-        let link = PDFAnnotation(bounds: CGRect(x: 60, y: 60, width: 240, height: 28), forType: .link, withProperties: nil)
-        link.action = PDFActionURL(url: URL(string: "leaf-test://nothing")!); file.page(at: 0)?.addAnnotation(link)
-        let rig = try await open(try XCTUnwrap(file.dataRepresentation())), page = try await show(rig, page: 0)
-        print("FIELDS \(page.annotations.map { "\($0.type ?? "?") \($0.bounds)" })")
-        let long = (0..<60).map { PlainPDF.prose(page: $0 % 4 + 1, lines: 1, width: 90)[0] }
-        let dense = try XCTUnwrap(PDFDocument(data: PlainPDF.data((0..<6).map { _ in long }, fontSize: 8, top: 20, spacing: 9)))
-        for index in 0..<6 {
-            let start = ContinuousClock.now, letters = dense.page(at: index)?.numberOfCharacters ?? 0
-            print("COST page \(index + 1): \(letters) letters counted in \(ContinuousClock.now - start)")
+    /// An iOS on which the check says no: books open as iOS shows them by itself, at once after the first time.
+    func testWithoutAYesTheBookOpensAtOnceAndAsIOSShowsIt() async throws {
+        let usual = PDFPictureCheck.shared, suite = "PDFPageLinesTests.\(UUID().uuidString)", defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { @MainActor in PDFPictureCheck.shared = usual; defaults.removePersistentDomain(forName: suite) }
+        var asked = 0
+        func takes(_ check: PDFPictureCheck) async throws -> (Double, Rig) {
+            PDFPictureCheck.shared = check
+            let start = Date(), rig = try await open(Self.book([.contents, .picture]))
+            return (Date().timeIntervalSince(start), rig)
         }
+        // No answer comes at all: the first book waits 3 seconds for it, no longer.
+        let silent = PDFPictureCheck(defaults: defaults) { try? await Task.sleep(for: .seconds(60)); return false }
+        let (longest, _) = try await takes(silent)
+        XCTAssertGreaterThan(longest, 2.9); XCTAssertLessThan(longest, 5)
+        XCTAssertFalse(silent.saysYes); XCTAssertFalse(silent.saysNo)
+        // The answer is no: the first book waits for it, and it is remembered.
+        let first = PDFPictureCheck(defaults: defaults) { asked += 1; try? await Task.sleep(for: .seconds(1)); return false }
+        _ = try await takes(first)
+        XCTAssertTrue(first.saysNo); XCTAssertEqual(asked, 1)
+        // The next start of Leaf asks again, and no book waits for it.
+        let next = PDFPictureCheck(defaults: defaults) { asked += 1; try? await Task.sleep(for: .seconds(60)); return false }
+        next.start()
+        let (time, rig) = try await takes(next)
+        XCTAssertLessThan(time, 2, "The book opens without waiting"); XCTAssertEqual(asked, 2)
+        XCTAssertNil((rig.view as? ReaderPDFView)?.pictureReader)
+        let page = try await show(rig, page: 0), picture = try await show(rig, page: 1)
+        XCTAssertGreaterThan(picture.numberOfCharacters, 300, "iOS reads the picture itself: the subscription is still there")
+        XCTAssertGreaterThan(Self.lost(page), 0, "Left to itself this iOS keeps the lines of a contents page: PDFPictureReader may not be needed any more")
+        // A later yes is for the books opened after it.
+        let better = PDFPictureCheck(defaults: defaults) { true }
+        better.start(); try await wait("the answer is yes") { better.saysYes && !better.saysNo }
+        let (_, kept) = try await takes(better)
+        XCTAssertNotNil((kept.view as? ReaderPDFView)?.pictureReader)
     }
 }

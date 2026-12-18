@@ -308,7 +308,7 @@ struct PDFBookSurface: UIViewRepresentable {
             // A PDF can become ready synchronously. Publish that state after SwiftUI
             // has installed the surface and the reader's readiness observers.
             openTask = Task { @MainActor [weak self, weak view] in
-                await PDFPictureReader.check()
+                await PDFPictureCheck.shared.answer()
                 guard !Task.isCancelled, let self, let view else { return }
                 self.model.configurePDF(view, url: url)
             }

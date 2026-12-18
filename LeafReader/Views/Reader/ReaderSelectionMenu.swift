@@ -857,11 +857,12 @@ final class ReaderPDFView: PDFView {
     private let selectionMenu = ReaderSelectionMenuPresenter()
     var selectionHooks = ReaderSelectionHooks()
     var afterInitialLayout: (() -> Void)?
-    private var pictureReader: PDFPictureReader?
+    /// Nil while the pages are shown the way iOS does it by itself.
+    private(set) var pictureReader: PDFPictureReader?
     /// Call before the view gets a document that can be read. A book of scans only stays as iOS
     /// shows it; in any other book the pages keep their lines, see `PDFPictureReader`.
     func keepLines(of document: PDFDocument, openingAt index: Int) {
-        guard pictureReader == nil, PDFPictureReader.works, document.hasText(openingAt: index) else { return }
+        guard pictureReader == nil, PDFPictureCheck.shared.saysYes, document.hasText(openingAt: index) else { return }
         NotificationCenter.default.removeObserver(self, name: .PDFViewVisiblePagesChanged, object: self)
         pictureReader = PDFPictureReader()
     }
