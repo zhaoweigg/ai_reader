@@ -263,6 +263,11 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         field.typeText("怎么换字体\n")
         XCTAssertTrue(element("guide-result-reader.appearance", app: app).waitForExistence(timeout: 5))
         capture("guide-search-question")
+        element("guide-search-reset", app: app).tap()
+        field.tap()
+        field.typeText("听写语言\n")
+        XCTAssertTrue(element("guide-result-ask-leaf.dictation", app: app).waitForExistence(timeout: 5))
+        capture("guide-search-dictation")
         // Each of these opens the entry its readers mean first.
         for (query, id) in [("书架", "library.search"), ("阅读记录", "history.recording"), ("书单", "discover.lists"),
                             ("提醒我", "goals.reminder"), ("连续阅读", "history.statistics")] {
