@@ -48,16 +48,20 @@
           "sent": [
             {
               "label": "A private copy in your iCloud Drive",
-              "value": "Once there are places to save, Leaf also keeps a recovery copy in your own iCloud Drive folder, unless you turn that off. It starts on."
+              "value": "Once there are places to save and a folder to use, Leaf also keeps a recovery copy in your own iCloud Drive folder. It starts on, and you can turn it off."
             },
             {
               "label": "Nobody else",
               "value": "Leaf sends your places to no one else. Ask Leaf cannot read them."
+            },
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
             }
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Your places, and this switch. They do not sync."
             }
           ],
@@ -155,7 +159,7 @@
           "sent": [
             {
               "label": "Recovery copy",
-              "value": "Goes to your own iCloud Drive while Keep a recovery copy is on."
+              "value": "Goes to your own iCloud Drive folder while Keep a recovery copy is on and Leaf has a folder for it."
             }
           ],
           "kept": [
@@ -224,18 +228,18 @@
           "title": "What Where I read records",
           "summary": [
             "The rough area, the day, and which part of the book you read or listened to there.",
-            "It never records your exact position, the time of day, a route or any of the book’s text."
+            "A visit never holds your exact position, the time of day, a route or any of the book’s text."
           ],
           "where": [
             {
               "label": "When it records",
-              "value": "Only with the switch on, pause off, location allowed, and Leaf open in front of you."
+              "value": "Only with the switch on, pause off and location allowed. Reading needs Leaf in front of you. Listening is also recorded, without a place, while the phone is locked or another app is open."
             }
           ],
           "default": [
             {
               "label": "What counts",
-              "value": "Turning pages, scrolling, and sentences spoken by Listen."
+              "value": "Turning pages or scrolling forward, and sentences spoken by Listen. Going back to look at earlier pages adds nothing."
             }
           ],
           "limits": [
@@ -249,23 +253,23 @@
             },
             {
               "label": "Highlights",
-              "value": "The ones you make on this device join the visit. One you remove is no longer counted."
+              "value": "One you make on this device joins the visit being recorded at the time. One you remove is no longer counted."
             },
             {
               "label": "Finished here",
-              "value": "Added when you reach the end of the book by reading. Leaf checks your location on that last page."
+              "value": "Added when you first reach the end of the book by reading and Leaf can tell where you are on that last page."
             }
           ],
           "sent": [
             {
               "label": "Recovery copy",
-              "value": "The same record, in your own iCloud Drive, while Keep a recovery copy is on."
+              "value": "The same record, in your own iCloud Drive folder, while Keep a recovery copy is on and Leaf has a folder for it."
             }
           ],
           "kept": [
             {
-              "label": "On this device only",
-              "value": "The area’s center and size, the local day, the part of the book, and whether you listened with Leaf in the background."
+              "label": "On this device",
+              "value": "The area’s center, size and place name, any name you gave it, the local day, the part of the book, which highlights you made there, Finished here, and whether you listened with Leaf in the background. Also the book’s title, author and chapter names."
             }
           ],
           "since": [
@@ -319,7 +323,7 @@
           "where": [
             {
               "label": "When",
-              "value": "At the first page of a sitting, again after about two minutes if you kept reading, then at most every ten minutes, and on the book’s last page."
+              "value": "At the first page you turn in a sitting, or the first sentence Listen speaks, again after about two minutes if you kept going, then at most every ten minutes, and on the book’s last page when you read to it."
             }
           ],
           "default": [
@@ -345,7 +349,11 @@
           "kept": [
             {
               "label": "Rounded at once",
-              "value": "Leaf keeps the rounded area on this device, never the exact spot. Nobody is sent your location."
+              "value": "Leaf keeps the rounded area, never the exact spot, and sends the exact spot to nobody."
+            },
+            {
+              "label": "Times of checks",
+              "value": "The times of up to five recent checks stay on this device, without a place, so the limit holds after Leaf restarts. They can be part of its backup."
             }
           ],
           "since": [
@@ -408,7 +416,7 @@
           "limits": [
             {
               "label": "An earlier visit",
-              "value": "If the first check matches a visit from the same day at the same place, the pages before it join that visit."
+              "value": "If the first check matches a visit from the same day at the same place, in the same part of the book, the pages before it join that visit."
             },
             {
               "label": "Coming back",
@@ -417,8 +425,8 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
-              "value": "The day and the part of the book, without an area."
+              "label": "On this device",
+              "value": "The day and the part of the book, without an area. The recovery copy holds them too, when there is one."
             }
           ],
           "since": [
@@ -486,7 +494,7 @@
           "limits": [
             {
               "label": "Kept apart",
-              "value": "A visit somewhere else in between, a place you named differently, or a jump to a distant part of the book."
+              "value": "A visit somewhere else in between, two places you gave different names, or a part of the book in another chapter and more than a page or two away."
             },
             {
               "label": "Reading and listening",
@@ -503,8 +511,8 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
-              "value": "Joining changes how visits are listed. It sends nothing."
+              "label": "On this device",
+              "value": "Joining combines the visits in this device’s record. The recovery copy is then updated too, when there is one."
             }
           ],
           "since": [
@@ -577,7 +585,7 @@
           "limits": [
             {
               "label": "PDF",
-              "value": "The tiles are pages instead of chapters."
+              "value": "The tiles are pages instead of chapters. In a PDF of more than 40 pages, one tile covers several pages."
             },
             {
               "label": "Delete",
@@ -592,8 +600,8 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
-              "value": "The visits, and which part of the book each one covers."
+              "label": "On this device",
+              "value": "The visits, and which part of the book each one covers. The recovery copy holds them too, when there is one."
             }
           ],
           "since": [
@@ -617,7 +625,7 @@
               "values": [
                 {
                   "label": "Filled",
-                  "value": "Read at a known place."
+                  "value": "Read or listened to at a known place."
                 },
                 {
                   "label": "Hatched",
@@ -734,7 +742,7 @@
           "moreDetail": [
             {
               "kind": "paragraph",
-              "text": "Rename place and Delete this visit are under the … button."
+              "text": "Rename place and Delete this visit are under the … button. A visit with no place has only Delete this visit."
             }
           ]
         }
@@ -831,8 +839,8 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
-              "value": "Every place and visit. They do not sync."
+              "label": "On this device",
+              "value": "Every place and visit. They do not sync. The recovery copy holds them too, when there is one."
             }
           ],
           "since": [
@@ -844,7 +852,7 @@
           "moreDetail": [
             {
               "kind": "paragraph",
-              "text": "Map and Places list switch between the two views. The … button on a place holds Rename place, Hide place and Delete place."
+              "text": "Map and Places list switch between the two views. Rename place, Hide place and Delete place are under a place’s … button. In a town with several areas, choose one under Area first."
             }
           ]
         }
@@ -900,13 +908,13 @@
           "where": [
             {
               "label": "On a map",
-              "value": "Zoom in, Zoom out and Fit all places are the buttons at its side."
+              "value": "Zoom in, Zoom out and Fit all places are the buttons at its top right."
             }
           ],
           "default": [
             {
               "label": "Names",
-              "value": "A neighbourhood and town, such as “Capitol Hill, Seattle”."
+              "value": "The town, with the neighbourhood when Leaf knows it, such as “Capitol Hill, Seattle”."
             }
           ],
           "limits": [
@@ -999,7 +1007,7 @@
           "title": "When your screen is shared",
           "summary": [
             "Screens that show your reading places are covered while your screen is recorded, mirrored or shared.",
-            "They are also covered in the app switcher, on a call and when the phone is locked."
+            "They are also covered whenever Leaf is not the app in front, as in the app switcher, and when the phone is locked."
           ],
           "where": [
             {
@@ -1046,7 +1054,6 @@
         "en": [
           "screen sharing",
           "recording",
-          "screenshot",
           "mirror",
           "hidden",
           "cover",
@@ -1098,7 +1105,7 @@
           "limits": [
             {
               "label": "The folder",
-              "value": "Must be in iCloud Drive and not shared."
+              "value": "Must be in iCloud Drive and not shared. Leaf cannot see whether a folder above it is shared."
             },
             {
               "label": "Restoring",
@@ -1106,13 +1113,13 @@
             },
             {
               "label": "Turning it off",
-              "value": "Asks first, then asks iCloud Drive to delete the copy. If Leaf cannot reach the folder, the deletion stays pending and the screen says the copy could not be removed. Leaf tries again when you next open it, or tap Retry recovery update."
+              "value": "If there is a copy, Leaf asks first, then asks iCloud Drive to delete it. If Leaf cannot reach the folder, the deletion stays pending and the screen says the copy could not be removed. Leaf tries again when you next open it, or tap Retry recovery update."
             }
           ],
           "sent": [
             {
               "label": "What is in the copy",
-              "value": "Each area’s center and size, place names, book titles and authors, and the visits. Leaf does not encrypt the file."
+              "value": "Each area’s center and size, place names and the names you gave, book titles, authors and chapter names, and the visits, with which highlights were made there but not their text. Leaf does not encrypt the file."
             },
             {
               "label": "Where it goes",
@@ -1205,7 +1212,7 @@
           "sent": [
             {
               "label": "Recovery copy",
-              "value": "Goes to your own iCloud Drive while Keep a recovery copy is on."
+              "value": "Goes to your own iCloud Drive folder while Keep a recovery copy is on and Leaf has a folder for it."
             },
             {
               "label": "Apple",
@@ -1219,7 +1226,7 @@
           "kept": [
             {
               "label": "In the phone’s backup",
-              "value": "Leaf keeps the record of your places out of it. Only the switches, such as Remember where I read and How precise, can be included. The recovery copy is separate."
+              "value": "Leaf keeps the record of your places out of it. Only the switches, such as Remember where I read and How precise, and the times of up to five recent location checks can be included. The recovery copy is separate."
             }
           ],
           "since": [
@@ -1293,7 +1300,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "With sync on, removing a book here does not remove the places another device recorded."
             }
           ],
@@ -1349,7 +1356,7 @@
           "default": [
             {
               "label": "The list",
-              "value": "Empty when nothing was kept apart."
+              "value": "Says “No book has separate visits at one place on the same day.” when nothing was kept apart. Two counts above it always show."
             }
           ],
           "limits": [
@@ -1364,7 +1371,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "It reads your places record and sends nothing."
             }
           ],

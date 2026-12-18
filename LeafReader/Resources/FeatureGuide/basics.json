@@ -43,8 +43,8 @@
           ],
           "kept": [
             {
-              "label": "Nothing",
-              "value": "Leaf does not keep or send your language."
+              "label": "Dictation language",
+              "value": "Kept if you choose one, with a copy when iCloud sync is on. Leaf keeps nothing else about your language."
             }
           ],
           "since": [
@@ -168,7 +168,7 @@
             },
             {
               "label": "In the background",
-              "value": "Leaf can keep Listen playing and finish a reply that is already under way. It does nothing else there."
+              "value": "Listen can keep playing. A reply or a sync already under way can finish while iOS allows it."
             }
           ],
           "sent": [
@@ -178,7 +178,7 @@
             },
             {
               "label": "Your places",
-              "value": "A recovery copy goes to your own iCloud Drive, unless you turn it off."
+              "value": "With Where I read on, a recovery copy goes to your own iCloud Drive, once there is a folder for it, unless you turn that off."
             }
           ],
           "kept": [
@@ -196,7 +196,7 @@
             },
             {
               "label": "Photos, adding only",
-              "value": "Asked when you save a picture Ask Leaf drew."
+              "value": "Asked when you choose Save Image to keep a picture Ask Leaf drew."
             },
             {
               "label": "Notifications",
@@ -270,7 +270,7 @@
           "title": "Devices and files",
           "summary": [
             "Leaf works on iPhone and iPad with iOS 17 or later.",
-            "A downloaded book can be read and listened to without a connection."
+            "A downloaded book opens without a connection. Listen works offline too, once a voice is downloaded."
           ],
           "where": [
             {
@@ -305,7 +305,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "Your books and everything you add to them."
+              "value": "Your books and everything you add to them. With iCloud sync on, a copy goes to your own iCloud Drive."
             }
           ],
           "since": [

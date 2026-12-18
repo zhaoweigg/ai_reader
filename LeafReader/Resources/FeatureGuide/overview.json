@@ -13,7 +13,7 @@
           "where": [
             {
               "label": "Library",
-              "value": "Your books, with your goal, Reading places, Series and Reading statistics at the top."
+              "value": "Your books, with Reading places, Series and Reading statistics at the top, and your goal once you have one."
             },
             {
               "label": "In a book",
@@ -21,7 +21,7 @@
             },
             {
               "label": "Discover",
-              "value": "Eleven book lists and a search."
+              "value": "Eleven book lists, three of them hidden at first, and a search."
             },
             {
               "label": "Bookmarks",
@@ -35,13 +35,13 @@
           "default": [
             {
               "label": "Offline",
-              "value": "A downloaded book can be read and listened to without a connection."
+              "value": "A downloaded book opens without a connection. Listen works offline too, once a voice is downloaded."
             }
           ],
           "limits": [
             {
               "label": "Needs setting up",
-              "value": "Ask Leaf, Z-Library and sync. Everything else works at once."
+              "value": "Ask Leaf, iCloud sync, Where I read, and a Z-Library account for downloads. Most other things work at once."
             }
           ],
           "kept": [
@@ -87,7 +87,7 @@
                 },
                 {
                   "label": "Where I read",
-                  "value": "Remembers the rough area you read each part of a book in, and shows it on maps."
+                  "value": "Once you turn it on, remembers the rough area you read each part of a book in, and shows it on maps."
                 },
                 {
                   "label": "Today's portion",
@@ -150,7 +150,7 @@
         "en": {
           "title": "What is on and off when Leaf is new",
           "summary": [
-            "Everything that records where or how long you read is off until you turn it on.",
+            "Everything that records where or how long you read is off until you turn it on. Leaf always keeps your place in each book and when you last read.",
             "A few things are on from the start, but some matter only after you set something up."
           ],
           "where": [
@@ -170,7 +170,7 @@
             },
             {
               "label": "On, once there is something to use it",
-              "value": "Where I read: Keep a recovery copy. iCloud: Keep books on this device."
+              "value": "Where I read: Keep a recovery copy, once there are places and an iCloud Drive folder. iCloud: Keep books on this device."
             }
           ],
           "limits": [
@@ -251,7 +251,7 @@
         "en": {
           "title": "What needs something from you",
           "summary": [
-            "Most of Leaf works at once. Four things need an account, a key, a folder or a permission."
+            "You can read right away. These features need an account, a key, a folder or a permission first."
           ],
           "where": [
             {
@@ -260,7 +260,7 @@
             },
             {
               "label": "Books from Discover",
-              "value": "Discover › the person button. It needs a Z-Library account, except for Project Gutenberg books."
+              "value": "Discover › the person button. Downloading needs a Z-Library account, except for Project Gutenberg books."
             },
             {
               "label": "Sync",
@@ -269,12 +269,16 @@
             {
               "label": "The goal reminder",
               "value": "Settings › Reading goals › Reminder. Turn on Remind me to read, allow notifications, then save the yearly goal."
+            },
+            {
+              "label": "Where I read",
+              "value": "Settings › Where I read. Turn on Remember where I read and allow location access."
             }
           ],
           "default": [
             {
               "label": "Everything else",
-              "value": "Needs nothing set up, apart from a permission when a feature first uses it. Listen needs a downloaded Enhanced or Premium Apple voice."
+              "value": "Listen needs a downloaded Enhanced or Premium Apple voice. Voice notes and dictation ask for the microphone when you first use them."
             }
           ],
           "limits": [
@@ -343,7 +347,7 @@
         "en": {
           "title": "What leaves the device",
           "summary": [
-            "Reading and listening to a downloaded book send nothing. Leaf has no server of its own.",
+            "Reading and listening to a downloaded book need no connection. Leaf has no server of its own.",
             "These are the times something leaves the phone, what goes, and to whom."
           ],
           "where": [
@@ -355,7 +359,7 @@
           "default": [
             {
               "label": "Before you set anything up",
-              "value": "Only the requests to book sites below: lists, scores, covers and Library searches."
+              "value": "Only the requests to book sites below: lists, scores, covers, book details and Library searches."
             }
           ],
           "limits": [
@@ -367,11 +371,11 @@
           "sent": [
             {
               "label": "Ask Leaf",
-              "value": "Your question goes to the AI provider you set up. With Include current passage on, it can carry a passage and book details. Enabled tools can still share library and saved-item details with passage sharing off. Translate, quick prompts, Recap the last scene and Summarize reviews with Ask Leaf can send as soon as you tap."
+              "value": "Your question and recent messages go to the AI provider you set up. With Include current passage on, they can carry a passage and book details. Enabled tools can still share library and saved-item details with passage sharing off. Translate, quick prompts, Recap the last scene and Summarize reviews with Ask Leaf can send as soon as you tap."
             },
             {
               "label": "Library and Discover",
-              "value": "Ask Z-Library and the list sites for lists as soon as they are on screen. With a Z-Library account, each chart book in view is looked up there too. Searches and downloads on Discover go to Z-Library, or to Project Gutenberg for its free books."
+              "value": "Ask Z-Library and the list sites for lists as soon as they are on screen. With a Z-Library account, chart books in view are looked up there too. Searches on Discover go to Z-Library. Downloads come from Z-Library, or from Project Gutenberg or its mirror for free books."
             },
             {
               "label": "A Library search",
@@ -379,11 +383,11 @@
             },
             {
               "label": "About this book, and a Discover book page",
-              "value": "Leaf looks up ratings automatically. Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs, or a title keyword for a Chinese query when an ISBN match is unavailable. 微信读书 receives a title keyword for a Chinese query whose list entry has no 微信读书 score. For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
+              "value": "Leaf looks up ratings automatically. Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for a Chinese book whose list entry has no 微信读书 score. For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
             },
             {
               "label": "Find cover",
-              "value": "The ISBN, or the title and author, only when you tap Search online."
+              "value": "Only when you tap Search online: the ISBN, or the title and author, to 豆瓣, Open Library or 微信读书."
             },
             {
               "label": "A reading map",
@@ -391,11 +395,11 @@
             },
             {
               "label": "Sync, when on",
-              "value": "Your books, reading positions, bookmarks, highlights, notes, voice notes, chats, plans, the books goal and settings go to your own iCloud Drive folder."
+              "value": "Your books, reading positions, bookmarks, highlights, notes, voice notes, chats, plans, the books goal and settings go to your own iCloud Drive folder. Unsent drafts and pictures Ask Leaf drew do not."
             },
             {
               "label": "Where I read, when on",
-              "value": "A recovery copy of your places goes to your own iCloud Drive folder, unless you turn that off."
+              "value": "A recovery copy of your places goes to your own iCloud Drive folder, once there are places and a folder to use, unless you turn that off. It holds the rounded areas and their names, book and chapter names, and the visits."
             },
             {
               "label": "Dictation",
@@ -421,7 +425,11 @@
             },
             {
               "label": "Agent traces",
-              "value": "Trace files from questions asked in a book stay on this device unless you share them. With iCloud sync on, the recording switch syncs as part of AI settings."
+              "value": "Trace files from questions asked in a book stay on this device unless you share them. They can be part of a device backup. With iCloud sync on, the recording switch syncs as part of AI settings."
+            },
+            {
+              "label": "Where I read",
+              "value": "Your places are kept out of the phone’s backup. The switches, and the times of up to five recent location checks without a place, can be in it."
             }
           ],
           "since": [

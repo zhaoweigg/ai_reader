@@ -26,7 +26,7 @@
             },
             {
               "label": "From another device",
-              "value": "With iCloud sync on, a book you added elsewhere downloads by itself. If it shows a cloud badge, tap it to download."
+              "value": "With iCloud sync and Keep books on this device on, a book you added elsewhere downloads by itself. If it shows a cloud badge, tap it to download."
             }
           ],
           "default": [
@@ -62,7 +62,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "The book file in Leaf’s folder. The title, author and cover are read from the file on the device."
+              "value": "The book file in Leaf’s folder. The title, author and cover come from the file when it has them."
             }
           ],
           "since": [
@@ -206,7 +206,7 @@
           "title": "Continue reading",
           "summary": [
             "A shelf of the books you are in the middle of, most recently read first.",
-            "Only page turns, scrolling and listening move a book up the shelf; jumping about in it does not."
+            "Opening a book for the first time puts it on the shelf. After that, page turns, scrolling and listening move it up; jumping about in it does not."
           ],
           "where": [
             {
@@ -215,19 +215,19 @@
             },
             {
               "label": "For one book",
-              "value": "Touch and hold a card: Mark as finished, Remove from Continue reading, About this book, Where I read or View series. The last two appear when they apply."
+              "value": "Touch and hold a card: Mark as finished, Remove from Continue reading, About this book, Where I read or View series. The last two appear when they apply. A suggested book you have not opened leaves out the first two."
             }
           ],
           "default": [
             {
               "label": "On the shelf",
-              "value": "Every book you have opened and not finished. With none in progress it suggests an unopened book: “A good place to begin”."
+              "value": "Every book you have opened and not finished, unless you took it off the shelf and have not read it since. With none in progress it suggests an unopened book: “A good place to begin”."
             }
           ],
           "limits": [
             {
               "label": "Cards",
-              "value": "Up to six, then a See all card."
+              "value": "Up to six. A See all card follows when more are in progress."
             },
             {
               "label": "Undo",
@@ -267,7 +267,7 @@
                 },
                 {
                   "label": "Today's portion",
-                  "value": "A book with a finish date shows a second line, such as today’s stop or “Finish by 20 Dec”."
+                  "value": "A book with a finish date shows an extra line, such as today’s stop or “Finish by 20 Dec”."
                 },
                 {
                   "label": "Take it off the shelf",
@@ -463,7 +463,7 @@
             },
             {
               "label": "Search Z-Library",
-              "value": "Use Search Z-Library for your typed words even when you already own a matching book."
+              "value": "Tap Search Z-Library for “…” to look there too, even when you already own a matching book."
             }
           ],
           "default": [
@@ -483,7 +483,7 @@
             },
             {
               "label": "A hidden match",
-              "value": "“A book in your library matches. Change your filters to see it.” Choose All books or clear the format filter to find it."
+              "value": "“A book in your library matches. Change your filters to see it.” Choose All books, and clear the format filter if one is on."
             }
           ],
           "sent": [
@@ -597,7 +597,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The choice does not sync."
             }
           ],
@@ -622,7 +622,7 @@
                 },
                 {
                   "label": "Small covers",
-                  "value": "The cover and title."
+                  "value": "The cover and title, with a checkmark on a finished book."
                 },
                 {
                   "label": "A book in progress",
@@ -820,7 +820,7 @@
           "limits": [
             {
               "label": "My verdict",
-              "value": "Up to 2,000 characters, and one Favorite passage chosen from your highlights."
+              "value": "Up to 2,000 characters, and one Favorite passage chosen from the passages you highlighted or noted."
             },
             {
               "label": "Description",
@@ -834,7 +834,7 @@
             },
             {
               "label": "Who receives it",
-              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs, or a title keyword for a Chinese query when an ISBN match is unavailable. 微信读书 receives a title keyword for a Chinese query whose list entry has no 微信读书 score."
+              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for Chinese books."
             },
             {
               "label": "Your own iCloud Drive",
@@ -852,7 +852,7 @@
           "kept": [
             {
               "label": "Scores on this device",
-              "value": "Kept for a week, then looked up again."
+              "value": "Used for a week, then looked up again. A site that did not answer is asked again after an hour, or when you tap Try again."
             },
             {
               "label": "My verdict",
@@ -974,7 +974,7 @@
           "default": [
             {
               "label": "Nothing is sent",
-              "value": "Opening the sheet sends nothing."
+              "value": "Opening the sheet starts no search."
             }
           ],
           "limits": [
@@ -994,7 +994,7 @@
             },
             {
               "label": "Who receives it",
-              "value": "豆瓣 and Open Library. Chinese titles go to 豆瓣 and 微信读书 instead of Open Library. The sites’ image servers see which covers load."
+              "value": "By ISBN: 豆瓣 and, for a non-Chinese book, Open Library. By title: Open Library for a non-Chinese title, with the author if known; 豆瓣 and 微信读书 for a Chinese title. The sites’ image servers see which covers load."
             },
             {
               "label": "Your own iCloud Drive",
@@ -1099,7 +1099,7 @@
             },
             {
               "label": "Change one",
-              "value": "The ⋯ button on a series card: Edit series, Merge series… or End series."
+              "value": "The ⋯ button on a series card: Edit series, End series and, when you have more than one series, Merge series…."
             },
             {
               "label": "In the reader",
@@ -1183,7 +1183,7 @@
                 },
                 {
                   "label": "At the end of a volume",
-                  "value": "The reader shows a small card, “Next in …”, with Open. It never opens the next book by itself."
+                  "value": "The reader shows a small card, “Next in …”, with Open, or Download first for a book in iCloud Drive. It never opens the next book by itself."
                 }
               ]
             }

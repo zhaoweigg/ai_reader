@@ -48,7 +48,7 @@
           "sent": [
             {
               "label": "Who is asked",
-              "value": "Each list comes from its own site. The request carries no account and nothing about you, apart from Z-Library’s lists, which use your Z-Library account when you have connected one. Prize winners is built into Leaf and asks nobody."
+              "value": "Each list comes from its own site, and Gutenberg’s from Gutendex. The requests carry no account, apart from Z-Library’s when you have connected one and the New York Times’s when you have saved a key. Prize winners is built into Leaf; only its covers and edition lookups go online."
             },
             {
               "label": "Your own iCloud Drive",
@@ -57,7 +57,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The chip you last tapped, and the choices inside a list."
             }
           ],
@@ -272,7 +272,7 @@
           "kept": [
             {
               "label": "Not kept",
-              "value": "What you searched for."
+              "value": "What you searched for, once you quit Leaf."
             }
           ],
           "since": [
@@ -288,7 +288,7 @@
           "moreDetail": [
             {
               "kind": "paragraph",
-              "text": "Search order can be Most popular, Best match, Recently added, Title (A–Z), Title (Z–A), Year, or File size, largest or smallest first."
+              "text": "Search order can be Most popular, Best match, Recently added, Title (A–Z), Title (Z–A), Year, File size ↓ or File size ↑."
             }
           ]
         }
@@ -357,7 +357,7 @@
           "default": [
             {
               "label": "Looked up by itself",
-              "value": "With a Z-Library account connected, each row is looked up as it scrolls into view."
+              "value": "With a Z-Library account connected, each row is looked up as it scrolls into view, unless you own the book or it is a free Gutenberg EPUB."
             }
           ],
           "limits": [
@@ -367,7 +367,7 @@
             },
             {
               "label": "Without an account",
-              "value": "Rows show Connect, and nothing is looked up."
+              "value": "Rows show Connect, unless you own the book or it is a free EPUB. Nothing is looked up."
             },
             {
               "label": "Downloading from a row",
@@ -381,7 +381,7 @@
           "sent": [
             {
               "label": "What is sent",
-              "value": "With an account connected, the ISBN, or the title and author, of every book that scrolls into view goes to Z-Library as a search."
+              "value": "For each row it looks up, Leaf sends Z-Library the book’s ISBN and, if that finds nothing, its title and author."
             }
           ],
           "kept": [
@@ -504,7 +504,7 @@
           "limits": [
             {
               "label": "One at a time",
-              "value": "Only one book downloads at once."
+              "value": "One Z-Library book and one Gutenberg book can download at once, no more."
             },
             {
               "label": "Size and time",
@@ -512,7 +512,7 @@
             },
             {
               "label": "Leaving the page",
-              "value": "Keep this page open while the book downloads. A download started with Add on a row can continue when you leave the list."
+              "value": "Keep a Z-Library book page open while it downloads. A download started from a list row, a chart book’s page or Free EPUB can continue when you leave."
             },
             {
               "label": "The same book again",
@@ -522,7 +522,7 @@
           "sent": [
             {
               "label": "What is sent",
-              "value": "Opening the page asks review sites about this book. Downloading uses your Z-Library account, or Project Gutenberg for a free book."
+              "value": "Opening the page asks review sites about this book, and can ask Z-Library for its editions. Downloading uses your Z-Library account, or Project Gutenberg or its mirror for a free book."
             }
           ],
           "kept": [
@@ -607,17 +607,17 @@
           "limits": [
             {
               "label": "Critics",
-              "value": "Links to New York Times reviews, only if you have saved an NYT key."
+              "value": "Links to New York Times reviews, for a non-Chinese book with an ISBN, and only if you have saved an NYT key."
             },
             {
               "label": "The summary",
-              "value": "Uses web search where your provider has it. Otherwise the AI answers from what it already knows; the label under the summary says which."
+              "value": "Can search the web where your provider allows it. The label under the summary says whether it did, or used what the AI already knows."
             }
           ],
           "sent": [
             {
               "label": "To review sites",
-              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs, or a title keyword for a Chinese query when an ISBN match is unavailable. 微信读书 receives a title keyword for a Chinese query whose list entry has no 微信读书 score."
+              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for a Chinese book whose list entry has no 微信读书 score. More reviews asks 豆瓣 for the next page about the same book."
             },
             {
               "label": "Which sites",
@@ -631,7 +631,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "Results for the last 60 books, for 7 days."
+              "value": "Scores and the first reviews for the last 60 books, used for 7 days, and the last 60 summaries. What More reviews loads is not kept."
             }
           ],
           "since": [
@@ -722,7 +722,7 @@
           "limits": [
             {
               "label": "Downloads",
-              "value": "Your account has a daily allowance. The screen shows how many remain."
+              "value": "Your account has a daily allowance. The screen shows how many remain when Z-Library reports it."
             },
             {
               "label": "Changing the address",
@@ -826,7 +826,7 @@
           "title": "The optional NYT key",
           "summary": [
             "New York Times lists work without a key. With your own key they come straight from the New York Times.",
-            "A key also adds Critics links to book pages."
+            "A key also adds Critics links to the pages of books that have an ISBN and are not Chinese."
           ],
           "where": [
             {
@@ -1024,18 +1024,18 @@
           "title": "What Discover sends",
           "summary": [
             "Discover asks book sites for lists, searches, reviews and covers.",
-            "It never sends your library, your notes or your reading."
+            "Its requests never include your library, your notes or your reading. Ask Leaf on this screen is separate."
           ],
           "where": [
             {
               "label": "Leave an account out",
-              "value": "Use Discover without connecting Z-Library. Lists and searches still work."
+              "value": "Use Discover without connecting Z-Library. Search and every list except For you still work."
             }
           ],
           "default": [
             {
               "label": "Sent by itself",
-              "value": "List requests, the lookups on chart rows when an account is connected, and the review lookup when you open a book’s page."
+              "value": "List requests, cover pictures, the lookups on chart rows when an account is connected, and the review lookup when you open a book’s page."
             }
           ],
           "limits": [
@@ -1047,15 +1047,19 @@
           "sent": [
             {
               "label": "Z-Library",
-              "value": "Receives list requests, deliberate Discover searches including Search Z-Library from the Library, automatic Library searches that match no owned book and, with an account, a lookup for each chart row on screen."
+              "value": "Receives list requests, your Discover searches, automatic Library searches that match no book you own and, with an account, lookups for the chart rows on screen and the books you download."
             },
             {
               "label": "Chart sites",
-              "value": "Receive a plain request for the list, with no account: the New York Times or its relay, IndieBound, 起点, 微信读书, 豆瓣, Gutendex for Project Gutenberg, Apple and Open Library."
+              "value": "IndieBound, 起点, 微信读书, 豆瓣, Gutendex for Project Gutenberg, Apple, Open Library, and Team Book Club for the New York Times list. They receive a request for the list, with no account. With a saved key, the New York Times is asked directly and receives the key."
             },
             {
               "label": "Review sites",
-              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs, or a title keyword for a Chinese query when an ISBN match is unavailable. 微信读书 receives a title keyword for a Chinese query whose list entry has no 微信读书 score. For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
+              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for a Chinese book whose list entry has no 微信读书 score. For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
+            },
+            {
+              "label": "Free EPUB",
+              "value": "Project Gutenberg receives the request for the book, or its mirror if that fails."
             },
             {
               "label": "Your AI provider",

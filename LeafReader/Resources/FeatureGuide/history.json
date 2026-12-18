@@ -9,7 +9,7 @@
           "title": "Reading history",
           "summary": [
             "Leaf can keep a record of how long you read and listen, in which books, and how many questions you ask Ask Leaf.",
-            "It is off until you turn it on, and it stays on this device."
+            "It is off until you turn it on. It does not sync, but it can be part of the phone’s backup."
           ],
           "where": [
             {
@@ -39,7 +39,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "It does not sync. It can be part of the phone’s backup."
             },
             {
@@ -142,7 +142,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The screen reads this device’s own record and sends nothing."
             }
           ],
@@ -163,7 +163,7 @@
               "values": [
                 {
                   "label": "This week",
-                  "value": "The total time, and how many of the 7 days you read."
+                  "value": "The total time, and on how many of the 7 days you read or listened."
                 },
                 {
                   "label": "Read and Listened",
@@ -256,7 +256,7 @@
           "limits": [
             {
               "label": "Started on",
-              "value": "Shown when Leaf saw you begin the book. First recorded on means you were already reading when history began."
+              "value": "Shown when Leaf recorded the book from its beginning. First recorded on means you had already begun it."
             },
             {
               "label": "Continue reading",
@@ -265,7 +265,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Nothing is sent or synced."
             }
           ],
@@ -335,12 +335,12 @@
             },
             {
               "label": "Clearing a chat",
-              "value": "Clear conversation keeps these counts. Clear reading history removes them. Explain selection and Summarize selection count under their respective actions when sent as written. Editing either draft counts as In your own words."
+              "value": "Clear conversation keeps these counts. Clear reading history removes them. Explain selection and Summarize selection count under their respective actions when sent as written. An edited one counts as In your own words or Other."
             }
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The counts, plus for each question how it was asked, roughly where in the book, how it ended, the tools it used, the provider and model, the timing and the tokens."
             }
           ],
@@ -441,7 +441,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Nothing is sent to work this out."
             }
           ],
@@ -501,7 +501,7 @@
             },
             {
               "label": "When you remove a book",
-              "value": "Also clear its reading history is offered, switched on."
+              "value": "Also clear its reading history is offered, switched on, if Leaf has any for that book."
             }
           ],
           "default": [

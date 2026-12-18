@@ -33,7 +33,7 @@
           "limits": [
             {
               "label": "Length",
-              "value": "10 minutes or about 12 MB, whichever comes first."
+              "value": "10 minutes. Recording then stops by itself."
             },
             {
               "label": "One each",
@@ -143,7 +143,7 @@
           "kept": [
             {
               "label": "Deleted means deleted",
-              "value": "The audio file goes too. With sync on, it is also removed from your sync folder."
+              "value": "The audio file goes too. With sync on, the next sync also removes it from your sync folder."
             }
           ],
           "since": [

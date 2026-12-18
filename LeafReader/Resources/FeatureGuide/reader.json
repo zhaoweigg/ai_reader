@@ -9,7 +9,7 @@
           "title": "Formats",
           "summary": [
             "Leaf opens books without copy protection in most common formats.",
-            "Reading a downloaded book sends nothing off the phone."
+            "Reading a downloaded book works offline. With iCloud sync on, your place in it goes to your own iCloud Drive."
           ],
           "where": [
             {
@@ -76,7 +76,7 @@
                 },
                 {
                   "label": "HTML",
-                  "value": "One page. Scripts and outside links are removed."
+                  "value": "Opens as one section. Scripts and outside links are blocked."
                 },
                 {
                   "label": "RTF",
@@ -125,7 +125,7 @@
           "编码",
           "打不开",
           "打不开书",
-          "无版权保护",
+          "无 DRM",
           "受保护的 Kindle 书籍"
         ]
       },
@@ -143,7 +143,7 @@
           "title": "Touch",
           "summary": [
             "Tap the middle of the page to show or hide the controls.",
-            "In Pages, tap near the left or right edge to turn the page, or swipe sideways."
+            "In Pages, tap near the left or right edge to turn the page. In books with flowing text you can also swipe sideways."
           ],
           "where": [
             {
@@ -352,7 +352,7 @@
         "en": {
           "title": "Pages or Scroll",
           "summary": [
-            "Pages turns one page at a time. Scroll runs the chapters together as one long page."
+            "Pages turns page by page. Scroll runs the chapters together as one long page."
           ],
           "where": [
             {
@@ -467,7 +467,7 @@
             },
             {
               "label": "Fine adjustment",
-              "value": "Appearance › Layout › Fine tuning."
+              "value": "Appearance › Font › Fine tuning for spacing. Appearance › Layout › Fine tuning for margins."
             }
           ],
           "default": [
@@ -748,7 +748,7 @@
           "limits": [
             {
               "label": "TXT, Markdown, HTML and RTF",
-              "value": "The list is the headings in the file."
+              "value": "Markdown and HTML list their larger headings (levels 1 to 3). TXT and RTF show one entry for the whole file."
             },
             {
               "label": "PDF",
@@ -932,7 +932,7 @@
             },
             {
               "label": "It goes away",
-              "value": "When you tap it, dismiss it, or arrive back by yourself."
+              "value": "When you tap it, dismiss it, or arrive back by yourself. After Earlier mentions, only when you tap or dismiss it."
             }
           ],
           "kept": [
@@ -1138,7 +1138,7 @@
           "title": "Selecting text",
           "summary": [
             "Touch and hold a word to select it. Leaf’s action bar appears beside the selection.",
-            "Translate sends the passage to your AI provider as soon as you tap it. Ask Leaf attaches the passage and waits for your question, but a quick prompt sends at once."
+            "Translate sends the passage to your AI provider as soon as you tap it, unless you have already typed something or a reply is on its way. Ask Leaf attaches the passage and waits for your question, but a quick prompt sends at once."
           ],
           "where": [
             {
@@ -1173,13 +1173,13 @@
           "sent": [
             {
               "label": "What is sent",
-              "value": "Only Ask Leaf and Translate send text, and only to the AI provider you set up. The other buttons keep it on the phone."
+              "value": "Ask Leaf and Translate send the passage to the AI provider you set up, while Include current passage is on. The other buttons send it to no one."
             }
           ],
           "kept": [
             {
               "label": "What you save",
-              "value": "Highlights, notes and recordings stay with the book."
+              "value": "Highlights, notes and recordings stay with the book, and go to your own iCloud Drive when sync is on."
             },
             {
               "label": "Look Up",
@@ -1235,7 +1235,7 @@
                 },
                 {
                   "label": "Copy",
-                  "value": "Shows the dictionary on this device."
+                  "value": "Copies the selected text."
                 },
                 {
                   "label": "Look Up",
@@ -1387,7 +1387,7 @@
           "title": "Your place, and finishing",
           "summary": [
             "Leaf saves your place as you read and when you close the book.",
-            "The place is tied to the text, so a new type size or turning the phone keeps your passage."
+            "The place is tied to the text, so a new type size or turning the phone keeps your passage. In a PDF, Leaf keeps the page."
           ],
           "where": [
             {
@@ -1474,7 +1474,7 @@
           "title": "PDFs",
           "summary": [
             "A PDF keeps its own page layout and colors. Only the space around the page takes your theme.",
-            "Bookmarks, search, highlights, notes, Export, Listen and Today's portion all work."
+            "Bookmarks, Export and Today's portion work in every PDF. Search, highlights, notes and Listen need a PDF with text, not scanned pictures of pages."
           ],
           "where": [
             {
@@ -1651,7 +1651,7 @@
           "title": "Record reader touches",
           "summary": [
             "Records scroll positions and touch timings to help track down scrolling and tap problems. It never records the book’s text.",
-            "Nothing leaves the phone unless you share the recording yourself."
+            "Leaf sends the recording to no one. You can share it yourself."
           ],
           "where": [
             {
@@ -1682,13 +1682,13 @@
           "sent": [
             {
               "label": "The recording",
-              "value": "Leaves the phone only if you share it."
+              "value": "Goes only where you share it."
             }
           ],
           "kept": [
             {
               "label": "On this device",
-              "value": "One file. It does not sync."
+              "value": "One file in Leaf’s folder, which the Files app shows. It does not sync, but can be part of the phone’s backup."
             }
           ],
           "since": [

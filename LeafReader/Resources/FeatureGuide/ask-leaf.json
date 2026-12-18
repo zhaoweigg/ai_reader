@@ -52,14 +52,14 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Where you put the button."
             }
           ],
           "since": [
             {
               "label": "First version",
-              "value": "1.2.0"
+              "value": "1.1.0, with sample replies. Real answers since 1.2.0."
             },
             {
               "label": "1.8.0",
@@ -103,7 +103,7 @@
           "叶子按钮"
         ]
       },
-      "firstVersion": "1.2.0",
+      "firstVersion": "1.1.0",
       "destination": "floatingButton",
       "related": [
         "ask-leaf.panel",
@@ -163,7 +163,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The panel’s size, and any question you have typed but not sent."
             }
           ],
@@ -580,7 +580,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Pictures. They do not sync, so another device shows the reply without its picture."
             }
           ],
@@ -770,7 +770,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Where you stopped."
             }
           ],
@@ -847,7 +847,7 @@
             },
             {
               "label": "It needs",
-              "value": "In Settings › AI settings, turn on Include current passage, then tap Save AI settings to enable Compare."
+              "value": "An AI provider, and Include current passage on."
             }
           ],
           "sent": [
@@ -939,7 +939,7 @@
           "sent": [
             {
               "label": "What can be sent",
-              "value": "Titles, authors, progress and the saved places on that screen, when the AI asks Leaf for the list. It goes to the AI provider you set up."
+              "value": "Titles, authors, progress, the day you last opened each book and the saved places on that screen, when the AI asks Leaf for the list. It goes to the AI provider you set up."
             },
             {
               "label": "Highlight and note text",
@@ -1392,13 +1392,13 @@
             },
             {
               "label": "Still sent with it off",
-              "value": "Your question and chat text. Enabled tools can also send book titles, authors, progress, chart lists and details about bookmarks, highlights and notes, such as chapter, date and position."
+              "value": "Your question and chat text. Enabled tools can also send book titles, authors, progress, the day you last opened a book, chart lists and details about bookmarks, highlights and notes, such as chapter, date and position."
             }
           ],
           "sent": [
             {
               "label": "With a question",
-              "value": "The passage, some text near it, the book’s title and author, the chapter, how far you are in percent, and up to 12 recent messages."
+              "value": "The passage, some text near it, the book’s title and author, the chapter, how far you are in percent, and up to 12 recent messages with the passages you asked about in them."
             },
             {
               "label": "If the AI asks",
@@ -1414,7 +1414,7 @@
             },
             {
               "label": "Who receives it",
-              "value": "Only your AI provider, which also runs web searches. When the AI asks for a catalog or chart, Leaf fetches that list from its own site."
+              "value": "Your AI provider, which also runs web searches. When the AI asks for a catalog or chart, Leaf fetches it from that site. A Z-Library search sends the AI’s search words there."
             },
             {
               "label": "Never sent",
@@ -1424,7 +1424,7 @@
           "kept": [
             {
               "label": "In the conversation",
-              "value": "Your question, the passage and the reply, on this device."
+              "value": "Your question, the passage and the reply, on this device and, when iCloud sync is on, in your own iCloud Drive."
             }
           ],
           "since": [
@@ -1643,7 +1643,7 @@
             },
             {
               "label": "Not covered",
-              "value": "Text you paste or quote yourself, an earlier reply in the chat, and web search results."
+              "value": "Text you paste or quote yourself, your highlights and notes further on in a book, an earlier reply in the chat, and web search results."
             }
           ],
           "sent": [
@@ -1706,13 +1706,13 @@
           "where": [
             {
               "label": "It is made",
-              "value": "When you open Ask Leaf in that book. It is topped up while a search runs."
+              "value": "When you open Ask Leaf in that book with Include current passage on. It is topped up while a search runs."
             }
           ],
           "default": [
             {
               "label": "Time limit",
-              "value": "Book preparation time, in AI settings: 20 seconds."
+              "value": "Up to two minutes when you open Ask Leaf. While a search runs, Book preparation time in AI settings: 20 seconds."
             }
           ],
           "limits": [
@@ -1733,7 +1733,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "It does not sync. It can be part of the phone’s backup."
             }
           ],
@@ -1885,7 +1885,7 @@
           "title": "Quick prompts and Translate",
           "summary": [
             "Quick prompts are one-tap requests about the text you selected. Translate is beside them on the selection bar.",
-            "Both send the passage to your AI provider as soon as you tap."
+            "Both send the passage to your AI provider as soon as you tap, unless a reply is on its way. Translate also waits if you have already typed something."
           ],
           "where": [
             {
@@ -1924,7 +1924,7 @@
           "sent": [
             {
               "label": "Your AI provider",
-              "value": "The passage, as soon as you tap a prompt or Translate."
+              "value": "The passage, when you tap a prompt or Translate, while Include current passage is on."
             },
             {
               "label": "Your own iCloud Drive",
@@ -2139,7 +2139,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Drafts and picture files stay on this device. When synced messages are deleted, Leaf removes their unreferenced picture files here too."
             },
             {
@@ -2244,7 +2244,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Trace files stay on this device and do not sync. Trace files may be included in a device backup."
             }
           ],

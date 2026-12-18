@@ -27,7 +27,7 @@
           "default": [
             {
               "label": "Name",
-              "value": "The chapter’s title, or “Saved at 41%” when there is none."
+              "value": "The chapter’s title, or “Saved at 41%” when there is none. In a PDF, the page, such as “Page 5 of 120”."
             }
           ],
           "limits": [
