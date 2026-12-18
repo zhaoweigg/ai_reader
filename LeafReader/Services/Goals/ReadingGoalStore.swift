@@ -31,7 +31,7 @@ final class ReadingGoalStore: ObservableObject, ReadingGoalQuerying, ReadingGoal
         case unavailable, noGoal, goalExists, invalidTarget, pastYear
         var errorDescription: String? {
             switch self {
-            case .unavailable: "Reading goals can't be read right now. Try again after unlocking this iPhone."
+            case .unavailable: "Reading goals can't be read right now. Try again after unlocking this device."
             case .noGoal: "This goal is no longer here. It may have been erased on another device."
             case .goalExists: "A goal for this year already exists. Reopen Reading goals."
             case .invalidTarget: "Choose a number from \(ReadingGoalRules.targets.lowerBound) to \(ReadingGoalRules.targets.upperBound)."

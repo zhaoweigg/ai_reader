@@ -439,7 +439,10 @@ final class ReadingGoalStoreTests: XCTestCase {
         let goals = f.relaunched()
         f.library.goals = goals
         XCTAssertFalse(goals.isAvailable)
-        XCTAssertThrowsError(try goals.setGoal(year: year, target: 12, count: [], leaveOut: [])) { XCTAssertEqual($0 as? ReadingGoalStore.Failure, .unavailable) }
+        XCTAssertThrowsError(try goals.setGoal(year: year, target: 12, count: [], leaveOut: [])) {
+            XCTAssertEqual($0 as? ReadingGoalStore.Failure, .unavailable)
+            XCTAssertEqual($0.localizedDescription, "Reading goals can't be read right now. Try again after unlocking this device.")
+        }
         f.library.markFinished(f.book("Alpha").id)
         goals.adopt(BooksGoalFile())
         XCTAssertNil(goals.summary(year: year, library: f.library.books))

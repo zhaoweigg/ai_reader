@@ -207,6 +207,12 @@ final class GoalReminderUITests: XCTestCase {
     @MainActor func testTheRowIsSavedWithSaveAndDroppedWithCancel() {
         let app = launch(mode: "fake", fixture: "december", clock: "2026-12-20")
         openReadingGoals(app)
+        XCTAssertEqual(app.buttons["goalSave"].label, "Set goal")
+        XCTAssertTrue(app.staticTexts["On this device and in its backup"].exists)
+        let settingsNote = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "You can change these settings on this device.")).firstMatch
+        reveal(settingsNote, in: app)
+        XCTAssertTrue(settingsNote.isHittable)
+        capture("Reading goals uses device wording before Set goal")
         turnOnInRow(app)
         XCTAssertFalse(app.buttons["goalReminderRow"].label.contains("Off"), app.buttons["goalReminderRow"].label)
         app.navigationBars.buttons["Cancel"].tap()
@@ -310,9 +316,6 @@ final class GoalReminderUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(day.frame.height, 44, name)
         }
         capture("All seven weekday controls at largest Dynamic Type in portrait")
-        app.buttons["goalReminderProbeCancel"].tap()
-        setReaderOrientation(.landscapeLeft, app: app)
-        openReminder(app)
         for weekday in 3...6 {
             let day = app.buttons["goalReminderDay-\(weekday)"]
             reveal(day, in: app)
@@ -322,7 +325,7 @@ final class GoalReminderUITests: XCTestCase {
         reveal(monday, in: app)
         XCTAssertFalse(monday.isEnabled)
         XCTAssertTrue(monday.isSelected)
-        capture("Last chosen weekday at largest Dynamic Type in landscape")
+        capture("Last chosen weekday stays selected at largest Dynamic Type")
         let sunday = app.buttons["goalReminderDay-1"]
         reveal(sunday, in: app)
         tapVisibleCentre(of: sunday, in: app)
@@ -330,6 +333,26 @@ final class GoalReminderUITests: XCTestCase {
         reveal(monday, in: app)
         tapVisibleCentre(of: monday, in: app)
         XCTAssertFalse(sunday.isEnabled)
+
+        app.buttons["goalReminderProbeCancel"].tap()
+        setReaderOrientation(.landscapeLeft, app: app)
+        openReminder(app)
+        let form = app.descendants(matching: .any)["goalReminderForm"].firstMatch
+        let day = app.buttons["goalReminderDay-3"]
+        for _ in 0..<5 where visibleFrame(of: day, in: app).height < 44 {
+            let start = form.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.84))
+            let end = form.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35))
+            start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.12)
+        }
+        capture("Weekday controls at largest Dynamic Type in landscape")
+        for (index, name) in names.enumerated() {
+            let button = app.buttons["goalReminderDay-\(index + 1)"]
+            XCTAssertGreaterThanOrEqual(visibleFrame(of: button, in: app).height, 32, name)
+            XCTAssertEqual(button.label, name)
+        }
+        tapVisibleCentre(of: day, in: app)
+        XCTAssertFalse(day.isSelected)
+        app.buttons["goalReminderProbeCancel"].tap()
     }
 
     /// Show on Library, Show pace and Reminder in every combination: each does only its own part.

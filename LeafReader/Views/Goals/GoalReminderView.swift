@@ -74,6 +74,7 @@ struct GoalReminderView: View {
                 }.padding(.top, 6)
             }
         }
+        .accessibilityIdentifier("goalReminderForm")
         .navigationTitle("Reminder")
         .navigationBarTitleDisplayMode(.inline)
         .task { await reminder.readPermission() }

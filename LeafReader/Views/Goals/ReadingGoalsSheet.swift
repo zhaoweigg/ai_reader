@@ -44,8 +44,8 @@ struct ReadingGoalsSheet: View {
                                 .background(theme.surface, in: .rect(cornerRadius: 18))
                         }
                         Text(draft.year > goals.today.year
-                             ? "The tile appears on 1 January. You can change these settings on this iPhone."
-                             : "You can change these settings on this iPhone.")
+                             ? "The tile appears on 1 January. You can change these settings on this device."
+                             : "You can change these settings on this device.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
@@ -147,7 +147,7 @@ struct ReadingGoalsSheet: View {
     @ViewBuilder private var syncLine: some View {
         if syncState == .off {
             VStack(alignment: .leading, spacing: 4) {
-                Text("On this iPhone and in its backup")
+                Text("On this device and in its backup")
                 NavigationLink {
                     ICloudSyncView()
                 } label: {
