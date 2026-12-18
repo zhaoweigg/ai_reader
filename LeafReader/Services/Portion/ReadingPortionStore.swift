@@ -336,7 +336,7 @@ enum PortionSettings {
     static let cjkPaceKey = "reading.pace.cjk"
     /// Whether Ahead, On track and Behind show, in Today's portion and in reading goals alike.
     static let showPaceKey = "reading.showPace"
-    /// Until 1.78.1 reading goals kept a switch of their own, on one device only.
+    /// Reading goals once kept a switch of their own, on one device only.
     static let retiredGoalPaceKey = "goals.showPace"
     static let latinPaceDefault = 200.0
     static let cjkPaceDefault = 300.0

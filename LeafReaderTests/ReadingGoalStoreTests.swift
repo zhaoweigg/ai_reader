@@ -301,7 +301,7 @@ final class ReadingGoalStoreTests: XCTestCase {
         XCTAssertEqual(try summary(f).waiting.map(\.title), ["Alpha"])
     }
 
-    /// The file as Leaf 1.75.0 to 1.78.1 wrote it: one book taken off, one left out with no finish held.
+    /// The file as Leaf wrote it from 1.75.0, before a left-out book could be counted again: one book taken off, one left out with no finish held.
     private func olderFile() -> Data {
         let device = "60A1F1C5-0000-4000-8000-000000000001"
         return Data("""

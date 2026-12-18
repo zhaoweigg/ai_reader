@@ -174,7 +174,12 @@ final class ReadingGoalsUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(pingfan.frame.height, 44)
         capture("Books that count - Left out")
         setReaderOrientation(.landscapeLeft, app: app)
-        reveal(pingfan, in: app)
+        // Short drags: a whole swipe carries the two rows past a landscape screen.
+        for _ in 0..<12 where visibleFrame(of: pingfan, in: app).height < 44 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                .press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        }
+        XCTAssertGreaterThanOrEqual(visibleFrame(of: pingfan, in: app).height, 44)
         capture("Books that count - Left out, landscape")
         setReaderOrientation(.portrait, app: app)
         app.terminate()
@@ -198,7 +203,7 @@ final class ReadingGoalsUITests: XCTestCase {
     }
 
     /// Set from the sheet with no goal yet, Show pace applies at once and Cancel leaves no goal behind.
-    /// The switch reading goals kept before 1.78.2 starts it off here.
+    /// The switch reading goals once kept of their own starts it off here.
     @MainActor func testShowPaceAppliesWithoutSettingAGoal() {
         let app = launch(fixture: "december", clock: "2027-01-01") { $0.launchArguments += ["-goals.showPace", "NO"] }
         openFinished(app)

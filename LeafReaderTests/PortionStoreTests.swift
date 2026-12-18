@@ -282,7 +282,7 @@ final class PortionStoreTests: XCTestCase {
         XCTAssertFalse(PortionSettings.showsPace(defaults))
     }
 
-    /// Reading goals kept their own pace switch until 1.78.1: an "off" moves across once.
+    /// Reading goals once kept their own pace switch: an "off" moves across once.
     func testTheGoalsOwnPaceSwitchMovesAcrossOnce() throws {
         for (goals, portion, shows) in [(false, nil, false), (false, true, false), (true, nil, true), (true, false, false), (nil, false, false), (nil, nil, true)]
             as [(Bool?, Bool?, Bool)] {
