@@ -878,7 +878,7 @@
           "kept": [
             {
               "label": "Private",
-              "value": "The search runs on the phone. Nothing is sent or saved."
+              "value": "The search runs on this device. Nothing is sent or saved."
             }
           ],
           "since": [
@@ -1054,7 +1054,7 @@
           "kept": [
             {
               "label": "Nothing",
-              "value": "The note is read from the book on your phone."
+              "value": "The note is read from the book on this device."
             }
           ],
           "since": [
@@ -1375,7 +1375,7 @@
           "kept": [
             {
               "label": "Private",
-              "value": "The search runs on the phone. No AI is used and nothing is saved."
+              "value": "The search runs on this device. No AI is used and nothing is saved."
             }
           ],
           "since": [
@@ -1728,7 +1728,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "One file in Leaf’s folder, which the Files app shows. It does not sync, but can be part of the phone’s backup."
+              "value": "One file in Leaf’s folder, which the Files app shows. It does not sync, but can be part of this device’s backup."
             }
           ],
           "since": [

@@ -8,7 +8,7 @@
         "en": {
           "title": "Languages",
           "summary": [
-            "Leaf follows the phone’s language. There is no language setting inside Leaf.",
+            "Leaf follows this device’s language. There is no language setting inside Leaf.",
             "English is complete. Simplified Chinese covers only some screens."
           ],
           "where": [
@@ -175,7 +175,7 @@
           "sent": [
             {
               "label": "Your voice",
-              "value": "Goes to Apple only if you dictate a question and the phone cannot recognize the speech itself."
+              "value": "Goes to Apple only if you dictate a question and this device cannot recognize the speech itself."
             },
             {
               "label": "Your places",

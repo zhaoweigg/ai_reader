@@ -909,7 +909,7 @@
         "en": {
           "title": "Maps and place names",
           "summary": [
-            "Maps are Apple Maps. Place names come from a list built into Leaf and are looked up on the phone.",
+            "Maps are Apple Maps. Place names come from a list built into Leaf and are looked up on this device.",
             "Apple sees the area a map shows while it loads. Leaf sends Apple none of your places."
           ],
           "where": [
@@ -931,7 +931,7 @@
             },
             {
               "label": "Language",
-              "value": "The map’s buttons, its scale and Leaf’s place names are in English, Simplified Chinese or Traditional Chinese, following the phone. Apple chooses the language of the names printed on the map."
+              "value": "The map’s buttons, its scale and Leaf’s place names are in English, Simplified Chinese or Traditional Chinese, following this device. Apple chooses the language of the names printed on the map."
             },
             {
               "label": "Your position",
@@ -945,7 +945,7 @@
             },
             {
               "label": "Not sent",
-              "value": "No location leaves the phone to find a name."
+              "value": "No location leaves this device to find a name."
             }
           ],
           "kept": [
@@ -1090,7 +1090,7 @@
         "en": {
           "title": "The recovery copy of your places",
           "summary": [
-            "Leaf keeps a private copy of this device’s reading places in your own iCloud Drive, in case you lose the phone.",
+            "Leaf keeps a private copy of this device’s reading places in your own iCloud Drive, in case you lose the device.",
             "It is not sync. You bring it back yourself."
           ],
           "where": [
@@ -1197,7 +1197,7 @@
         "en": {
           "title": "What is kept of your places",
           "summary": [
-            "Your places are on this device. They do not sync and are kept out of the phone’s backup.",
+            "Your places are on this device. They do not sync and are kept out of this device’s backup.",
             "The only other copy is the recovery copy in your own iCloud Drive, while that switch is on."
           ],
           "where": [
@@ -1234,7 +1234,7 @@
           ],
           "kept": [
             {
-              "label": "In the phone’s backup",
+              "label": "In this device’s backup",
               "value": "Leaf keeps the record of your places out of it. Only the switches, such as Remember where I read and How precise, and the times of up to five recent location checks can be included. The recovery copy is separate."
             }
           ],

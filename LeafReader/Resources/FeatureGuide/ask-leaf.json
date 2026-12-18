@@ -468,7 +468,7 @@
           "default": [
             {
               "label": "Dictation language",
-              "value": "Automatic: Chinese if the book’s title or the selected text is Chinese, otherwise the phone’s language. You can choose 普通话, 國語, 廣東話 or English."
+              "value": "Automatic: Chinese if the book’s title or the selected text is Chinese, otherwise this device’s language. You can choose 普通话, 國語, 廣東話 or English."
             },
             {
               "label": "Permission",
@@ -484,7 +484,7 @@
           "sent": [
             {
               "label": "Who hears it",
-              "value": "The phone recognizes your speech when it can for that language. If it cannot, the audio goes to Apple."
+              "value": "This device recognizes your speech when it can for that language. If it cannot, the audio goes to Apple."
             },
             {
               "label": "Your own iCloud Drive",
@@ -1408,7 +1408,7 @@
           "limits": [
             {
               "label": "With it off",
-              "value": "The page, your selection, and searches through book text stay on the phone. So does the text of your highlights and notes."
+              "value": "The page, your selection, and searches through book text stay on this device. So does the text of your highlights and notes."
             },
             {
               "label": "Still sent with it off",
@@ -1678,7 +1678,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "Leaf works out the limit on the phone, from your place in the book."
+              "value": "Leaf works out the limit on this device, from your place in the book."
             }
           ],
           "since": [
@@ -1757,7 +1757,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "It does not sync. It can be part of the phone’s backup."
+              "value": "It does not sync. It can be part of this device’s backup."
             }
           ],
           "since": [
@@ -2264,7 +2264,7 @@
           "sent": [
             {
               "label": "A trace",
-              "value": "Leaves the phone only if you copy or share it."
+              "value": "Leaves this device only if you copy or share it."
             }
           ],
           "kept": [

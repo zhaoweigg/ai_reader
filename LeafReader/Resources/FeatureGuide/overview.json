@@ -353,7 +353,7 @@
           "title": "What leaves the device",
           "summary": [
             "Reading and listening to a downloaded book need no connection. Leaf has no server of its own.",
-            "These are the times something leaves the phone, what goes, and to whom."
+            "These are the times something leaves this device, what goes, and to whom."
           ],
           "where": [
             {
@@ -408,7 +408,7 @@
             },
             {
               "label": "Dictation",
-              "value": "Your speech goes to Apple, only if the phone cannot recognize it itself."
+              "value": "Your speech goes to Apple, only if this device cannot recognize it itself."
             },
             {
               "label": "Summarize reviews with Ask Leaf",
@@ -422,7 +422,7 @@
           "kept": [
             {
               "label": "Stays here",
-              "value": "Leaf doesn’t sync Reading history, your weekly goal or your reminder. Your phone’s backup can include them."
+              "value": "Leaf doesn’t sync Reading history, your weekly goal or your reminder. This device’s backup can include them."
             },
             {
               "label": "Keys and sign-ins",
@@ -434,7 +434,7 @@
             },
             {
               "label": "Where I read",
-              "value": "Your places are kept out of the phone’s backup. The switches, and the times of up to five recent location checks without a place, can be in it."
+              "value": "Your places are kept out of this device’s backup. The switches, and the times of up to five recent location checks without a place, can be in it."
             }
           ],
           "since": [

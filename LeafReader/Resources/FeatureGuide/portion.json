@@ -371,7 +371,7 @@
           "kept": [
             {
               "label": "Private",
-              "value": "The counting is done on the phone. No book text is stored or sent."
+              "value": "The counting is done on this device. No book text is stored or sent."
             }
           ],
           "since": [
@@ -994,7 +994,7 @@
           "limits": [
             {
               "label": "Phone backup",
-              "value": "Leaf keeps plans out of the phone backup. With iCloud sync off, no copy goes to the sync folder."
+              "value": "Leaf keeps plans out of this device’s backup. With iCloud sync off, no copy goes to the sync folder."
             },
             {
               "label": "Two devices",

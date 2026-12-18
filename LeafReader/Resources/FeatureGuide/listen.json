@@ -9,7 +9,7 @@
           "title": "Listen",
           "summary": [
             "Leaf reads the open book aloud with an Apple voice and marks the line being spoken.",
-            "Everything is spoken on the phone. No book text is sent anywhere."
+            "Everything is spoken on this device. No book text is sent anywhere."
           ],
           "where": [
             {
@@ -874,7 +874,7 @@
           "kept": [
             {
               "label": "Nothing",
-              "value": "The text is read on the phone and not copied anywhere."
+              "value": "The text is read on this device and not copied anywhere."
             }
           ],
           "since": [
@@ -940,7 +940,7 @@
           "limits": [
             {
               "label": "The listening place",
-              "value": "Stays on this device and does not sync. It can be part of the phone’s backup."
+              "value": "Stays on this device and does not sync. It can be part of this device’s backup."
             },
             {
               "label": "After removing a book",

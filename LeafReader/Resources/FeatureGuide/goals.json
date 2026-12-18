@@ -573,7 +573,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "The target. It does not sync, and it can be part of the phone’s backup."
+              "value": "The target. It does not sync, and it can be part of this device’s backup."
             },
             {
               "label": "Clearing reading history",

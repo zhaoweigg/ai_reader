@@ -120,8 +120,8 @@
               "value": "Night, Dusk and Black."
             },
             {
-              "label": "Follow the phone",
-              "value": "Leaf does not switch themes with the phone’s light and dark setting."
+              "label": "Follow this device",
+              "value": "Leaf does not switch themes with this device’s light and dark setting."
             },
             {
               "label": "PDFs and comics",
@@ -434,7 +434,7 @@
           "sent": [
             {
               "label": "A recording or log",
-              "value": "Leaves the phone only if you share it."
+              "value": "Leaves this device only if you share it."
             },
             {
               "label": "Test the connection",
@@ -452,7 +452,7 @@
             },
             {
               "label": "The touch recording",
-              "value": "A file in Leaf’s folder, which the Files app shows. It can be part of the phone’s backup. Share recording and Clear recording are below the switch."
+              "value": "A file in Leaf’s folder, which the Files app shows. It can be part of this device’s backup. Share recording and Clear recording are below the switch."
             }
           ],
           "since": [
@@ -648,7 +648,7 @@
             },
             {
               "label": "Brightness",
-              "value": "Leaf has no control of its own. It uses the phone’s brightness."
+              "value": "Leaf has no control of its own. It uses this device’s brightness."
             }
           ],
           "kept": [

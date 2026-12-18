@@ -773,7 +773,7 @@
         "en": {
           "title": "Where everything is kept",
           "summary": [
-            "For each kind of thing: where it is on the device, whether it syncs, and whether the phone’s own backup can include it."
+            "For each kind of thing: where it is on the device, whether it syncs, and whether this device’s own backup can include it."
           ],
           "where": [
             {
@@ -859,7 +859,7 @@
         "en": {
           "title": "Backup and restore",
           "summary": [
-            "Leaf has no backup or restore of its own for the whole library. Sync and the phone’s backup do that job."
+            "Leaf has no backup or restore of its own for the whole library. Sync and this device’s backup do that job."
           ],
           "where": [
             {
@@ -878,7 +878,7 @@
           "default": [
             {
               "label": "Nothing",
-              "value": "Leaf makes no copy until you turn on sync, a places recovery copy has a folder, or you back up the phone."
+              "value": "Leaf makes no copy until you turn on sync, a places recovery copy has a folder, or you back up this device."
             }
           ],
           "limits": [
@@ -887,12 +887,12 @@
               "value": "Sign in again to your AI provider and Z-Library. Keys never move."
             },
             {
-              "label": "Only through the phone’s backup",
+              "label": "Only through this device’s backup",
               "value": "Reading history and the weekly goal. Sync does not carry them."
             },
             {
               "label": "Only through sync",
-              "value": "Today's portion plans. They are kept out of the phone’s backup."
+              "value": "Today's portion plans. They are kept out of this device’s backup."
             }
           ],
           "sent": [

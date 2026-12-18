@@ -203,7 +203,7 @@
           "default": [
             {
               "label": "On this device",
-              "value": "Always. Recordings can be part of the phone’s backup."
+              "value": "Always. Recordings can be part of this device’s backup."
             }
           ],
           "limits": [

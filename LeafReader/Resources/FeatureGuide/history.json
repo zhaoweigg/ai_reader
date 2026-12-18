@@ -9,7 +9,7 @@
           "title": "Reading history",
           "summary": [
             "Leaf can track reading and listening time by book and count your questions in Ask Leaf.",
-            "It is off until you turn it on. It does not sync, but it can be part of the phone’s backup."
+            "It is off until you turn it on. It does not sync, but it can be part of this device’s backup."
           ],
           "where": [
             {
@@ -40,7 +40,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "It does not sync. It can be part of the phone’s backup."
+              "value": "It does not sync. It can be part of this device’s backup."
             },
             {
               "label": "Not in it",

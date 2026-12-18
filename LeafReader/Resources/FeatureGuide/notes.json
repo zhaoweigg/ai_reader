@@ -428,13 +428,13 @@
             },
             {
               "label": "Book in iCloud",
-              "value": "If the file is not on this phone yet, tapping a saved passage downloads the book first. With sync off, Leaf says how to get it back."
+              "value": "If the file is not on this device yet, tapping a saved passage downloads the book first. With sync off, Leaf says how to get it back."
             }
           ],
           "kept": [
             {
               "label": "Private",
-              "value": "The search runs on the phone. Nothing is sent or saved."
+              "value": "The search runs on this device. Nothing is sent or saved."
             }
           ],
           "since": [
@@ -589,7 +589,7 @@
           "title": "What is kept of your notes",
           "summary": [
             "Bookmarks, highlights and notes are kept in Leaf’s library file, beside the book.",
-            "They leave the phone only with iCloud sync, an export you share, or an Ask Leaf answer that looks them up."
+            "They leave this device only with iCloud sync, an export you share, or an Ask Leaf answer that looks them up."
           ],
           "where": [
             {
@@ -604,7 +604,7 @@
           "default": [
             {
               "label": "On this device",
-              "value": "Always. They can be part of the phone’s backup."
+              "value": "Always. They can be part of this device’s backup."
             }
           ],
           "limits": [
