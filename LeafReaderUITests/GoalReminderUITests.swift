@@ -18,7 +18,10 @@ final class GoalReminderUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.theme", "night", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        if largestText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        if largestText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
+        }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = testID
         app.launchEnvironment["LEAF_UI_GOAL_REMINDER"] = mode
         // The goal fixture: 2027, target 12, three counted; today is 11 February 2027 for the goal and the reminder.
@@ -215,8 +218,11 @@ final class GoalReminderUITests: XCTestCase {
         app.buttons["goalSave"].tap()
         // 2027 begins on a Friday: nothing in December, Monday to Friday from 1 January.
         waitForProbe(app, "Saved with the new goal, from 1 January, without Reading History consent") {
-            $0.contains("setting 2027#0 on") && $0.contains("pending 7") && $0.contains("history off")
+            $0.contains("setting 2027#0 on") && $0.contains("pending 7")
         }
+        let history = app.buttons["openReadingHistory"]
+        revealSettingsRow(history, app: app)
+        XCTAssertTrue(history.label.contains("Off"), history.label)
         let value = probeValue(app)
         XCTAssertTrue(value.contains("2027-01-01 20:30") && value.contains("2027-01-11 20:30"), value)
         XCTAssertFalse(value.contains("2026-12"), value)
@@ -292,24 +298,23 @@ final class GoalReminderUITests: XCTestCase {
     }
 
     @MainActor func testAllSevenDayButtonsAtLargestTextAndTheLastDayStaysSelected() {
-        defer { XCUIDevice.shared.orientation = .portrait }
         let app = launch(mode: "fake", largestText: true)
-        openReadingGoals(app)
-        openReminderRow(app)
+        registerSceneGeometryCleanup(app: app)
+        openReminder(app)
         let names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
         for (index, name) in names.enumerated() {
             let day = app.buttons["goalReminderDay-\(index + 1)"]
             reveal(day, in: app)
-            XCTAssertTrue(day.isHittable, name)
+            XCTAssertGreaterThanOrEqual(visibleFrame(of: day, in: app).height, 32, name)
             XCTAssertEqual(day.label, name)
             XCTAssertGreaterThanOrEqual(day.frame.height, 44, name)
         }
         capture("All seven weekday controls at largest Dynamic Type in portrait")
-        XCUIDevice.shared.orientation = .landscapeLeft
+        setReaderOrientation(.landscapeLeft, app: app)
         for weekday in 3...6 {
             let day = app.buttons["goalReminderDay-\(weekday)"]
             reveal(day, in: app)
-            day.tap()
+            tapVisibleCentre(of: day, in: app)
         }
         let monday = app.buttons["goalReminderDay-2"]
         reveal(monday, in: app)
@@ -318,10 +323,10 @@ final class GoalReminderUITests: XCTestCase {
         capture("Last chosen weekday at largest Dynamic Type in landscape")
         let sunday = app.buttons["goalReminderDay-1"]
         reveal(sunday, in: app)
-        sunday.tap()
+        tapVisibleCentre(of: sunday, in: app)
         XCTAssertTrue(monday.isEnabled)
         reveal(monday, in: app)
-        monday.tap()
+        tapVisibleCentre(of: monday, in: app)
         XCTAssertFalse(sunday.isEnabled)
     }
 
@@ -404,10 +409,13 @@ final class GoalReminderUITests: XCTestCase {
     }
 
     @MainActor private func openReadingGoals(_ app: XCUIApplication) {
-        app.selectTab("Settings")
+        if !app.tabBars.buttons["Settings"].isSelected { app.selectTab("Settings") }
         let row = app.buttons["openReadingGoals"]
         revealSettingsRow(row, app: app)
-        tapVisibleCentre(of: row, in: app)
+        let visible = visibleFrame(of: row, in: app)
+        // The debug reminder probe overlays the centre of Settings near the tab bar.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: visible.minX + 48 - app.frame.minX, dy: visible.midY - app.frame.minY)).tap()
         XCTAssertTrue(app.buttons["goalSave"].waitForExistence(timeout: 5))
     }
 

@@ -117,6 +117,7 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
     private let now: () -> Date
     private var lastRead: LocalDay?
     private var isFront = false
+    private var resumesOnForeground = true
     private var foregroundReturn: Date?
     private var running: Task<Void, Never>?
     private var again = false
@@ -149,6 +150,8 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
             NotificationCenter.default.publisher(for: name).receive(on: RunLoop.main)
                 .sink { [weak self] _ in self?.refresh() }.store(in: &subscriptions)
         }
+        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .sink { [weak self] _ in self?.enteredBackground() }.store(in: &subscriptions)
     }
 
     /// Reads the goal from the store, and follows its edits and merged sync results.
@@ -211,13 +214,23 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
     func cameToFront() {
         guard !isFront else { refresh(); return }
         isFront = true
-        foregroundReturn = now()
-        Task { await center.removeDelivered() }
+        if resumesOnForeground {
+            resumesOnForeground = false
+            foregroundReturn = now()
+            Task { await center.removeDelivered() }
+        }
         refresh()
     }
 
     /// Leaf left the front. From now on requests are only removed, never added.
     func wentToBack() { isFront = false }
+
+    /// An inactive scene also pauses additions. Only actually leaving Leaf arms a new cycle.
+    func enteredBackground() {
+        wentToBack()
+        resumesOnForeground = true
+        foregroundReturn = nil
+    }
 
     /// Brings the pending requests in line with the setting, the goal and today. Calls run one at a time.
     func refresh() {

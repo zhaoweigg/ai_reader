@@ -58,7 +58,6 @@ import SwiftUI
 /// a reminder delivered in a few seconds.
 struct GoalReminderProbe: View {
     @ObservedObject var reminder: GoalReminder
-    @Environment(\.readingHistory) private var history
     var goals: (any ReadingGoalQuerying)?
     @State private var lines: [String] = []
     @State private var editing = false
@@ -116,9 +115,8 @@ struct GoalReminderProbe: View {
     private var value: String {
         let setting = reminder.setting.map { "setting \($0.goal) \($0.on ? "on" : "off") \(String(format: "%02d:%02d", $0.hour, $0.minute)) \($0.weekdays.map(String.init).joined(separator: ","))" } ?? "setting none"
         let permission = reminder.permission.map { "\($0)" } ?? "unread"
-        let recordingHistory = history.map { $0.settings.enabled ? "on" : "off" } ?? "unavailable"
         let launchTaps = UserDefaults.standard.integer(forKey: "goals.reminder.debugTaps")
-        return (["permission \(permission)", "history \(recordingHistory)", "taps \(reminder.taps)", "all taps \(launchTaps)", setting, "deliveries \(deliveries)",
+        return (["permission \(permission)", "taps \(reminder.taps)", "all taps \(launchTaps)", setting, "deliveries \(deliveries)",
                  "delivered \(delivered)", "pending \(lines.count)"] + lines)
             .joined(separator: "\n")
     }

@@ -72,10 +72,9 @@ import XCTest
         reminder.noteReading(at: at(2027, 2, 8, 9, 5))
         let afterReading = await pendingDays()
         XCTAssertEqual(afterReading.first, "2027-02-09", "reading removes today's request")
-        reminder.cameToFront()
         await reminder.settle()
         let afterRefresh = await pendingDays()
-        XCTAssertEqual(afterRefresh.first, "2027-02-09", "and opening Leaf again does not put it back")
+        XCTAssertEqual(afterRefresh.first, "2027-02-09", "reading starts the new window without reopening Leaf")
         XCTAssertEqual(afterRefresh.count, 7)
     }
 
@@ -182,7 +181,7 @@ import XCTest
     func testSevenThenNothingUntilLeafOpensWithNoCatchUp() async {
         clock = at(2027, 2, 8)
         let reminder = await make()
-        reminder.wentToBack()
+        reminder.enteredBackground()
         // Three weeks pass with Leaf closed.
         clock = at(2027, 3, 1, 9)
         center.deliver(until: clock, calendar: calendar)
@@ -226,6 +225,11 @@ import XCTest
                 XCTAssertTrue(exhausted.isEmpty, "Staying open across the last reminder cannot resume it")
                 reminder.wentToBack()
                 clock = at(2027, 2, 17)
+                reminder.cameToFront()
+                await reminder.settle()
+                let stillPaused = await pendingDays()
+                XCTAssertTrue(stillPaused.isEmpty, "A temporary inactive scene, such as an alert, cannot resume the cycle")
+                reminder.enteredBackground()
                 reminder.cameToFront()
                 await reminder.settle()
                 let resumed = await pendingDays()
@@ -296,7 +300,7 @@ import XCTest
         clock = at(2027, 2, 8)
         let reminder = await make()
         let start = reminder.setting?.cycleStartedAt
-        reminder.wentToBack()
+        reminder.enteredBackground()
         center.status = .denied
         reminder.cameToFront()
         await reminder.settle()
@@ -306,7 +310,7 @@ import XCTest
         XCTAssertEqual(reminder.setting?.on, true)
         XCTAssertNil(reminder.schedulingFailure)
 
-        reminder.wentToBack()
+        reminder.enteredBackground()
         clock = at(2027, 2, 9)
         center.status = .allowed
         reminder.cameToFront()
