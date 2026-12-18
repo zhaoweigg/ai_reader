@@ -53,14 +53,16 @@
               "value": "Leaf recognizes a file by its contents, whatever its name: “This book is already in your library.”"
             }
           ],
+          "sent": [
+            {
+              "label": "What is sent",
+              "value": "Importing a file sends nothing. With iCloud sync on, the book is also copied to your sync folder."
+            }
+          ],
           "kept": [
             {
               "label": "On this device",
               "value": "The book file in Leaf’s folder. The title, author and cover are read from the file on the device."
-            },
-            {
-              "label": "What is sent",
-              "value": "Importing a file sends nothing. With iCloud sync on, the book is also copied to your sync folder."
             }
           ],
           "since": [
@@ -228,10 +230,16 @@
               "value": "After you mark a book finished or take it off the shelf here, Undo stays at the top for 6 seconds."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Saved with the book",
-              "value": "The last time you read it and whether you took it off the shelf. Both sync when iCloud sync is on."
+              "value": "The last time you read it and whether you took it off the shelf."
             }
           ],
           "since": [
@@ -352,10 +360,16 @@
               "value": "Mark as unfinished takes the finish back from your books goal, and can bring back the Today's portion plan that the finish ended."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Saved with the book",
-              "value": "The finish and its date. They sync when iCloud sync is on."
+              "value": "The finish and its date."
             },
             {
               "label": "Reading history",
@@ -456,11 +470,13 @@
               "value": "This search does not look inside books. Open a book › Contents to search its text."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent",
               "value": "When no book shows under the tab and format you have chosen, the words you typed go to Z-Library after a pause of about half a second, even without an account. This also happens when the book is in your library but a tab or format hides it."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "Not kept",
               "value": "Leaf does not save what you search for."
@@ -673,14 +689,20 @@
               "value": "Sends Leaf’s copy of the file through the share sheet, under a coded file name. A book that is still only in iCloud Drive has to be downloaded first."
             }
           ],
-          "kept": [
-            {
-              "label": "Favorites",
-              "value": "Saved with the book; they sync when iCloud sync is on."
-            },
+          "sent": [
             {
               "label": "Share book",
               "value": "The file goes only where you send it."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "Favorites, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Favorites",
+              "value": "Saved with the book."
             }
           ],
           "since": [
@@ -776,7 +798,7 @@
               "value": "Read from the book’s own file. PDF, TXT, Markdown, HTML and RTF files carry none."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent for scores",
               "value": "The book’s ISBN; or its title, with the author for Open Library, when it has no ISBN. Nothing else from your library is sent."
@@ -786,12 +808,18 @@
               "value": "Open Library for books that are not Chinese. 豆瓣 for any book with an ISBN, and by title for Chinese books. 微信读书 by title, for Chinese books only."
             },
             {
+              "label": "Your own iCloud Drive",
+              "value": "My verdict, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
               "label": "Scores on this device",
               "value": "Kept for a week, then looked up again."
             },
             {
               "label": "My verdict",
-              "value": "Saved with the book when you leave the field, close the sheet or leave Leaf. It syncs when iCloud sync is on and is never sent to a book site."
+              "value": "Saved with the book when you leave the field, close the sheet or leave Leaf. It is never sent to a book site."
             }
           ],
           "since": [
@@ -916,7 +944,7 @@
               "value": "Changing the title or author here changes only the search; the book keeps its own. Leaf then searches by those words instead of the ISBN."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What Search online sends",
               "value": "The ISBN, or the title, with the author for Open Library. Never the book’s text, your photos, notes or places."
@@ -926,8 +954,14 @@
               "value": "豆瓣 and Open Library. Chinese titles go to 豆瓣 and 微信读书 instead of Open Library. The sites’ image servers see which covers load."
             },
             {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
               "label": "The cover you choose",
-              "value": "A separate picture on this device; the book file is not changed. It syncs when iCloud sync is on."
+              "value": "A separate picture on this device; the book file is not changed."
             }
           ],
           "since": [
@@ -1045,10 +1079,16 @@
               "value": "Ready-made groups are offered only while you have no series."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Saved with each book",
-              "value": "The series name and the book’s place in it. They sync when iCloud sync is on."
+              "value": "The series name and the book’s place in it."
             },
             {
               "label": "End series",

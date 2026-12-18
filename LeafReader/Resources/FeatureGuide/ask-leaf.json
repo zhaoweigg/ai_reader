@@ -44,14 +44,16 @@
               "value": "With this iPhone setting on, the button is solid."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "Its transparency, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "On this device only",
               "value": "Where you put the button."
-            },
-            {
-              "label": "Synced",
-              "value": "Its transparency, when iCloud sync is on."
             }
           ],
           "since": [
@@ -151,6 +153,12 @@
             {
               "label": "Stopping a reply",
               "value": "Closing the panel does not stop it. The stop button, Clear conversation and opening AI settings from the panel do."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your AI provider",
+              "value": "Your question, with the passage or the page. What is sent with a question, in this guide, says exactly what."
             }
           ],
           "kept": [
@@ -261,6 +269,12 @@
               "value": "You cannot delete a single message."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "The messages, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Clear conversation",
@@ -360,10 +374,16 @@
               "value": "A quick prompt waits in the box until you send it."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent",
               "value": "The passage, some text near it, the book’s title and author, the chapter and how far you are. It goes to the AI provider you set up."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the conversation",
+              "value": "The passage is saved with your question."
             }
           ],
           "since": [
@@ -451,14 +471,20 @@
               "value": "One minute at a time."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Who hears it",
-              "value": "The phone recognizes your speech when it can for that language. If it cannot, the audio goes to Apple. Leaf keeps no recording."
+              "value": "The phone recognizes your speech when it can for that language. If it cannot, the audio goes to Apple."
             },
             {
-              "label": "Synced",
+              "label": "Your own iCloud Drive",
               "value": "The dictation language, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "No recording",
+              "value": "Leaf keeps the words, never your voice."
             }
           ],
           "since": [
@@ -640,10 +666,16 @@
               "value": "Ordinary replies keep excerpts for EPUB books only. A recap also keeps them for Kindle files."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "The excerpts, with the conversation, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Inside the reply",
-              "value": "Saved and deleted with it. They sync with the conversation when iCloud sync is on."
+              "value": "Saved and deleted with it."
             }
           ],
           "since": [
@@ -722,11 +754,13 @@
               "value": "Is left out if Leaf cannot tie it to the text it sent."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent",
               "value": "At most 6,000 characters of the book, ending where you stopped, to the AI provider you set up. No title and no earlier messages."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "On this device only",
               "value": "Where you stopped."
@@ -808,10 +842,16 @@
               "value": "Include current passage on, in AI settings."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent",
               "value": "Your topic and the two excerpts, with the books’ titles and authors, to the AI provider you set up. If either book has no match, nothing is sent."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In General chat",
+              "value": "Your topic, the reply and both excerpts."
             }
           ],
           "since": [
@@ -886,7 +926,7 @@
               "value": "No page is attached. Leaf sends the book’s title and author. Open the book to ask about a passage."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What can be sent",
               "value": "Titles, authors, progress and the saved places on that screen, when the AI asks Leaf for the list. It goes to the AI provider you set up."
@@ -894,6 +934,12 @@
             {
               "label": "Highlight and note text",
               "value": "Left out while Include current passage is off."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the conversation",
+              "value": "Your question and the reply, in General chat or the book’s own chat."
             }
           ],
           "since": [
@@ -981,18 +1027,20 @@
               "value": "Your provider bills a key. ChatGPT requests use your plan and never fall back to a paid key."
             }
           ],
-          "kept": [
-            {
-              "label": "In the iPhone’s Keychain",
-              "value": "Keys and ChatGPT sign-ins, on this device only. They never sync."
-            },
+          "sent": [
             {
               "label": "Where a key goes",
               "value": "Only to the address you set for it."
             },
             {
-              "label": "Synced",
-              "value": "The provider, address and model, when iCloud sync is on. Not the key."
+              "label": "Your own iCloud Drive",
+              "value": "The provider, address and model, but not the key, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the iPhone’s Keychain",
+              "value": "Keys and ChatGPT sign-ins, on this device only. They never sync."
             }
           ],
           "since": [
@@ -1137,10 +1185,20 @@
               "value": "From your next question after saving. Quick prompts save by themselves."
             }
           ],
+          "sent": [
+            {
+              "label": "Your AI provider",
+              "value": "What these switches allow, with each question."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "These settings, but not keys, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One set",
-              "value": "These settings sync together when iCloud sync is on. If two devices change them, the later change replaces the whole set."
+              "value": "On this device. If two devices change them, the later change replaces the whole set on both."
             }
           ],
           "since": [
@@ -1323,22 +1381,14 @@
               "value": "Your question and the chat so far. The AI can also still ask Leaf for book titles, authors, progress, chart lists and details of saved places."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "Sent with a question",
+              "label": "With a question",
               "value": "The passage, some text near it, the book’s title and author, the chapter, how far you are in percent, and up to 12 recent messages."
             },
             {
-              "label": "Sent if the AI asks",
+              "label": "If the AI asks",
               "value": "Passages Leaf finds in your books up to where you have read, your highlights and notes, your book list, and older messages in the chat."
-            },
-            {
-              "label": "Never sent",
-              "value": "The book file, covers, pictures from the book, voice recordings, your Reading history and Where I read."
-            },
-            {
-              "label": "Who receives it",
-              "value": "Only your AI provider, which also runs web searches. When the AI asks for a catalog or chart, Leaf fetches that list from its own site."
             },
             {
               "label": "Nearby text",
@@ -1347,6 +1397,20 @@
             {
               "label": "Instructions from Leaf",
               "value": "Sent each time: answer in your language, be brief, name chapters and do not give away what lies beyond your place."
+            },
+            {
+              "label": "Who receives it",
+              "value": "Only your AI provider, which also runs web searches. When the AI asks for a catalog or chart, Leaf fetches that list from its own site."
+            },
+            {
+              "label": "Never sent",
+              "value": "The book file, covers, pictures from the book, voice recordings, your Reading history and Where I read."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the conversation",
+              "value": "Your question, the passage and the reply, on this device."
             }
           ],
           "since": [
@@ -1433,10 +1497,16 @@
               "value": "Within Model rounds and Tool calls per answer."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Where it goes",
               "value": "What Leaf looks up is sent to the AI provider you set up. That can include your book list, highlights and notes."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the conversation",
+              "value": "The reply, with excerpts from the text it used."
             }
           ],
           "since": [
@@ -1558,6 +1628,12 @@
               "value": "Text you paste or quote yourself, an earlier reply in the chat, and web search results."
             }
           ],
+          "sent": [
+            {
+              "label": "Your AI provider",
+              "value": "Receives book text only up to that place."
+            }
+          ],
           "kept": [
             {
               "label": "On this device",
@@ -1631,14 +1707,16 @@
               "value": "Its prepared text stays on the phone."
             }
           ],
+          "sent": [
+            {
+              "label": "What is sent",
+              "value": "Not the copy. Only passages found in it, when the AI asks, to the AI provider you set up."
+            }
+          ],
           "kept": [
             {
               "label": "On this device only",
               "value": "It does not sync. It can be part of the phone’s backup."
-            },
-            {
-              "label": "What is sent",
-              "value": "Not the copy. Only passages found in it, when the AI asks, to the AI provider you set up."
             }
           ],
           "since": [
@@ -1713,11 +1791,13 @@
               "value": "There is no switch for them. If your plan refuses, Leaf answers in words and says so."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Who searches",
               "value": "Your AI provider runs the search. What it searches for comes from your question and the chat."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "Pictures",
               "value": "Stay on this device and do not sync. Clearing the conversation deletes its pictures here."
@@ -1823,10 +1903,20 @@
               "value": "A passage with kanji is treated as Chinese."
             }
           ],
+          "sent": [
+            {
+              "label": "Your AI provider",
+              "value": "The passage, as soon as you tap a prompt or Translate."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Your prompts",
-              "value": "Saved as you edit. They sync when iCloud sync is on."
+              "value": "Saved as you edit."
             }
           ],
           "since": [
@@ -1922,10 +2012,16 @@
               "value": "The half-written reply is kept, with “The previous reply did not finish. You can retry it.”"
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Sent again",
               "value": "A retry sends the question and its passage to your AI provider once more."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the conversation",
+              "value": "Your question and its passage, so that Retry can use them."
             }
           ],
           "since": [
@@ -2011,18 +2107,20 @@
               "value": "Are not cleared with a conversation. Clear them in AI settings."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "iCloud",
               "value": "With iCloud sync on, conversations are copied to your sync folder, General chat included. Deletions reach your other devices too."
             },
             {
-              "label": "On this device only",
-              "value": "Pictures, and questions you have typed but not sent."
-            },
-            {
               "label": "Your AI provider",
               "value": "What it keeps follows its own policy."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Pictures, and questions you have typed but not sent."
             },
             {
               "label": "Phone backup",
@@ -2116,10 +2214,16 @@
               "value": "Does not delete traces."
             }
           ],
+          "sent": [
+            {
+              "label": "A trace",
+              "value": "Leaves the phone only if you copy or share it."
+            }
+          ],
           "kept": [
             {
               "label": "On this device only",
-              "value": "They do not sync, and leave the phone only if you copy or share one. They can be part of the phone’s backup."
+              "value": "They do not sync. They can be part of the phone’s backup."
             }
           ],
           "since": [

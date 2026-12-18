@@ -150,6 +150,8 @@ class FeatureGuideGateTests(unittest.TestCase):
             ("listen.json", lambda e: e.update(area="history"), "listen.start.area"),
             ("listen.json", lambda e: e["copy"].update(zh={"title": "Other"}), "listen.start.copy"),
             ("listen.json", lambda e: e["copy"]["en"].update(kept=[]), "listen.start.copy.en.kept"),
+            ("listen.json", lambda e: e["copy"]["en"].update(sent=[]), "listen.start.copy.en.sent"),
+            ("sync.json", lambda e: e["copy"]["en"]["sent"][0].pop("value"), "sync.icloud.copy.en.sent[0]"),
             ("listen.json", lambda e: e["copy"]["en"].update(moreDetail=[{"kind": "stack", "heading": "Stack",
                                                                          "values": [{"label": "Row"}]}]),
              "listen.start.copy.en.moreDetail[0].values[0]"),

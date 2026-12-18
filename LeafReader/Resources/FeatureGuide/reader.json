@@ -367,10 +367,16 @@
               "value": "Keep their own layout whichever you choose."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One choice for all books",
-              "value": "It syncs when iCloud sync is on."
+              "value": "On this device."
             }
           ],
           "since": [
@@ -469,10 +475,16 @@
               "value": "PDFs, comics and fixed-layout books keep their own look."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "On this device",
-              "value": "All of these choices. They sync when iCloud sync is on."
+              "value": "All of these choices."
             }
           ],
           "since": [
@@ -612,10 +624,16 @@
               "value": "Quoted blocks have a muted sage tint in every theme. In dark themes, text that would be too faint is recolored."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One choice",
-              "value": "It syncs when iCloud sync is on."
+              "value": "On this device."
             }
           ],
           "since": [
@@ -1131,10 +1149,16 @@
               "value": "Every book with real text, PDFs included."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent",
               "value": "Only Ask Leaf and Translate send text, and only to the AI provider you set up. The other buttons keep it on the phone."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What you save",
+              "value": "Highlights, notes and recordings stay with the book."
             },
             {
               "label": "Look Up",
@@ -1366,10 +1390,16 @@
               "value": "Use Mark as finished in the Library."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "Your place, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Saved with the book",
-              "value": "On this device. It syncs when iCloud sync is on, and the most recent place wins."
+              "value": "On this device. With sync on, the most recent place wins."
             }
           ],
           "since": [
@@ -1610,6 +1640,12 @@
             {
               "label": "It stays on",
               "value": "Until you turn it off, or for a year at most."
+            }
+          ],
+          "sent": [
+            {
+              "label": "The recording",
+              "value": "Leaves the phone only if you share it."
             }
           ],
           "kept": [

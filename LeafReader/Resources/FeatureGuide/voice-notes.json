@@ -44,6 +44,12 @@
               "value": "Leaving Leaf, a phone call, the microphone disconnecting, or starting Listen or dictation. What you had recorded stays in the sheet until you save or cancel."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "Your recordings, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "On this device",
@@ -206,10 +212,16 @@
               "value": "Voice notes are not part of an export."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "iCloud",
               "value": "With iCloud sync on, recordings are copied to your sync folder and to your other devices, even when the book files stay in iCloud."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Each recording, beside its highlight and note."
             }
           ],
           "since": [

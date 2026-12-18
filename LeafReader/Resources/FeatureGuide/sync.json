@@ -36,7 +36,7 @@
               "value": "Leaf accepts one outside iCloud Drive, but warns that it will not reach your other devices."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What goes there",
               "value": "Your books, your place in each, bookmarks, highlights, notes, voice notes, chats, plans, the books goal and settings."
@@ -44,6 +44,12 @@
             {
               "label": "Who receives it",
               "value": "Only your own iCloud Drive. A first sync starts at once."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Your library stays here too."
             }
           ],
           "since": [
@@ -127,6 +133,12 @@
             {
               "label": "The “What syncs” list there",
               "value": "Leaves some things out. What syncs, in this guide, has the full list."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "Your library and most settings. What syncs, in this guide, has the full list."
             }
           ],
           "kept": [
@@ -233,10 +245,16 @@
               "value": "Can take longer to carry the files to the other device."
             }
           ],
+          "sent": [
+            {
+              "label": "Where it goes",
+              "value": "Only to the folder you chose in your own iCloud Drive."
+            }
+          ],
           "kept": [
             {
-              "label": "Sent",
-              "value": "Only to the folder you chose in your own iCloud Drive."
+              "label": "On this device",
+              "value": "Everything except books that are still only in iCloud."
             }
           ],
           "since": [
@@ -307,30 +325,32 @@
               "value": "Is recognized as one book."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "Syncs",
+              "label": "What goes",
               "value": "Books, covers, your reading position, Finished, favorites, verdicts, series, bookmarks, highlights, notes and voice notes, Ask Leaf conversations, Today's portion plans, and the books goal with its counted books."
             },
             {
-              "label": "Syncs: settings",
-              "value": "Appearance, AI settings without keys, quick prompts, dictation language, Listen, Discover lists, the Z-Library address and search order, the Ask Leaf button’s transparency, and your reading pace."
-            },
-            {
-              "label": "Does not sync",
-              "value": "API keys and sign-ins, reading history, the weekly goal, the reminder, Where I read, where Listen stopped, pictures Ask Leaf drew, and questions you have not sent."
+              "label": "Settings that go",
+              "value": "Appearance, AI settings without keys, quick prompts, dictation language, Listen, Discover lists, the Z-Library address and search order, the Ask Leaf button’s transparency, your reading pace and Show pace."
             },
             {
               "label": "Who receives it",
               "value": "Only your own iCloud Drive folder."
             },
             {
-              "label": "Also stays on each device",
-              "value": "Agent traces and prepared book text, the Library’s cover size, the place and size of the Ask Leaf button and panel, the list you last opened on Discover, Show on Library and Show pace for goals, the Where I read switches, Keep books on this device, touch recordings and the website log."
-            },
-            {
               "label": "Recovery copy",
               "value": "Where I read can keep one in the same folder. It is not sync: no other device reads it by itself."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Does not sync",
+              "value": "API keys and sign-ins, reading history, the weekly goal, the reminder, Where I read, where Listen stopped, pictures Ask Leaf drew, and questions you have not sent."
+            },
+            {
+              "label": "Also stays on each device",
+              "value": "Agent traces and prepared book text, the Library’s cover size, the place and size of the Ask Leaf button and panel, the list you last opened on Discover, Show on Library, the Where I read switches, Keep books on this device, touch recordings and the website log."
             }
           ],
           "since": [
@@ -841,10 +861,16 @@
               "value": "Today's portion plans. They are kept out of the phone’s backup."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Where copies go",
               "value": "Your own iCloud Drive, or the phone backup you choose."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Your library. Leaf makes no other copy by itself."
             }
           ],
           "since": [

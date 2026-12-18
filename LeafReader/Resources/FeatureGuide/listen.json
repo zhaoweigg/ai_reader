@@ -255,10 +255,16 @@
               "value": "Listen shows “Could not start audio”."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One choice for all books",
-              "value": "It syncs when iCloud sync is on."
+              "value": "On this device."
             },
             {
               "label": "A voice another device lacks",
@@ -346,10 +352,16 @@
               "value": "0.25 at a time."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One speed for all books",
-              "value": "It syncs when iCloud sync is on."
+              "value": "On this device."
             }
           ],
           "since": [
@@ -422,10 +434,16 @@
               "value": "The page catches up when you come back to Leaf."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One setting for all books",
-              "value": "It syncs when iCloud sync is on."
+              "value": "On this device."
             }
           ],
           "since": [
@@ -501,10 +519,16 @@
               "value": "It is saved once."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "An ordinary highlight",
-              "value": "Saved with the book. It syncs when iCloud sync is on."
+              "value": "Saved with the book."
             }
           ],
           "since": [
@@ -891,11 +915,13 @@
               "value": "A small file with its listening place stays on the phone."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "Synced",
+              "label": "Your own iCloud Drive",
               "value": "Voice, speed and Follow, when iCloud sync is on."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "Not synced",
               "value": "The listening place, and how fast the voice really speaks, which Leaf uses for its time estimates."

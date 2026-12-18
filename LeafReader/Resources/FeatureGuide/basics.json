@@ -161,10 +161,20 @@
               "value": "Leaf can keep Listen playing and finish a reply that is already under way. It does nothing else there."
             }
           ],
+          "sent": [
+            {
+              "label": "Your voice",
+              "value": "Goes to Apple only if you dictate a question and the phone cannot recognize the speech itself."
+            },
+            {
+              "label": "Your places",
+              "value": "A recovery copy goes to your own iCloud Drive, unless you turn it off."
+            }
+          ],
           "kept": [
             {
               "label": "Location, While Using the App",
-              "value": "Asked when you turn on Remember where I read. Leaf keeps the rounded area on this device and, unless you turn it off, in a recovery copy in your own iCloud Drive."
+              "value": "Asked when you turn on Remember where I read. Leaf keeps the rounded area on this device."
             },
             {
               "label": "Microphone",
@@ -172,7 +182,7 @@
             },
             {
               "label": "Speech recognition",
-              "value": "Asked when you dictate a question. If the phone cannot recognize the speech itself, the audio goes to Apple."
+              "value": "Asked when you dictate a question."
             },
             {
               "label": "Photos, adding only",

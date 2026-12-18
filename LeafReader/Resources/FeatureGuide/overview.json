@@ -183,10 +183,16 @@
               "value": "Load by themselves. There is no switch."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Sent from the start",
               "value": "The Library and Discover ask book sites for their lists, and a Library search that shows no book goes to Z-Library. Nothing goes to an AI until you set one up."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Your changes",
+              "value": "Saved on this device. Most settings also travel with iCloud sync."
             }
           ],
           "since": [
@@ -348,15 +354,11 @@
           ],
           "limits": [
             {
-              "label": "Stays here",
-              "value": "Reading history, the weekly goal and the reminder are not sent anywhere. They can be part of the phone’s backup."
-            },
-            {
-              "label": "Keys and sign-ins",
-              "value": "Stay in the iPhone’s Keychain and go only to the service they belong to."
+              "label": "Offline",
+              "value": "A downloaded book opens without a connection."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Ask Leaf",
               "value": "Your question, the passage and the book’s details go to the AI provider you set up. Translate, a quick prompt, Recap the last scene and Summarize reviews with Ask Leaf send as soon as you tap."
@@ -392,6 +394,16 @@
             {
               "label": "Dictation",
               "value": "Your speech goes to Apple, only if the phone cannot recognize it itself."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Stays here",
+              "value": "Reading history, the weekly goal and the reminder are not sent anywhere. They can be part of the phone’s backup."
+            },
+            {
+              "label": "Keys and sign-ins",
+              "value": "Stay in the iPhone’s Keychain and go only to the service they belong to."
             }
           ],
           "since": [

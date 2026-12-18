@@ -206,6 +206,7 @@ final class FeatureGuideUITests: XCTestCase {
             scrollTo(row, in: app)
             row.tap()
             XCTAssertEqual(element("guide-entry-title", in: app).label, title)
+            XCTAssertEqual(app.staticTexts["Sent"].exists, id != "goals.reminder", "\(id) lists what it sends")
             readThrough(id, in: app)
             back(app)
             element("guide-search-reset", in: app).tap()

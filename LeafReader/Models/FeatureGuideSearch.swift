@@ -6,7 +6,7 @@ struct FeatureGuideSearch {
     init(entries: [FeatureGuideEntry], areaNames: [String: String]) {
         documents = entries.enumerated().map { position, entry in
             let copy = entry.english
-            let lines = copy.where + copy.default + copy.limits + copy.kept + copy.since
+            let lines = copy.where + copy.default + copy.limits + (copy.sent ?? []) + copy.kept + copy.since
             let detail = (copy.moreDetail ?? []).flatMap { block -> [String] in
                 switch block {
                 case .paragraph(let text):

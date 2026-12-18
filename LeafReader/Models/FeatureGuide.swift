@@ -103,6 +103,7 @@ struct FeatureGuideEntry: Decodable, Identifiable {
         let `where`: [Line]
         let `default`: [Line]
         let limits: [Line]
+        let sent: [Line]?
         let kept: [Line]
         let since: [Line]
         let moreDetail: [Detail]?
@@ -296,7 +297,8 @@ struct FeatureGuideCatalog {
         }
         let copy = entry.english
         guard isText(copy.title), (1...2).contains(copy.summary.count), copy.summary.allSatisfy(isText),
-              [copy.where, copy.default, copy.limits, copy.kept, copy.since].allSatisfy(validLines) else {
+              [copy.where, copy.default, copy.limits, copy.kept, copy.since].allSatisfy(validLines),
+              copy.sent.map(validLines) ?? true else {
             throw LoadError.invalid(field: "\(entry.id).copy.en", reason: "Missing title, summary or visible lines")
         }
         for detail in copy.moreDetail ?? [] {

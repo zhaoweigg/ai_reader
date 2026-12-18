@@ -325,7 +325,7 @@
           "default": [
             {
               "label": "Shown",
-              "value": "In a week with at least one question, while Reading history is on."
+              "value": "In a week with at least one question or recap, while Reading history is on."
             }
           ],
           "limits": [

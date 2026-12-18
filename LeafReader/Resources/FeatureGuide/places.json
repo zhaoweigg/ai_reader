@@ -41,18 +41,20 @@
               "value": "Stops new entries. Places already recorded stay."
             }
           ],
-          "kept": [
-            {
-              "label": "On this device only",
-              "value": "Your places, and this switch. They do not sync."
-            },
+          "sent": [
             {
               "label": "A private copy in your iCloud Drive",
               "value": "Once there are places to save, Leaf also keeps a recovery copy in your own iCloud Drive folder, unless you turn that off. It starts on."
             },
             {
               "label": "Nobody else",
-              "value": "Leaf sends your places to no one. Ask Leaf cannot read them."
+              "value": "Leaf sends your places to no one else. Ask Leaf cannot read them."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Your places, and this switch. They do not sync."
             }
           ],
           "since": [
@@ -137,6 +139,12 @@
             {
               "label": "Hidden places",
               "value": "Lists places you hid. Reveal place brings one back."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Recovery copy",
+              "value": "Goes to your own iCloud Drive while Keep a recovery copy is on."
             }
           ],
           "kept": [
@@ -237,14 +245,16 @@
               "value": "Added when you reach the end of the book by reading. Leaf checks your location on that last page."
             }
           ],
+          "sent": [
+            {
+              "label": "Recovery copy",
+              "value": "The same record, in your own iCloud Drive, while Keep a recovery copy is on."
+            }
+          ],
           "kept": [
             {
               "label": "On this device only",
               "value": "The area’s center and size, the local day and the part of the book."
-            },
-            {
-              "label": "Recovery copy",
-              "value": "The same record, in your own iCloud Drive, while Keep a recovery copy is on."
             }
           ],
           "since": [
@@ -545,10 +555,16 @@
               "value": "The … button › Delete this book’s reading places."
             }
           ],
+          "sent": [
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
+            }
+          ],
           "kept": [
             {
               "label": "On this device only",
-              "value": "Maps come from Apple, which sees the area a map shows while it loads."
+              "value": "The visits, and which part of the book each one covers."
             }
           ],
           "since": [
@@ -761,10 +777,16 @@
               "value": "Erases the place and its visits, after asking."
             }
           ],
+          "sent": [
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
+            }
+          ],
           "kept": [
             {
               "label": "On this device only",
-              "value": "Maps come from Apple, which sees the area a map shows while it loads."
+              "value": "Every place and visit. They do not sync."
             }
           ],
           "since": [
@@ -855,10 +877,20 @@
               "value": "Is not shown on the map."
             }
           ],
-          "kept": [
+          "sent": [
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
+            },
             {
               "label": "Not sent",
               "value": "No location leaves the phone to find a name."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In Leaf",
+              "value": "The list of place names is part of the app."
             }
           ],
           "since": [
@@ -1027,14 +1059,20 @@
               "value": "Asks first, then deletes the copy from iCloud Drive. If the folder cannot be reached, try again later."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "What is in the file",
+              "label": "What is in the copy",
               "value": "Each area’s center and size, place names, book titles and authors, and the visits. Leaf does not encrypt the file."
             },
             {
-              "label": "Where it is",
-              "value": "Only in your own iCloud Drive folder."
+              "label": "Where it goes",
+              "value": "Only to your own iCloud Drive folder."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The record the copy is made from. It does not sync."
             }
           ],
           "since": [
@@ -1110,18 +1148,24 @@
               "value": "Each keeps its own places. They are never merged."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "In the phone’s backup",
-              "value": "Only the switches, such as Remember where I read and How precise."
-            },
-            {
-              "label": "Who can read them",
-              "value": "Nobody through Leaf. Ask Leaf cannot read them, and they are not in anything you share or export."
+              "label": "Recovery copy",
+              "value": "Goes to your own iCloud Drive while Keep a recovery copy is on."
             },
             {
               "label": "Apple",
               "value": "Sees the area a map shows while it loads."
+            },
+            {
+              "label": "Nobody else",
+              "value": "Nobody can read them through Leaf. Ask Leaf cannot read them, and they are not in anything you share or export."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the phone’s backup",
+              "value": "Only the switches, such as Remember where I read and How precise."
             }
           ],
           "since": [

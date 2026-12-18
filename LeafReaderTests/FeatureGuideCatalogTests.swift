@@ -21,7 +21,9 @@ final class FeatureGuideCatalogTests: XCTestCase {
     func testLongVisiblePrivacyCopyAndStructuredDisclosure() throws {
         let catalog = try load()
         let copy = try XCTUnwrap(catalog.entry(id: "sync.icloud")?.english)
-        XCTAssertEqual(copy.kept.map(\.label), ["Synthetic record", "Synthetic transfer", "Synthetic retention", "Synthetic deletion"])
+        XCTAssertEqual(copy.sent?.map(\.label), ["Synthetic transfer"])
+        XCTAssertEqual(copy.kept.map(\.label), ["Synthetic record", "Synthetic retention", "Synthetic deletion"])
+        XCTAssertNil(catalog.entry(id: "listen.start")?.english.sent)
         let detail = try XCTUnwrap(copy.moreDetail)
         guard case let .stack(heading, values) = detail.last else {
             return XCTFail("Expected the fixture stack after a paragraph")
@@ -53,6 +55,7 @@ final class FeatureGuideCatalogTests: XCTestCase {
             ("history.json", "\"canonicalFeatureID\": \"history.recording\"", "\"canonicalFeatureID\": \"history.explanation\"", "history.explanation.canonicalFeatureID"),
             ("listen.json", "\"zh-Hans\"", "\"ja\"", "listen.start.searchWords"),
             ("goals.json", "\"destination\": \"goals\"", "\"destination\": \"unsupported\"", "destination"),
+            ("sync.json", "\"label\": \"Synthetic transfer\"", "\"label\": \" \"", "sync.icloud.copy.en"),
             ("sync.json", "\"kind\": \"stack\"", "\"kind\": \"table\"", "kind"),
             ("manifest.json", "\"listen.json\"", "\"../listen.json\"", "listen.file"),
             ("listen.json", "\"firstVersion\": \"1.9.0\"", "\"firstVersion\": \"999.0.0\"", "listen.start.firstVersion"),

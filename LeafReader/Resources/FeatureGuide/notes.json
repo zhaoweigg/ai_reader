@@ -36,10 +36,16 @@
               "value": "A bookmark’s name cannot be changed."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Saved with the book",
-              "value": "On this device. They sync when iCloud sync is on."
+              "value": "On this device."
             }
           ],
           "since": [
@@ -111,14 +117,20 @@
               "value": "Up to 12,000 characters in one highlight."
             }
           ],
-          "kept": [
-            {
-              "label": "Saved beside the book",
-              "value": "The passage, its place and its color. The book file is never changed, a PDF included. They sync when iCloud sync is on."
-            },
+          "sent": [
             {
               "label": "Ask Leaf",
               "value": "While answering you, it can look up your highlights. The passages it uses go to the AI provider you set up."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved beside the book",
+              "value": "The passage, its place and its color. The book file is never changed, a PDF included."
             }
           ],
           "since": [
@@ -201,14 +213,20 @@
               "value": "Up to 20,000 characters."
             }
           ],
-          "kept": [
-            {
-              "label": "Saved with the highlight",
-              "value": "On this device. Notes sync when iCloud sync is on."
-            },
+          "sent": [
             {
               "label": "Ask Leaf",
               "value": "While answering you, it can look up your notes. The ones it uses go to the AI provider you set up."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved with the highlight",
+              "value": "On this device."
             }
           ],
           "since": [
@@ -299,10 +317,16 @@
               "value": "Shortened in the note’s sheet. Show full passage opens the rest."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Saved with the book",
-              "value": "On this device. The lists sync when iCloud sync is on."
+              "value": "On this device."
             }
           ],
           "since": [
@@ -479,6 +503,12 @@
               "value": "Bookmarks, colors, voice notes and dates."
             }
           ],
+          "sent": [
+            {
+              "label": "The file",
+              "value": "Goes only where you send it from the share sheet."
+            }
+          ],
           "kept": [
             {
               "label": "No copy",
@@ -562,18 +592,20 @@
               "value": "Highlights from both are merged one by one. A deleted one does not come back."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "iCloud",
               "value": "With iCloud sync on, they are copied to your sync folder."
             },
             {
-              "label": "Removed books",
-              "value": "With sync on, the sync folder keeps the removed book’s record, including the text of its highlights and notes."
-            },
-            {
               "label": "Ask Leaf",
               "value": "While answering you, it can look up saved passages and notes. The ones it uses go to the AI provider you set up."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Removed books",
+              "value": "With sync on, the sync folder keeps the removed book’s record, including the text of its highlights and notes."
             }
           ],
           "since": [

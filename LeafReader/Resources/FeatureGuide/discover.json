@@ -45,15 +45,17 @@
               "value": "The Popular chip shows the heading Most popular, and For you shows Recommended."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Who is asked",
               "value": "Each list comes from its own site. The request carries no account and nothing about you, apart from Z-Library’s lists, which use your Z-Library account when you have connected one. Prize winners is built into Leaf and asks nobody."
             },
             {
-              "label": "Synced",
+              "label": "Your own iCloud Drive",
               "value": "Which lists show, and their order, when iCloud sync is on."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "On this device only",
               "value": "The chip you last tapped, and the choices inside a list."
@@ -247,15 +249,17 @@
               "value": "Up to 500 characters."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent",
               "value": "The words you search for go to Z-Library, with or without an account."
             },
             {
-              "label": "Synced",
+              "label": "Your own iCloud Drive",
               "value": "Search order, when iCloud sync is on."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "Not kept",
               "value": "What you searched for."
@@ -354,10 +358,16 @@
               "value": "Rows show Connect, and nothing is looked up."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent",
               "value": "With an account connected, the ISBN, or the title and author, of every book that scrolls into view goes to Z-Library as a search."
+            }
+          ],
+          "kept": [
+            {
+              "label": "A book you add",
+              "value": "Saved in your Library, on this device."
             }
           ],
           "since": [
@@ -485,11 +495,13 @@
               "value": "An edition you already added is not downloaded twice. If you had imported the same file, its place and bookmarks stay."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "What is sent",
               "value": "Opening the page asks review sites about this book. Downloading uses your Z-Library account, or Project Gutenberg for a free book."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "On this device",
               "value": "The downloaded book, for reading offline."
@@ -574,19 +586,21 @@
               "value": "Uses web search where your provider has it. Otherwise the AI answers from what it already knows; the label under the summary says which."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "Sent to review sites",
+              "label": "To review sites",
               "value": "The book’s ISBN, or its title, with the author for Open Library. No account is used."
             },
             {
-              "label": "Who receives it",
+              "label": "Which sites",
               "value": "Open Library, 豆瓣 and 微信读书, whichever suit the book, and the New York Times if you saved a key."
             },
             {
-              "label": "Sent for the summary",
+              "label": "For the summary",
               "value": "The title, author, first ISBN and the scores on the page, to your AI provider."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "On this device",
               "value": "Results for the last 60 books, for 7 days."
@@ -685,14 +699,20 @@
               "value": "The sheet says what happened and offers Reload. Website log shows more."
             }
           ],
+          "sent": [
+            {
+              "label": "Z-Library",
+              "value": "Your sign-in, on its own page. After that, your lists, searches and downloads use your account."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "The website address, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "In the iPhone’s Keychain",
               "value": "The session, on this device only. It does not sync."
-            },
-            {
-              "label": "Synced",
-              "value": "The website address, when iCloud sync is on."
             },
             {
               "label": "Disconnect",
@@ -784,14 +804,16 @@
               "value": "Access to the New York Times Books API. Get an NYT Books API key opens the page for it."
             }
           ],
+          "sent": [
+            {
+              "label": "Your key",
+              "value": "Goes only to the New York Times."
+            }
+          ],
           "kept": [
             {
               "label": "In the iPhone’s Keychain",
               "value": "On this device only. It does not sync."
-            },
-            {
-              "label": "Who receives it",
-              "value": "Only the New York Times."
             }
           ],
           "since": [
@@ -876,14 +898,20 @@
               "value": "The shelves cannot be turned off."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "What is sent on opening",
+              "label": "When the Library opens",
               "value": "Leaf asks Z-Library and the Indie bestseller site for their lists, even without an account. Nothing about your books is sent."
             },
             {
-              "label": "What a search sends",
+              "label": "When you search",
               "value": "When no book shows under the tab and format you have chosen, the words you typed go to Z-Library after a short pause."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Not kept",
+              "value": "What you searched for."
             }
           ],
           "since": [
@@ -966,7 +994,7 @@
               "value": "The sites that hold cover pictures see which covers load."
             }
           ],
-          "kept": [
+          "sent": [
             {
               "label": "Z-Library",
               "value": "Receives list requests, your searches and, with an account, a lookup for each chart row on screen."
@@ -982,6 +1010,12 @@
             {
               "label": "Your AI provider",
               "value": "Receives a book’s details only when you tap Summarize reviews with Ask Leaf."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Lists, covers and scores, for a while."
             }
           ],
           "since": [

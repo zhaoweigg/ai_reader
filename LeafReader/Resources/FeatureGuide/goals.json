@@ -35,13 +35,13 @@
             },
             {
               "label": "Show pace",
-              "value": "On, for both goals. It shows Ahead, On track or Behind."
+              "value": "On. It shows Ahead, On track or Behind for both goals and for Today's portion. The switch works at once, without Save."
             }
           ],
           "limits": [
             {
-              "label": "Two Save buttons",
-              "value": "Save on the Reading goals sheet also creates the books goal it is showing, if that year has none. If you want only a weekly goal, save in Time each week, then leave Reading goals with Cancel."
+              "label": "Only a weekly goal",
+              "value": "Save in Time each week, then leave Reading goals with Cancel. Set goal at the top creates the books goal it is showing."
             },
             {
               "label": "In December",
@@ -52,14 +52,16 @@
               "value": "A goal that arrives by sync counts there, but its tile stays hidden until you turn on Show on Library there."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "The books goal and Show pace, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
-              "label": "Synced",
-              "value": "The books goal, when iCloud sync is on."
-            },
-            {
               "label": "On this device only",
-              "value": "The weekly goal, the reminder, Show on Library and Show pace."
+              "value": "The weekly goal, the reminder and Show on Library."
             }
           ],
           "since": [
@@ -83,6 +85,7 @@
         "Books in a year",
         "Show on Library",
         "Show pace",
+        "Set goal",
         "Save",
         "Cancel"
       ],
@@ -138,6 +141,10 @@
             {
               "label": "See the list",
               "value": "Library › tap the goal, or the line under Finished."
+            },
+            {
+              "label": "Put a book back",
+              "value": "In the list, under Left out: Count it."
             }
           ],
           "default": [
@@ -165,13 +172,19 @@
             },
             {
               "label": "Left out",
-              "value": "A book you leave out cannot be put back from the list."
+              "value": "Books you left out or took off are listed under Left out, as long as they were finished in that year."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
             }
           ],
           "kept": [
             {
               "label": "On this device",
-              "value": "The goal and the list of counted books: titles, authors and finish days. They sync when iCloud sync is on."
+              "value": "The goal and the list of counted books: titles, authors and finish days."
             }
           ],
           "since": [
@@ -183,15 +196,15 @@
           "moreDetail": [
             {
               "kind": "stack",
-              "heading": "A finish from another device",
+              "heading": "A finish that is not counted yet",
               "values": [
                 {
-                  "label": "Not counted yet",
-                  "value": "The goal has not seen this finish. Tap Count it to add it."
+                  "label": "Count it",
+                  "value": "Adds the book to this year."
                 },
                 {
                   "label": "Leave out",
-                  "value": "Swipe the row. Leaf does not ask again, and there is no Undo."
+                  "value": "Swipe the row. Leaf does not ask again, and the book moves to Left out."
                 }
               ]
             }
@@ -205,7 +218,8 @@
         "Mark as unfinished",
         "Undo",
         "Count it",
-        "Leave out"
+        "Leave out",
+        "Left out"
       ],
       "searchWords": {
         "en": [
@@ -256,6 +270,10 @@
               "value": "Tap the tile or the line under Finished."
             },
             {
+              "label": "Earlier years",
+              "value": "At the end of the list, under Earlier years."
+            },
+            {
               "label": "Change it",
               "value": "In the list: Edit goal, or End goal and erase this list."
             }
@@ -273,11 +291,13 @@
             },
             {
               "label": "Take off",
-              "value": "Removes a book from the count, with Undo for six seconds."
-            },
+              "value": "Removes a book from the count, with Undo for six seconds. The book moves to Left out, where Count it puts it back."
+            }
+          ],
+          "sent": [
             {
-              "label": "Earlier years",
-              "value": "Once this year has a goal, an earlier year’s list can no longer be opened."
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
             }
           ],
           "kept": [
@@ -287,7 +307,7 @@
             },
             {
               "label": "The list",
-              "value": "On this device. It syncs when iCloud sync is on."
+              "value": "On this device."
             }
           ],
           "since": [
@@ -310,6 +330,7 @@
         "Show on Library",
         "Take off",
         "Undo",
+        "Earlier years",
         "Finished",
         "Ahead",
         "On track",
@@ -365,7 +386,7 @@
             },
             {
               "label": "Then",
-              "value": "Choose a Time and the Days, go back and tap Save."
+              "value": "Choose a Time and the Days, go back and tap Save, or Set goal for a new goal."
             }
           ],
           "default": [
@@ -392,8 +413,8 @@
               "value": "When the goal is met or erased, or its year is over. It does not come back by itself."
             },
             {
-              "label": "Saving",
-              "value": "Save on Reading goals also creates the books goal it is showing, if that year has none. Turning on next year’s reminder replaces this year’s at once."
+              "label": "Next year’s goal",
+              "value": "Turning on next year’s reminder replaces this year’s at once."
             }
           ],
           "kept": [
@@ -445,6 +466,7 @@
         "Time",
         "Days",
         "Save",
+        "Set goal",
         "Open iPhone Settings"
       ],
       "searchWords": {
@@ -646,14 +668,16 @@
               "value": "Its title and author stay in the list."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "The books goal, its list and Show pace, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
-              "label": "Synced",
-              "value": "The books goal and its list, when iCloud sync is on."
-            },
-            {
               "label": "On this device only",
-              "value": "The weekly target, the reminder, Show on Library, Show pace, and the day you last read or listened."
+              "value": "The weekly target, the reminder, Show on Library, and the day you last read or listened."
             },
             {
               "label": "Phone backup",

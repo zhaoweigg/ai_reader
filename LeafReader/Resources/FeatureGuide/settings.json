@@ -40,10 +40,16 @@
               "value": "Keep their own colors."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One choice",
-              "value": "It syncs when iCloud sync is on."
+              "value": "On this device."
             }
           ],
           "since": [
@@ -131,10 +137,16 @@
               "value": "A preset applies to all books at once, and replaces sizes you had set by hand."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "On this device",
-              "value": "The sizes it sets. They sync when iCloud sync is on."
+              "value": "The sizes it sets."
             }
           ],
           "since": [
@@ -234,11 +246,13 @@
               "value": "Is done on the button itself: touch and hold, then drag."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "Synced",
+              "label": "Your own iCloud Drive",
               "value": "Transparency, when iCloud sync is on."
-            },
+            }
+          ],
+          "kept": [
             {
               "label": "On this device only",
               "value": "Where the button sits."
@@ -321,6 +335,12 @@
               "value": "Covers only the time since Leaf was opened."
             }
           ],
+          "sent": [
+            {
+              "label": "A recording or log",
+              "value": "Leaves the phone only if you share it."
+            }
+          ],
           "kept": [
             {
               "label": "What the website log holds",
@@ -328,7 +348,7 @@
             },
             {
               "label": "On this device only",
-              "value": "All three. A recording or log leaves the phone only if you share it."
+              "value": "All three."
             },
             {
               "label": "The touch recording",

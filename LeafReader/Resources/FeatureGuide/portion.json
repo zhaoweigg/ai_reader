@@ -41,10 +41,16 @@
               "value": "Comics, fixed-layout books, and a PDF you have not unlocked."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One plan a book",
-              "value": "Kept on this device. It syncs when iCloud sync is on."
+              "value": "Kept on this device."
             }
           ],
           "since": [
@@ -121,10 +127,16 @@
               "value": "Each book has one stop a day. Marking another asks “Replace today’s stop?”"
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One plan a book",
-              "value": "Kept on this device. It syncs when iCloud sync is on."
+              "value": "Kept on this device."
             }
           ],
           "since": [
@@ -249,10 +261,16 @@
               "value": "Marking a stop never moves the page."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "One stop a book",
-              "value": "Kept on this device. It syncs when iCloud sync is on."
+              "value": "Kept on this device."
             }
           ],
           "since": [
@@ -440,14 +458,20 @@
               "value": "50 to 600 words, or 50 to 900 characters, a minute."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "For all books",
-              "value": "The two speeds and Show pace. They sync when iCloud sync is on."
+              "value": "The two speeds and Show pace."
             },
             {
-              "label": "A different Show pace",
-              "value": "Reading goals has its own switch."
+              "label": "One Show pace",
+              "value": "Reading goals uses the same switch."
             }
           ],
           "since": [
@@ -542,6 +566,12 @@
               "value": "End plan asks first in About this book, but not in the reader."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "It stays set",
@@ -549,7 +579,7 @@
             },
             {
               "label": "One plan a book",
-              "value": "Kept on this device. It syncs when iCloud sync is on."
+              "value": "Kept on this device."
             }
           ],
           "since": [
@@ -699,10 +729,16 @@
               "value": "The line reads “Past today's stop”. Another 10 min beside it starts a new portion from there."
             }
           ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
           "kept": [
             {
               "label": "Whether you passed it",
-              "value": "Kept with the plan. It syncs when iCloud sync is on."
+              "value": "Kept with the plan."
             }
           ],
           "since": [
@@ -948,11 +984,13 @@
               "value": "An ended plan stays ended, and a later day’s stop wins. Sync never moves your page."
             }
           ],
-          "kept": [
+          "sent": [
             {
-              "label": "Synced",
-              "value": "The plan, your reading speeds and Show pace."
-            },
+              "label": "Your own iCloud Drive",
+              "value": "The plan, your reading speeds and Show pace, when iCloud sync is on."
+            }
+          ],
+          "kept": [
             {
               "label": "Not synced",
               "value": "Whether Listen should pause, and how often the pace question was asked."

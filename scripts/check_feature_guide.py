@@ -103,12 +103,14 @@ def check_copy(copy, entry_id):
     keys(copy, f"{entry_id}.copy", ("en",))
     field = f"{entry_id}.copy.en"
     english = copy["en"]
-    keys(english, field, ("title", "summary", *PRIMARY), ("moreDetail",))
+    keys(english, field, ("title", "summary", *PRIMARY), ("sent", "moreDetail"))
     string(english["title"], f"{field}.title")
     summary = strings(english["summary"], f"{field}.summary")
     require(len(summary) <= 2, f"{field}.summary", "expected one or two separate sentences")
     for name in PRIMARY:
         lines(english[name], f"{field}.{name}")
+    if "sent" in english:
+        lines(english["sent"], f"{field}.sent")
     for index, block in enumerate(array(english.get("moreDetail", []), f"{field}.moreDetail", nonempty=False)):
         path = f"{field}.moreDetail[{index}]"
         require(isinstance(block, dict), path, "expected a paragraph or stack object")
