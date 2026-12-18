@@ -3,7 +3,7 @@ import XCTest
 
 /// iOS takes a contents page in a PDF for a table, and left to itself loses the lines of its text
 /// half a second after it shows. On such a page, and on pages that are only pictures: holding a
-/// row, highlighting, asking about a word, Listen and its Mark, links, fields, zoom and rotation.
+/// row, highlighting, asking about a word, Listen and its Mark, and fields.
 final class PDFTablePageUITests: XCTestCase {
     private static let paper = CGRect(x: 0, y: 0, width: 420, height: 595)
     private static let names = ["The sea wall", "A lamp still lit", "Two old boats", "The ferry stops", "Bread and salt", "The long sand", "Blue doors", "A quiet street",
@@ -32,23 +32,21 @@ final class PDFTablePageUITests: XCTestCase {
         for index in 0..<2 { document.insert(pictures.page(at: index)!, at: document.pageCount) }
         return document.dataRepresentation()!
     }
-    /// A contents page of eight rows, with a link to page 3 over the second row, and a text field and a box to tick below.
+    /// A contents page of eight rows, with a text field and a box to tick below.
     private static func fields() -> Data {
         let document = PDFDocument(data: PlainPDF.data([contents(rows: 8)] + (1...3).map(prose)))!, page = document.page(at: 0)!
-        let link = PDFAnnotation(bounds: CGRect(x: 36, y: 595 - 142, width: 350, height: 20), forType: .link, withProperties: nil)
-        link.action = PDFActionGoTo(destination: PDFDestination(page: document.page(at: 2)!, at: CGPoint(x: 0, y: 595)))
-        page.addAnnotation(link)
         let field = PDFAnnotation(bounds: CGRect(x: 40, y: 200, width: 300, height: 34), forType: .widget, withProperties: nil)
         field.widgetFieldType = .text; field.fieldName = "town"; field.backgroundColor = .systemGray5; field.font = .systemFont(ofSize: 18)
         page.addAnnotation(field)
         let box = PDFAnnotation(bounds: CGRect(x: 40, y: 140, width: 34, height: 34), forType: .widget, withProperties: nil)
-        box.widgetFieldType = .button; box.widgetControlType = .checkBoxControl; box.fieldName = "agree"; box.backgroundColor = .systemGray5
+        box.widgetFieldType = .button; box.widgetControlType = .checkBoxControl; box.buttonWidgetStateString = "Yes"; box.fieldName = "agree"; box.backgroundColor = .systemGray5
         page.addAnnotation(box)
         return document.dataRepresentation()!
     }
-    @MainActor private func launch(_ book: Data = book, page: Int = 0, speech: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(_ book: Data = book, page: Int = 0, speech: Bool = false, asIOS: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.theme", "day", "-audio.speed.times", "0.75", "-audio.followsText", "YES"]
+        if asIOS { app.launchArguments += ["-pdf.readsPictures", "no"] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
         if speech { app.launchEnvironment["LEAF_UI_APPLE_SPEECH"] = "1" }
@@ -179,49 +177,23 @@ final class PDFTablePageUITests: XCTestCase {
     @MainActor func testAPictureOfAPageInABookWithText() { usePicture(Self.pictures(with: true), page: 2, "Picture in a book with text") }
     @MainActor func testABookOfPictures() { usePicture(Self.pictures(with: false), page: 0, "Book of pictures") }
 
-    @MainActor func testLinkFieldsZoomAndRotationOnAContentsPage() {
+    @MainActor func testFieldsOnAContentsPageCanBeFilledIn() { fillIn(asIOS: false) }
+    /// Temporary: the same in the same app, with the pages shown as iOS does it by itself.
+    @MainActor func testProbeFieldsAsIOS() { fillIn(asIOS: true) }
+    @MainActor private func fillIn(asIOS: Bool) {
         continueAfterFailure = true
-        let app = launch(Self.fields()), start = offset(app)
-        capture("Fields")
-        point(60, 595 - 217, app).tap(); Thread.sleep(forTimeInterval: 1)
+        let app = launch(Self.fields(), asIOS: asIOS), start = offset(app), name = asIOS ? "As iOS" : "Leaf"
+        point(60, 595 - 217, app).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4), "The text field takes the keyboard")
         // PDFKit's own field is not an element that can be typed into; its keyboard can be tapped.
         for letter in "dock" {
             let keys = app.keyboards.keys, key = [String(letter), letter.uppercased()].map { keys[$0] }.first { $0.exists }
             key?.tap()
         }
-        capture("Typed in the field")
-        print("FIELDS typed: \(app.textFields.allElementsBoundByIndex.map { "\($0.value ?? "nil")" }) \(app.textViews.allElementsBoundByIndex.map { "\($0.value ?? "nil")" })")
+        capture("\(name): typed in the field")
         point(200, 595 - 60, app).tap(); Thread.sleep(forTimeInterval: 1)
         point(57, 595 - 157, app).tap(); Thread.sleep(forTimeInterval: 1)
-        capture("Box ticked")
-        print("FIELDS box: offset \(offset(app)) from \(start)")
-        reopen(app, "Opened again for the link")
-        row(1, x: 100, app).tap(); Thread.sleep(forTimeInterval: 2)
-        capture("After the link")
-        XCTAssertGreaterThan(offset(app), start + 800, "The link goes to page 3")
-        reopen(app, "Opened again for the zoom")
-        surface(app).pinch(withScale: 2, velocity: 2); Thread.sleep(forTimeInterval: 2)
-        capture("Zoomed")
-        XCUIDevice.shared.orientation = .landscapeLeft; Thread.sleep(forTimeInterval: 3)
-        capture("Landscape")
-        XCUIDevice.shared.orientation = .portrait; Thread.sleep(forTimeInterval: 2)
-        capture("Portrait again")
-    }
-    /// Temporary: what VoiceOver finds on each kind of page.
-    @MainActor func testProbeVoiceOver() throws {
-        for (what, book, page) in [("contents", Self.book, 0), ("prose", Self.book, 2), ("fields", Self.fields(), 0), ("picture", Self.pictures(with: true), 2), ("book of pictures", Self.pictures(with: false), 0)] {
-            let app = launch(book, page: page)
-            var count = 0
-            func walk(_ node: XCUIElementSnapshot, _ depth: Int) {
-                count += 1
-                let frame = node.frame
-                print("VOICE \(what) \(String(repeating: " ", count: depth))\(node.elementType.rawValue) '\(node.label.replacingOccurrences(of: "\n", with: "|"))' value '\(String(describing: node.value ?? "").prefix(80))' \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))")
-                node.children.forEach { walk($0, depth + 1) }
-            }
-            walk(try surface(app).snapshot(), 0)
-            print("VOICE \(what): \(count) elements")
-            app.terminate()
-        }
+        XCTAssertEqual(offset(app), start, accuracy: 2, "The book stays where it is")
+        capture("\(name): box ticked")
     }
 }

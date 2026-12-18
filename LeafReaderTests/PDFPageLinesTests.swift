@@ -98,7 +98,7 @@ final class PDFPageLinesTests: XCTestCase {
             let page = try await show(rig, page: index)
             XCTAssertEqual(Self.lost(page), 0, "Letters without a line on page \(index + 1). \(Self.guards)")
             XCTAssertEqual(page.string, unseen.page(at: index)?.string, "The letters keep their order. \(Self.guards)")
-            let row = CGPoint(x: 100, y: 595 - 98 - 6 * 28 - 8)
+            let row = CGPoint(x: 112, y: 595 - 98 - 6 * 28 - 8)
             XCTAssertEqual(page.selectionForWord(at: row)?.string, "Blue", Self.guards)
         }
     }
@@ -132,9 +132,10 @@ final class PDFPageLinesTests: XCTestCase {
         rig.model.highlightReadAloud(nil, range: NSRange(location: 0, length: 0), follow: false)
     }
     func testAPictureOfAPageIsReadInABookWithText() async throws {
-        let rig = try await open(Self.book([.contents, .photo, .picture, .contents]))
-        try await usePicture(rig, page: 2, "mixed book")
-        for index in [0, 3] {
+        let rig = try await open(Self.book([.contents, .photo, .picture, .picture, .contents]))
+        try await usePicture(rig, page: 2, "after a photo")
+        try await usePicture(rig, page: 3, "after another picture")
+        for index in [0, 4] {
             let page = try await show(rig, page: index)
             XCTAssertEqual(Self.lost(page), 0, "Page \(index + 1). \(Self.guards)")
         }
