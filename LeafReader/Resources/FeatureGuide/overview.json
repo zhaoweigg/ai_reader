@@ -264,7 +264,7 @@
             },
             {
               "label": "The goal reminder",
-              "value": "Settings › Reading goals › Reminder. It needs you to allow notifications."
+              "value": "Settings › Reading goals › Reminder. Turn on Remind me to read, allow notifications, then save the yearly goal."
             }
           ],
           "default": [
@@ -308,7 +308,8 @@
           "sign in",
           "first steps",
           "requirements",
-          "voice download"
+          "voice download",
+          "allow reminder notifications"
         ],
         "zh-Hans": [
           "设置",
@@ -318,7 +319,8 @@
           "登录",
           "第一步",
           "需要什么",
-          "下载语音"
+          "下载语音",
+          "开启提醒通知"
         ]
       },
       "firstVersion": null,

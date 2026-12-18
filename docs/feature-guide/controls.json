@@ -191,6 +191,22 @@
       "label": "Reading places",
       "accessibilityID": "openReadingPlaces",
       "destination": null
+    },
+    {
+      "entryID": "goals.reminder",
+      "source": "LeafReader/Views/Goals/GoalReminderView.swift",
+      "page": "GoalReminderView",
+      "label": "Open Settings",
+      "accessibilityID": "goalReminderSettings",
+      "destination": null
+    },
+    {
+      "entryID": "goals.reminder",
+      "source": "LeafReader/Views/Goals/GoalReminderView.swift",
+      "page": "GoalReminderView",
+      "label": "Try again",
+      "accessibilityID": "goalReminderRetry",
+      "destination": null
     }
   ]
 }
