@@ -180,7 +180,7 @@ struct LibraryView: View {
                     if !query.isEmpty { catalogSearch }
                     HStack(spacing: 6) {
                         Image(systemName: "iphone")
-                        Text("At home on your device. Available offline.")
+                        Text("Downloaded books are available offline.").accessibilityIdentifier("libraryOfflineFooter")
                     }.font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).maxY } action: { libraryFooterY = $0 }
                     .padding(.bottom, max(0, viewportHeight - (libraryFooterY - libraryHeaderY)))
@@ -339,9 +339,7 @@ struct LibraryView: View {
             .alert("Remove \(deleting?.title ?? "book")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { book in
                 Button("Remove from library", role: .destructive) { library.remove(book.id); deleting = nil }
                 Button("Cancel", role: .cancel) { deleting = nil }
-            } message: { _ in Text(sync.isConnected
-                ? "This removes the book, its bookmarks and highlights from Leaf on all your devices and from iCloud Drive. Your original file stays in Files."
-                : "This removes the book and its bookmarks from Leaf. Your original file stays in Files.") }
+            } message: { _ in Text(LibraryBookRemoval.message(synced: sync.isConnected)) }
         }
         .modifier(TabChatHost(chat: chat, finishMovingIdentifier: "finishMovingLibraryChatButton", screen: {
             ChatScreen.library({ visible }, list: {
@@ -579,6 +577,7 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: gridSize == .large ? 9 : 5) {
                 BookCover(book: book, coverURL: library.coverURL(book))
                     .overlay(alignment: .top) { coverBadges(book) }
+                    .overlay(alignment: .bottomLeading) { absentBadge(book) }
                 Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 if gridSize != .small {
@@ -672,7 +671,14 @@ struct LibraryView: View {
         guard allowsGridSizes else { return book.isFinished ? Text("Finished") : Text("") }
         var parts = [book.isFinished || book.lastOpenedAt != nil ? ReadingStatus(book).localizedLabel : String(localized: "Unread")]
         if sync.downloading.contains(book.id) { parts.append(String(localized: "Downloading…")) }
-        else if sync.isConnected, !library.isDownloaded(book) { parts.append(String(localized: "In iCloud Drive")) }
+        else {
+            switch sync.file(of: book) {
+            case .here: break
+            case .inICloud: parts.append(String(localized: "In iCloud Drive"))
+            case .notDownloaded: parts.append(String(localized: "Not downloaded"))
+            case .missing: parts.append(String(localized: "File missing"))
+            }
+        }
         return Text(parts.joined(separator: ", "))
     }
 
@@ -731,6 +737,22 @@ struct LibraryView: View {
                 .font(compact ? .system(size: 12, weight: .semibold) : .caption.weight(.semibold)).foregroundStyle(.blue)
                 .padding(innerPadding).background(.thinMaterial, in: .circle).padding(inset)
                 .accessibilityLabel("In iCloud Drive").accessibilityIdentifier("cloudBadge-\(book.title)")
+        }
+    }
+    /// A book whose file is not here while this device does not sync: it cannot open as it is.
+    @ViewBuilder private func absentBadge(_ book: Book) -> some View {
+        let file = sync.file(of: book)
+        if file == .notDownloaded || file == .missing {
+            let name = file == .missing ? Text("File missing") : Text("Not downloaded")
+            let compact = gridSize != .large
+            HStack(spacing: 4) {
+                Image(systemName: file == .missing ? "exclamationmark.triangle" : "icloud.slash")
+                if !compact { name.lineLimit(1).minimumScaleFactor(0.65) }
+            }
+            .font(compact ? .system(size: 12, weight: .semibold) : .caption2.weight(.semibold)).foregroundStyle(.primary)
+            .padding(.horizontal, compact ? 5 : 7).padding(.vertical, 5)
+            .background(.regularMaterial, in: .capsule).padding(compact ? 4 : 6)
+            .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityIdentifier("absentBadge-\(book.title)")
         }
     }
     private var bestsellerShelf: some View {

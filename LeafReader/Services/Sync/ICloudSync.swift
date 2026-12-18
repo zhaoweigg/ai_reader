@@ -14,6 +14,9 @@ final class ICloudSync: ObservableObject {
     @Published private(set) var folderName: String?
     @Published private(set) var cloudBytes: Int64 = 0
     @Published private(set) var downloading: Set<UUID> = []
+    /// Recordings the last sync found neither here nor in iCloud Drive. Their notes and
+    /// passages sync as usual; a device that still has the audio supplies it on its next sync.
+    @Published private(set) var missingRecordings: Set<UUID>
     @Published var keepBooks: Bool { didSet { defaults.set(keepBooks, forKey: Keys.keepBooks); if keepBooks { schedule(after: 0) } } }
 
     var isConnected: Bool { folder != nil }
@@ -34,6 +37,7 @@ final class ICloudSync: ObservableObject {
 
     enum Keys {
         static let bookmark = "sync.folderBookmark", keepBooks = "sync.keepBooks"
+        static let missingRecordings = "sync.missingRecordings"
         static let lastSynced = "sync.lastSynced", stamps = "sync.settingsStamps", snapshot = "sync.settingsSnapshot"
     }
 
@@ -42,6 +46,7 @@ final class ICloudSync: ObservableObject {
         self.library = library; self.portions = portions; self.goals = goals; self.defaults = defaults; self.stateDirectory = stateDirectory
         keepBooks = defaults.object(forKey: Keys.keepBooks) as? Bool ?? true
         lastSynced = defaults.object(forKey: Keys.lastSynced) as? Date
+        missingRecordings = Set((defaults.stringArray(forKey: Keys.missingRecordings) ?? []).compactMap(UUID.init))
         if let folderOverride { connect(folderOverride, persist: false) }
         else if let bookmark = defaults.data(forKey: Keys.bookmark) {
             var stale = false
@@ -73,6 +78,7 @@ final class ICloudSync: ObservableObject {
         defaults.removeObject(forKey: Keys.bookmark)
         try? FileManager.default.removeItem(at: baselineURL)
         goals?.setSyncConnected(false)
+        noteMissingRecordings([])
         status = .off
     }
 
@@ -154,10 +160,17 @@ final class ICloudSync: ObservableObject {
             if keepBooks { await downloadMissing() }
             lastSynced = Date(); defaults.set(lastSynced, forKey: Keys.lastSynced)
             cloudBytes = result.cloudBytes
+            noteMissingRecordings(result.missingRecordings)
             status = .upToDate
         } catch {
             status = .failed(error.localizedDescription)
         }
+    }
+
+    private func noteMissingRecordings(_ ids: Set<UUID>) {
+        guard ids != missingRecordings else { return }
+        missingRecordings = ids
+        defaults.set(ids.map(\.uuidString).sorted(), forKey: Keys.missingRecordings)
     }
 
     struct Exchange {
@@ -167,6 +180,8 @@ final class ICloudSync: ObservableObject {
         var chats: [SyncedConversation]
         var baseline: SyncBaseline
         var cloudBytes: Int64
+        /// Clips a highlight names whose audio is neither on this device nor in iCloud Drive.
+        var missingRecordings: Set<UUID> = []
         /// Today's portion, merged, for books still in the library.
         var portions: [String: PortionRecord] = [:]
         /// Books removed on some device: their portion records go too.
@@ -190,7 +205,7 @@ final class ICloudSync: ObservableObject {
         var records: [SyncedBook] = []
         var newCovers: [String: String] = [:]
         var nextBaseline = SyncBaseline()
-        var removedVoiceNotes: Set<UUID> = []
+        var removedVoiceNotes: Set<UUID> = [], missingRecordings: Set<UUID> = []
         var mergedPortions: [String: PortionRecord] = [:], removedPortions: Set<String> = []
         let cloudCustomCovers = Dictionary(grouping: folder.names(in: folder.customCovers).filter { CustomCoverFiles.fingerprint(of: $0) != nil },
                                            by: { String($0.prefix(64)) })
@@ -231,8 +246,13 @@ final class ICloudSync: ObservableObject {
                     try FileManager.default.createDirectory(at: voiceNotesDirectory, withIntermediateDirectories: true)
                     let local = VoiceNoteFiles(directory: voiceNotesDirectory)
                     let destination = local.url(for: note), cloud = folder.voiceNotes.appendingPathComponent(note.fileName)
-                    if !folder.exists(cloud) {
-                        guard FileManager.default.fileExists(atPath: destination.path) else { throw VoiceNoteError.missingAudio }
+                    if try folder.isAbsent(cloud) {
+                        if try SyncFolder.isAbsent(destination) {
+                            // Nothing to exchange here. The note keeps naming its clip, so a device
+                            // that still has the audio uploads it, and everything else syncs.
+                            missingRecordings.insert(note.id)
+                            continue
+                        }
                         try VoiceNoteFiles.verify(destination, note: note)
                         try folder.upload(destination, to: cloud)
                     }
@@ -334,6 +354,7 @@ final class ICloudSync: ObservableObject {
         return Exchange(records: records, newCovers: newCovers, settings: mergedSettings, chats: mergedChats, baseline: nextBaseline,
                         cloudBytes: folder.size(of: folder.books) + folder.size(of: folder.covers) + folder.size(of: folder.voiceNotes)
                             + folder.size(of: folder.customCovers),
+                        missingRecordings: missingRecordings,
                         portions: mergedPortions, removedPortions: removedPortions,
                         goals: goals.flatMap { exchangeGoals(local: $0, folder: folder) })
     }
@@ -468,6 +489,27 @@ final class ICloudSync: ObservableObject {
         defer { downloading.remove(book.id) }
         try await Task.detached(priority: .userInitiated) { try folder.download(source, to: destination) }.value
         await library.refreshMissingMetadata()
+    }
+
+    /// Where a listed book's file is, for its badge and for opening it.
+    enum BookFile { case here, inICloud, notDownloaded, missing }
+    func file(of book: Book) -> BookFile {
+        if library.isDownloaded(book) { return .here }
+        if isConnected { return .inICloud }
+        // A book that was here for a completed sync has its file in the sync folder.
+        return lastSynced.map { book.importedAt <= $0 } == true ? .notDownloaded : .missing
+    }
+    /// Why a book cannot open while this device is not syncing, and how to get it back.
+    func unavailableNotice(for book: Book) -> LibraryNotice? {
+        switch file(of: book) {
+        case .here, .inICloud: return nil
+        case .notDownloaded:
+            return LibraryNotice(title: String(localized: "“\(book.title)” is not downloaded"),
+                                 message: String(localized: "Reconnect in Settings › iCloud to download this book. Your place, highlights and notes are kept."))
+        case .missing:
+            return LibraryNotice(title: String(localized: "The file of “\(book.title)” is missing"),
+                                 message: String(localized: "Leaf cannot find it on this device. If this book was in iCloud Drive, reconnect in Settings › iCloud to download it. Your place, highlights and notes are kept."))
+        }
     }
 
     private func downloadMissing() async {

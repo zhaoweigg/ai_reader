@@ -210,6 +210,10 @@
             {
               "label": "Exports",
               "value": "Voice notes are not part of an export."
+            },
+            {
+              "label": "A recording that cannot be found",
+              "value": "Its note is kept. Settings › iCloud names it, and the audio comes back when a device that still has it syncs."
             }
           ],
           "sent": [
@@ -243,7 +247,8 @@
           "transcription",
           "audio files",
           "sync recordings",
-          "backup"
+          "backup",
+          "missing recording"
         ],
         "zh-Hans": [
           "录音保存",
@@ -251,7 +256,8 @@
           "转文字",
           "音频文件",
           "同步录音",
-          "录音备份"
+          "录音备份",
+          "录音缺失"
         ]
       },
       "firstVersion": "1.36.0",

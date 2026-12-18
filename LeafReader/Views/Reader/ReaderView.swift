@@ -112,7 +112,7 @@ struct ReaderContent: View {
         #else
         let defaults = UserDefaults.standard
         #endif
-        _audio = StateObject(wrappedValue: ReadAloudSession(bookmarkURL: library.disk?.root.appendingPathComponent("Audio/\(book.id.uuidString).json"), defaults: defaults))
+        _audio = StateObject(wrappedValue: ReadAloudSession(bookmarkURL: library.disk?.listeningPosition(book.id), defaults: defaults))
         _chat = StateObject(wrappedValue: ReaderChatSession.conversation(directory: library.disk?.root.appendingPathComponent("ChatHistory", isDirectory: true), id: book.fingerprint))
         _portion = StateObject(wrappedValue: ReaderPortion(store: library.portions, fingerprint: book.fingerprint))
     }
@@ -326,7 +326,7 @@ struct ReaderContent: View {
             if let model { portionListen.attach(audio: audio, keeper: portion, model: model); model.attachHistoryListen(audio) }
             library.open(book.id)
         }
-        .onDisappear { model.noteHistoryClosed(); audio.stop(); chat.invalidateRecap(); chat.close(); library.places?.stop(); library.flush() }
+        .onDisappear { model.noteHistoryClosed(); audio.stop(); chat.invalidateRecap(); chat.close(); library.places?.stop(); library.flush(); library.forgetReadingFiles(ofRemoved: book) }
         // Where I read: narration starting or pausing ends the stretch that was being recorded.
         .onChange(of: audio.isPlaying) { _, playing in model.isListening = playing; library.places?.stop() }
         #if DEBUG

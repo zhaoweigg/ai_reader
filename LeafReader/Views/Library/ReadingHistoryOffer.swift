@@ -36,7 +36,7 @@ struct ReadingHistoryOffer: View {
     }
     private var keep: some View {
         Button { history.answerOffer(keep: true) } label: {
-            Text("Keep reading history").font(.body.weight(.semibold)).padding(.horizontal, 6)
+            Text("Keep reading history").font(.body.weight(.semibold)).foregroundStyle(theme.onAccent).padding(.horizontal, 6)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).tint(theme.accent)
         .accessibilityIdentifier(allowsDecline ? "historyOfferKeep" : "enableHistoryFromStatistics")

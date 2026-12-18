@@ -183,6 +183,7 @@ final class ReadingStatisticsUITests: XCTestCase {
         XCTAssertTrue(history.waitForExistence(timeout: 5))
         XCTAssertEqual(history.value as? String, "1")
         XCTAssertEqual(places.value as? String, "1")
+        XCTAssertTrue(app.staticTexts["removeBookMessage"].label.hasPrefix("This removes Leaf’s copy with its reading position, bookmarks, highlights, notes, voice recordings, verdict and portion plan."))
         flip(history, to: "0")
         XCTAssertEqual(places.value as? String, "1")
         capture("Day portrait - Independent removal choices")

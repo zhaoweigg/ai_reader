@@ -223,7 +223,7 @@ final class ReaderModel: NSObject, ObservableObject {
     }
     /// Book text for the chat agent, kept per book file so later searches are instant.
     private(set) lazy var bookText = BookTextIndex(source: self, directory: book.flatMap { book in
-        library.disk?.root.appendingPathComponent("ChatIndex/\(book.fingerprint)/v1", isDirectory: true)
+        library.disk?.preparedText(book.fingerprint).appendingPathComponent("v1", isDirectory: true)
     })
     func readingAgentBook(for context: ReadingChatContext) async throws -> ReadingAgentBook? {
         guard isReady, !isLocked, error == nil else { return nil }

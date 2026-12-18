@@ -124,6 +124,9 @@ enum UITestFlag: String, CaseIterable {
     case syncOtherDevice = "LEAF_UI_SYNC_OTHER_DEVICE"
     // With the sync fixture: another device chose a cover from Photos for the synced sample
     case syncCover = "LEAF_UI_SYNC_COVER"
+    // With the sync fixture: an EPUB and a PDF still in iCloud Drive, and a voice note on the synced
+    // sample whose recording is nowhere (UITestSyncFixture.seedMissingRecording)
+    case syncMissingRecording = "LEAF_UI_SYNC_MISSING_RECORDING"
     // Voice
     case voiceNotes = "LEAF_UI_VOICE_NOTES"
     // Web novels

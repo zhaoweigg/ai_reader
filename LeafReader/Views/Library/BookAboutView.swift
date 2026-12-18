@@ -177,7 +177,9 @@ struct BookAboutView: View {
             case .loading:
                 ProgressView("Reading the book’s details…").font(.subheadline).accessibilityIdentifier("aboutDescriptionLoading")
             case .notDownloaded:
-                note("The book is in iCloud Drive and not on this iPhone yet. Open it once to download it, then its description appears here.")
+                note(sync.isConnected
+                     ? "The book is in iCloud Drive and not on this iPhone yet. Open it once to download it, then its description appears here."
+                     : "The book’s file is not on this device. If it is in iCloud Drive, reconnect in Settings › iCloud to download it.")
                     .accessibilityIdentifier("aboutDescriptionMissing")
             case .failed:
                 note("The book’s details could not be read.").accessibilityIdentifier("aboutDescriptionMissing")

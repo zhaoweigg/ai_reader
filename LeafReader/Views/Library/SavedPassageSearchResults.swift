@@ -7,7 +7,7 @@ struct SavedPassageSearchResults: View {
     let search: SavedPassageSearch
     let onOpen: (UUID, String) -> Void
     let onExport: (Book) -> Void
-    @State private var unavailableTitle: String?
+    @State private var unavailable: LibraryNotice?
 
     var body: some View {
         let groups = search.groups(in: library.books)
@@ -23,7 +23,7 @@ struct SavedPassageSearchResults: View {
                     Section {
                         ForEach(group.hits) { hit in
                             Button {
-                                if needsDownload && !sync.isConnected { unavailableTitle = group.book.title }
+                                if let notice = sync.unavailableNotice(for: group.book) { unavailable = notice }
                                 else { onOpen(group.id, hit.locator) }
                             } label: {
                                 HStack(alignment: .center, spacing: 12) {
@@ -67,11 +67,7 @@ struct SavedPassageSearchResults: View {
             }
             .leafFormStyle()
             .scrollDismissesKeyboard(.interactively)
-            .alert("Book needs downloading", isPresented: Binding(get: { unavailableTitle != nil }, set: { if !$0 { unavailableTitle = nil } })) {
-                Button("OK") { unavailableTitle = nil }
-            } message: {
-                Text("Download \(unavailableTitle ?? "this book") before opening this saved passage.")
-            }
+            .alert(item: $unavailable) { Alert(title: Text($0.title), message: Text($0.message), dismissButton: .default(Text("OK"))) }
         }
     }
 }

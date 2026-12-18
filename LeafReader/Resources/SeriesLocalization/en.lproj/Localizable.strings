@@ -104,3 +104,9 @@
 "%d book in %d · Starts 1 Jan" = "%d book in %d · Starts 1 Jan";
 "%d of %d book in %d · Goal met" = "%d of %d book in %d · Goal met";
 "%d of %d book in %d" = "%d of %d book in %d";
+"Not downloaded" = "Not downloaded";
+"File missing" = "File missing";
+"“%@” is not downloaded" = "“%@” is not downloaded";
+"Reconnect in Settings › iCloud to download this book. Your place, highlights and notes are kept." = "Reconnect in Settings › iCloud to download this book. Your place, highlights and notes are kept.";
+"The file of “%@” is missing" = "The file of “%@” is missing";
+"Leaf cannot find it on this device. If this book was in iCloud Drive, reconnect in Settings › iCloud to download it. Your place, highlights and notes are kept." = "Leaf cannot find it on this device. If this book was in iCloud Drive, reconnect in Settings › iCloud to download it. Your place, highlights and notes are kept.";
