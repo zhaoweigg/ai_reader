@@ -786,8 +786,10 @@ extension ICloudSyncTests {
         try tablet.goals?.setGoal(year: year, target: 10, count: tabletCandidates.filter { $0.book == c.fingerprint },
                                   leaveOut: tabletCandidates.filter { $0.book == d.fingerprint })
         XCTAssertEqual(phone.goals?.syncState, .off)
-        phone.sync.choose(folder); tablet.sync.choose(folder)
-        await syncBoth(phone, tablet)
+        // Choosing a folder starts a sync of its own: one device at a time, so neither reads the
+        // folder while the other is still writing to it.
+        phone.sync.choose(folder); await phone.sync.syncNow()
+        tablet.sync.choose(folder); await syncBoth(tablet, phone)
         for device in [phone, tablet] {
             let goal = try XCTUnwrap(device.goals?.file.goal(year))
             XCTAssertEqual(device.goals?.file.goals.count, 1, "One goal: both set generation 0")
