@@ -16,7 +16,7 @@ private struct ReadingStatisticsWeek: View {
     @State private var selected: LocalDay?
     @State private var showWeekGoal = false
     @AppStorage(WeekGoal.defaultsKey) private var weekGoalData: Data?
-    @AppStorage("goals.showPace") private var showGoalPace = true
+    @AppStorage(PortionSettings.showPaceKey) private var showGoalPace = true
     let onOpenBook: (UUID) -> Void
     private var weekGoal: WeekGoal? { WeekGoal.load(weekGoalData) }
 
@@ -62,7 +62,7 @@ private struct ReadingStatisticsWeek: View {
                     dayCard(day, books: week.books, calendar: calendar)
                 }
                 booksCard(week.books)
-                if week.questions > 0 {
+                if week.questions > 0 || week.recaps > 0 {
                     askLeafLink(week)
                 }
                 libraryCard(model.libraryFacts(library.books, during: week.days))
@@ -142,7 +142,7 @@ private struct ReadingStatisticsWeek: View {
     }
 
     private func askLeafLink(_ week: WeekSummary) -> some View {
-        let questionCount = ReadingHistoryWording.questions(week.questions)
+        let questionCount = week.questions > 0 ? ReadingHistoryWording.questions(week.questions) : ReadingHistoryWording.recaps(week.recaps)
         let books = week.books.filter { $0.questions > 0 }.count
         let detail = books > 0 ? questionCount + " · " + ReadingHistoryWording.books(books) : questionCount
         return NavigationLink {

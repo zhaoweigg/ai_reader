@@ -17,7 +17,7 @@ struct LibraryView: View {
     @EnvironmentObject private var history: ReadingHistoryStore
     @Environment(\.readingGoals) private var goals
     @EnvironmentObject private var goalLibraryVisibility: GoalLibraryVisibility
-    @AppStorage("goals.showPace") private var showGoalPace = true
+    @AppStorage(PortionSettings.showPaceKey) private var showGoalPace = true
     @EnvironmentObject private var catalog: ZLibraryStore
     @EnvironmentObject private var discovery: BestsellerStore
     @EnvironmentObject private var sync: ICloudSync

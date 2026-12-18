@@ -897,6 +897,42 @@ extension ICloudSyncTests {
         XCTAssertEqual(tablet.goals?.summary(year: year, library: tablet.library.books)?.counted.first?.title, "Orchard")
     }
 
+    /// A book left out on one device and counted again on the other counts on both.
+    func testGoalCountingALeftOutBookReachesTheOtherDevice() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        phone.library.markFinished(a.id)
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: phone.goals?.candidates(year: year, library: phone.library.books) ?? [])
+        await syncBoth(phone, tablet)
+        let leftOut = try XCTUnwrap(tablet.goals?.summary(year: year, library: tablet.library.books)?.leftOut.first)
+        XCTAssertEqual(leftOut.book, a.fingerprint)
+        try tablet.goals?.count(leftOut, year: year)
+        await syncBoth(tablet, phone)
+        for device in [phone, tablet] {
+            XCTAssertEqual(counted(device), [a.fingerprint])
+            XCTAssertEqual(device.goals?.summary(year: year, library: device.library.books)?.leftOut, [])
+        }
+        XCTAssertEqual(phone.goals?.file, tablet.goals?.file)
+    }
+
+    /// Reading goals' own pace switch, off on one device before the update: both devices settle on
+    /// off, and a later choice on either wins on both, also after that device starts again.
+    func testAGoalPaceSwitchedOffBeforeTheUpdateSettlesOnBothDevices() async throws {
+        let phone = try device(), tablet = try device()
+        phone.defaults.set(false, forKey: PortionSettings.retiredGoalPaceKey)
+        tablet.defaults.set(true, forKey: PortionSettings.showPaceKey)
+        await syncBoth(tablet, phone)
+        XCTAssertTrue(PortionSettings.showsPace(phone.defaults))
+        for device in [phone, tablet] { PortionSettings.adoptGoalPaceSwitch(device.defaults) }
+        await syncBoth(phone, tablet)
+        for device in [phone, tablet] { XCTAssertFalse(PortionSettings.showsPace(device.defaults)) }
+        tablet.defaults.set(true, forKey: PortionSettings.showPaceKey)
+        await syncBoth(tablet, phone)
+        PortionSettings.adoptGoalPaceSwitch(phone.defaults)
+        await syncBoth(phone, tablet)
+        for device in [phone, tablet] { XCTAssertTrue(PortionSettings.showsPace(device.defaults)) }
+    }
+
     func testGoalNothingIsWrittenToTheFolderBeforeAGoalIsSet() async throws {
         let phone = try device()
         let a = try await importText(phone, "Orchard")

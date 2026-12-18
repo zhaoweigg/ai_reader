@@ -37,6 +37,7 @@ final class ReadingGoalsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["How many books would you like to finish in 2027?"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.switches["goalShowOnLibrary"].value as? String, "1")
         XCTAssertEqual(app.switches["goalShowPace"].value as? String, "1")
+        XCTAssertEqual(app.buttons["goalSave"].label, "Set goal")
         capture("Mock 2 Reading goals sheet")
         app.buttons["goalSave"].tap()
         let line = app.buttons["goalLine"]
@@ -126,7 +127,9 @@ final class ReadingGoalsUITests: XCTestCase {
         XCTAssertTrue(leaveOut.waitForExistence(timeout: 5))
         leaveOut.tap()
         XCTAssertTrue(countIt.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["goalCountAgain-平凡的世界"].waitForExistence(timeout: 5))
         app.navigationBars.buttons["Edit goal"].tap()
+        XCTAssertEqual(app.buttons["goalSave"].label, "Save")
         setSwitch("goalShowOnLibrary", to: false, in: app)
         setSwitch("goalShowPace", to: false, in: app)
         app.buttons["goalSave"].tap()
@@ -145,6 +148,76 @@ final class ReadingGoalsUITests: XCTestCase {
         expectCount("3 of 12", app)
         XCTAssertFalse(app.buttons["goalCountIt-平凡的世界"].exists)
         XCTAssertFalse(app.buttons["goalPaceHelp"].exists)
+    }
+
+    /// Left out and taken off, then counted again after a relaunch at the largest text size.
+    @MainActor func testLeftOutBooksCanBeCountedAgain() {
+        let app = launch(fixture: "feb", clock: "2027-02-11")
+        enableLibraryTile(app)
+        let tile = app.buttons["openGoalBooks"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tapVisibleCentre(of: tile, in: app)
+        expectCount("3 of 12", app)
+        let countIt = app.buttons["goalCountIt-平凡的世界"]
+        reveal(countIt, in: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Finished Feb 2 · not counted yet")).firstMatch.exists)
+        capture("Books that count - not counted yet")
+        countIt.swipeLeft()
+        app.buttons["Leave out"].tap()
+        let takeOff = app.buttons["goalTakeOff-Night Ferry"]
+        reveal(takeOff, in: app)
+        tapVisibleCentre(of: takeOff, in: app)
+        let ferry = app.buttons["goalCountAgain-Night Ferry"], pingfan = app.buttons["goalCountAgain-平凡的世界"]
+        XCTAssertTrue(ferry.waitForExistence(timeout: 5))
+        reveal(pingfan, in: app)
+        XCTAssertTrue(app.staticTexts["Left out"].exists)
+        XCTAssertGreaterThanOrEqual(pingfan.frame.height, 44)
+        capture("Books that count - Left out")
+        setReaderOrientation(.landscapeLeft, app: app)
+        reveal(pingfan, in: app)
+        capture("Books that count - Left out, landscape")
+        setReaderOrientation(.portrait, app: app)
+        app.terminate()
+
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        XCTAssertTrue(tile.label.contains("2 of 12"), tile.label)
+        tapVisibleCentre(of: tile, in: app)
+        expectCount("2 of 12", app)
+        reveal(pingfan, in: app)
+        capture("Books that count - Left out, largest text")
+        for (button, count) in [(pingfan, "3 of 12"), (ferry, "4 of 12")] {
+            reveal(button, in: app)
+            tapVisibleCentre(of: button, in: app)
+            XCTAssertTrue(button.waitForNonExistence(timeout: 5))
+            for _ in 0..<5 where !app.staticTexts["goalBookCount"].exists { app.swipeDown() }
+            expectCount(count, app)
+        }
+        XCTAssertFalse(app.staticTexts["Left out"].exists)
+    }
+
+    /// Set from the sheet with no goal yet, Show pace applies at once and Cancel leaves no goal behind.
+    /// The switch reading goals kept before 1.78.2 starts it off here.
+    @MainActor func testShowPaceAppliesWithoutSettingAGoal() {
+        let app = launch(fixture: "december", clock: "2027-01-01") { $0.launchArguments += ["-goals.showPace", "NO"] }
+        openFinished(app)
+        tapVisibleCentre(of: app.buttons["goalOffer"], in: app)
+        let pace = app.switches["goalShowPace"]
+        XCTAssertTrue(pace.waitForExistence(timeout: 5))
+        XCTAssertEqual(pace.value as? String, "0", "The earlier choice moved across")
+        capture("Reading goals with no goal yet, Show pace off")
+        setSwitch("goalShowPace", to: true, in: app)
+        app.navigationBars["Reading goals"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["goalOffer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["goalLine"].exists)
+        app.terminate()
+        app.launchArguments.removeLast(2)
+        app.launch()
+        openFinished(app)
+        tapVisibleCentre(of: app.buttons["goalOffer"], in: app)
+        XCTAssertTrue(pace.waitForExistence(timeout: 5))
+        XCTAssertEqual(pace.value as? String, "1", "Kept without Set goal")
     }
 
     @MainActor func testJunePaceHelpAndEditPreview() {
@@ -181,6 +254,32 @@ final class ReadingGoalsUITests: XCTestCase {
         tapVisibleCentre(of: line, in: app)
         expectCount("9", app)
         XCTAssertFalse(app.buttons["goalPaceHelp"].exists)
+        XCTAssertFalse(app.staticTexts["Earlier years"].exists)
+
+        // With a goal for 2028, the 2027 list stays in reach, and can still be erased.
+        app.navigationBars["Books in 2027"].buttons.firstMatch.tap()
+        openFinished(app)
+        tapVisibleCentre(of: app.buttons["goalOffer"], in: app)
+        app.buttons["goalSave"].tap()
+        let current = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "0 of 12 books in 2028 · On track"), object: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [current], timeout: 5), .completed)
+        tapVisibleCentre(of: line, in: app)
+        expectCount("0 of 12", app)
+        let earlier = app.buttons["goalEarlierYear-2027"]
+        reveal(earlier, in: app)
+        XCTAssertTrue(earlier.label.contains("2027") && earlier.label.contains("9 books"), earlier.label)
+        capture("Books that count - Earlier years")
+        tapVisibleCentre(of: earlier, in: app)
+        XCTAssertTrue(app.navigationBars["Books in 2027"].waitForExistence(timeout: 5))
+        expectCount("9", app)
+        capture("An earlier year's list")
+        let erase = app.buttons["goalErase"]
+        reveal(erase, in: app)
+        tapVisibleCentre(of: erase, in: app)
+        app.buttons["confirmGoalErase"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Books in 2028"].waitForExistence(timeout: 5))
+        XCTAssertTrue(earlier.waitForNonExistence(timeout: 5))
+        expectCount("0 of 12", app)
     }
 
     @MainActor func testClearHistoryLeavesTheGoalAndEraseReturnsToOffer() {

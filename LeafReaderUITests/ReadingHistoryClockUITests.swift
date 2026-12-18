@@ -474,7 +474,7 @@ final class ReadingHistoryOfferUITests: XCTestCase {
         XCTAssertTrue(app.buttons["openReadingPlaces"].exists && app.buttons["openSeries"].exists, "The tile row keeps its tiles")
         XCTAssertGreaterThanOrEqual(card.frame.minX, app.frame.minX); XCTAssertLessThanOrEqual(card.frame.maxX, app.frame.maxX)
         for text in ["Keep a reading history?", "It stays on this iPhone and in its backup. It uses no location and is separate from Where I read.",
-                     "Includes counts of Ask Leaf questions. No question text is copied."] {
+                     "Includes Ask Leaf questions: how many, how they were asked and which model answered. No question or answer text is copied."] {
             XCTAssertTrue(card.staticTexts[text].exists, "The offer says “\(text)”")
         }
         capture(name)

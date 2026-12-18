@@ -14,11 +14,14 @@ struct AskLeafHistoryView: View {
                 HistoryWeekHeading(range: ReadingHistoryWording.week(week.days, calendar: calendar),
                                    total: ReadingHistoryWording.questions(week.total), detail: outcomes(week))
                 HistoryWeekChart(days: week.days, calendar: calendar, questions: true)
-                booksCard(week.books, calendar: calendar)
-                askedCard(week)
+                // A week can hold recaps and no question: then only what Leaf did has something to say.
+                if week.total > 0 {
+                    booksCard(week.books, calendar: calendar)
+                    askedCard(week)
+                }
                 activityCard(week)
-                tokensCard(week.models)
-                Text("Counts only. No question or answer text is kept here. Clearing a chat keeps these counts. Clear reading history removes them.")
+                if week.total > 0 { tokensCard(week.models) }
+                Text("No question or answer text is kept here. Leaf keeps the counts, how each question was asked, the tools and model used, and timing. Clearing a chat keeps these. Clear reading history removes them.")
                     .font(.footnote).historySecondaryForeground()
             } else {
                 HistoryUnavailable()

@@ -334,8 +334,10 @@ enum PortionSettings {
     static let latinPaceKey = "reading.pace.latin"
     /// Characters a minute for Chinese and Japanese text.
     static let cjkPaceKey = "reading.pace.cjk"
-    /// Whether Ahead, On track and Behind show.
+    /// Whether Ahead, On track and Behind show, in Today's portion and in reading goals alike.
     static let showPaceKey = "reading.showPace"
+    /// Until 1.78.1 reading goals kept a switch of their own, on one device only.
+    static let retiredGoalPaceKey = "goals.showPace"
     static let latinPaceDefault = 200.0
     static let cjkPaceDefault = 300.0
 
@@ -348,6 +350,14 @@ enum PortionSettings {
     static func latinPace(_ defaults: UserDefaults) -> Double { pace(.latin, in: defaults) }
     static func cjkPace(_ defaults: UserDefaults) -> Double { pace(.cjk, in: defaults) }
     static func showsPace(_ defaults: UserDefaults) -> Bool { defaults.object(forKey: showPaceKey) as? Bool ?? true }
+
+    /// Once, at launch: pace switched off for reading goals stays off in the one switch both now
+    /// share, which syncs. The old value is then removed, so it never overrules a later choice.
+    static func adoptGoalPaceSwitch(_ defaults: UserDefaults) {
+        guard defaults.object(forKey: retiredGoalPaceKey) != nil else { return }
+        if !defaults.bool(forKey: retiredGoalPaceKey) { defaults.set(false, forKey: showPaceKey) }
+        defaults.removeObject(forKey: retiredGoalPaceKey)
+    }
 
     static func pace(_ script: PortionScript, in defaults: UserDefaults) -> Double {
         let fallback = script == .latin ? latinPaceDefault : cjkPaceDefault

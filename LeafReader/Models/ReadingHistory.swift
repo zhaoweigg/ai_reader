@@ -156,6 +156,7 @@ struct WeekSummary: Equatable {
     var books: [BookWeek]         // most minutes first
     var outsideQuestions: Int     // questions asked outside a book
     var since: LocalDay?
+    var recaps = 0                // counted apart from questions
     var read: Int { days.reduce(0) { $0 + $1.read } }
     var listened: Int { days.reduce(0) { $0 + $1.listened } }
     var total: Int { read + listened }

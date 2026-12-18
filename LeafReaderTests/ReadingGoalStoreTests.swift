@@ -234,6 +234,132 @@ final class ReadingGoalStoreTests: XCTestCase {
         XCTAssertFalse(ReadingGoalStore.isUncertain(LocalDay(year: 2028, month: 1, day: 2)))
     }
 
+    // MARK: Left out
+
+    private func summary(_ f: Fixture) throws -> BooksGoalSummary {
+        try XCTUnwrap(f.goals.summary(year: year, library: f.library.books))
+    }
+
+    /// Unticked, left out of the list and taken off: each is listed, and Count it counts it.
+    func testEveryBookLeftOutIsListedAndCanBeCounted() throws {
+        let f = try fixture(["Alpha", "Beta", "Gamma", "Delta"])
+        f.library.markFinished(f.book("Alpha").id)
+        let alpha = try XCTUnwrap(f.goals.candidates(year: year, library: f.library.books).first)
+        try f.goals.setGoal(year: year, target: 12, count: [], leaveOut: [alpha])
+        XCTAssertEqual(try summary(f).leftOut, [alpha], "Unticked when the goal was set")
+        f.library.update(f.book("Beta").id, { $0.finishedAt = Date(); $0.finishedUpdatedAt = Date() }, immediately: true)
+        let beta = try XCTUnwrap(try summary(f).waiting.first)
+        XCTAssertFalse(try summary(f).leftOut.contains(beta), "Not decided yet is not left out")
+        try f.goals.leaveOut(beta, year: year)
+        f.library.markFinished(f.book("Gamma").id)
+        _ = try f.goals.takeOff(year: year, book: "fp-Gamma")
+        XCTAssertEqual(Set(try summary(f).leftOut.map(\.title)), ["Alpha", "Beta", "Gamma"])
+        XCTAssertEqual(try summary(f).count, 0)
+
+        // With no finish in the goal, Count it adds the Library's; with one, only the decision changes.
+        for (title, finishes) in [("Alpha", 2), ("Beta", 3), ("Gamma", 3)] {
+            let book = try XCTUnwrap(try summary(f).leftOut.first { $0.title == title })
+            try f.goals.count(book, year: year)
+            XCTAssertEqual(f.goals.file.goal(year)?.finishes.count, finishes, title)
+            XCTAssertEqual(f.goals.file.goal(year)?.off[book.book].map { [$0.value ? 1 : 0, $0.revision] }, [0, 2], "\(title): a newer edit")
+            XCTAssertFalse(try summary(f).leftOut.contains { $0.title == title })
+            XCTAssertFalse(try summary(f).waiting.contains { $0.title == title })
+        }
+        XCTAssertEqual(try summary(f).count, 3)
+        XCTAssertEqual(f.relaunched().summary(year: year, library: f.library.books)?.count, 3, "Kept after quitting")
+    }
+
+    func testALeftOutBookWithNoFinishThatCouldCountIsNotListed() throws {
+        let f = try fixture()
+        try f.goals.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        f.library.markFinished(f.book("Alpha").id)
+        _ = try f.goals.takeOff(year: year, book: "fp-Alpha")
+        XCTAssertEqual(try summary(f).leftOut.map(\.title), ["Alpha"])
+        f.library.markUnfinished(f.book("Alpha").id)
+        XCTAssertEqual(try summary(f).leftOut, [], "Its finish was taken back")
+        // Removed from the Library, the goal still holds the finish and its title.
+        f.library.markFinished(f.book("Beta").id)
+        _ = try f.goals.takeOff(year: year, book: "fp-Beta")
+        f.library.remove(f.book("Beta").id)
+        XCTAssertEqual(try summary(f).leftOut.map(\.title), ["Beta"])
+        // Finished in another year: not this goal's.
+        let lastYear = try XCTUnwrap(Calendar.current.date(byAdding: .year, value: -1, to: Date()))
+        f.library.update(f.book("Gamma").id, { $0.finishedAt = lastYear; $0.finishedUpdatedAt = lastYear }, immediately: true)
+        _ = try f.goals.takeOff(year: year, book: "fp-Gamma")
+        XCTAssertEqual(try summary(f).leftOut.map(\.title), ["Beta"])
+    }
+
+    /// A book counted again and later finished where nothing records it (an older Leaf) is offered, not lost.
+    func testABookPutBackWithNoFinishLeftInTheGoalIsOfferedAgain() throws {
+        let f = try fixture()
+        try f.goals.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        f.library.markFinished(f.book("Alpha").id)
+        try f.goals.undo(try f.goals.takeOff(year: year, book: "fp-Alpha"))
+        f.library.markUnfinished(f.book("Alpha").id)
+        XCTAssertEqual(try summary(f).waiting, [])
+        f.library.update(f.book("Alpha").id, { $0.finishedAt = Date().addingTimeInterval(5); $0.finishedUpdatedAt = Date() }, immediately: true)
+        XCTAssertEqual(try summary(f).waiting.map(\.title), ["Alpha"])
+    }
+
+    /// The file as Leaf 1.75.0 to 1.78.1 wrote it: one book taken off, one left out with no finish held.
+    private func olderFile() -> Data {
+        let device = "60A1F1C5-0000-4000-8000-000000000001"
+        return Data("""
+        {"erased":{},"goals":[{"corrections":[],"createdAt":820000000,"createdBy":"\(device)",\
+        "finishes":[{"at":823000000,"author":"Author Alpha","book":"fp-Alpha","day":{"day":30,"month":1,"year":2027},\
+        "device":"\(device)","id":"60A1F1C5-0000-4000-8000-100000000001","kind":"byReading","title":"Alpha","uncertain":false}],\
+        "generation":0,"off":{"fp-Alpha":{"at":823000100,"device":"\(device)","revision":1,"value":true},\
+        "fp-Beta":{"at":823000200,"device":"\(device)","revision":1,"value":true}},\
+        "paceStart":{"day":1,"month":1,"year":2027},"target":{"at":820000000,"device":"\(device)","revision":1,"value":12},"year":2027}],"schema":1}
+        """.utf8)
+    }
+
+    func testAnOlderFileLoadsAndTwoDevicesCountingLeftOutBooksSettleOnOneList() throws {
+        let day = { (month: Int, date: Int) in ReadingGoalStore.gregorian().date(from: DateComponents(year: 2027, month: month, day: date, hour: 12))! }
+        let devices = try (0..<2).map { _ -> Fixture in
+            let f = try fixture(now: { day(2, 20) })
+            try FileManager.default.createDirectory(at: ReadingGoalStore.directory(in: f.root), withIntermediateDirectories: true)
+            try olderFile().write(to: goalFile(f))
+            f.library.update(f.book("Beta").id, { $0.finishedAt = day(2, 2); $0.finishedUpdatedAt = day(2, 2) }, immediately: true)
+            f.goals.reload()
+            return f
+        }
+        let books = { (f: Fixture) in f.goals.summary(year: 2027, library: f.library.books) }
+        for f in devices {
+            XCTAssertEqual(books(f)?.count, 0)
+            XCTAssertEqual(books(f)?.leftOut.map(\.title), ["Alpha", "Beta"], "What was left out before the update is listed")
+        }
+        // Offline: the first counts both, the second counts Beta and then takes it off again.
+        for candidate in books(devices[0])?.leftOut ?? [] { try devices[0].goals.count(candidate, year: 2027) }
+        try devices[1].goals.count(try XCTUnwrap(books(devices[1])?.leftOut.last), year: 2027)
+        _ = try devices[1].goals.takeOff(year: 2027, book: "fp-Beta")
+        let files = devices.map(\.goals.file)
+        devices[0].goals.adopt(files[0].merged(with: files[1])); devices[1].goals.adopt(files[1].merged(with: files[0]))
+        XCTAssertEqual(devices[0].goals.file, devices[1].goals.file)
+        for f in devices {
+            XCTAssertEqual(books(f)?.counted.map(\.title), ["Alpha"], "The newer edit wins on both")
+            XCTAssertEqual(books(f)?.leftOut.map(\.title), ["Beta"])
+        }
+        // Counted once, though each device added a finish of its own.
+        try devices[0].goals.count(try XCTUnwrap(books(devices[0])?.leftOut.first), year: 2027)
+        devices[1].goals.adopt(devices[0].goals.file)
+        for f in devices { XCTAssertEqual(books(f)?.counted.map(\.title), ["Alpha", "Beta"]) }
+        XCTAssertEqual(ReadingGoalStore.decode(try ReadingGoalStore.encode(devices[0].goals.file)), .file(devices[0].goals.file))
+        XCTAssertEqual(devices[0].goals.file.schema, 1, "An older Leaf still reads it")
+    }
+
+    func testErrorsSayWhatHappened() {
+        let words: [(ReadingGoalStore.Failure, String)] = [
+            (.unavailable, "Reading goals can't be read right now. Try again after unlocking this iPhone."),
+            (.noGoal, "This goal is no longer here. It may have been erased on another device."),
+            (.goalExists, "A goal for this year already exists. Reopen Reading goals."),
+            (.invalidTarget, "Choose a number from 1 to 99."),
+            (.pastYear, "That year is over.")
+        ]
+        // The screens show the error's localizedDescription.
+        for (failure, text) in words { XCTAssertEqual((failure as Error).localizedDescription, text) }
+    }
+
     // MARK: The number
 
     func testTheNumberIsOneTo99AndTheSameNumberChangesNothing() throws {

@@ -7,11 +7,13 @@ struct GoalBooksView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var visibility: GoalLibraryVisibility
-    @AppStorage("goals.showPace") private var showPace = true
+    @AppStorage(PortionSettings.showPaceKey) private var showPace = true
 
     let goals: any ReadingGoalQuerying
     let year: Int
     @State private var goal: BooksGoalSummary?
+    /// The goals of the years before this one, latest first.
+    @State private var earlier: [BooksGoalSummary] = []
     @State private var syncState: GoalSyncState = .off
     @State private var today: LocalDay?
     @State private var showingPace = false
@@ -88,6 +90,14 @@ struct GoalBooksView: View {
                 }
                 .listRowBackground(theme.surface)
             }
+            if !goal.leftOut.isEmpty {
+                Section("Left out") {
+                    ForEach(goal.leftOut) { candidate in
+                        leftOutRow(candidate, year: goal.year)
+                    }
+                }
+                .listRowBackground(theme.surface)
+            }
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Reading a book again or removing it keeps it here. Undoing a finish removes only that finish. Each book counts once a year.")
@@ -109,6 +119,19 @@ struct GoalBooksView: View {
                 .font(.subheadline)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+            }
+            if !earlier.isEmpty {
+                Section("Earlier years") {
+                    ForEach(earlier, id: \.year) { past in
+                        NavigationLink {
+                            GoalBooksView(goals: goals, year: past.year)
+                        } label: {
+                            LabeledContent(String(past.year), value: past.count == 1 ? "1 book" : "\(past.count) books")
+                        }
+                        .accessibilityIdentifier("goalEarlierYear-\(past.year)")
+                    }
+                }
+                .listRowBackground(theme.surface)
             }
         }
         .listStyle(.insetGrouped)
@@ -245,8 +268,8 @@ struct GoalBooksView: View {
     private func waitingRow(_ candidate: FinishCandidate, year: Int) -> some View {
         let day = GoalWording.date(candidate.day, calendar: goals.calendar)
         let detail = candidate.uncertain
-            ? "Finished around \(day) on another device · date uncertain · not counted yet"
-            : "Finished \(day) on another device · not counted yet"
+            ? "Finished around \(day) · date uncertain · not counted yet"
+            : "Finished \(day) · not counted yet"
         return bookRow(candidate.title, fingerprint: candidate.book, detail: detail) {
             Button {
                 perform { try goals.count(candidate, year: year) }
@@ -261,6 +284,24 @@ struct GoalBooksView: View {
                 .tint(theme.accent)
         }
         .accessibilityAction(named: Text("Leave out")) { perform { try goals.leaveOut(candidate, year: year) } }
+    }
+
+    private func leftOutRow(_ candidate: FinishCandidate, year: Int) -> some View {
+        let day = GoalWording.date(candidate.day, calendar: goals.calendar)
+        return bookRow(candidate.title, fingerprint: candidate.book,
+                       detail: candidate.uncertain ? "Around \(day) · date uncertain" : "Finished \(day)") {
+            Button {
+                perform {
+                    try goals.count(candidate, year: year)
+                    // The Undo of its Take off has nothing left to put back.
+                    if undo?.book == candidate.book { undo = nil }
+                }
+            } label: {
+                Text("Count it").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("goalCountAgain-\(candidate.title)")
+        }
     }
 
     private func bookRow<Action: View>(_ title: String, fingerprint: String, detail: String,
@@ -312,6 +353,7 @@ struct GoalBooksView: View {
 
     private func refresh() {
         goal = goals.summary(year: year, library: library.books)
+        earlier = goals.years.filter { $0 < year }.reversed().compactMap { goals.summary(year: $0, library: library.books) }
         today = goals.today
         syncState = goals.syncState
     }

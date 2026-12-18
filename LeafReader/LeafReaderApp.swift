@@ -88,6 +88,7 @@ struct LeafReaderApp: App {
             bestsellerShelf = false
         }
         #endif
+        PortionSettings.adoptGoalPaceSwitch(defaults)
         let libraryStore = LibraryStore(root: root, seedSamples: seedSamples)
         _library = StateObject(wrappedValue: libraryStore)
         #if DEBUG

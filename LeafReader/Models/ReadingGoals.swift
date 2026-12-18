@@ -73,7 +73,7 @@ struct CountedBook: Identifiable, Equatable {               // one row of The bo
     var uncertain: Bool
 }
 
-struct FinishCandidate: Identifiable, Equatable {           // a Library finish with no decision in the goal
+struct FinishCandidate: Identifiable, Equatable {           // a finish that could count: not decided yet, or left out
     var id: String { book }
     var book: String
     var title: String
@@ -92,6 +92,7 @@ struct BooksGoalSummary: Equatable {
     var counted: [CountedBook]            // earliest day first
     var waiting: [FinishCandidate]        // "not counted yet"
     var countedBeforeStart: Int           // B: counted books with a day before paceStart
+    var leftOut: [FinishCandidate] = []   // finished in the year but left out or taken off; earliest day first
     var count: Int { counted.count }
 }
 
@@ -110,7 +111,7 @@ struct GoalUndo: Equatable { var year: Int; var generation: Int; var book: Strin
     func setTarget(year: Int, _ target: Int) throws                          // the same number changes nothing
     func takeOff(year: Int, book: String) throws -> GoalUndo
     func undo(_ change: GoalUndo) throws
-    func count(_ candidate: FinishCandidate, year: Int) throws               // Count it
+    func count(_ candidate: FinishCandidate, year: Int) throws               // Count it, also for a book left out
     func leaveOut(_ candidate: FinishCandidate, year: Int) throws            // Leave out
     func erase(year: Int) throws                                             // End goal and erase this list
 }

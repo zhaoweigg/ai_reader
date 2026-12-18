@@ -64,6 +64,10 @@ enum ReadingHistoryWording {
         count == 1 ? String(localized: "1 question") : String(localized: "\(count) questions")
     }
 
+    static func recaps(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 recap") : String(localized: "\(count) recaps")
+    }
+
     static func books(_ count: Int) -> String {
         count == 1 ? String(localized: "1 book") : String(localized: "\(count) books")
     }

@@ -317,7 +317,8 @@ final class ReadingHistoryStore: ObservableObject, ReadingHistoryQuerying, Readi
             return (lhs.card.title, lhs.card.fingerprint) < (rhs.card.title, rhs.card.fingerprint)
         }
         return WeekSummary(days: days.map { row($0, book: nil) }, books: books,
-                           outsideQuestions: asked.filter { $0.book == nil }.count, since: settings.since)
+                           outsideQuestions: asked.filter { $0.book == nil }.count, since: settings.since,
+                           recaps: recapCount(in: inWeek))
     }
 
     func recordingDays(among days: [LocalDay]) -> [LocalDay] {
@@ -370,8 +371,12 @@ final class ReadingHistoryStore: ObservableObject, ReadingHistoryQuerying, Readi
                            unresolved: asked.filter { $0.outcome == nil || $0.outcome == .unknown }.count,
                            books: books, asked: ways, dictated: asked.filter(\.dictated).count,
                            searchedOrRead: asked.filter { $0.outcome == .answered && HistoryCounting.searchedOrRead($0) }.count,
-                           recaps: recaps.filter { inWeek.contains($0.day) }.reduce(0) { $0 + $1.count },
+                           recaps: recapCount(in: inWeek),
                            models: modelRows)
+    }
+
+    private func recapCount(in days: Set<LocalDay>) -> Int {
+        recaps.filter { days.contains($0.day) }.reduce(0) { $0 + $1.count }
     }
 
     func receipt(rule: HistoryRule) -> HistoryReceipt {
