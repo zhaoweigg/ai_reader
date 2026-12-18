@@ -5,10 +5,8 @@ import UIKit
 // Set reading goal: the reminder. One optional, silent notification on the chosen days that never says
 // how the goal is going. It is on this iPhone only and belongs to one goal (`year#generation`).
 //
-// At most seven are pending, one per chosen day, and they are only ever added while Leaf is in front.
-// So after seven scheduled days without opening Leaf nothing more arrives, with no background work,
-// and opening Leaf resumes at the next chosen time with no catch-up. Reading removes the day's
-// request; meeting the goal, erasing it or the year ending removes them all and turns the reminder off.
+// A cycle covers seven chosen days after reading, enabling, or returning to Leaf after a pause.
+// Refreshes only reconcile that window. Requests are added in front with no catch-up or background work.
 // Every rule reads time only through `now` and `calendar`, so each runs as a unit test.
 
 /// The reminder's setting, in the app's defaults under `goals.reminder`. Never synced.
@@ -20,6 +18,14 @@ struct GoalReminderSetting: Codable, Equatable {
     var minute = 30
     /// Calendar weekday numbers, 1 Sunday … 7 Saturday, ascending.
     var weekdays = [2, 3, 4, 5, 6]
+    /// Local scheduling state. Absent in settings saved before cycles were introduced.
+    var cycleStartedAt: Date?
+
+    mutating func validateDays() {
+        weekdays = Array(Set(weekdays.filter { (1...7).contains($0) })).sorted()
+        if weekdays.isEmpty { on = false }
+        if !on { cycleStartedAt = nil }
+    }
 
     static func key(year: Int, generation: Int) -> String { "\(year)#\(generation)" }
     /// The year and generation of a goal key, or nil when it is not one.
@@ -32,7 +38,7 @@ struct GoalReminderSetting: Codable, Equatable {
 
 /// What the reminder needs to know about its goal.
 enum ReminderGoal: Equatable {
-    /// The goal store cannot say (none yet, or a newer Leaf wrote its file): change nothing, add nothing.
+    /// The goal store cannot say (for example, the file cannot be read): leave the queue alone.
     case unknown
     /// No goal with this key: never saved, or erased.
     case missing
@@ -59,6 +65,9 @@ struct ReminderRequest: Equatable {
     var body = GoalReminder.body
     var id: String { Self.id(for: day) }
     static func id(for day: LocalDay) -> String { prefix + day.reminderKey }
+    var dateComponents: DateComponents {
+        DateComponents(year: day.year, month: day.month, day: day.day, hour: hour, minute: minute)
+    }
 }
 
 enum ReminderPermission: Equatable { case notAsked, denied, allowed }
@@ -97,6 +106,8 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
     @Published private(set) var setting: GoalReminderSetting?
     /// The answer to Leaf's notification request, as last read.
     @Published private(set) var permission: ReminderPermission?
+    /// The goal with an incomplete queue, if any. Retrying only fills missing requests in the cycle.
+    @Published private(set) var schedulingFailure: String?
     /// Counts taps on a reminder. The app opens the Library at the top each time it changes.
     @Published private(set) var taps = 0
 
@@ -106,6 +117,7 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
     private let now: () -> Date
     private var lastRead: LocalDay?
     private var isFront = false
+    private var foregroundReturn: Date?
     private var running: Task<Void, Never>?
     private var again = false
     private var subscriptions: Set<AnyCancellable> = []
@@ -121,6 +133,10 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
         self.now = now
         setting = defaults.data(forKey: Keys.setting).flatMap { try? JSONDecoder().decode(GoalReminderSetting.self, from: $0) }
         lastRead = defaults.string(forKey: Keys.lastReadDay).flatMap(LocalDay.init(reminderKey:))
+        if var saved = setting {
+            saved.validateDays()
+            if saved != setting { store(saved) }
+        }
         center.onTap = { [weak self] in
             self?.taps += 1
             #if DEBUG
@@ -157,7 +173,10 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
     /// Saves the setting and schedules from it. Called by Save in Reading goals, never by Cancel.
     func save(_ new: GoalReminderSetting) {
         var new = new
-        new.weekdays = Array(Set(new.weekdays.filter { (1...7).contains($0) })).sorted()
+        new.validateDays()
+        if new.on {
+            new.cycleStartedAt = setting?.on == true && setting?.goal == new.goal ? setting?.cycleStartedAt ?? now() : now()
+        }
         guard new != setting else { return }
         // One reminder for all of Leaf: switching one goal's on replaces another's.
         if !new.on, let setting, setting.goal != new.goal { return }
@@ -173,7 +192,10 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
         return answer == .allowed
     }
 
-    func readPermission() async { permission = await center.permission() }
+    func readPermission() async {
+        refresh()
+        await settle()
+    }
 
     /// Reading or listening on this iPhone, at every page turn, scroll or spoken passage: today needs no reminder.
     func noteReading(at date: Date) {
@@ -182,15 +204,15 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
         lastRead = day
         defaults.set(day.reminderKey, forKey: Keys.lastReadDay)
         center.removePending([ReminderRequest.id(for: day)])
+        refresh()
     }
 
-    /// Leaf came to the front: clear what was delivered, then fill the next seven chosen days.
+    /// Only a return to the front may resume an exhausted cycle.
     func cameToFront() {
+        guard !isFront else { refresh(); return }
         isFront = true
-        Task {
-            await center.removeDelivered()
-            await readPermission()
-        }
+        foregroundReturn = now()
+        Task { await center.removeDelivered() }
         refresh()
     }
 
@@ -215,26 +237,66 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
     }
 
     private func reconcile() async {
+        let answer = await center.permission()
+        guard !again else { return }
+        permission = answer
+        let state = setting.map { goalState($0.goal) }
+        guard state != .unknown else { return }
+
+        let instant = now()
+        let returned = foregroundReturn
+        foregroundReturn = nil
         var desired: [ReminderRequest] = []
         if var current = setting, current.on {
-            switch goalState(current.goal) {
-            case .missing, .ended:
-                // It ends with what it serves, and a later correction does not switch it back on.
+            if case .active(let year) = state {
+                if answer == .allowed {
+                    guard current.cycleStartedAt != nil || isFront else { return }
+                    let start = current.cycleStartedAt ?? instant
+                    var window = Self.requests(for: current, year: year, after: start, calendar: calendar, read: lastRead)
+                    if isFront, let returned, window.count == Self.maxPending,
+                       let last = window.last, let fire = calendar.date(from: last.dateComponents), fire <= returned {
+                        current.cycleStartedAt = returned
+                        window = Self.requests(for: current, year: year, after: returned, calendar: calendar, read: lastRead)
+                    } else if current.cycleStartedAt == nil {
+                        // One bounded window for a legacy setting, without writing a last-read day.
+                        current.cycleStartedAt = start
+                    }
+                    if current != setting { store(current) }
+                    desired = window.filter { request in
+                        calendar.date(from: request.dateComponents).map { $0 > instant } ?? false
+                    }
+                }
+            } else {
+                // A later correction does not switch the reminder back on.
                 current.on = false
+                current.cycleStartedAt = nil
                 store(current)
-            case .unknown:
-                break
-            case .active(let year):
-                desired = Self.requests(for: current, year: year, from: now(), calendar: calendar, read: lastRead)
             }
         }
         let pending = await center.pending()
+        guard !again else { return }
         // A changed request for the same day is replaced by adding it again, while Leaf is in front.
         let replaced = isFront ? Set(desired.map(\.id)) : []
         let stale = pending.filter { !desired.contains($0) && !replaced.contains($0.id) }.map(\.id)
         if !stale.isEmpty { center.removePending(stale) }
+        if desired.isEmpty { schedulingFailure = nil }
         guard isFront else { return }
-        for request in desired where !pending.contains(request) { try? await center.add(request) }
+        let requestsToAdd = desired.filter { !pending.contains($0) }
+        var addFailed = false
+        for request in requestsToAdd {
+            guard isFront, !again else { return }
+            do {
+                try await center.add(request)
+                // Reading can occur while the system is accepting a request for today.
+                if request.day == lastRead { center.removePending([request.id]) }
+            } catch {
+                addFailed = true
+                if !again, pending.contains(where: { $0.id == request.id }) { center.removePending([request.id]) }
+            }
+        }
+        let actual = requestsToAdd.isEmpty ? pending : await center.pending()
+        guard isFront, !again else { return }
+        schedulingFailure = addFailed || !desired.allSatisfy(actual.contains) ? setting?.goal : nil
     }
 
     private func store(_ new: GoalReminderSetting) {
@@ -242,12 +304,15 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
         if let data = try? JSONEncoder().encode(new) { defaults.set(data, forKey: Keys.setting) }
     }
 
-    /// The next chosen days inside the goal's year, at most seven, from now on. Nothing before
-    /// 1 January of the goal's year, nothing after 31 December, none today once read or once past the time.
-    nonisolated static func requests(for setting: GoalReminderSetting, year: Int, from now: Date, calendar: Calendar,
+    /// All dates in the cycle, including dates that have already passed. Entries start after the
+    /// last reading day or the cycle start, whichever is later, and stay within the goal's year.
+    nonisolated static func requests(for setting: GoalReminderSetting, year: Int, after start: Date, calendar: Calendar,
                                      read: LocalDay?) -> [ReminderRequest] {
         guard !setting.weekdays.isEmpty else { return [] }
-        var date = calendar.startOfDay(for: now)
+        var date = calendar.startOfDay(for: start)
+        if let read, let readDate = read.date(in: calendar), let next = calendar.date(byAdding: .day, value: 1, to: readDate) {
+            date = max(date, calendar.startOfDay(for: next))
+        }
         if LocalDay(date, calendar: calendar).year < year, let first = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) {
             date = first
         }
@@ -255,10 +320,13 @@ enum ReminderPermission: Equatable { case notAsked, denied, allowed }
         for _ in 0..<400 where result.count < maxPending {
             let day = LocalDay(date, calendar: calendar)
             if day.year > year { break }
-            if setting.weekdays.contains(calendar.component(.weekday, from: date)), day != read,
+            if setting.weekdays.contains(calendar.component(.weekday, from: date)),
                let fire = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day,
-                                                            hour: setting.hour, minute: setting.minute)), fire > now {
-                result.append(ReminderRequest(day: day, hour: setting.hour, minute: setting.minute))
+                                                            hour: setting.hour, minute: setting.minute)), fire > start,
+               LocalDay(fire, calendar: calendar) == day {
+                // A missing wall-clock time on a spring-forward day moves forward by the gap.
+                let time = calendar.dateComponents([.hour, .minute], from: fire)
+                result.append(ReminderRequest(day: day, hour: time.hour ?? setting.hour, minute: time.minute ?? setting.minute))
             }
             guard let next = calendar.date(byAdding: .day, value: 1, to: date) else { break }
             date = next

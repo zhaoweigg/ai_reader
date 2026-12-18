@@ -35,10 +35,8 @@ import UserNotifications
         content.title = request.title
         content.body = request.body
         // No sound and no badge, ever: both stay unset, and Leaf asks for alerts only.
-        let when = DateComponents(year: request.day.year, month: request.day.month, day: request.day.day,
-                                  hour: request.hour, minute: request.minute)
         try await center.add(UNNotificationRequest(identifier: request.id, content: content,
-                                                   trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+                                                   trigger: UNCalendarNotificationTrigger(dateMatching: request.dateComponents, repeats: false)))
     }
 
     func removePending(_ ids: [String]) { center.removePendingNotificationRequests(withIdentifiers: ids) }
