@@ -908,6 +908,10 @@ final class ReaderPDFView: PDFView {
                 add("line", [line.minX, line.minY, line.width, line.height])
                 report["text"] = selection.string ?? ""
             }
+            if let followedLine { // The place Follow went by, which can be one character's.
+                let place = convert(convert(followedLine.line, from: followedLine.page), to: nil)
+                add("followed", [place.minX, place.minY, place.width, place.height])
+            }
             return (try? JSONSerialization.data(withJSONObject: report)).map { String(decoding: $0, as: UTF8.self) }
         }
         set { super.accessibilityValue = newValue }

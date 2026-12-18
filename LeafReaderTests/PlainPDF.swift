@@ -1,16 +1,21 @@
 import Foundation
 
-/// A PDF of plain text lines, for the engine and the UI tests. Not `UIGraphicsPDFRenderer`: PDFKit
-/// loses the lines of a PDF that iOS drew soon after its pages are on screen, with or without Leaf,
-/// and then selects parts of them only.
+/// A PDF of plain text lines, for the engine and the UI tests.
 enum PlainPDF {
+    /// One piece of text: where it begins from the left and how far its baseline is from the top of the paper.
+    struct Line {
+        var text: String, x: CGFloat = 40, y: CGFloat, size: CGFloat
+    }
     /// Each page's lines, 40 pt from the left; `top` and `spacing` place their baselines from the top of the paper.
-    static func data(_ pages: [[String]], size: CGSize = CGSize(width: 420, height: 595), fontSize: CGFloat, top: CGFloat, spacing: CGFloat) -> Data {
+    static func data(_ pages: [[String]], size: CGSize = CGSize(width: 420, height: 595), fontSize: CGFloat, top: CGFloat, spacing: CGFloat, font: String = "Helvetica") -> Data {
+        data(pages.map { $0.enumerated().map { Line(text: $0.element, y: top + CGFloat($0.offset) * spacing, size: fontSize) } }, size: size, font: font)
+    }
+    static func data(_ pages: [[Line]], size: CGSize = CGSize(width: 420, height: 595), font: String = "Helvetica") -> Data {
         var objects = ["<< /Type /Catalog /Pages 2 0 R >>",
                        "<< /Type /Pages /Count \(pages.count) /Kids [\(pages.indices.map { "\(4 + $0 * 2) 0 R" }.joined(separator: " "))] >>",
-                       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+                       "<< /Type /Font /Subtype /Type1 /BaseFont /\(font) >>"]
         for (index, lines) in pages.enumerated() {
-            let content = lines.enumerated().map { "BT /F1 \(fontSize) Tf 40 \(size.height - top - CGFloat($0.offset) * spacing) Td (\($0.element)) Tj ET" }.joined(separator: "\n")
+            let content = lines.map { "BT /F1 \($0.size) Tf \($0.x) \(size.height - $0.y) Td (\($0.text)) Tj ET" }.joined(separator: "\n")
             objects += ["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 \(size.width) \(size.height)] /Resources << /Font << /F1 3 0 R >> >> /Contents \(5 + index * 2) 0 R >>",
                         "<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream"]
         }
