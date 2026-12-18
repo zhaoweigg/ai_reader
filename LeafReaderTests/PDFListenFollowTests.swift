@@ -548,4 +548,138 @@ final class PDFListenFollowTests: XCTestCase {
         try await settle(rig)
         assertNothingRead(rig, "Follow")
     }
+
+    // MARK: Temporary: what makes PDFKit lose the lines of a page, and whether a public setting prevents it.
+
+    private static func contents(info: String = "") -> Data {
+        let names = ["The sea wall", "A lamp still lit", "Two old boats", "The ferry stops", "Bread and salt", "The long sand", "Blue doors", "A quiet street",
+                     "The ladder lent", "Gulls at noon", "Rain by night", "The north rocks", "A letter home", "The last cart", "White paint", "Before breakfast"]
+        let pages = (1...3).map { page in [PlainPDF.Line(text: "Contents", x: 40, y: 60, size: 22)] + names.enumerated().flatMap { index, name in
+            [PlainPDF.Line(text: "Chapter \(index + 1)  \(name)", x: 40, y: 110 + CGFloat(index) * 28, size: 12),
+             PlainPDF.Line(text: "\(index * 13 + page)", x: 360, y: 110 + CGFloat(index) * 28, size: 12)] } }
+        return PlainPDF.data(pages, info: info)
+    }
+    /// The letters of a page whose line has no place now, of those that have a letter at all.
+    private static func lost(_ page: PDFPage) -> (Int, Int) {
+        let text = (page.string ?? "") as NSString; var lost = 0, all = 0
+        for index in 0..<min(text.length, 400) where !text.substring(with: NSRange(location: index, length: 1)).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            all += 1
+            guard let selection = page.selection(for: NSRange(location: index, length: 1)) else { lost += 1; continue }
+            selection.extendForLineBoundaries()
+            let place = selection.bounds(for: page)
+            if place.isNull || place.isInfinite || !place.minX.isFinite || place.isEmpty { lost += 1 }
+        }
+        return (lost, all)
+    }
+    private func watch(_ name: String, _ document: PDFDocument, seconds: Double = 4, _ during: (Double) -> Void = { _ in }) async throws {
+        let copy = try XCTUnwrap(PDFDocument(data: XCTUnwrap(document.documentURL.flatMap { try? Data(contentsOf: $0) } ?? document.dataRepresentation())))
+        let start = Date(); var changed: [Int: Int] = [:], sounds: [Int: Int] = [:]
+        while Date().timeIntervalSince(start) < seconds {
+            let now = Int(Date().timeIntervalSince(start) * 1000)
+            during(Double(now) / 1000)
+            for index in 0..<2 {
+                guard let page = document.page(at: index), let first = copy.page(at: index) else { continue }
+                if changed[index] == nil, page.string != first.string { changed[index] = now }
+                let length = page.numberOfCharacters
+                if sounds[index] == nil, length > 100, let letter = page.selection(for: NSRange(location: 60, length: 1)) {
+                    letter.extendForLineBoundaries()
+                    if !letter.bounds(for: page).minX.isFinite { sounds[index] = now }
+                }
+            }
+            try await Task.sleep(for: .milliseconds(60))
+        }
+        for index in 0..<2 {
+            guard let page = document.page(at: index) else { continue }
+            let (lost, all) = Self.lost(page)
+            print("LINES \(name), page \(index + 1): \(lost) of \(all) letters without a line; order changed at \(changed[index].map { "\($0) ms" } ?? "never"), line lost at \(sounds[index].map { "\($0) ms" } ?? "never")")
+        }
+    }
+    private func plain(_ document: PDFDocument, _ configure: (PDFView) -> Void = { _ in }) throws -> PDFView {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene); window.frame = CGRect(x: 0, y: 0, width: 390, height: 720)
+        let root = UIViewController(); window.rootViewController = root
+        let view = PDFView(frame: window.bounds); view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        configure(view); root.view.addSubview(view); view.autoScales = true
+        window.makeKeyAndVisible(); self.window = window
+        view.document = document
+        return view
+    }
+
+    func testProbePrevent() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("Contents.pdf"); try Self.contents().write(to: url)
+        func document() throws -> PDFDocument { try XCTUnwrap(PDFDocument(url: url)) }
+
+        // As Leaf shows it, twice: the first time the analysis may have to load first.
+        for turn in 1...2 {
+            let rig = try await open(data: Self.contents())
+            try await watch("Leaf, time \(turn)", try XCTUnwrap(rig.view.document), seconds: 6)
+        }
+        let roomy = try await open(data: Self.contents())
+        roomy.model.spokenTopClearance = 100; roomy.model.spokenBottomClearance = 240
+        try await watch("Leaf, room 100 and 240", try XCTUnwrap(roomy.view.document), seconds: 6)
+
+        var made = try document(), view = try plain(made)
+        try await watch("plain PDFView", made)
+        let before = try XCTUnwrap(document().page(at: 0)?.string), after = try XCTUnwrap(made.page(at: 0)?.string)
+        print("ORDER before <<\(before.prefix(260).replacingOccurrences(of: "\n", with: "|"))>>")
+        print("ORDER after <<\(after.prefix(260).replacingOccurrences(of: "\n", with: "|"))>> length \(before.utf16.count)/\(after.utf16.count)")
+        for (what, set) in [
+            ("markup mode", { $0.isInMarkupMode = true }), ("data detectors on", { $0.setValue(true, forKey: "enableDataDetectors") }),
+            ("data detectors off", { $0.setValue(false, forKey: "enableDataDetectors") }),
+            ("as a book", { $0.displayMode = .twoUpContinuous; $0.displaysAsBook = true }), ("single page", { $0.displayMode = .singlePage }),
+            ("page view controller", { $0.displayMode = .singlePage; $0.usePageViewController(true) }),
+            ("no page breaks, crop box", { $0.displaysPageBreaks = false; $0.displayBox = .cropBox }), ("media box", { $0.displayBox = .mediaBox }),
+            ("no touches", { $0.isUserInteractionEnabled = false }), ("low quality", { $0.interpolationQuality = .none }),
+            ("find interaction", { $0.isFindInteractionEnabled = true }), ("no accessibility", { $0.accessibilityElementsHidden = true }),
+        ] as [(String, (PDFView) -> Void)] {
+            made = try document(); view = try plain(made, set)
+            try await watch(what, made); withExtendedLifetime(view) {}
+        }
+        made = try XCTUnwrap(PDFDocument(data: Self.contents())); view = try plain(made)
+        try await watch("from data", made)
+        made = try document()
+        for index in 0..<3 { let page = made.page(at: index); _ = page?.string; _ = page?.selection(for: NSRange(location: 0, length: page?.numberOfCharacters ?? 0))?.bounds(for: page!) }
+        view = try plain(made)
+        try await watch("read before it shows", made)
+        made = try document(); view = try plain(made)
+        try await watch("markup mode 0.1 s later", made) { if $0 > 0.1 { view.isInMarkupMode = true } }
+        // The analysis leaves the PDFs of Calendar alone: the same page with that name on it tells whether it is the analysis.
+        made = try XCTUnwrap(PDFDocument(data: Self.contents(info: "/Creator (Calendar) /Producer (iOS Version 27.3)"))); view = try plain(made)
+        try await watch("made by Calendar", made)
+        made = try XCTUnwrap(PDFDocument(data: Self.contents(info: "/Creator (Pages) /Producer (iOS Version 27.3)"))); view = try plain(made)
+        try await watch("made by Pages", made)
+        // What has lost its lines: can it have them back?
+        made = try document(); view = try plain(made); try await watch("then the page is put away", made)
+        view.document = nil; try await Task.sleep(for: .milliseconds(300))
+        print("LINES put away: \(Self.lost(try XCTUnwrap(made.page(at: 0))))")
+        if let page = made.page(at: 0) {
+            page.setBounds(page.bounds(for: .cropBox), for: .cropBox); print("LINES bounds set again: \(Self.lost(page))")
+            page.rotation = 90; page.rotation = 0; print("LINES turned and back: \(Self.lost(page))")
+            let fresh = try document(); print("LINES opened again: \(Self.lost(try XCTUnwrap(fresh.page(at: 0))))")
+        }
+    }
+
+    /// A page that is only a picture of text: what PDFKit reads there, when, and whether it reads the same a second time.
+    func testProbeScan() async throws {
+        let lines = PlainPDF.prose(page: 1, lines: 12, width: 34)
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 840, height: 1190)).image { context in
+            UIColor.white.setFill(); context.fill(CGRect(x: 0, y: 0, width: 840, height: 1190))
+            for (index, line) in lines.enumerated() { (line as NSString).draw(at: CGPoint(x: 80, y: 100 + CGFloat(index) * 60), withAttributes: [.font: UIFont.systemFont(ofSize: 34)]) }
+        }
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 420, height: 595)).pdfData { context in
+            for _ in 0..<2 { context.beginPage(); picture.draw(in: CGRect(x: 0, y: 0, width: 420, height: 595)) }
+        }
+        var texts: [String] = []
+        for turn in 1...2 {
+            let rig = try await open(data: data), page = try XCTUnwrap(rig.view.document?.page(at: 0)), start = Date()
+            print("SCAN \(turn): \(page.numberOfCharacters) letters at first")
+            while page.numberOfCharacters == 0, Date().timeIntervalSince(start) < 12 { try await Task.sleep(for: .milliseconds(100)) }
+            print("SCAN \(turn): \(page.numberOfCharacters) letters after \(Int(Date().timeIntervalSince(start) * 1000)) ms, without a line \(Self.lost(page)), <<\((page.string ?? "").prefix(160).replacingOccurrences(of: "\n", with: "|"))>>")
+            texts.append(page.string ?? "")
+        }
+        print("SCAN the same both times: \(texts[0] == texts[1])")
+    }
 }
