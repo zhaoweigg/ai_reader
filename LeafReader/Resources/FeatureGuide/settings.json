@@ -46,7 +46,7 @@
           "since": [
             {
               "label": "First version",
-              "value": "The first one with Leaf guide in Settings."
+              "value": "1.79.0"
             }
           ]
         }
@@ -82,7 +82,7 @@
           "如何使用"
         ]
       },
-      "firstVersion": null,
+      "firstVersion": "1.79.0",
       "related": [
         "overview.features",
         "overview.privacy",
