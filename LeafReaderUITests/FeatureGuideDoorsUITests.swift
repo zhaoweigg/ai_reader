@@ -324,7 +324,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
 
         // A synced library, so the iCloud page has Sync Now and Stop Syncing.
         var app = launch(["LEAF_UI_SYNC_FIXTURE": "1", "LEAF_UI_EMPTY_LIBRARY": "1"])
-        XCTAssertTrue(app.buttons["book-A Field Guide to Slow Days"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 20), "The synced book has arrived")
         check("LibraryView", app)
         app.selectTab("Settings")
         check("SettingsView", app)
@@ -413,8 +413,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         hideControls(app)
         app.buttons["openReaderChat"].tap()
         XCTAssertTrue(app.otherElements["readerChatPanel"].waitForExistence(timeout: 8))
-        app.buttons["chatOptions"].tap()
-        app.buttons["AI settings"].firstMatch.tap()
+        openAISettingsFromChatOptions(app)
         let help = element("guide-help-ai", app: app)
         XCTAssertTrue(help.waitForExistence(timeout: 6))
         XCTAssertTrue(app.frame.contains(help.frame))
@@ -481,8 +480,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         wait("listening is under way", timeout: 30) { self.listened(app) > 1 }
         app.buttons["openReaderChat"].tap()
         XCTAssertTrue(app.otherElements["readerChatPanel"].waitForExistence(timeout: 8))
-        app.buttons["chatOptions"].tap()
-        app.buttons["AI settings"].firstMatch.tap()
+        openAISettingsFromChatOptions(app)
         XCTAssertTrue(element("guide-help-ai", app: app).waitForExistence(timeout: 6))
         @MainActor func rate(_ name: String) -> Double {
             let start = Date(), before = listened(app)
@@ -538,6 +536,16 @@ final class FeatureGuideDoorsUITests: XCTestCase {
     @MainActor private func text(containing words: String, app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
+    /// An empty chat has an AI settings button of its own, which can lie below the panel's edge.
+    @MainActor private func openAISettingsFromChatOptions(_ app: XCUIApplication) {
+        app.buttons["chatOptions"].tap()
+        XCTAssertTrue(app.buttons["configureChatButton"].waitForExistence(timeout: 5))
+        let matches = app.buttons.matching(NSPredicate(format: "label == 'AI settings'")).allElementsBoundByIndex
+        let item = matches.first { abs($0.frame.minX - app.buttons["configureChatButton"].frame.minX) < 2 }
+        XCTAssertNotNil(item, "The menu's own AI settings: \(matches.map(\.frame))")
+        item?.tap()
+    }
+
     @MainActor private func back(_ app: XCUIApplication) { app.navigationBars.buttons.firstMatch.tap() }
 
     @MainActor private func openSettingsRow(_ id: String, app: XCUIApplication) {
