@@ -437,7 +437,7 @@
             },
             {
               "label": "Show pace",
-              "value": "On. It shows Ahead, On track or Behind beside a finish date."
+              "value": "On. It shows Ahead, On track or Behind beside a finish date. In How I read, a change applies when you tap Done."
             }
           ],
           "limits": [

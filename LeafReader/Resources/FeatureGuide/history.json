@@ -175,7 +175,7 @@
                 },
                 {
                   "label": "Ask Leaf",
-                  "value": "How many questions, and about how many books."
+                  "value": "How many questions, and about how many books. In a week with recaps and no questions, how many recaps."
                 },
                 {
                   "label": "From your library",
@@ -353,7 +353,7 @@
           "moreDetail": [
             {
               "kind": "paragraph",
-              "text": "By book, How you asked and What Leaf did give the details. Outside a book means chats on the tabs. Model and tokens is folded away at the end."
+              "text": "By book, How you asked and What Leaf did give the details. In a week with recaps and no questions, only What Leaf did shows. Outside a book means chats on the tabs. Model and tokens is folded away at the end."
             }
           ]
         }
