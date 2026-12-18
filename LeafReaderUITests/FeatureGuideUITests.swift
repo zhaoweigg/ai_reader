@@ -1,0 +1,266 @@
+import XCTest
+
+final class FeatureGuideUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testBrowseDayAndOpenDestination() throws {
+        let app = try launch(geometry: true)
+        registerSceneGeometryCleanup(app: app)
+        enterGuide(app)
+        XCTAssertTrue(element("guide-search", in: app).isHittable)
+        XCTAssertEqual(element("guide-new-history.recording", in: app).value as? String, "Added in 1.10.0")
+        XCTAssertTrue(element("guide-area-overview", in: app).isHittable)
+        attachScreenshot("guide-home-day")
+
+        element("guide-area-overview", in: app).tap()
+        XCTAssertTrue(app.staticTexts["Overview"].exists)
+        XCTAssertTrue(element("guide-entry-places.setup", in: app).isHittable)
+        back(app)
+
+        let area = element("guide-area-history", in: app)
+        XCTAssertEqual(area.value as? String, "2 entries")
+        area.tap()
+        XCTAssertTrue(app.staticTexts["Reading statistics"].exists)
+        attachScreenshot("guide-area-day")
+        element("guide-entry-history.recording", in: app).tap()
+        XCTAssertEqual(element("guide-entry-title", in: app).label, "Reading history")
+        XCTAssertTrue(app.staticTexts["Where"].exists)
+        XCTAssertTrue(app.staticTexts["Default"].exists)
+        XCTAssertTrue(app.staticTexts["Kept"].exists)
+        attachScreenshot("guide-entry-day")
+
+        let open = element("guide-open-history", in: app)
+        scrollTo(open, in: app)
+        XCTAssertEqual(open.label, "Open Reading history")
+        open.tap()
+        assertHistoryDestination(in: app)
+        back(app)
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        back(app)
+        XCTAssertTrue(element("guide-entry-history.recording", in: app).isHittable)
+
+        setReaderOrientation(.landscapeLeft, app: app)
+        XCTAssertTrue(element("guide-entry-history.recording", in: app).isHittable)
+        attachScreenshot("guide-area-day-landscape")
+    }
+
+    func testSearchBackSwipeBackAndOpenKeepTheScrolledResult() throws {
+        let app = try launch(longResults: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        field.tap()
+        field.typeText("reading history\n")
+
+        let top = element("guide-result-history.recording", in: app)
+        XCTAssertTrue(top.isHittable)
+        let targetID = "guide-result-history.scrolling-12"
+        let row = element(targetID, in: app)
+        scrollTo(row, in: app)
+        XCTAssertFalse(top.isHittable)
+        let originalY = row.frame.midY
+        attachScreenshot("guide-search-scrolled-day")
+        row.tap()
+        XCTAssertEqual(element("guide-entry-title", in: app).label, "Reading history, example 12")
+
+        let open = element("guide-open-history", in: app)
+        scrollTo(open, in: app)
+        open.tap()
+        assertHistoryDestination(in: app)
+        back(app)
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        back(app)
+        XCTAssertEqual(field.value as? String, "reading history")
+        XCTAssertTrue(row.isHittable)
+        XCTAssertEqual(row.frame.midY, originalY, accuracy: 8)
+
+        row.tap()
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.45))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.45))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.isHittable)
+        XCTAssertEqual(row.frame.midY, originalY, accuracy: 8)
+    }
+
+    func testChineseSearchNoResultsClearAndFreshSessionWithoutWritesOrRequests() throws {
+        let app = try launch(probes: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        field.tap()
+        field.typeText("朗读")
+        let listen = element("guide-result-listen.start", in: app)
+        XCTAssertTrue(listen.isHittable)
+        attachScreenshot("guide-search-chinese-keyboard-day")
+        listen.tap()
+        back(app)
+        XCTAssertEqual(field.value as? String, "朗读")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+
+        element("guide-search-reset", in: app).tap()
+        field.typeText("guide-proof-pelican-483\n")
+        let clear = element("guide-clear-no-results", in: app)
+        XCTAssertTrue(clear.isHittable)
+        XCTAssertTrue(element("guide-area-overview", in: app).isHittable)
+        attachScreenshot("guide-search-empty-day")
+        clear.tap()
+        XCTAssertTrue(element("guide-new-goals.setup", in: app).isHittable)
+        field.tap()
+        field.typeText("guide-proof-pelican-483\n")
+        back(app)
+
+        app.buttons["Help with Reading history"].tap()
+        XCTAssertEqual(element("guide-entry-title", in: app).label, "Reading history")
+        XCTAssertFalse(element("guide-open-history", in: app).exists)
+        attachScreenshot("guide-help-day")
+        app.buttons["Done"].tap()
+
+        enterGuide(app)
+        XCTAssertEqual(field.value as? String, "Search the guide")
+        element("guide-area-history", in: app).tap()
+        back(app)
+        let search = app.textFields["guide-search"]
+        search.tap()
+        search.typeText("icloud\n")
+        element("guide-result-sync.icloud", in: app).tap()
+        let detail = app.buttons.containing(.staticText, identifier: "More detail").firstMatch
+        scrollTo(detail, in: app)
+        detail.tap()
+        let detailValue = app.staticTexts["A longer value that wraps as the screen narrows or as Dynamic Type grows."]
+        scrollTo(detailValue, in: app)
+        attachScreenshot("guide-disclosure-day")
+        back(app)
+        back(app)
+        app.buttons["Check isolation"].tap()
+        let proof = app.staticTexts["Requests: 0; stores match: true; trap confirmed: true"]
+        XCTAssertTrue(proof.waitForExistence(timeout: 6), element("guide-probe-result", in: app).label)
+
+        app.terminate()
+        app.launch()
+        enterGuide(app)
+        XCTAssertEqual(field.value as? String, "Search the guide")
+        XCTAssertFalse(clear.exists)
+    }
+
+    func testNightAndLargestTextWithReadOnlyRelatedHelp() throws {
+        let app = try launch(theme: "night", largeText: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        XCTAssertTrue(field.isHittable)
+        attachScreenshot("guide-home-night-ax5")
+        field.tap()
+        field.typeText("阅读时间\n")
+        let result = element("guide-result-history.recording", in: app)
+        XCTAssertTrue(result.isHittable)
+        XCTAssertTrue(result.label.contains("Reading statistics"))
+        XCTAssertTrue(result.label.contains("Reading history"))
+        XCTAssertTrue(result.label.contains("Reading history is a test fixture."))
+        attachScreenshot("guide-search-night-ax5")
+        result.tap()
+        let whereLine = app.staticTexts["Where"]
+        scrollTo(whereLine, in: app)
+        XCTAssertTrue(whereLine.isHittable)
+        attachScreenshot("guide-entry-night-ax5")
+        back(app)
+        back(app)
+
+        app.buttons["Help with Reading history"].tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.isHittable)
+        XCTAssertFalse(element("guide-open-history", in: app).exists)
+        XCTAssertLessThan(done.frame.minY, app.frame.height * 0.2, "Accessibility help starts near the top of the screen")
+        attachScreenshot("guide-help-night-ax5")
+        let related = element("guide-related-history.explanation", in: app)
+        scrollTo(related, in: app, attempts: 12)
+        related.tap()
+        XCTAssertEqual(element("guide-entry-title", in: app).label, "Counting time")
+        XCTAssertTrue(done.isHittable)
+        done.tap()
+        XCTAssertTrue(app.buttons["Help with Reading history"].isHittable)
+    }
+
+    private func launch(theme: String = "day", largeText: Bool = false, longResults: Bool = false,
+                        probes: Bool = false, geometry: Bool = false) throws -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-testing"]
+        app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["LEAF_UI_FEATURE_GUIDE_HOST"] = "1"
+        app.launchEnvironment["LEAF_UI_GUIDE_THEME"] = theme
+        app.launchEnvironment["LEAF_UI_GUIDE_LARGE_TEXT"] = largeText ? "1" : "0"
+        app.launchEnvironment["LEAF_UI_GUIDE_PROBES"] = probes ? "1" : "0"
+        app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = geometry ? "1" : "0"
+        app.launchEnvironment["LEAF_UI_GUIDE_FIXTURES"] = try fixtures(longResults: longResults)
+        app.launch()
+        return app
+    }
+
+    private func fixtures(longResults: Bool) throws -> String {
+        let folder = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "FeatureGuide", withExtension: nil))
+        let urls = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        var files = try Dictionary(uniqueKeysWithValues: urls.filter { $0.pathExtension == "json" }.map {
+            ($0.lastPathComponent, try Data(contentsOf: $0))
+        })
+        let history = try XCTUnwrap(files["history.json"])
+        var area = try XCTUnwrap(JSONSerialization.jsonObject(with: history) as? [String: Any])
+        var entries = try XCTUnwrap(area["entries"] as? [[String: Any]])
+        entries[0]["related"] = ["history.explanation"]
+        if longResults {
+            for index in 1...15 {
+                var record = entries[0]
+                record["id"] = "history.scrolling-\(index)"
+                record["firstVersion"] = NSNull()
+                var copy = try XCTUnwrap(record["copy"] as? [String: [String: Any]])
+                copy["en"]?["title"] = "Reading history, example \(index)"
+                record["copy"] = copy
+                entries.append(record)
+            }
+        }
+        area["entries"] = entries
+        files["history.json"] = try JSONSerialization.data(withJSONObject: area)
+        return try JSONEncoder().encode(files).base64EncodedString()
+    }
+
+    private func assertHistoryDestination(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let destination = element("guide-test-destination", in: app)
+        XCTAssertTrue(destination.waitForExistence(timeout: 5), file: file, line: line)
+        XCTAssertEqual(destination.label, "history", file: file, line: line)
+    }
+
+    private func enterGuide(_ app: XCUIApplication) {
+        let row = app.buttons["Leaf guide"]
+        XCTAssertTrue(row.waitForExistence(timeout: 6))
+        if row.isHittable {
+            row.tap()
+        } else {
+            // The geometry fixture can make iOS report a non-hittable Form cell with a valid frame.
+            XCTAssertTrue(app.frame.contains(CGPoint(x: row.frame.midX, y: row.frame.midY)))
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        XCTAssertTrue(app.textFields["guide-search"].waitForExistence(timeout: 5))
+    }
+
+    private func back(_ app: XCUIApplication) {
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func scrollTo(_ target: XCUIElement, in app: XCUIApplication, attempts: Int = 7,
+                          file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<attempts where !target.isHittable {
+            app.swipeUp(velocity: .fast)
+        }
+        XCTAssertTrue(target.isHittable, "Element is visible: \(target)", file: file, line: line)
+    }
+
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

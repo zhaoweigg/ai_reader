@@ -2,6 +2,19 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @main
+enum LeafReaderEntry {
+    @MainActor
+    static func main() {
+        #if DEBUG
+        if UITesting.flag(.featureGuideHost) {
+            UITestFeatureGuideApp.main()
+            return
+        }
+        #endif
+        LeafReaderApp.main()
+    }
+}
+
 struct LeafReaderApp: App {
     @StateObject private var library: LibraryStore
     @StateObject private var aiSettings: AISettingsStore
