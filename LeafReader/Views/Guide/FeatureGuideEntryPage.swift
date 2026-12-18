@@ -27,7 +27,7 @@ struct FeatureGuideArea: View {
     }
 }
 
-/// A4 can present this directly from a settings page with its canonical help entry ID.
+/// A settings page’s entry, read-only, presented over that page.
 struct FeatureGuideHelpSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var textSize
@@ -106,6 +106,11 @@ struct FeatureGuideEntryPage: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("guide-open-\(destination.rawValue)")
+                    } else if !showsAsHelp, let reason = entry.destination?.unavailableReason {
+                        Divider().padding(.horizontal, 16)
+                        Text(verbatim: reason)
+                            .guideRow()
+                            .accessibilityIdentifier("guide-open-unavailable")
                     }
                 }
 
@@ -198,6 +203,16 @@ extension FeatureGuideDestination {
         case .websiteLog: "Z-Library website log"
         case .visitsKeptApart: "Where I read: visits kept apart"
         case .goals: "Reading goals"
+        }
+    }
+
+    /// Shown instead of “Open …” while the page cannot be opened. The other pages always can.
+    var unavailableReason: String? {
+        switch self {
+        case .goals:
+            "Reading goals can’t be opened now, because Leaf could not read your goals file or a newer version of Leaf saved it. Try again when the phone is unlocked or after updating Leaf."
+        case .iCloud, .places, .history, .floatingButton, .ai, .nyt, .websiteLog, .visitsKeptApart:
+            nil
         }
     }
 }

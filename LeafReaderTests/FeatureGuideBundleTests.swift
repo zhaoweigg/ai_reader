@@ -26,18 +26,54 @@ final class FeatureGuideBundleTests: XCTestCase {
 
     func testNewInLeafShowsTheLatestFeatures() throws {
         let new = try bundled().newEntries
-        XCTAssertEqual(new.map(\.id), ["goals.reminder", "goals.weekly", "goals.books"])
-        XCTAssertEqual(new.map(\.english.title), ["Reminder", "Time each week", "Books in a year"])
+        XCTAssertEqual(new.map(\.id), ["settings.guide", "goals.reminder", "goals.weekly"])
+        XCTAssertEqual(new.map(\.english.title), ["Leaf guide", "Reminder", "Time each week"])
     }
 
     func testChineseWordsFindTheirFeature() throws {
         let catalog = try bundled()
-        let search = FeatureGuideSearch(
-            entries: catalog.entries,
-            areaNames: Dictionary(uniqueKeysWithValues: catalog.orderedAreas.map { ($0.id, $0.name) })
-        )
-        XCTAssertEqual(search.results(for: "朗读").first?.id, "listen.start")
-        XCTAssertEqual(search.results(for: "阅读时间").first?.id, "history.recording")
+        let search = try XCTUnwrap(FeatureGuideSearch.bundled)
+        XCTAssertTrue(search.results(for: "指南").map(\.id).contains("settings.guide"))
+        // What people type, and the entry that should come first.
+        for (query, id) in [
+            ("朗读", "listen.start"), ("阅读时间", "history.recording"), ("书架", "library.search"),
+            ("阅读记录", "history.recording"), ("书单", "discover.lists"), ("提醒我", "goals.reminder"),
+            ("连续阅读", "history.statistics"), ("怎么换字体", "reader.appearance"), ("怎么导入书", "library.adding"),
+            ("怎么开护眼模式", "reader.themes"), ("怎么听书", "listen.start"), ("書籤", "notes.bookmarks"),
+            ("閱讀時間", "history.recording"), ("怎麼換字體", "reader.appearance"), ("书签怎么用", "notes.bookmarks"),
+            ("朗读怎么用", "listen.start"), ("同步怎么用", "sync.turn-on"), ("笔记怎么用", "notes.written"),
+            ("朗读功能", "listen.start"), ("笔记功能", "notes.written"), ("怎么设置提醒", "goals.reminder"),
+            ("怎么设置字体", "reader.appearance"), ("怎么设置朗读", "listen.start"), ("怎么删除高亮", "notes.highlights"),
+            ("语言", "basics.languages"), ("怎么改语言", "basics.languages"), ("怎么设置中文", "basics.languages"),
+            ("格式", "reader.formats"), ("支持什么格式", "reader.formats"), ("我的书在哪", "library.search"),
+            ("我的书", "library.search"), ("它会上传我的书吗", "overview.privacy"), ("模型", "ask-leaf.provider"),
+            ("怎么换模型", "ask-leaf.provider"), ("怎么清除高亮", "notes.highlights"), ("怎么加书签", "notes.bookmarks"),
+            ("怎么删除书签", "notes.bookmarks"), ("怎么改提醒时间", "goals.reminder"), ("怎么使用", "overview.features"),
+            ("如何使用", "overview.features"), ("支持epub吗", "reader.formats"), ("能看pdf吗", "reader.formats"),
+            ("mac能用吗", "basics.devices"), ("怎么用chatgpt", "ask-leaf.provider"), ("怎么换背景", "reader.themes"),
+            ("怎么跳页", "reader.controls"), ("怎么重新读", "library.finished"), ("今天的阅读量", "portion.start"),
+            ("今天要读多少", "portion.start"), ("怎么搜索书", "library.search"), ("怎么搜索书里的字", "reader.search"),
+            ("怎么导入PDF", "library.adding"), ("这个app怎么用", "overview.features"), ("有什么功能", "overview.features"),
+            ("设置在哪", "overview.setup"), ("怎么删除一本图书", "library.removing"), ("帮助", "overview.features"),
+            ("功能", "overview.features"), ("怎么用", "overview.features"), ("设置", "overview.setup"),
+            ("删除", "library.removing"), ("功能介绍", "overview.features"), ("介绍", "overview.features"),
+            ("國語", "ask-leaf.dictation"), ("廣東話", "ask-leaf.dictation"), ("朗讀", "listen.start"),
+            ("字體", "reader.appearance"), ("夜间模式怎么开", "reader.themes"), ("怎么导出笔记", "notes.export"),
+            ("收听", "listen.background"), ("锁屏收听", "listen.background"), ("后台", "listen.background"),
+            ("后台能听吗", "listen.background"), ("复制段落", "reader.selection"), ("怎么复制段落", "reader.selection"),
+            ("书签和笔记", "notes.bookmarks"), ("下载超时", "discover.book-page"), ("本地匹配被隐藏", "library.search"),
+            ("书库未找到", "library.search"), ("自动查评分", "library.about"), ("全书库搜索", "library.search"),
+            ("怎么删除书里的笔记", "notes.written"), ("怎么删除书中的高亮", "notes.highlights"), ("怎么删除书里的书签", "notes.bookmarks"),
+            ("删除书", "library.removing"), ("删掉书", "library.removing"), ("怎么删除书", "library.removing"),
+            ("怎么删书", "library.removing"), ("怎么删除书架上的书", "library.removing"), ("怎么删掉书签", "notes.bookmarks"),
+            ("怎么删掉笔记", "notes.written"), ("怎么删掉高亮", "notes.highlights"), ("怎么删掉书里的笔记", "notes.written"),
+            ("怎么删掉书中的高亮", "notes.highlights"), ("怎么删掉书上的书签", "notes.bookmarks"), ("怎么删掉对话", "ask-leaf.panel"),
+            ("怎么删掉书", "library.removing"), ("怎么删掉这本书", "library.removing"), ("听写语言", "ask-leaf.dictation"),
+        ] {
+            XCTAssertEqual(search.results(for: query).first?.id, id, query)
+        }
+        XCTAssertEqual(search.results(for: "书签和笔记").prefix(2).map(\.id), ["notes.bookmarks", "notes.written"])
+        XCTAssertTrue(search.results(for: "天马行空乱写").isEmpty)
         let han = #"\p{Han}"#
         for entry in catalog.entries {
             XCTAssertTrue(entry.searchWords["zh-Hans"]?.contains { $0.range(of: han, options: .regularExpression) != nil } == true, entry.id)
@@ -47,9 +83,14 @@ final class FeatureGuideBundleTests: XCTestCase {
     func testPrivacyPageListsWhatIsSentApartFromWhatIsKept() throws {
         let copy = try XCTUnwrap(bundled().entry(id: "overview.privacy")).english
         XCTAssertEqual(copy.sent?.first?.label, "Ask Leaf")
-        XCTAssertEqual(copy.kept.map(\.label), ["Stays here", "Keys and sign-ins", "Agent traces"])
+        XCTAssertEqual(copy.kept.map(\.label), ["Stays here", "Keys and sign-ins", "Agent traces", "Where I read"])
+        // Two rows say in one sentence what is kept here and what sync copies.
+        let keptAndCopied = ["ask-leaf.sent", "basics.languages"]
         for entry in try bundled().entries {
-            XCTAssertFalse(entry.english.kept.contains { $0.value.contains("AI provider you set up") || $0.value.contains("when iCloud sync is on") }, entry.id)
+            XCTAssertFalse(entry.english.kept.contains { $0.value.contains("AI provider you set up") }, entry.id)
+            XCTAssertEqual(entry.english.kept.contains { $0.value.contains("when iCloud sync is on") }, keptAndCopied.contains(entry.id), entry.id)
+            // What also goes to iCloud Drive or into a backup is not on this device only.
+            XCTAssertFalse(entry.english.kept.contains { $0.label == "On this device only" && !$0.value.contains("Keychain") }, entry.id)
         }
     }
 

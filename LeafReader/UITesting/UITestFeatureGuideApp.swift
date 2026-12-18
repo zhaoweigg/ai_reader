@@ -76,7 +76,7 @@ private struct GuideTestSettings: View {
             .background(theme.canvas)
             .navigationTitle("Settings")
             .navigationDestination(for: GuideTestPage.self) { _ in
-                FeatureGuideHome(catalog: catalog, path: $path) { path.append($0) }
+                FeatureGuideHome(catalog: catalog, search: FeatureGuideSearch(catalog: catalog), path: $path) { path.append($0) }
             }
             .navigationDestination(for: FeatureGuideDestination.self) { destination in
                 Text(verbatim: destination.rawValue)

@@ -2,6 +2,94 @@
   "area": "settings",
   "entries": [
     {
+      "id": "settings.guide",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "Leaf guide",
+          "summary": [
+            "Look up what a feature does, where to find it, how it starts out, and what it sends or keeps.",
+            "You can search in English or Chinese."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Leaf guide."
+            },
+            {
+              "label": "On a page",
+              "value": "The ? at the top of iCloud, Where I read, Reading history and AI settings shows that page’s entry without leaving the page. VoiceOver reads the first one as “Help with iCloud”."
+            }
+          ],
+          "default": [
+            {
+              "label": "The first screen",
+              "value": "Search the guide, the three newest features under New in Leaf, then every area."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Language",
+              "value": "The entries are in English."
+            },
+            {
+              "label": "Open",
+              "value": "Only an entry about a page in Settings can open it. For the rest, follow the path it gives."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "The guide comes with the app and works without a connection. Leaf does not keep what you search for or read in it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.79.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Leaf guide",
+        "Search the guide",
+        "New in Leaf",
+        "Help with iCloud"
+      ],
+      "searchWords": {
+        "en": [
+          "help",
+          "guide",
+          "manual",
+          "instructions",
+          "how to",
+          "what's new",
+          "new features",
+          "question mark"
+        ],
+        "zh-Hans": [
+          "帮助",
+          "指南",
+          "使用说明",
+          "说明书",
+          "手册",
+          "教程",
+          "新功能",
+          "怎么用",
+          "问号",
+          "怎么使用",
+          "如何使用"
+        ]
+      },
+      "firstVersion": "1.79.0",
+      "related": [
+        "overview.features",
+        "overview.privacy",
+        "settings.about"
+      ]
+    },
+    {
       "id": "settings.theme",
       "area": "settings",
       "copy": {
@@ -32,8 +120,8 @@
               "value": "Night, Dusk and Black."
             },
             {
-              "label": "Follow the phone",
-              "value": "Leaf does not switch themes with the phone’s light and dark setting."
+              "label": "Follow this device",
+              "value": "Leaf does not switch themes with this device’s light and dark setting."
             },
             {
               "label": "PDFs and comics",
@@ -96,7 +184,11 @@
           "颜色",
           "黑色",
           "跟随系统",
-          "自动切换"
+          "自动切换",
+          "护眼模式",
+          "暗黑模式",
+          "黑夜模式",
+          "暗色模式"
         ]
       },
       "firstVersion": "1.0.0",
@@ -134,7 +226,7 @@
           "limits": [
             {
               "label": "Every book",
-              "value": "A preset applies to all books at once, and replaces sizes you had set by hand."
+              "value": "A preset applies to all books at once, and replaces sizes you had set by hand. PDFs and comics keep their own layout."
             }
           ],
           "sent": [
@@ -171,6 +263,10 @@
                 {
                   "label": "Large",
                   "value": "24 pt text, 1.8 line spacing, 20 pt side margins."
+                },
+                {
+                  "label": "Also",
+                  "value": "Each one also sets the paragraph spacing and the top and bottom margins."
                 }
               ]
             }
@@ -254,7 +350,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Where the button sits."
             }
           ],
@@ -322,13 +418,13 @@
           "default": [
             {
               "label": "Record reader touches",
-              "value": "Off. The other two only show what Leaf already has."
+              "value": "Off. The other two show what Leaf already has. Test the connection adds to the website log."
             }
           ],
           "limits": [
             {
               "label": "Record reader touches",
-              "value": "Records scroll positions and touch timings, never the book’s text. It stays on until you turn it off, or for a year at most."
+              "value": "Records scroll positions, and where and when you touch the page, never the book’s text. It stays on until you turn it off, or for a year at most."
             },
             {
               "label": "The website log",
@@ -338,7 +434,11 @@
           "sent": [
             {
               "label": "A recording or log",
-              "value": "Leaves the phone only if you share it."
+              "value": "Leaves this device only if you share it."
+            },
+            {
+              "label": "Test the connection",
+              "value": "Contacts the Z-Library website when you tap it, with about ten requests."
             }
           ],
           "kept": [
@@ -347,12 +447,12 @@
               "value": "No cookie values, account details or page addresses."
             },
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "All three."
             },
             {
               "label": "The touch recording",
-              "value": "A file in Leaf’s folder, which the Files app shows. Share recording and Clear recording are beside the switch."
+              "value": "A file in Leaf’s folder, which the Files app shows. It can be part of this device’s backup. Share recording and Clear recording are below the switch."
             }
           ],
           "since": [
@@ -410,7 +510,10 @@
           "Z-Library 打不开",
           "测试连接",
           "反馈问题",
-          "版本号"
+          "版本号",
+          "闪退",
+          "卡顿",
+          "崩溃"
         ]
       },
       "firstVersion": "1.22.2",
@@ -449,7 +552,7 @@
           "limits": [
             {
               "label": "Build number",
-              "value": "Only the first line of the Z-Library website log shows it."
+              "value": "The first line of the Z-Library website log shows it, in brackets after the version."
             }
           ],
           "kept": [
@@ -521,13 +624,13 @@
             },
             {
               "label": "Sign-ins",
-              "value": "Only the optional ones: your AI provider under AI settings, and Z-Library on Discover."
+              "value": "Only the optional ones: your AI provider under AI settings, and Z-Library on Discover. NYT Books connection takes a key instead, and that is optional too."
             }
           ],
           "default": [
             {
               "label": "Language",
-              "value": "Leaf follows the phone’s language. There is no setting for it."
+              "value": "Leaf has no language setting of its own. It uses the language iOS gives it."
             }
           ],
           "limits": [
@@ -545,7 +648,7 @@
             },
             {
               "label": "Brightness",
-              "value": "Leaf has no control of its own. It uses the phone’s brightness."
+              "value": "Leaf has no control of its own. It uses this device’s brightness."
             }
           ],
           "kept": [
@@ -589,7 +692,9 @@
           "没有备份",
           "没有这个设置",
           "亮度",
-          "屏幕亮度"
+          "屏幕亮度",
+          "注册",
+          "注销"
         ]
       },
       "firstVersion": null,

@@ -22,7 +22,7 @@
             },
             {
               "label": "Time each week",
-              "value": "Settings › Reading goals › Time each week, or Library › Reading statistics › Set weekly goal."
+              "value": "Settings › Reading goals › Time each week, or, with Reading history on, Library › Reading statistics › Set weekly goal."
             }
           ],
           "default": [
@@ -61,7 +61,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The weekly goal, the reminder and Show on Library."
             }
           ],
@@ -110,7 +110,9 @@
           "今年读几本",
           "挑战",
           "目标",
-          "目标提醒"
+          "目标提醒",
+          "读书目标",
+          "设置阅读目标"
         ]
       },
       "firstVersion": "1.76.0",
@@ -203,7 +205,7 @@
               "values": [
                 {
                   "label": "Count it",
-                  "value": "Adds the book to this year."
+                  "value": "Adds the book to that year."
                 },
                 {
                   "label": "Leave out",
@@ -238,11 +240,13 @@
           "年度目标",
           "一年读几本",
           "读书数量",
-          "书单",
           "读完几本",
           "年度挑战",
           "计入",
-          "撤销"
+          "撤销",
+          "已读书单",
+          "年度已读书单",
+          "年度阅读目标"
         ]
       },
       "firstVersion": "1.76.0",
@@ -278,7 +282,7 @@
             },
             {
               "label": "Change it",
-              "value": "In the list: Edit goal, or End goal and erase this list."
+              "value": "In the list: Edit goal, until the year is over, or End goal and erase this list."
             }
           ],
           "default": [
@@ -290,7 +294,7 @@
           "limits": [
             {
               "label": "On track",
-              "value": "Within one book of an even pace, up to the end of yesterday. Ahead or Behind means a whole book or more."
+              "value": "Less than one book away from an even pace, up to the end of yesterday. Ahead or Behind means a whole book or more."
             },
             {
               "label": "Take off",
@@ -322,7 +326,7 @@
           "moreDetail": [
             {
               "kind": "paragraph",
-              "text": "An even pace spreads the books still to go from the day you set the goal to 31 December. How pace works, in the list, shows the sum for your goal."
+              "text": "An even pace spreads the books still to go from the day you set the goal, or from 1 January for next year’s, to 31 December. How pace works, in the list, shows the sum for your goal."
             }
           ]
         }
@@ -425,7 +429,7 @@
             },
             {
               "label": "Next year’s goal",
-              "value": "Saving next year’s reminder replaces this year’s reminder. The screen shows the first chosen date in the new year."
+              "value": "Turning on and saving next year’s reminder replaces this year’s reminder. The screen shows the first chosen date in the new year."
             },
             {
               "label": "While Leaf is closed",
@@ -434,7 +438,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Leaf keeps the schedule and its start, plus one date for the last day you read or listened here. The date names no book, is kept even with reminders off, and is separate from Reading history."
             },
             {
@@ -463,7 +467,7 @@
                 },
                 {
                   "label": "Permission turned off",
-                  "value": "On iPhone, the Reading goals row says Off in iPhone Settings. Your saved schedule stays on this device."
+                  "value": "The Reminder row in Reading goals says “Off in iPhone Settings” (on iPad, “Off in Settings”). Your saved schedule stays on this device."
                 }
               ]
             }
@@ -507,7 +511,12 @@
           "定时提醒",
           "提醒暂停",
           "提醒安排失败",
-          "阅读提醒设置"
+          "阅读提醒设置",
+          "提醒我",
+          "读书提醒",
+          "通知设置",
+          "取消提醒",
+          "提醒时间"
         ]
       },
       "firstVersion": "1.78.0",
@@ -530,7 +539,7 @@
           "where": [
             {
               "label": "Set it",
-              "value": "Library › Reading statistics › Set weekly goal."
+              "value": "Settings › Reading goals › Time each week, or, with Reading history on, Library › Reading statistics › Set weekly goal."
             },
             {
               "label": "Also",
@@ -538,7 +547,7 @@
             },
             {
               "label": "Change or end it",
-              "value": "Reading statistics › Edit. End goal is there too."
+              "value": "Settings › Reading goals › Time each week, or Reading statistics › Edit. End goal is there too."
             }
           ],
           "default": [
@@ -563,8 +572,8 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
-              "value": "The target. It does not sync, and it can be part of the phone’s backup."
+              "label": "On this device",
+              "value": "The target. It does not sync, and it can be part of this device’s backup."
             },
             {
               "label": "Clearing reading history",
@@ -643,7 +652,9 @@
           "一周读多久",
           "分钟",
           "习惯",
-          "时间目标"
+          "时间目标",
+          "每周阅读目标",
+          "每周阅读时长"
         ]
       },
       "firstVersion": "1.77.0",
@@ -671,7 +682,7 @@
             },
             {
               "label": "Remove the weekly goal",
-              "value": "Library › Reading statistics › Edit › End goal."
+              "value": "Settings › Reading goals › Time each week › End goal, or Reading statistics › Edit."
             }
           ],
           "default": [
@@ -694,7 +705,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The weekly target, the reminder schedule, and Show on Library stay on this device. The reminder keeps one last-read or last-listened date separately from Reading history."
             },
             {

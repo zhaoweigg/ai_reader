@@ -27,7 +27,7 @@
           "default": [
             {
               "label": "Name",
-              "value": "The chapter’s title, or “Saved at 41%” when there is none."
+              "value": "The chapter’s title, or “Saved at 41%” when there is none. In a PDF, the page, such as “Page 5 of 120”."
             }
           ],
           "limits": [
@@ -80,10 +80,14 @@
           "收藏页面",
           "标记位置",
           "保存位置",
-          "折页",
           "已保存",
           "旋转后书签",
-          "字号变化后书签"
+          "字号变化后书签",
+          "折角",
+          "加书签",
+          "添加书签",
+          "删除书签",
+          "删掉书签"
         ]
       },
       "firstVersion": "1.0.0",
@@ -175,7 +179,9 @@
           "荧光笔",
           "颜色",
           "黄色",
-          "画线"
+          "画线",
+          "删掉高亮",
+          "删掉划线"
         ]
       },
       "firstVersion": "1.9.14",
@@ -282,7 +288,8 @@
           "注释",
           "编辑笔记",
           "读书笔记",
-          "预览添加笔记"
+          "预览添加笔记",
+          "删掉笔记"
         ]
       },
       "firstVersion": "1.9.14",
@@ -425,13 +432,13 @@
             },
             {
               "label": "Book in iCloud",
-              "value": "If the file is not on this phone yet, tapping a saved passage downloads the book first. With sync off, Leaf says how to get it back."
+              "value": "If the file is not on this device yet, tapping a saved passage downloads the book first. With sync off, Leaf says how to get it back."
             }
           ],
           "kept": [
             {
               "label": "Private",
-              "value": "The search runs on the phone. Nothing is sent or saved."
+              "value": "The search runs on this device. Nothing is sent or saved."
             }
           ],
           "since": [
@@ -467,7 +474,9 @@
           "搜索笔记",
           "搜索划线",
           "摘抄",
-          "书摘"
+          "书摘",
+          "搜索书签",
+          "全部书签"
         ]
       },
       "firstVersion": "1.0.0",
@@ -564,7 +573,9 @@
           "读书笔记",
           "书摘",
           "文件",
-          "分享笔记"
+          "分享笔记",
+          "笔记导出",
+          "导出高亮"
         ]
       },
       "firstVersion": "1.48.0",
@@ -582,7 +593,7 @@
           "title": "What is kept of your notes",
           "summary": [
             "Bookmarks, highlights and notes are kept in Leaf’s library file, beside the book.",
-            "They leave the phone only with iCloud sync, an export you share, or an Ask Leaf answer that looks them up."
+            "They leave this device only with iCloud sync, an export you share, or an Ask Leaf answer that looks them up."
           ],
           "where": [
             {
@@ -597,7 +608,7 @@
           "default": [
             {
               "label": "On this device",
-              "value": "Always. They can be part of the phone’s backup."
+              "value": "Always. They can be part of this device’s backup."
             }
           ],
           "limits": [

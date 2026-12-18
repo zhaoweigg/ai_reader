@@ -8,8 +8,8 @@
         "en": {
           "title": "Reading history",
           "summary": [
-            "Leaf can keep a record of how long you read and listen, in which books, and how many questions you ask Ask Leaf.",
-            "It is off until you turn it on, and it stays on this device."
+            "Leaf can track reading and listening time by book and count your questions in Ask Leaf.",
+            "It is off until you turn it on. It does not sync, but it can be part of this device’s backup."
           ],
           "where": [
             {
@@ -39,12 +39,12 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
-              "value": "It does not sync. It can be part of the phone’s backup."
+              "label": "On this device",
+              "value": "It does not sync. It can be part of this device’s backup."
             },
             {
               "label": "Not in it",
-              "value": "Places, book text, and the words of your questions and answers. Ask Leaf cannot read it."
+              "value": "Places, book text, and the words of your questions and answers. Ask Leaf can’t read your reading history."
             },
             {
               "label": "One date kept either way",
@@ -89,7 +89,11 @@
           "读了多久",
           "听书时长",
           "阅读统计",
-          "开启"
+          "开启",
+          "记录",
+          "读书记录",
+          "读书时长",
+          "读书时间"
         ]
       },
       "firstVersion": "1.73.0",
@@ -142,7 +146,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The screen reads this device’s own record and sends nothing."
             }
           ],
@@ -163,7 +167,7 @@
               "values": [
                 {
                   "label": "This week",
-                  "value": "The total time, and how many of the 7 days you read."
+                  "value": "The total time, and on how many of the 7 days you read or listened."
                 },
                 {
                   "label": "Read and Listened",
@@ -217,7 +221,16 @@
           "分钟",
           "小时",
           "周报",
-          "连续天数"
+          "连续天数",
+          "连续阅读",
+          "打卡",
+          "时间",
+          "阅读时间统计",
+          "时长统计",
+          "阅读天数",
+          "阅读数据",
+          "年度报告",
+          "阅读报告"
         ]
       },
       "firstVersion": "1.74.0",
@@ -235,7 +248,7 @@
         "en": {
           "title": "One book’s history",
           "summary": [
-            "How long you read and listened to one book this week, by day, with your Ask Leaf questions."
+            "How long you read and listened to one book this week, by day, with your Ask Leaf question counts."
           ],
           "where": [
             {
@@ -256,7 +269,7 @@
           "limits": [
             {
               "label": "Started on",
-              "value": "Shown when Leaf saw you begin the book. First recorded on means you were already reading when history began."
+              "value": "Shown when Leaf recorded the book from its beginning. First recorded on means you had already begun it."
             },
             {
               "label": "Continue reading",
@@ -265,7 +278,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Nothing is sent or synced."
             }
           ],
@@ -335,12 +348,12 @@
             },
             {
               "label": "Clearing a chat",
-              "value": "Clear conversation keeps these counts. Clear reading history removes them. Explain selection and Summarize selection count under their respective actions when sent as written. Editing either draft counts as In your own words."
+              "value": "Clear conversation keeps these counts. Clear reading history removes them. Explain selection and Summarize selection count under their respective actions when sent as written. An edited one counts as In your own words or Other."
             }
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The counts, plus for each question how it was asked, roughly where in the book, how it ended, the tools it used, the provider and model, the timing and the tokens."
             }
           ],
@@ -386,10 +399,10 @@
           "问题数量",
           "令牌",
           "用量",
-          "模型",
           "问了多少",
           "AI 用量",
-          "提问方式"
+          "提问方式",
+          "模型用量"
         ]
       },
       "firstVersion": "1.74.0",
@@ -406,7 +419,7 @@
         "en": {
           "title": "How time is counted",
           "summary": [
-            "Reading time is an estimate. A page earns time only when you leave it by turning or scrolling on.",
+            "Reading time is an estimate. A page earns time when you leave it by turning or scrolling on.",
             "Listening counts the time Leaf is actually speaking."
           ],
           "where": [
@@ -441,7 +454,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Nothing is sent to work this out."
             }
           ],
@@ -501,7 +514,7 @@
             },
             {
               "label": "When you remove a book",
-              "value": "Also clear its reading history is offered, switched on."
+              "value": "Also clear its reading history is offered, switched on, if Leaf has any for that book."
             }
           ],
           "default": [
@@ -569,7 +582,8 @@
           "不记录这本书",
           "清除历史",
           "删除阅读记录",
-          "重置统计"
+          "重置统计",
+          "删除记录"
         ]
       },
       "firstVersion": "1.73.0",

@@ -227,6 +227,20 @@ final class FeatureGuideUITests: XCTestCase {
         readThrough("listen.start-ax5", in: app)
     }
 
+    /// The longest privacy page, read to its end.
+    @MainActor
+    func testPrivacyPageAtLargestTextInNight() throws {
+        let app = try launch(theme: "night", largeText: true, shipped: true)
+        enterGuide(app)
+        app.textFields["guide-search"].tap()
+        app.textFields["guide-search"].typeText("隐私\n")
+        let row = element("guide-result-overview.privacy", in: app)
+        scrollTo(row, in: app)
+        row.tap()
+        XCTAssertEqual(element("guide-entry-title", in: app).label, "What leaves the device")
+        readThrough("overview.privacy-ax5", pages: 70, in: app)
+    }
+
     @MainActor
     func testReadingReminderGuideEntries() throws {
         let app = try launch(shipped: true)
@@ -274,10 +288,10 @@ final class FeatureGuideUITests: XCTestCase {
     }
 
     /// Opens More detail when the entry has it, and keeps a screenshot of each screenful.
-    private func readThrough(_ name: String, in app: XCUIApplication) {
+    private func readThrough(_ name: String, pages: Int = 14, in app: XCUIApplication) {
         let detail = app.buttons.containing(.staticText, identifier: "More detail").firstMatch
         var opened = false
-        for page in 1...14 {
+        for page in 1...pages {
             if !opened, detail.exists, detail.isHittable {
                 detail.tap()
                 opened = true

@@ -52,14 +52,14 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Where you put the button."
             }
           ],
           "since": [
             {
               "label": "First version",
-              "value": "1.2.0"
+              "value": "1.1.0, with sample replies. Real answers since 1.2.0."
             },
             {
               "label": "1.8.0",
@@ -100,10 +100,12 @@
           "透明度",
           "挡住文字",
           "小按钮",
-          "叶子按钮"
+          "叶子按钮",
+          "悬浮球",
+          "悬浮窗"
         ]
       },
-      "firstVersion": "1.2.0",
+      "firstVersion": "1.1.0",
       "destination": "floatingButton",
       "related": [
         "ask-leaf.panel",
@@ -163,7 +165,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The panel’s size, and any question you have typed but not sent."
             }
           ],
@@ -330,7 +332,9 @@
           "清除对话",
           "删除聊天",
           "切换书",
-          "清除聊天记录"
+          "清除聊天记录",
+          "清空聊天",
+          "清空对话"
         ]
       },
       "firstVersion": "1.2.0",
@@ -464,7 +468,7 @@
           "default": [
             {
               "label": "Dictation language",
-              "value": "Automatic: Chinese if the book’s title or the selected text is Chinese, otherwise the phone’s language. You can choose 普通话, 國語, 廣東話 or English."
+              "value": "Automatic: Chinese if the book’s title or the selected text is Chinese, otherwise this device’s language. You can choose 普通话, 國語, 廣東話 or English."
             },
             {
               "label": "Permission",
@@ -480,7 +484,7 @@
           "sent": [
             {
               "label": "Who hears it",
-              "value": "The phone recognizes your speech when it can for that language. If it cannot, the audio goes to Apple."
+              "value": "This device recognizes your speech when it can for that language. If it cannot, the audio goes to Apple."
             },
             {
               "label": "Your own iCloud Drive",
@@ -524,12 +528,16 @@
           "语音输入",
           "听写",
           "麦克风",
-          "说话提问",
           "语音转文字",
           "普通话",
           "粤语",
           "国语",
-          "听写语言"
+          "听写语言",
+          "语音提问",
+          "语音识别",
+          "广东话",
+          "廣東話",
+          "國語"
         ]
       },
       "firstVersion": "1.20.0",
@@ -580,7 +588,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Pictures. They do not sync, so another device shows the reply without its picture."
             }
           ],
@@ -630,9 +638,9 @@
           "回答",
           "复制回答",
           "保存图片",
-          "格式",
           "哪个模型",
-          "出错"
+          "出错",
+          "回答格式"
         ]
       },
       "firstVersion": "1.2.0",
@@ -770,7 +778,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Where you stopped."
             }
           ],
@@ -804,8 +812,8 @@
           "剧情回顾",
           "忘了",
           "上一幕",
-          "提醒我",
-          "之前发生了什么"
+          "之前发生了什么",
+          "上次讲到哪了"
         ]
       },
       "firstVersion": "1.58.0",
@@ -847,7 +855,7 @@
             },
             {
               "label": "It needs",
-              "value": "In Settings › AI settings, turn on Include current passage, then tap Save AI settings to enable Compare."
+              "value": "An AI provider, and Include current passage on."
             }
           ],
           "sent": [
@@ -939,7 +947,7 @@
           "sent": [
             {
               "label": "What can be sent",
-              "value": "Titles, authors, progress and the saved places on that screen, when the AI asks Leaf for the list. It goes to the AI provider you set up."
+              "value": "Titles, authors, progress, the day you last opened each book and the saved places on that screen, when the AI asks Leaf for the list. It goes to the AI provider you set up."
             },
             {
               "label": "Highlight and note text",
@@ -981,9 +989,9 @@
           "书库聊天",
           "推荐书",
           "读什么",
-          "我的书",
           "发现页提问",
-          "书签页提问"
+          "书签页提问",
+          "书库提问"
         ]
       },
       "firstVersion": "1.10.3",
@@ -1049,7 +1057,7 @@
           ],
           "kept": [
             {
-              "label": "In the iPhone’s Keychain",
+              "label": "In this device’s Keychain",
               "value": "Keys and ChatGPT sign-ins, on this device only. They never sync."
             }
           ],
@@ -1146,7 +1154,19 @@
           "人工智能设置",
           "费用",
           "订阅",
-          "保存所选模型"
+          "保存所选模型",
+          "API 密钥",
+          "秘钥",
+          "大模型",
+          "自定义模型",
+          "接口地址",
+          "国产模型",
+          "收费",
+          "付费",
+          "ChatGPT",
+          "DeepSeek",
+          "换模型",
+          "切换模型"
         ]
       },
       "firstVersion": "1.2.0",
@@ -1366,7 +1386,7 @@
         "en": {
           "title": "What is sent with a question",
           "summary": [
-            "Your question goes to the AI provider you set up, with the passage you selected or the page on screen.",
+            "Your AI provider receives your question and recent chat. With Include current passage on, Leaf can add selected or visible text from the book.",
             "A typed question goes when you tap Send. Translate, a quick prompt, Recap the last scene and Summarize reviews with Ask Leaf send as soon as you tap them."
           ],
           "where": [
@@ -1388,17 +1408,17 @@
           "limits": [
             {
               "label": "With it off",
-              "value": "The page, your selection, and searches through book text stay on the phone. So does the text of your highlights and notes."
+              "value": "The page, your selection, and searches through book text stay on this device. So does the text of your highlights and notes."
             },
             {
               "label": "Still sent with it off",
-              "value": "Your question and chat text. Enabled tools can also send book titles, authors, progress, chart lists and details about bookmarks, highlights and notes, such as chapter, date and position."
+              "value": "Your question and chat text. Enabled tools can also send book titles, authors, progress, the day you last opened a book, chart lists and details about bookmarks, highlights and notes, such as chapter, date and position."
             }
           ],
           "sent": [
             {
               "label": "With a question",
-              "value": "The passage, some text near it, the book’s title and author, the chapter, how far you are in percent, and up to 12 recent messages."
+              "value": "The passage, some text near it, the book’s title and author, the chapter, how far you are in percent, and up to 12 recent messages with the passages you asked about in them."
             },
             {
               "label": "If the AI asks",
@@ -1414,7 +1434,7 @@
             },
             {
               "label": "Who receives it",
-              "value": "Only your AI provider, which also runs web searches. When the AI asks for a catalog or chart, Leaf fetches that list from its own site."
+              "value": "Your AI provider, which also runs web searches. When the AI asks for a catalog or chart, Leaf fetches it from that site. A Z-Library search sends the AI’s search words there."
             },
             {
               "label": "Never sent",
@@ -1424,7 +1444,7 @@
           "kept": [
             {
               "label": "In the conversation",
-              "value": "Your question, the passage and the reply, on this device."
+              "value": "Your question, the passage and the reply, on this device and, when iCloud sync is on, in your own iCloud Drive."
             }
           ],
           "since": [
@@ -1469,7 +1489,11 @@
           "离开手机",
           "发送内容",
           "共享",
-          "书签和笔记信息"
+          "发送原文",
+          "上传原文",
+          "共享当前段落",
+          "发送书签信息",
+          "发送笔记信息"
         ]
       },
       "firstVersion": "1.2.0",
@@ -1643,7 +1667,7 @@
             },
             {
               "label": "Not covered",
-              "value": "Text you paste or quote yourself, an earlier reply in the chat, and web search results."
+              "value": "Text you paste or quote yourself, your highlights and notes further on in a book, an earlier reply in the chat, and web search results."
             }
           ],
           "sent": [
@@ -1655,7 +1679,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "Leaf works out the limit on the phone, from your place in the book."
+              "value": "Leaf works out the limit on this device, from your place in the book."
             }
           ],
           "since": [
@@ -1706,13 +1730,13 @@
           "where": [
             {
               "label": "It is made",
-              "value": "When you open Ask Leaf in that book. It is topped up while a search runs."
+              "value": "When you open Ask Leaf in that book with Include current passage on. It is topped up while a search runs."
             }
           ],
           "default": [
             {
               "label": "Time limit",
-              "value": "Book preparation time, in AI settings: 20 seconds."
+              "value": "Up to two minutes when you open Ask Leaf. While a search runs, Book preparation time in AI settings: 20 seconds."
             }
           ],
           "limits": [
@@ -1733,8 +1757,8 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
-              "value": "It does not sync. It can be part of the phone’s backup."
+              "label": "On this device",
+              "value": "It does not sync. It can be part of this device’s backup."
             }
           ],
           "since": [
@@ -1885,7 +1909,7 @@
           "title": "Quick prompts and Translate",
           "summary": [
             "Quick prompts are one-tap requests about the text you selected. Translate is beside them on the selection bar.",
-            "Both send the passage to your AI provider as soon as you tap."
+            "Both send the passage to your AI provider as soon as you tap, unless a reply is on its way. Translate also waits if you have already typed something."
           ],
           "where": [
             {
@@ -1924,7 +1948,7 @@
           "sent": [
             {
               "label": "Your AI provider",
-              "value": "The passage, as soon as you tap a prompt or Translate."
+              "value": "The passage, when you tap a prompt or Translate, while Include current passage is on."
             },
             {
               "label": "Your own iCloud Drive",
@@ -1984,7 +2008,9 @@
           "模板",
           "提示词",
           "摘要",
-          "概括"
+          "概括",
+          "快捷提示词",
+          "自定义提示词"
         ]
       },
       "firstVersion": "1.39.0",
@@ -2019,7 +2045,7 @@
           "limits": [
             {
               "label": "Leaving Leaf",
-              "value": "The reply goes on as long as the iPhone allows. If it is cut off, the question is asked again when you return."
+              "value": "The reply goes on as long as this device allows. If it is cut off, the question is asked again when you return."
             },
             {
               "label": "Not retried by itself",
@@ -2139,7 +2165,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Drafts and picture files stay on this device. When synced messages are deleted, Leaf removes their unreferenced picture files here too."
             },
             {
@@ -2239,12 +2265,12 @@
           "sent": [
             {
               "label": "A trace",
-              "value": "Leaves the phone only if you copy or share it."
+              "value": "Leaves this device only if you copy or share it."
             }
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Trace files stay on this device and do not sync. Trace files may be included in a device backup."
             }
           ],
@@ -2283,8 +2309,9 @@
           "排查问题",
           "发送了什么",
           "令牌",
-          "记录",
-          "旧版跟踪记录"
+          "旧版跟踪记录",
+          "请求记录",
+          "AI 日志"
         ]
       },
       "firstVersion": "1.19.0",

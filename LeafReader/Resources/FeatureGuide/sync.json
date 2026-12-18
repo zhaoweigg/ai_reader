@@ -118,7 +118,7 @@
             },
             {
               "label": "With it off",
-              "value": "Only the list arrives. A book downloads when you open it."
+              "value": "The list, covers, marks and recordings still arrive. A book’s file downloads when you open it."
             }
           ],
           "limits": [
@@ -211,7 +211,8 @@
           "保留书籍",
           "同步状态",
           "录音缺失",
-          "录音找不到"
+          "录音找不到",
+          "占用空间"
         ]
       },
       "firstVersion": "1.22.0",
@@ -230,7 +231,7 @@
         "en": {
           "title": "When it syncs",
           "summary": [
-            "Leaf syncs while it is open: when you come back to it, about two seconds after a change, and once a minute."
+            "Leaf syncs while it is open: when you come back to it, about two seconds after a change to your library, a portion or the books goal, and once a minute for the rest."
           ],
           "where": [
             {
@@ -247,7 +248,7 @@
           "limits": [
             {
               "label": "Leaf closed",
-              "value": "Nothing syncs. Open Leaf on both devices to bring them together."
+              "value": "Nothing syncs once iOS stops Leaf in the background. Open Leaf on both devices to bring them together."
             },
             {
               "label": "iCloud itself",
@@ -321,13 +322,13 @@
           "default": [
             {
               "label": "Until you turn sync on",
-              "value": "Nothing is copied."
+              "value": "Leaf doesn’t sync your library. Where I read can still save a separate recovery copy."
             }
           ],
           "limits": [
             {
               "label": "Settings",
-              "value": "One travels only after you have changed it somewhere."
+              "value": "A setting syncs only after you change it on a device."
             },
             {
               "label": "The same file on two devices",
@@ -345,7 +346,7 @@
             },
             {
               "label": "Settings that go",
-              "value": "Appearance, AI settings without keys, quick prompts, dictation language, Listen, Discover lists, the Z-Library address and search order, the Ask Leaf button’s transparency, your reading pace and Show pace."
+              "value": "Appearance, AI settings without keys, quick prompts, dictation language, Listen’s voice, speed and Follow, which Discover lists show and their order, the Z-Library address, list and search order, the Ask Leaf button’s transparency, your reading pace and Show pace."
             },
             {
               "label": "Who receives it",
@@ -385,7 +386,7 @@
             },
             {
               "label": "1.75.0",
-              "value": "The books goal."
+              "value": "Books goal sync. You can set the goal from 1.76.0."
             }
           ]
         }
@@ -414,7 +415,11 @@
           "笔记同步",
           "设置同步",
           "密钥",
-          "另一台没有"
+          "另一台没有",
+          "进度同步",
+          "同步进度",
+          "书签同步",
+          "同步书籍"
         ]
       },
       "firstVersion": "1.22.0",
@@ -453,13 +458,13 @@
             },
             {
               "label": "Deletions travel",
-              "value": "Something you delete on one device is deleted on all your synced devices."
+              "value": "Deleting something that syncs deletes it on all your synced devices."
             }
           ],
           "kept": [
             {
               "label": "Bookmarks, highlights and notes",
-              "value": "Both sides’ items are kept. The later edit wins, and a deletion stays deleted."
+              "value": "Both sides’ items are kept. For the same item the later change wins, whether it is an edit or a deletion."
             },
             {
               "label": "Ask Leaf",
@@ -479,7 +484,7 @@
           "moreDetail": [
             {
               "kind": "paragraph",
-              "text": "Finished, favorite, verdict, series, a chosen cover and every other setting each follow their own most recent change."
+              "text": "Finished, favorite, verdict, series, a chosen cover and each shared setting follow their own most recent change. The AI settings count as one."
             }
           ]
         }
@@ -521,7 +526,7 @@
         "en": {
           "title": "Removing a synced book, and books still in iCloud",
           "summary": [
-            "With sync on, removing a book takes it off all your devices and deletes its file, covers, voice notes and Today's portion plan from the folder.",
+            "With sync on, removing a book takes it off your other devices when they next sync, and deletes its file, covers, voice notes and Today's portion plan from the folder.",
             "It is not a full erase: a record marked as removed stays in the folder."
           ],
           "where": [
@@ -768,7 +773,7 @@
         "en": {
           "title": "Where everything is kept",
           "summary": [
-            "For each kind of thing: where it is on the device, whether it syncs, and whether the phone’s own backup can include it."
+            "For each kind of thing: where it is on the device, whether it syncs, and whether this device’s own backup can include it."
           ],
           "where": [
             {
@@ -779,7 +784,7 @@
           "default": [
             {
               "label": "On this device",
-              "value": "Everything, until you turn on sync."
+              "value": "Everything, until you turn on sync. The Where I read recovery copy has its own switch."
             }
           ],
           "limits": [
@@ -791,7 +796,7 @@
           "kept": [
             {
               "label": "Syncs, and the backup can include it",
-              "value": "Library, book files, covers, voice notes, Ask Leaf conversations and the books goal."
+              "value": "Library, downloaded book files, covers, voice notes, Ask Leaf conversations, the books goal and shared settings."
             },
             {
               "label": "Syncs, but kept out of the backup",
@@ -799,11 +804,11 @@
             },
             {
               "label": "Does not sync, but the backup can include it",
-              "value": "Reading history, the weekly goal, the reminder, where Listen stopped, pictures Ask Leaf drew, prepared book text, agent traces, and the last Discover lists and book scores Leaf loaded."
+              "value": "Reading history, the weekly goal, the reminder, where Listen stopped, pictures Ask Leaf drew, questions you have not sent, prepared book text, agent traces, the last Discover lists and book scores Leaf loaded, and the Where I read switches with the times of up to five recent location checks."
             },
             {
               "label": "Does neither",
-              "value": "Where I read, apart from its recovery copy. API keys and sign-ins are in the Keychain, on this device only."
+              "value": "The record of your places, apart from its recovery copy. API keys and sign-ins are in the Keychain, on this device only."
             },
             {
               "label": "Temporary",
@@ -854,7 +859,7 @@
         "en": {
           "title": "Backup and restore",
           "summary": [
-            "Leaf has no backup or restore of its own for the whole library. Sync and the phone’s backup do that job."
+            "Leaf has no backup or restore of its own for the whole library. Sync and this device’s backup do that job."
           ],
           "where": [
             {
@@ -873,7 +878,7 @@
           "default": [
             {
               "label": "Nothing",
-              "value": "Leaf makes no copy until you turn on sync or back up the phone."
+              "value": "Leaf makes no copy until you turn on sync, a places recovery copy has a folder, or you back up this device."
             }
           ],
           "limits": [
@@ -882,12 +887,12 @@
               "value": "Sign in again to your AI provider and Z-Library. Keys never move."
             },
             {
-              "label": "Only through the phone’s backup",
+              "label": "Only through this device’s backup",
               "value": "Reading history and the weekly goal. Sync does not carry them."
             },
             {
               "label": "Only through sync",
-              "value": "Today's portion plans. They are kept out of the phone’s backup."
+              "value": "Today's portion plans. They are kept out of this device’s backup."
             }
           ],
           "sent": [
@@ -899,7 +904,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "Your library. Leaf makes no other copy by itself."
+              "value": "Your library, with the book files you keep downloaded."
             }
           ],
           "since": [
@@ -935,7 +940,14 @@
           "迁移",
           "转移数据",
           "重装",
-          "导出全部"
+          "导出全部",
+          "换机",
+          "备份恢复",
+          "云备份",
+          "数据丢失",
+          "恢复数据",
+          "导出数据",
+          "卸载"
         ]
       },
       "firstVersion": "1.22.0",

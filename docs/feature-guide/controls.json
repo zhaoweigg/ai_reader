@@ -1,6 +1,25 @@
 {
   "controls": [
     {
+      "entryID": "settings.guide",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "Leaf guide",
+      "accessibilityID": "openLeafGuide",
+      "destination": null
+    },
+    {
+      "entryID": "settings.guide",
+      "source": "LeafReader/Views/Guide/FeatureGuideDoors.swift",
+      "page": "FeatureGuideHelpButton",
+      "label": "Help with {page}",
+      "accessibilityID": "guide-help-iCloud",
+      "destination": null,
+      "substitutions": {
+        "page": "iCloud"
+      }
+    },
+    {
       "entryID": "sync.icloud",
       "source": "LeafReader/Views/Settings/SettingsView.swift",
       "page": "SettingsView",

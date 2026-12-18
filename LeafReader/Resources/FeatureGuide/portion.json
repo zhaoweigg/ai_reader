@@ -118,13 +118,13 @@
           "default": [
             {
               "label": "The sheet",
-              "value": "Opens at half height. The book behind it does not move."
+              "value": "Opens at half height, or full height with the largest text sizes. The book behind it does not move."
             }
           ],
           "limits": [
             {
               "label": "One stop",
-              "value": "Each book has one stop a day. Marking another asks “Replace today’s stop?”"
+              "value": "Each book has one stop a day. Marking another before you pass it asks “Replace today’s stop?”"
             }
           ],
           "sent": [
@@ -172,7 +172,7 @@
                 },
                 {
                   "label": "Past today's stop",
-                  "value": "You have read past it. Another 10 min is beside it."
+                  "value": "You have read or listened past it. A button such as Another 10 min is beside it."
                 },
                 {
                   "label": "Today · stop at 42%",
@@ -210,7 +210,14 @@
           "定量阅读",
           "睡前阅读",
           "停在哪里",
-          "计划"
+          "计划",
+          "每日阅读量",
+          "今天读多少",
+          "今天读到哪",
+          "每日目标",
+          "今日目标",
+          "今天的阅读量",
+          "今天要读多少"
         ]
       },
       "firstVersion": "1.67.0",
@@ -244,7 +251,7 @@
           "default": [
             {
               "label": "Amount",
-              "value": "10 minutes, or 5 pages in a PDF. Your last number is not remembered."
+              "value": "10 minutes, or 5 pages in a PDF, each time. Only Another starts from the last amount."
             }
           ],
           "limits": [
@@ -328,7 +335,7 @@
         "en": {
           "title": "How Leaf places a minutes stop",
           "summary": [
-            "Leaf counts the text from where you are and stops at a natural break inside your time, never past it.",
+            "Leaf counts the text from where you are and stops at a natural break inside your time.",
             "So 10 minutes can show “About 8 min”."
           ],
           "where": [
@@ -350,11 +357,11 @@
             },
             {
               "label": "When no sentence fits",
-              "value": "The stop can fall at a word, or at a character in Chinese. Use the longer end stops after the sentence instead, a little past your time."
+              "value": "The stop can fall at a word, or at a character in Chinese and Japanese. While listening, Use the longer end stops after the sentence instead, a little past your time."
             },
             {
               "label": "Mixed books",
-              "value": "Each language is counted at its own speed."
+              "value": "Chinese and Japanese text is counted in characters and other text in words, each at its own speed."
             },
             {
               "label": "PDF",
@@ -364,7 +371,7 @@
           "kept": [
             {
               "label": "Private",
-              "value": "The counting is done on the phone. No book text is stored or sent."
+              "value": "The counting is done on this device. No book text is stored or sent."
             }
           ],
           "since": [
@@ -451,7 +458,7 @@
             },
             {
               "label": "Not asked",
-              "value": "For PDFs, for a stop you reached by listening, or at the end of the book."
+              "value": "For PDFs, for a stop you reached by listening, at the end of the book, or in a book of mixed languages."
             },
             {
               "label": "Range",
@@ -686,7 +693,10 @@
           "还剩几天",
           "进度落后",
           "每日计划",
-          "计划"
+          "计划",
+          "计划读完",
+          "修改日期",
+          "结束计划"
         ]
       },
       "firstVersion": "1.69.0",
@@ -716,7 +726,7 @@
           "default": [
             {
               "label": "Once you have set a stop",
-              "value": "The mark is always shown."
+              "value": "The mark is shown whenever the stop is on the screen."
             }
           ],
           "limits": [
@@ -726,7 +736,7 @@
             },
             {
               "label": "Afterwards",
-              "value": "The line reads “Past today's stop”. Another 10 min beside it starts a new portion from there."
+              "value": "The line reads “Past today's stop”. A button beside it, such as Another 10 min, opens the next portion."
             }
           ],
           "sent": [
@@ -771,9 +781,10 @@
           "停止标记",
           "页边标记",
           "今天读到这里",
-          "已读过",
           "再读十分钟",
-          "继续读"
+          "继续读",
+          "超过今日阅读量",
+          "读过头了"
         ]
       },
       "firstVersion": "1.67.0",
@@ -790,7 +801,7 @@
         "en": {
           "title": "Today's portion with Listen",
           "summary": [
-            "Set a portion while listening and it starts at the sentence being spoken, timed by the voice at your speed.",
+            "Set a portion while listening and it starts at the sentence being spoken, timed by the voice at your speed. In a PDF it counts pages from the page being read.",
             "Listen can pause once when it gets there."
           ],
           "where": [
@@ -810,7 +821,7 @@
           "default": [
             {
               "label": "Listen will pause here",
-              "value": "On, for a portion you set while listening."
+              "value": "On, for a minutes or pages stop you set while listening."
             }
           ],
           "limits": [
@@ -825,7 +836,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "Whether Listen should pause. It does not sync."
             }
           ],
@@ -858,7 +869,11 @@
           "自动暂停",
           "听十分钟",
           "睡前听书",
-          "继续听"
+          "继续听",
+          "听书定时",
+          "定时关闭",
+          "睡眠定时",
+          "听书自动暂停"
         ]
       },
       "firstVersion": "1.71.0",
@@ -900,7 +915,7 @@
             },
             {
               "label": "A new day",
-              "value": "Today's stop appears after you open the book that day. Until then the card shows “Finish by” and the date."
+              "value": "Until today's stop has been worked out, the card shows “Finish by” and the date. Opening the book works it out."
             }
           ],
           "kept": [
@@ -979,7 +994,7 @@
           "limits": [
             {
               "label": "Phone backup",
-              "value": "Leaf keeps plans out of the phone backup. With iCloud sync off, no copy goes to the sync folder."
+              "value": "Leaf keeps plans out of this device’s backup. With iCloud sync off, no copy goes to the sync folder."
             },
             {
               "label": "Two devices",

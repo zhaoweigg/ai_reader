@@ -8,24 +8,29 @@ struct SettingsView: View {
     @EnvironmentObject private var history: ReadingHistoryStore
     @Environment(\.readingGoals) private var goals
     @State private var showingGoals = false
+    @State private var path = NavigationPath()
     private var historyState: String { !history.settings.enabled ? "Off" : history.settings.paused ? "Paused" : "On" }
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
+                Section {
+                    NavigationLink(value: SettingsGuide()) { Label("Leaf guide", systemImage: "book") }
+                        .accessibilityIdentifier("openLeafGuide")
+                }.listRowBackground(theme.surface)
                 ReaderAppearanceControls()
                 Group {
                     Section("Sync") {
-                        NavigationLink { ICloudSyncView() } label: {
+                        NavigationLink(value: FeatureGuideDestination.iCloud) {
                             LabeledContent { Text(sync.isConnected ? "On" : "Off") } label: { Label("iCloud", systemImage: "icloud") }
                         }.accessibilityIdentifier("openICloudSync")
                     }
                     Section("Reading places") {
-                        NavigationLink { ReadingPlacesSettingsView() } label: {
+                        NavigationLink(value: FeatureGuideDestination.places) {
                             LabeledContent { Text(!places.isEnabled ? "Off" : places.isPaused ? "Paused" : "On") } label: { Label("Where I read", systemImage: "map") }
                         }.accessibilityIdentifier("openReadingPlaces")
                     }
                     Section("Reading history") {
-                        NavigationLink { ReadingHistorySettingsView() } label: {
+                        NavigationLink(value: FeatureGuideDestination.history) {
                             LabeledContent { Text(historyState) } label: { Label("Reading history", systemImage: "clock") }
                         }.accessibilityIdentifier("openReadingHistory")
                         if goals?.isAvailable == true {
@@ -36,11 +41,11 @@ struct SettingsView: View {
                         }
                     }
                     Section("Reading companion") {
-                        NavigationLink("Floating button") { ReaderChatButtonSettings() }.accessibilityIdentifier("openChatButtonSettings")
-                        NavigationLink("AI settings") { AISettingsView() }.accessibilityIdentifier("openAISettings")
+                        NavigationLink("Floating button", value: FeatureGuideDestination.floatingButton).accessibilityIdentifier("openChatButtonSettings")
+                        NavigationLink("AI settings", value: FeatureGuideDestination.ai).accessibilityIdentifier("openAISettings")
                     }
                     Section("Book discovery") {
-                        NavigationLink("NYT Books connection") { NYTBooksConnectionView() }.accessibilityIdentifier("openNYTBooksConnection")
+                        NavigationLink("NYT Books connection", value: FeatureGuideDestination.nyt).accessibilityIdentifier("openNYTBooksConnection")
                     }
                     Section("Bring your library") {
                         formatRow("Books", "EPUB, MOBI, AZW, AZW3, PRC, FB2, FBZ")
@@ -63,9 +68,9 @@ struct SettingsView: View {
                         }
                         Button("Clear recording", role: .destructive) { diagnostics.clear() }
                             .disabled(diagnostics.eventCount == 0).accessibilityIdentifier("diagnosticsClear")
-                        NavigationLink("Z-Library website log") { ZLibraryWebsiteLogView(log: .shared) }
+                        NavigationLink("Z-Library website log", value: FeatureGuideDestination.websiteLog)
                             .accessibilityIdentifier("zlibraryWebsiteLogSettings")
-                        NavigationLink("Where I read: visits kept apart") { ReadingPlacesKeptApartView() }
+                        NavigationLink("Where I read: visits kept apart", value: FeatureGuideDestination.visitsKeptApart)
                             .accessibilityIdentifier("placesKeptApartSettings")
                     } header: { Text("Diagnostics") } footer: {
                         Text("For tracking down scrolling and tap problems. While on, Leaf records the book's scroll positions and touch timings, never its text. Share the recording when reporting a problem, then clear it.")
@@ -78,15 +83,45 @@ struct SettingsView: View {
                     }
                 }.listRowBackground(theme.surface)
             }.leafFormStyle().navigationTitle("Settings").toolbarBackground(theme.canvas, for: .navigationBar)
+            .navigationDestination(for: SettingsGuide.self) { _ in
+                FeatureGuidePage(path: $path, availableDestinations: availableDestinations) { destination in
+                    switch destination.presentation {
+                    case .push: path.append(destination)
+                    case .sheet: showingGoals = true
+                    }
+                }
+            }
+            .navigationDestination(for: FeatureGuideDestination.self) { page($0) }
             .sheet(isPresented: $showingGoals) {
                 if let goals { ReadingGoalsSheet(goals: goals) }
             }
+        }
+    }
+    private var availableDestinations: Set<FeatureGuideDestination> {
+        var all = Set(FeatureGuideDestination.allCases)
+        if goals?.isAvailable != true { all.remove(.goals) }
+        return all
+    }
+    /// The pages a row here and the guide’s “Open …” share.
+    @ViewBuilder private func page(_ destination: FeatureGuideDestination) -> some View {
+        switch destination {
+        case .iCloud: ICloudSyncView()
+        case .places: ReadingPlacesSettingsView()
+        case .history: ReadingHistorySettingsView()
+        case .floatingButton: ReaderChatButtonSettings()
+        case .ai: AISettingsView()
+        case .nyt: NYTBooksConnectionView()
+        case .websiteLog: ZLibraryWebsiteLogView(log: .shared)
+        case .visitsKeptApart: ReadingPlacesKeptApartView()
+        case .goals: EmptyView() // a sheet, never pushed
         }
     }
     private func formatRow(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 5) { Text(title); Text(detail).font(.caption).foregroundStyle(.secondary) }.padding(.vertical, 3)
     }
 }
+
+private struct SettingsGuide: Hashable {}
 
 struct AcknowledgmentsView: View {
     @Environment(\.leafTheme) private var theme

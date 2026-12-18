@@ -3,6 +3,14 @@ import Foundation
 struct FeatureGuideSearch {
     private let documents: [Document]
 
+    /// The shipped guide’s index, made once.
+    static let bundled = (try? FeatureGuideCatalog.bundled.get()).map(FeatureGuideSearch.init(catalog:))
+
+    init(catalog: FeatureGuideCatalog) {
+        self.init(entries: catalog.entries,
+                  areaNames: Dictionary(uniqueKeysWithValues: catalog.orderedAreas.map { ($0.id, $0.name) }))
+    }
+
     init(entries: [FeatureGuideEntry], areaNames: [String: String]) {
         documents = entries.enumerated().map { position, entry in
             let copy = entry.english
@@ -18,6 +26,7 @@ struct FeatureGuideSearch {
             return Document(
                 entry: entry,
                 position: position,
+                chineseWords: entry.searchWords["zh-Hans", default: []].map(Self.compact),
                 tiers: [
                     [copy.title],
                     entry.controls,
@@ -63,15 +72,47 @@ struct FeatureGuideSearch {
         }
 
         var seen = Set<String>()
-        return matches.map(\.document.entry).filter { seen.insert($0.id).inserted }
+        let found = matches.isEmpty ? entries(namedIn: fullQuery) : matches.map(\.document.entry)
+        return found.filter { seen.insert($0.id).inserted }
+    }
+
+    /// Words about using any feature. Beside another search word, they say nothing about which one.
+    private static let generalWords: Set<String> = ["怎么用", "怎么使用", "如何使用", "功能", "功能介绍", "介绍", "帮助", "设置", "删除", "删掉"]
+
+    /// A Chinese question such as 怎么换字体 is one run of characters that no field holds whole.
+    /// Finds the entries whose Chinese search words it contains, the longest word first. A general
+    /// word counts only when the question contains no other search word.
+    private func entries(namedIn question: String) -> [FeatureGuideEntry] {
+        guard Self.hasHan(question) else { return [] }
+        let named = documents.map { document in
+            (document: document, words: document.chineseWords.filter { question.contains($0) })
+        }
+        let onlyGeneral = named.allSatisfy { $0.words.allSatisfy(Self.generalWords.contains) }
+        var found: [(entry: FeatureGuideEntry, length: Int, position: Int)] = []
+        for (document, words) in named {
+            let counted = onlyGeneral ? words : words.filter { !Self.generalWords.contains($0) }
+            guard let length = counted.map(\.count).max() else { continue }
+            found.append((document.entry, length, document.position))
+        }
+        return found.sorted { ($1.length, $0.position) < ($0.length, $1.position) }.map(\.entry)
     }
 
     private static let searchLocale = Locale(identifier: "en_US_POSIX")
     // Han words can be written continuously or with spaces; a change of script starts a new term.
     private static let termPattern = try! NSRegularExpression(pattern: #"\p{Han}+(?: \p{Han}+)*|[^\p{Han} ]+"#)
 
+    private static func hasHan(_ text: String) -> Bool {
+        text.unicodeScalars.contains(where: \.properties.isIdeographic)
+    }
+
+    /// Traditional characters become Simplified, so 書籤 finds 书签.
+    private static func simplified(_ text: String) -> String {
+        guard hasHan(text) else { return text }
+        return text.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? text
+    }
+
     private static func normalize(_ text: String) -> String {
-        text.precomposedStringWithCompatibilityMapping
+        simplified(text.precomposedStringWithCompatibilityMapping)
             .folding(options: [.caseInsensitive], locale: searchLocale)
             // The iPhone keyboard types a curly apostrophe; some control labels have a straight one.
             .replacingOccurrences(of: "’", with: "'")
@@ -86,6 +127,7 @@ struct FeatureGuideSearch {
     private struct Document {
         let entry: FeatureGuideEntry
         let position: Int
+        let chineseWords: [String]
         let tiers: [[String]]
     }
 

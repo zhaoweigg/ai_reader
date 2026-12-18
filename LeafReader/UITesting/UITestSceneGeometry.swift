@@ -68,6 +68,15 @@ struct UITestSceneGeometryBridge: UIViewRepresentable {
                 self.updateStatus()
             }
         }
+        // The last layout can come before the scene reports its new orientation, and a probe
+        // whose size stays the same is not laid out again.
+        Task { @MainActor [weak self] in
+            for _ in 0..<80 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, self.requested == orientation, self.outcome == "pending" else { return }
+                self.updateStatus()
+            }
+        }
     }
     override func layoutSubviews() { super.layoutSubviews(); updateStatus() }
     private func updateStatus() {

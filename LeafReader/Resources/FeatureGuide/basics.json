@@ -8,7 +8,7 @@
         "en": {
           "title": "Languages",
           "summary": [
-            "Leaf follows the phone’s language. There is no language setting inside Leaf.",
+            "Leaf follows this device’s language. There is no language setting inside Leaf.",
             "English is complete. Simplified Chinese covers only some screens."
           ],
           "where": [
@@ -43,8 +43,8 @@
           ],
           "kept": [
             {
-              "label": "Nothing",
-              "value": "Leaf does not keep or send your language."
+              "label": "Dictation language",
+              "value": "Kept if you choose one, with a copy when iCloud sync is on. Leaf keeps nothing else about your language."
             }
           ],
           "since": [
@@ -122,7 +122,8 @@
           "切换语言",
           "界面语言",
           "汉化",
-          "提醒语言"
+          "提醒语言",
+          "设置中文"
         ]
       },
       "firstVersion": null,
@@ -168,23 +169,23 @@
             },
             {
               "label": "In the background",
-              "value": "Leaf can keep Listen playing and finish a reply that is already under way. It does nothing else there."
+              "value": "Listen can keep playing. A reply or a sync already under way can finish while iOS allows it."
             }
           ],
           "sent": [
             {
               "label": "Your voice",
-              "value": "Goes to Apple only if you dictate a question and the phone cannot recognize the speech itself."
+              "value": "Goes to Apple only if you dictate a question and this device cannot recognize the speech itself."
             },
             {
               "label": "Your places",
-              "value": "A recovery copy goes to your own iCloud Drive, unless you turn it off."
+              "value": "With Where I read on, a recovery copy goes to your own iCloud Drive, once there is a folder for it, unless you turn that off."
             }
           ],
           "kept": [
             {
               "label": "Location, While Using the App",
-              "value": "Asked when you turn on Remember where I read. If it is on and the iPhone has no answer from you, asked when you next read or listen. Leaf keeps the rounded area on this device."
+              "value": "Asked when you turn on Remember where I read. If it is on and this device has no answer from you, asked when you next read or listen. Leaf keeps the rounded area on this device."
             },
             {
               "label": "Microphone",
@@ -196,7 +197,7 @@
             },
             {
               "label": "Photos, adding only",
-              "value": "Asked when you save a picture Ask Leaf drew."
+              "value": "Asked when you choose Save Image to keep a picture Ask Leaf drew."
             },
             {
               "label": "Notifications",
@@ -270,7 +271,7 @@
           "title": "Devices and files",
           "summary": [
             "Leaf works on iPhone and iPad with iOS 17 or later.",
-            "A downloaded book can be read and listened to without a connection."
+            "A downloaded book opens without a connection. Listen works offline too, once a voice is downloaded."
           ],
           "where": [
             {
@@ -305,7 +306,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "Your books and everything you add to them."
+              "value": "Your books and everything you add to them. With iCloud sync on, a copy goes to your own iCloud Drive."
             }
           ],
           "since": [
@@ -337,8 +338,12 @@
           "断网",
           "横屏",
           "旋转",
-          "标签页",
-          "飞行模式"
+          "飞行模式",
+          "底部标签",
+          "安卓",
+          "电脑",
+          "Mac能用",
+          "支持Mac"
         ]
       },
       "firstVersion": "1.0.0",

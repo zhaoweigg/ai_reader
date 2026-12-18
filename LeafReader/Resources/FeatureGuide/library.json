@@ -26,7 +26,7 @@
             },
             {
               "label": "From another device",
-              "value": "With iCloud sync on, a book you added elsewhere downloads by itself. If it shows a cloud badge, tap it to download."
+              "value": "With iCloud sync and Keep books on this device on, a book you added elsewhere downloads by itself. If it shows a cloud badge, tap it to download."
             }
           ],
           "default": [
@@ -62,7 +62,7 @@
           "kept": [
             {
               "label": "On this device",
-              "value": "The book file in Leaf’s folder. The title, author and cover are read from the file on the device."
+              "value": "The book file in Leaf’s folder. The title, author and cover come from the file when it has them."
             }
           ],
           "since": [
@@ -104,10 +104,17 @@
           "本地书",
           "电子书格式",
           "文件",
-          "样书",
           "重复",
           "压缩包",
-          "FB2 压缩包"
+          "FB2 压缩包",
+          "示例图书",
+          "自带的书",
+          "导入书籍",
+          "导入图书",
+          "本地导入",
+          "添加图书",
+          "本地书籍",
+          "传书"
         ]
       },
       "firstVersion": "1.0.0",
@@ -206,7 +213,7 @@
           "title": "Continue reading",
           "summary": [
             "A shelf of the books you are in the middle of, most recently read first.",
-            "Only page turns, scrolling and listening move a book up the shelf; jumping about in it does not."
+            "Opening a book for the first time puts it on the shelf. After that, page turns, scrolling and listening move it up; jumping about in it does not."
           ],
           "where": [
             {
@@ -215,19 +222,19 @@
             },
             {
               "label": "For one book",
-              "value": "Touch and hold a card: Mark as finished, Remove from Continue reading, About this book, Where I read or View series. The last two appear when they apply."
+              "value": "Touch and hold a card: Mark as finished, Remove from Continue reading, About this book, Where I read or View series. The last two appear when they apply. A suggested book you have not opened leaves out the first two."
             }
           ],
           "default": [
             {
               "label": "On the shelf",
-              "value": "Every book you have opened and not finished. With none in progress it suggests an unopened book: “A good place to begin”."
+              "value": "Every book you have opened and not finished, unless you took it off the shelf and have not read it since. With none in progress it suggests an unopened book: “A good place to begin”."
             }
           ],
           "limits": [
             {
               "label": "Cards",
-              "value": "Up to six, then a See all card."
+              "value": "Up to six. A See all card follows when more are in progress."
             },
             {
               "label": "Undo",
@@ -267,7 +274,7 @@
                 },
                 {
                   "label": "Today's portion",
-                  "value": "A book with a finish date shows a second line, such as today’s stop or “Finish by 20 Dec”."
+                  "value": "A book with a finish date shows an extra line, such as today’s stop or “Finish by 20 Dec”."
                 },
                 {
                   "label": "Take it off the shelf",
@@ -308,9 +315,9 @@
           "接着看",
           "上次读到",
           "移出继续阅读",
-          "书架",
           "撤销",
-          "取消读完"
+          "撤销标记读完",
+          "继续阅读书架"
         ]
       },
       "firstVersion": "1.0.0",
@@ -423,7 +430,13 @@
           "重读",
           "再读一遍",
           "未读完",
-          "完成"
+          "完成",
+          "取消读完",
+          "取消已读",
+          "标记为已读",
+          "已读过",
+          "重新读",
+          "没读完"
         ]
       },
       "firstVersion": "1.0.0",
@@ -463,7 +476,7 @@
             },
             {
               "label": "Search Z-Library",
-              "value": "Use Search Z-Library for your typed words even when you already own a matching book."
+              "value": "Tap Search Z-Library for “…” to look there too, even when you already own a matching book."
             }
           ],
           "default": [
@@ -483,7 +496,7 @@
             },
             {
               "label": "A hidden match",
-              "value": "“A book in your library matches. Change your filters to see it.” Choose All books or clear the format filter to find it."
+              "value": "“A book in your library matches. Change your filters to see it.” Choose All books, and clear the format filter if one is on."
             }
           ],
           "sent": [
@@ -551,13 +564,23 @@
           "筛选",
           "收藏",
           "喜欢的书",
-          "格式",
           "书名",
           "作者",
           "全部图书",
           "书库",
           "书籍被筛选隐藏",
-          "筛选结果数"
+          "筛选结果数",
+          "书架",
+          "我的书架",
+          "书库搜索",
+          "书架排序",
+          "按格式筛选",
+          "我的书在哪",
+          "我的书在哪里",
+          "搜索书",
+          "全书库搜索",
+          "本地匹配被隐藏",
+          "书库未找到"
         ]
       },
       "firstVersion": "1.0.0",
@@ -597,7 +620,7 @@
           ],
           "kept": [
             {
-              "label": "On this device only",
+              "label": "On this device",
               "value": "The choice does not sync."
             }
           ],
@@ -622,7 +645,7 @@
                 },
                 {
                   "label": "Small covers",
-                  "value": "The cover and title."
+                  "value": "The cover and title, with a checkmark on a finished book."
                 },
                 {
                   "label": "A book in progress",
@@ -657,7 +680,10 @@
           "小封面",
           "网格",
           "每行几本",
-          "图标大小"
+          "图标大小",
+          "书架布局",
+          "每行本数",
+          "列数"
         ]
       },
       "firstVersion": "1.66.1",
@@ -820,7 +846,7 @@
           "limits": [
             {
               "label": "My verdict",
-              "value": "Up to 2,000 characters, and one Favorite passage chosen from your highlights."
+              "value": "Up to 2,000 characters, and one Favorite passage chosen from the passages you highlighted or noted."
             },
             {
               "label": "Description",
@@ -834,7 +860,7 @@
             },
             {
               "label": "Who receives it",
-              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs, or a title keyword for a Chinese query when an ISBN match is unavailable. 微信读书 receives a title keyword for a Chinese query whose list entry has no 微信读书 score."
+              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for Chinese books."
             },
             {
               "label": "Your own iCloud Drive",
@@ -852,7 +878,7 @@
           "kept": [
             {
               "label": "Scores on this device",
-              "value": "Kept for a week, then looked up again."
+              "value": "Used for a week, then looked up again. A site that did not answer is asked again after an hour, or when you tap Try again."
             },
             {
               "label": "My verdict",
@@ -974,7 +1000,7 @@
           "default": [
             {
               "label": "Nothing is sent",
-              "value": "Opening the sheet sends nothing."
+              "value": "Opening the sheet starts no search."
             }
           ],
           "limits": [
@@ -994,7 +1020,7 @@
             },
             {
               "label": "Who receives it",
-              "value": "豆瓣 and Open Library. Chinese titles go to 豆瓣 and 微信读书 instead of Open Library. The sites’ image servers see which covers load."
+              "value": "By ISBN: 豆瓣 and, for a non-Chinese book, Open Library. By title: Open Library for a non-Chinese title, with the author if known; 豆瓣 and 微信读书 for a Chinese title. The sites’ image servers see which covers load."
             },
             {
               "label": "Your own iCloud Drive",
@@ -1099,7 +1125,7 @@
             },
             {
               "label": "Change one",
-              "value": "The ⋯ button on a series card: Edit series, Merge series… or End series."
+              "value": "The ⋯ button on a series card: Edit series, End series and, when you have more than one series, Merge series…."
             },
             {
               "label": "In the reader",
@@ -1183,7 +1209,7 @@
                 },
                 {
                   "label": "At the end of a volume",
-                  "value": "The reader shows a small card, “Next in …”, with Open. It never opens the next book by itself."
+                  "value": "The reader shows a small card, “Next in …”, with Open, or Download first for a book in iCloud Drive. It never opens the next book by itself."
                 }
               ]
             }
@@ -1226,7 +1252,9 @@
           "合并系列",
           "编组",
           "归类",
-          "缺少分卷文件"
+          "缺少分卷文件",
+          "分组",
+          "分类"
         ]
       },
       "firstVersion": "1.57.0",
@@ -1318,12 +1346,19 @@
           "删除书籍",
           "删书",
           "移除图书",
-          "清除",
           "移出书库",
           "删掉",
           "删除后恢复",
           "删除",
-          "不要了"
+          "不要了",
+          "删除图书",
+          "删除一本书",
+          "删除这本书",
+          "删掉书籍",
+          "删除书架上的书",
+          "删除书架里的书",
+          "删除书库中的书",
+          "删除书库里的书"
         ]
       },
       "firstVersion": "1.0.0",
