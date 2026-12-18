@@ -42,6 +42,8 @@ struct WeekGoalSheet: View {
                         }
                         .buttonStyle(.borderedProminent).controlSize(.large).tint(theme.accent).padding(.top, 12)
                         .accessibilityIdentifier("weekGoalEnableHistory")
+                        Text("This turns reading history on now, whatever you do with the goal.")
+                            .font(.footnote).historySecondaryForeground().padding(.top, 8)
                     }
                 }
                 targetPicker

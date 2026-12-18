@@ -3,7 +3,8 @@ import Foundation
 
 /// Reading statistics for UI tests: `LEAF_UI_HISTORY_FIXTURE=week` seeds real records for
 /// Monday 7 to Sunday 13 December 2026, makes 13 December today and starts the week on
-/// Monday. `=noTokens` is the same week with no tokens reported.
+/// Monday. `=noTokens` is the same week with no tokens reported; `=recapOnly` is the same
+/// week with no questions, so only its recap is left of Ask Leaf.
 ///
 /// | | Mon | Tue | Wed | Thu | Fri | Sat | Sun | Total |
 /// |---|---|---|---|---|---|---|---|---|
@@ -61,7 +62,7 @@ enum UITestHistoryFixture {
                            install: store.install, calendar: store.calendar, tokens: value != "noTokens",
                            ferryAuthor: ferryBook?.author, chengnanAuthor: chengnanBook?.author)
         store.seed(settings: records.settings, cards: records.cards, spans: records.spans,
-                   questions: records.questions, recaps: records.recaps)
+                   questions: value == "recapOnly" ? [] : records.questions, recaps: records.recaps)
         // The summary reads highlights and their notes from the Library, alongside the history fixture.
         if let ferryBook, ferryBook.annotations.count == 2, let firstRecorded = records.settings.since?.date(in: store.calendar) {
             library.update(ferryBook.id, { book in

@@ -282,6 +282,33 @@ final class PortionStoreTests: XCTestCase {
         XCTAssertFalse(PortionSettings.showsPace(defaults))
     }
 
+    /// Reading goals once kept their own pace switch: an "off" moves across once.
+    func testTheGoalsOwnPaceSwitchMovesAcrossOnce() throws {
+        for (goals, portion, shows) in [(false, nil, false), (false, true, false), (true, nil, true), (true, false, false), (nil, false, false), (nil, nil, true)]
+            as [(Bool?, Bool?, Bool)] {
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: "LeafPortionTests.\(UUID())"))
+            if let goals { defaults.set(goals, forKey: "goals.showPace") }
+            if let portion { defaults.set(portion, forKey: "reading.showPace") }
+            PortionSettings.adoptGoalPaceSwitch(defaults)
+            let name = "goals \(String(describing: goals)), portion \(String(describing: portion))"
+            XCTAssertEqual(PortionSettings.showsPace(defaults), shows, name)
+            XCTAssertNil(defaults.object(forKey: "goals.showPace"), name)
+            if goals != false { XCTAssertEqual(defaults.object(forKey: "reading.showPace") as? Bool, portion, "\(name): nothing written") }
+            defaults.set(true, forKey: "reading.showPace")
+            PortionSettings.adoptGoalPaceSwitch(defaults)
+            XCTAssertTrue(PortionSettings.showsPace(defaults), "\(name): switched on later, it stays on")
+        }
+    }
+
+    /// About this book and the Library caption name the stop as the reader does: whole percent, rounded down.
+    func testTheLibraryRoundsTheStopDownAsTheReaderDoes() throws {
+        for (stop, label) in [("0.546", "To 54%"), ("0.549999", "To 54%"), ("0.55", "To 55%"), ("0.29", "To 29%")] {
+            let values = UITestPortionFixture.parse("plan=finishBy:+3|start=@0.1|stop=@\(stop)")
+            let record = try XCTUnwrap(UITestPortionFixture.record(values, fingerprint: fingerprint, isPDF: false))
+            XCTAssertEqual(record.libraryStopLabel(for: try XCTUnwrap(record.plan), on: PortionClock.today), label)
+        }
+    }
+
     // MARK: UI test fixtures
 
     func testTheUITestFixtureDescribesARecordInOneLine() throws {

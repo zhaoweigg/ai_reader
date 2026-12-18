@@ -27,7 +27,18 @@ extension EnvironmentValues {
 /// data opens.
 @MainActor
 final class ReadingGoalStore: ObservableObject, ReadingGoalQuerying, ReadingGoalWriting {
-    enum Failure: Error, Equatable { case unavailable, noGoal, goalExists, invalidTarget, pastYear }
+    enum Failure: LocalizedError, Equatable {
+        case unavailable, noGoal, goalExists, invalidTarget, pastYear
+        var errorDescription: String? {
+            switch self {
+            case .unavailable: "Reading goals can't be read right now. Try again after unlocking this iPhone."
+            case .noGoal: "This goal is no longer here. It may have been erased on another device."
+            case .goalExists: "A goal for this year already exists. Reopen Reading goals."
+            case .invalidTarget: "Choose a number from \(ReadingGoalRules.targets.lowerBound) to \(ReadingGoalRules.targets.upperBound)."
+            case .pastYear: "That year is over."
+            }
+        }
+    }
 
     enum Keys {
         /// This device's ID for stamps. Never the Reading statistics install ID: goals work with history off.
@@ -199,7 +210,8 @@ final class ReadingGoalStore: ObservableObject, ReadingGoalQuerying, ReadingGoal
         }
         return BooksGoalSummary(year: year, generation: goal.generation, target: goal.target.value, paceStart: goal.paceStart,
                                 phase: phase(of: year), counted: counted, waiting: waiting(goal, library: library),
-                                countedBeforeStart: counted.filter { $0.day < goal.paceStart }.count)
+                                countedBeforeStart: counted.filter { $0.day < goal.paceStart }.count,
+                                leftOut: leftOut(goal, library: library))
     }
 
     func candidates(year: Int, library: [Book]) -> [FinishCandidate] {
@@ -227,11 +239,26 @@ final class ReadingGoalStore: ObservableObject, ReadingGoalQuerying, ReadingGoal
     }
 
     /// A Library finish in the goal's year with no decision in the goal: no standing finish, no
-    /// correction for that instant, not taken off.
+    /// correction for that instant, not left out.
     private func waiting(_ goal: BooksGoal, library: [Book]) -> [FinishCandidate] {
         libraryFinishes(year: goal.year, library: library).filter { candidate in
-            !goal.hasStandingFinish(candidate.book) && !goal.hasCorrection(book: candidate.book, at: candidate.at) && goal.off[candidate.book] == nil
+            !goal.hasStandingFinish(candidate.book) && !goal.hasCorrection(book: candidate.book, at: candidate.at) && !goal.isOff(candidate.book)
         }
+    }
+
+    /// The books left out or taken off that would count again: each with its earliest standing
+    /// finish in the goal or, when the goal holds none, its Library finish in the goal's year.
+    private func leftOut(_ goal: BooksGoal, library: [Book]) -> [FinishCandidate] {
+        var putBack = goal
+        putBack.off = [:]
+        var found = Dictionary(uniqueKeysWithValues: putBack.countedFinishes.filter { goal.isOff($0.book) }.map {
+            ($0.book, FinishCandidate(book: $0.book, title: $0.title, author: $0.author, at: $0.at, day: $0.day, uncertain: $0.uncertain))
+        })
+        for candidate in libraryFinishes(year: goal.year, library: library)
+        where goal.isOff(candidate.book) && found[candidate.book] == nil && !goal.hasCorrection(book: candidate.book, at: candidate.at) {
+            found[candidate.book] = candidate
+        }
+        return found.values.sorted { ($0.day, $0.at, $0.book) < ($1.day, $1.at, $1.book) }
     }
 
     // MARK: Changes from the screens
@@ -280,10 +307,12 @@ final class ReadingGoalStore: ObservableObject, ReadingGoalQuerying, ReadingGoal
         }
     }
 
+    /// Also puts a book back that was left out, with a newer edit, as Undo does.
     func count(_ candidate: FinishCandidate, year: Int) throws {
-        try changeGoal(year) { goal, _ in
-            guard candidate.day.year == year, !goal.hasStandingFinish(candidate.book) else { return }
-            goal.finishes.append(confirmed(candidate))
+        try changeGoal(year) { goal, now in
+            guard candidate.day.year == year else { return }
+            if goal.isOff(candidate.book) { goal.off[candidate.book] = stamp(false, after: goal.off[candidate.book], at: now) }
+            if !goal.hasStandingFinish(candidate.book) { goal.finishes.append(confirmed(candidate)) }
         }
     }
 

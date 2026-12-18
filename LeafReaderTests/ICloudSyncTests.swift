@@ -786,8 +786,10 @@ extension ICloudSyncTests {
         try tablet.goals?.setGoal(year: year, target: 10, count: tabletCandidates.filter { $0.book == c.fingerprint },
                                   leaveOut: tabletCandidates.filter { $0.book == d.fingerprint })
         XCTAssertEqual(phone.goals?.syncState, .off)
-        phone.sync.choose(folder); tablet.sync.choose(folder)
-        await syncBoth(phone, tablet)
+        // Choosing a folder starts a sync of its own: one device at a time, so neither reads the
+        // folder while the other is still writing to it.
+        phone.sync.choose(folder); await phone.sync.syncNow()
+        tablet.sync.choose(folder); await syncBoth(tablet, phone)
         for device in [phone, tablet] {
             let goal = try XCTUnwrap(device.goals?.file.goal(year))
             XCTAssertEqual(device.goals?.file.goals.count, 1, "One goal: both set generation 0")
@@ -895,6 +897,42 @@ extension ICloudSyncTests {
         XCTAssertNil(tablet.library.books.first { $0.fingerprint == a.fingerprint }, "Removed everywhere")
         XCTAssertEqual(counted(tablet), [a.fingerprint]); XCTAssertEqual(counted(phone), [a.fingerprint])
         XCTAssertEqual(tablet.goals?.summary(year: year, library: tablet.library.books)?.counted.first?.title, "Orchard")
+    }
+
+    /// A book left out on one device and counted again on the other counts on both.
+    func testGoalCountingALeftOutBookReachesTheOtherDevice() async throws {
+        let phone = try device(), tablet = try device()
+        let a = try await importText(phone, "Orchard")
+        phone.library.markFinished(a.id)
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: phone.goals?.candidates(year: year, library: phone.library.books) ?? [])
+        await syncBoth(phone, tablet)
+        let leftOut = try XCTUnwrap(tablet.goals?.summary(year: year, library: tablet.library.books)?.leftOut.first)
+        XCTAssertEqual(leftOut.book, a.fingerprint)
+        try tablet.goals?.count(leftOut, year: year)
+        await syncBoth(tablet, phone)
+        for device in [phone, tablet] {
+            XCTAssertEqual(counted(device), [a.fingerprint])
+            XCTAssertEqual(device.goals?.summary(year: year, library: device.library.books)?.leftOut, [])
+        }
+        XCTAssertEqual(phone.goals?.file, tablet.goals?.file)
+    }
+
+    /// Reading goals' own pace switch, off on one device before the update: both devices settle on
+    /// off, and a later choice on either wins on both, also after that device starts again.
+    func testAGoalPaceSwitchedOffBeforeTheUpdateSettlesOnBothDevices() async throws {
+        let phone = try device(), tablet = try device()
+        phone.defaults.set(false, forKey: PortionSettings.retiredGoalPaceKey)
+        tablet.defaults.set(true, forKey: PortionSettings.showPaceKey)
+        await syncBoth(tablet, phone)
+        XCTAssertTrue(PortionSettings.showsPace(phone.defaults))
+        for device in [phone, tablet] { PortionSettings.adoptGoalPaceSwitch(device.defaults) }
+        await syncBoth(phone, tablet)
+        for device in [phone, tablet] { XCTAssertFalse(PortionSettings.showsPace(device.defaults)) }
+        tablet.defaults.set(true, forKey: PortionSettings.showPaceKey)
+        await syncBoth(tablet, phone)
+        PortionSettings.adoptGoalPaceSwitch(phone.defaults)
+        await syncBoth(phone, tablet)
+        for device in [phone, tablet] { XCTAssertTrue(PortionSettings.showsPace(device.defaults)) }
     }
 
     func testGoalNothingIsWrittenToTheFolderBeforeAGoalIsSet() async throws {

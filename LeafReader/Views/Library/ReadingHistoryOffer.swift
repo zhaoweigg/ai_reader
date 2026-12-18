@@ -12,9 +12,9 @@ struct ReadingHistoryOffer: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Keep a reading history?").font(.system(.title2, design: .serif))
                 .accessibilityAddTraits(.isHeader)
-            Text("Leaf can note how long you read and listen, and in which books, so you can look back on your weeks.")
+            Text("Leaf can note how long you read and listen, and in which books, and show you this week.")
             Text("It stays on \(ReadingHistoryWording.device) and in its backup. It uses no location and is separate from Where I read.")
-            Text("Includes counts of Ask Leaf questions. No question text is copied.")
+            Text("Includes Ask Leaf questions: how many, how they were asked and which model answered. No question or answer text is copied.")
             if allowsDecline {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 16) { keep; notNow }

@@ -139,7 +139,29 @@ final class ReadingStatisticsUITests: XCTestCase {
         reveal(app.staticTexts["96K · 7K"], app: app)
         XCTAssertTrue(app.staticTexts["Reported for 19 of 21 model requests."].exists)
         capture("Day portrait - Ask Leaf token disclosure")
+        let kept = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No question or answer text is kept here.")).firstMatch
+        reveal(kept, app: app)
+        capture("Day portrait - Ask Leaf what is kept")
         assertChatHidden(app)
+    }
+
+    /// A week with a recap and no questions keeps its Ask Leaf card, and the page shows only what it has.
+    @MainActor func testAWeekWithARecapAndNoQuestionsShowsItsCard() {
+        let app = launch(theme: "day", fixture: "recapOnly")
+        openStatistics(app)
+        let link = app.buttons["openAskLeafHistory"]
+        reveal(link, app: app)
+        XCTAssertTrue(link.label.contains("1 recap"), link.label)
+        XCTAssertFalse(link.label.contains("question"), link.label)
+        capture("Day portrait - Ask Leaf card with a recap only")
+        tapVisibleCentre(of: link, in: app)
+        XCTAssertTrue(app.navigationBars["Ask Leaf"].waitForExistence(timeout: 5))
+        expectText("historyTotal", "0 questions", app: app)
+        XCTAssertTrue(app.staticTexts["1 recap this week, counted apart from your questions."].exists)
+        XCTAssertFalse(app.staticTexts["By book"].exists)
+        XCTAssertFalse(app.staticTexts["How you asked"].exists)
+        XCTAssertFalse(element("historyModelTokens", app: app).exists)
+        capture("Day portrait - Ask Leaf page with a recap only")
     }
 
     @MainActor func testNoTokensAndIndependentRemovalTicks() {
@@ -172,9 +194,11 @@ final class ReadingStatisticsUITests: XCTestCase {
     @MainActor func testOffTileOffersReadingHistory() {
         let app = launch(theme: "day", fixture: nil)
         openStatistics(app)
-        XCTAssertTrue(app.staticTexts["Includes counts of Ask Leaf questions. No question text is copied."].exists)
+        XCTAssertTrue(app.staticTexts["Includes Ask Leaf questions: how many, how they were asked and which model answered. No question or answer text is copied."].exists)
         XCTAssertTrue(app.staticTexts["It stays on this iPhone and in its backup. It uses no location and is separate from Where I read."].exists)
+        XCTAssertTrue(app.staticTexts["Leaf can note how long you read and listen, and in which books, and show you this week."].exists)
         XCTAssertFalse(app.buttons["openAskLeafHistory"].exists)
+        capture("Day portrait - Offer to keep a reading history")
         app.buttons["enableHistoryFromStatistics"].tap()
         expectText("historyTotal", "0 min", app: app)
         assertChatHidden(app)

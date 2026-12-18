@@ -697,6 +697,22 @@ final class ReadingHistoryTests: XCTestCase {
         XCTAssertTrue(week.models.isEmpty)
     }
 
+    /// A week with recaps and no question still has something of Ask Leaf to show.
+    func testTheWeekCountsItsRecapsApartFromItsQuestions() {
+        let history = store(nil)
+        fixture(history)
+        XCTAssertEqual(history.week(containing: day(13), rule: HistoryRule()).recaps, 1)
+        let recaps = store(nil)
+        recaps.setEnabled(true)
+        recaps.noteRecap(book: ferry, day: day(9), epoch: recaps.epoch)
+        recaps.noteRecap(book: ferry, day: day(12), epoch: recaps.epoch)
+        recaps.noteRecap(book: ferry, day: day(20), epoch: recaps.epoch)
+        let week = recaps.week(containing: day(13), rule: HistoryRule())
+        XCTAssertEqual([week.recaps, week.questions], [2, 0], "Not next week's")
+        XCTAssertEqual(week.recaps, recaps.askLeaf(weekContaining: day(13)).recaps)
+        XCTAssertEqual([1, 2].map(ReadingHistoryWording.recaps), ["1 recap", "2 recaps"])
+    }
+
     func testABeginAgainKeepsTheAttempts() {
         let history = store(nil)
         history.setEnabled(true)

@@ -220,6 +220,6 @@ extension PortionRecord {
         if let page = PDFLocator.pageIndex(today.stop.locator), page < Int.max {
             return String(localized: "Through p. \(page + 1)")
         }
-        return String(localized: "To \(today.stop.progress.formatted(.percent.precision(.fractionLength(0))))")
+        return String(localized: "To \(ReadingStatus.wholePercent(today.stop.progress))%")
     }
 }

@@ -91,7 +91,7 @@ final class WeekGoalUITests: XCTestCase {
         let pace = app.switches["goalShowPace"]
         reveal(pace, in: app)
         flip(pace, to: "0")
-        app.buttons["goalSave"].tap()
+        app.navigationBars["Reading goals"].buttons["Cancel"].tap()
         XCTAssertTrue(app.navigationBars["Reading goals"].waitForNonExistence(timeout: 5))
         openStatistics(app)
         expect("weekGoalTotal", "2 h 15 min of 2 h 30 min", in: app)
@@ -113,6 +113,7 @@ final class WeekGoalUITests: XCTestCase {
         XCTAssertFalse(row.label.contains("2 h 30 min"), row.label)
         tapVisibleCentre(of: row, in: app)
         XCTAssertTrue(app.staticTexts["Minutes need reading history."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["This turns reading history on now, whatever you do with the goal."].exists)
         capture("Paper - Time each week with history off")
         app.navigationBars["Time each week"].buttons["Cancel"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))

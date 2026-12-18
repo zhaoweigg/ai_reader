@@ -8,7 +8,8 @@ struct ReadingGoalsSheet: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var visibility: GoalLibraryVisibility
     @EnvironmentObject private var reminder: GoalReminder
-    @AppStorage("goals.showPace") private var savedShowPace = true
+    /// The one switch Today's portion shares. It applies as soon as it is flipped, without Save.
+    @AppStorage(PortionSettings.showPaceKey) private var showPace = true
 
     let goals: any ReadingGoalQuerying
     var initialYear: Int? = nil
@@ -26,7 +27,6 @@ struct ReadingGoalsSheet: View {
         var original: BooksGoalSummary?
         var target: Int
         var showOnLibrary: Bool
-        var showPace: Bool
         /// Saved with Save, dropped with Cancel; asking for permission is the only thing it does before.
         var reminder: GoalReminderSetting
     }
@@ -62,7 +62,7 @@ struct ReadingGoalsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: beginSave).disabled(draft == nil)
+                    Button(draft?.original == nil ? "Set goal" : "Save", action: beginSave).disabled(draft == nil)
                         .accessibilityIdentifier("goalSave")
                 }
             }
@@ -76,7 +76,7 @@ struct ReadingGoalsSheet: View {
         }
         .presentationDragIndicator(.visible)
         .onAppear {
-            if draft == nil { select(initialYear ?? offeredYears[0], showPace: savedShowPace) }
+            if draft == nil { select(initialYear ?? offeredYears[0]) }
             syncState = goals.syncState
         }
         .onReceive(goals.changes) { syncState = goals.syncState }
@@ -92,10 +92,10 @@ struct ReadingGoalsSheet: View {
         return today.month == 12 ? [today.year + 1, today.year] : [today.year]
     }
 
-    private func select(_ year: Int, showPace: Bool) {
+    private func select(_ year: Int) {
         let existing = goals.summary(year: year, library: library.books)
         draft = Draft(year: year, original: existing, target: existing?.target ?? 12,
-                      showOnLibrary: existing.map(visibility.shows) ?? true, showPace: showPace,
+                      showOnLibrary: existing.map(visibility.shows) ?? true,
                       reminder: reminder.setting(for: GoalReminderSetting.key(year: year, generation: existing?.generation ?? 0)))
     }
 
@@ -107,7 +107,7 @@ struct ReadingGoalsSheet: View {
                 Text("Books in a year").font(.headline)
                 if !editsOneYear, offeredYears.count > 1 {
                     if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
-                    Picker("Goal year", selection: Binding(get: { draft.year }, set: { select($0, showPace: draft.showPace) })) {
+                    Picker("Goal year", selection: Binding(get: { draft.year }, set: { select($0) })) {
                         ForEach(offeredYears.sorted(), id: \.self) { year in Text(String(year)).tag(year) }
                     }
                     .pickerStyle(.segmented)
@@ -128,9 +128,9 @@ struct ReadingGoalsSheet: View {
             if let preview = editedPreview(draft) {
                 let pace = GoalPace.books(preview, today: goals.today, calendar: goals.calendar)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(GoalWording.line(preview, pace: draft.showPace ? pace.word : nil))
+                    Text(GoalWording.line(preview, pace: showPace ? pace.word : nil))
                         .font(.subheadline.weight(.semibold))
-                    if draft.showPace, let wayForward = GoalWording.wayForward(pace) {
+                    if showPace, let wayForward = GoalWording.wayForward(pace) {
                         Text(wayForward).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -179,7 +179,7 @@ struct ReadingGoalsSheet: View {
                 .accessibilityIdentifier("goalShowOnLibrary")
                 Divider()
             }
-            Toggle(isOn: Binding(get: { draft.showPace }, set: { self.draft?.showPace = $0 })) {
+            Toggle(isOn: $showPace) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Show pace")
                     Text("Ahead, On track or Behind an even pace").font(.footnote).foregroundStyle(.secondary)
@@ -212,7 +212,7 @@ struct ReadingGoalsSheet: View {
         let startsLater = draft.year > goals.today.year
         goal.phase = .open
         let pace = GoalPace.books(goal, today: startsLater ? start : goals.today, calendar: goals.calendar)
-        let label = GoalWording.tile(goal, pace: draft.showPace ? pace.word : nil)
+        let label = GoalWording.tile(goal, pace: showPace ? pace.word : nil)
         return startsLater ? "From 1 Jan: \(label)" : label
     }
 
@@ -247,7 +247,6 @@ struct ReadingGoalsSheet: View {
                 setting.goal = GoalReminderSetting.key(year: saved.year, generation: saved.generation)
                 reminder.save(setting)
             }
-            savedShowPace = draft.showPace
             dismiss()
         } catch {
             saveError = error.localizedDescription
