@@ -43,7 +43,7 @@ private let selectionMenuTraceQueue = DispatchQueue(label: "Leaf.SelectionMenuTr
             let rect = source.convert(handle.bounds, from: handle)
             return ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height, "direction": CGFloat(handle.direction.rawValue)]
         }
-        row["selectionRects"] = source.selectionRectangles.prefix(8).map { ["x": $0.minX, "y": $0.minY, "width": $0.width, "height": $0.height] }
+        row["selectionRects"] = source.selectionRectangles.filter { $0.minX.isFinite && $0.minY.isFinite }.prefix(8).map { ["x": $0.minX, "y": $0.minY, "width": $0.width, "height": $0.height] }
     }
     if let context { row["context"] = context }
     if let duration { row["touchDuration"] = duration }

@@ -272,6 +272,11 @@ struct LeafReaderApp: App {
 
     private var libraryView: some View {
         AppView(defaults: readingDefaults).environmentObject(library).environmentObject(aiSettings).environmentObject(catalog).environmentObject(bestsellers).environmentObject(bestsellers.matching).environmentObject(webNovels).environmentObject(bookLists).environmentObject(discoverLists).environmentObject(bookReviews).environmentObject(agentTraces).environmentObject(sync).environmentObject(places).environmentObject(placeCapture).environmentObject(placesRecovery).environmentObject(portions).environmentObject(history).environment(\.readingHistory, history).environmentObject(goals).environment(\.readingGoals, goals).environmentObject(reminder).defaultAppStorage(readingDefaults).tint(LeafStyle.accent)
+            .task(priority: .utility) {
+                // After the first screen, so that the answer is there when a PDF opens.
+                try? await Task.sleep(for: .seconds(1))
+                PDFPictureCheck.shared.start()
+            }
             #if DEBUG
             .environment(\.coverSearch, UITesting.isActive ? UITestCoverSearchClient() as any CoverSearching : CoverSearchClient())
             .background(UITestSceneGeometryBridge())

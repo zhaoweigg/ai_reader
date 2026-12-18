@@ -606,14 +606,23 @@ final class ReaderModel: NSObject, ObservableObject {
             }
         }
         guard let document = PDFDocument(url: url) else { error = LibraryError.invalidPDF.localizedDescription; return }
-        view.document = document
         isLocked = document.isLocked
+        if !isLocked { keepLines(of: document, in: view) }
+        view.document = document
         if !isLocked { finishPDFSetup(view) }
     }
     func unlockPDF(_ password: String) {
         guard let pdfView, let document = pdfView.document else { return }
-        if document.unlock(withPassword: password) { isLocked = false; error = nil; finishPDFSetup(pdfView) }
+        // What the view has to know of the book can only be read now, and before the view shows its pages.
+        pdfView.document = nil
+        let opens = document.unlock(withPassword: password)
+        if opens { keepLines(of: document, in: pdfView) }
+        pdfView.document = document
+        if opens { isLocked = false; error = nil; finishPDFSetup(pdfView) }
         else { error = "That password did not unlock this PDF. Try again." }
+    }
+    private func keepLines(of document: PDFDocument, in view: PDFView) {
+        (view as? ReaderPDFView)?.keepLines(of: document, openingAt: PDFLocator.pageIndex(locator) ?? 0)
     }
     private func finishPDFSetup(_ view: PDFView) {
         guard let doc = view.document else { return }

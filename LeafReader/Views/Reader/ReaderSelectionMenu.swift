@@ -857,6 +857,17 @@ final class ReaderPDFView: PDFView {
     private let selectionMenu = ReaderSelectionMenuPresenter()
     var selectionHooks = ReaderSelectionHooks()
     var afterInitialLayout: (() -> Void)?
+    /// Nil while the pages are shown the way iOS does it by itself.
+    private(set) var pictureReader: PDFPictureReader?
+    /// Call before the view gets a document that can be read. A book of scans only stays as iOS
+    /// shows it; in any other book the pages keep their lines, see `PDFPictureReader`.
+    func keepLines(of document: PDFDocument, openingAt index: Int) {
+        guard pictureReader == nil, PDFPictureCheck.shared.saysYes, document.hasText(openingAt: index) else { return }
+        NotificationCenter.default.removeObserver(self, name: .PDFViewVisiblePagesChanged, object: self)
+        pictureReader = PDFPictureReader()
+    }
+    func readPictures() { pictureReader?.look(at: self) }
+    func stopReadingPictures() { pictureReader?.stop() }
     /// Makes a move that is not the reader turning a page: a link to another page, whose action
     /// PDFKit performs itself, the spoken line, or room made or taken back at either end.
     var moveForReader: ((() -> Void) -> Void)?
