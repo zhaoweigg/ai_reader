@@ -227,6 +227,34 @@ final class FeatureGuideUITests: XCTestCase {
         readThrough("listen.start-ax5", in: app)
     }
 
+    @MainActor
+    func testReadingReminderGuideEntries() throws {
+        let app = try launch(shipped: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        for (query, id, title, text) in [
+            ("提醒暂停", "goals.reminder", "Reminder", "Returning to Leaf after they pause"),
+            ("setting a goal", "goals.set", "Setting a goal", "The optional reminder belongs to the yearly books goal."),
+            ("what is kept of your goals", "goals.kept", "What is kept of your goals", "separately from Reading history"),
+            ("reminder language", "basics.languages", "Languages", "The reading reminder notification is in English."),
+            ("notifications off", "basics.permissions", "Permissions", "In Reading goals › Reminder, tap Open Settings."),
+            ("allow reminder notifications", "overview.setup", "What needs something from you", "allow notifications, then save the yearly goal"),
+        ] {
+            field.tap()
+            field.typeText(query + "\n")
+            let result = element("guide-result-\(id)", in: app)
+            scrollTo(result, in: app)
+            result.tap()
+            XCTAssertEqual(element("guide-entry-title", in: app).label, title)
+            let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            for _ in 0..<8 where !copy.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(copy.isHittable, id)
+            attachScreenshot("FX2 guide \(id)")
+            back(app)
+            element("guide-search-reset", in: app).tap()
+        }
+    }
+
     /// Opens More detail when the entry has it, and keeps a screenshot of each screenful.
     private func readThrough(_ name: String, in app: XCUIApplication) {
         let detail = app.buttons.containing(.staticText, identifier: "More detail").firstMatch

@@ -8,7 +8,8 @@ import SwiftUI
     var onTap: (() -> Void)?
     /// What the permission request answers.
     var answer: ReminderPermission
-    private(set) var status = ReminderPermission.notAsked
+    var status = ReminderPermission.notAsked
+    var failingDay: LocalDay?
     private(set) var asks = 0
     private(set) var requests: [String: ReminderRequest] = [:]
     private(set) var delivered: [ReminderRequest] = []
@@ -29,6 +30,7 @@ import SwiftUI
     func pending() async -> [ReminderRequest] { requests.values.sorted { $0.day < $1.day } }
     func add(_ request: ReminderRequest) async throws {
         adds += 1
+        if request.day == failingDay { throw CocoaError(.fileWriteUnknown) }
         requests[request.id] = request
     }
     func removePending(_ ids: [String]) {
@@ -39,8 +41,7 @@ import SwiftUI
     /// Delivers every pending request due by `date`, as the system would while Leaf is closed.
     func deliver(until date: Date, calendar: Calendar) {
         for request in requests.values.sorted(by: { $0.day < $1.day }) {
-            let due = calendar.date(from: DateComponents(year: request.day.year, month: request.day.month, day: request.day.day,
-                                                         hour: request.hour, minute: request.minute))
+            let due = calendar.date(from: request.dateComponents)
             if let due, due <= date { requests[request.id] = nil; delivered.append(request) }
         }
     }
@@ -130,6 +131,12 @@ extension GoalReminderProbe {
     /// The recording centre for `fake` UI tests and for the unit-test host, which never touches the real one.
     @MainActor static func testCenter() -> (any NotificationScheduling)? {
         if UITesting.value(.goalReminder) == "fake" { return RecordingNotificationCenter() }
+        if UITesting.value(.goalReminder) == "fake-denied" { return RecordingNotificationCenter(answer: .denied) }
+        if UITesting.value(.goalReminder) == "fake-failure" {
+            let center = RecordingNotificationCenter()
+            center.failingDay = LocalDay(year: 2027, month: 2, day: 11)
+            return center
+        }
         if UITesting.testID == nil, NSClassFromString("XCTestCase") != nil { return RecordingNotificationCenter() }
         return nil
     }

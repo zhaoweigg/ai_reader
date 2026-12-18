@@ -13,10 +13,15 @@ final class GoalReminderUITests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     private let testID = UUID().uuidString
 
-    @MainActor private func launch(mode: String = "system", fixture: String = "feb", clock: String = "2027-02-11") -> XCUIApplication {
+    @MainActor private func launch(mode: String = "system", fixture: String = "feb", clock: String = "2027-02-11",
+                                   largestText: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "-reader.theme", "night"]
+        app.launchArguments = ["--ui-testing", "-reader.theme", "night", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if largestText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
+        }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = testID
         app.launchEnvironment["LEAF_UI_GOAL_REMINDER"] = mode
         // The goal fixture: 2027, target 12, three counted; today is 11 February 2027 for the goal and the reminder.
@@ -202,6 +207,12 @@ final class GoalReminderUITests: XCTestCase {
     @MainActor func testTheRowIsSavedWithSaveAndDroppedWithCancel() {
         let app = launch(mode: "fake", fixture: "december", clock: "2026-12-20")
         openReadingGoals(app)
+        XCTAssertEqual(app.buttons["goalSave"].label, "Set goal")
+        XCTAssertTrue(app.staticTexts["On this device and in its backup"].exists)
+        let settingsNote = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "You can change these settings on this device.")).firstMatch
+        reveal(settingsNote, in: app)
+        XCTAssertTrue(settingsNote.isHittable)
+        capture("Reading goals uses device wording before Set goal")
         turnOnInRow(app)
         XCTAssertFalse(app.buttons["goalReminderRow"].label.contains("Off"), app.buttons["goalReminderRow"].label)
         app.navigationBars.buttons["Cancel"].tap()
@@ -212,10 +223,136 @@ final class GoalReminderUITests: XCTestCase {
         turnOnInRow(app)
         app.buttons["goalSave"].tap()
         // 2027 begins on a Friday: nothing in December, Monday to Friday from 1 January.
-        waitForProbe(app, "Saved with the new goal, from 1 January") { $0.contains("setting 2027#0 on") && $0.contains("pending 7") }
+        waitForProbe(app, "Saved with the new goal, from 1 January, without Reading History consent") {
+            $0.contains("setting 2027#0 on") && $0.contains("pending 7")
+        }
+        let history = app.buttons["openReadingHistory"]
+        revealSettingsRow(history, app: app)
+        XCTAssertTrue(history.label.contains("Off"), history.label)
         let value = probeValue(app)
         XCTAssertTrue(value.contains("2027-01-01 20:30") && value.contains("2027-01-11 20:30"), value)
         XCTAssertFalse(value.contains("2026-12"), value)
+    }
+
+    @MainActor func testDeniedPermissionIsVisibleInTheGoalsRowAndReminder() {
+        let app = launch(mode: "fake-denied")
+        openReadingGoals(app)
+        openReminderRow(app)
+        tapToggle(app)
+        let settings = app.buttons["goalReminderSettings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertEqual(settings.label, "Open Settings")
+        XCTAssertEqual(app.switches["goalReminderToggle"].value as? String, "0")
+        reveal(settings, in: app)
+        capture("Reminder permission denied and Open Settings")
+        app.navigationBars["Reminder"].buttons.firstMatch.tap()
+        let row = app.buttons["goalReminderRow"]
+        XCTAssertTrue(row.label.contains("Off in iPhone Settings"), row.label)
+        XCTAssertTrue(row.label.contains("On this device only"), row.label)
+        reveal(row, in: app)
+        capture("Reading goals shows Off in iPhone Settings")
+        app.navigationBars.buttons["Cancel"].tap()
+        waitForProbe(app, "Denied schedules nothing") { $0.contains("permission denied") && $0.contains("pending 0") }
+    }
+
+    @MainActor func testSchedulingFailureIsVisibleInTheGoalsRowAndReminder() {
+        let app = launch(mode: "fake-failure")
+        openReadingGoals(app)
+        turnOnInRow(app)
+        app.buttons["goalSave"].tap()
+        waitForProbe(app, "A failed request leaves the six successful ones") { $0.contains("setting 2027#0 on") && $0.contains("pending 6") }
+        openReadingGoals(app)
+        let row = app.buttons["goalReminderRow"]
+        XCTAssertTrue(row.label.contains("Couldn’t schedule all reminders. Try again."), row.label)
+        openReminderRow(app)
+        let retry = app.buttons["goalReminderRetry"]
+        reveal(retry, in: app)
+        XCTAssertTrue(retry.isHittable)
+        capture("Reminder scheduling error and retry")
+        retry.tap()
+        XCTAssertTrue(retry.exists)
+    }
+
+    @MainActor func testNextYearShowsItsFirstChosenDayAndReplacesOnlyWhenSaved() {
+        let app = launch(mode: "fake", fixture: "unseeded", clock: "2026-12-20")
+        openReadingGoals(app)
+        app.buttons["2026"].tap()
+        turnOnInRow(app)
+        app.buttons["goalSave"].tap()
+        waitForProbe(app, "The current year starts with seven reminders") { $0.contains("setting 2026#0 on") && $0.contains("pending 7") }
+
+        openReadingGoals(app)
+        openReminderRow(app)
+        app.buttons["goalReminderDay-6"].tap() // Friday, 1 January 2027
+        tapToggle(app)
+        let first = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "January 4, 2027")).firstMatch
+        let replacement = app.staticTexts["Saving this ends this year’s reminder."]
+        XCTAssertTrue(first.exists, app.debugDescription)
+        reveal(replacement, in: app)
+        XCTAssertTrue(replacement.isHittable)
+        capture("Next year starts Monday January 4 and replaces this year on Save")
+        app.navigationBars["Reminder"].buttons.firstMatch.tap()
+        app.navigationBars.buttons["Cancel"].tap()
+        waitForProbe(app, "Cancel keeps this year's reminder") { $0.contains("setting 2026#0 on") && $0.contains("pending 7") }
+
+        openReadingGoals(app)
+        turnOnInRow(app)
+        app.buttons["goalSave"].tap()
+        waitForProbe(app, "Only the next year's reminder is queued after Save") {
+            $0.contains("setting 2027#0 on") && $0.contains("2027-01-01 20:30") && !$0.contains("2026-12")
+        }
+    }
+
+    @MainActor func testAllSevenDayButtonsAtLargestTextAndTheLastDayStaysSelected() {
+        let app = launch(mode: "fake", largestText: true)
+        registerSceneGeometryCleanup(app: app)
+        openReminder(app)
+        let names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        for (index, name) in names.enumerated() {
+            let day = app.buttons["goalReminderDay-\(index + 1)"]
+            reveal(day, in: app)
+            XCTAssertGreaterThanOrEqual(visibleFrame(of: day, in: app).height, 32, name)
+            XCTAssertEqual(day.label, name)
+            XCTAssertGreaterThanOrEqual(day.frame.height, 44, name)
+        }
+        capture("All seven weekday controls at largest Dynamic Type in portrait")
+        for weekday in 3...6 {
+            let day = app.buttons["goalReminderDay-\(weekday)"]
+            reveal(day, in: app)
+            tapVisibleCentre(of: day, in: app)
+        }
+        let monday = app.buttons["goalReminderDay-2"]
+        reveal(monday, in: app)
+        XCTAssertFalse(monday.isEnabled)
+        XCTAssertTrue(monday.isSelected)
+        capture("Last chosen weekday stays selected at largest Dynamic Type")
+        let sunday = app.buttons["goalReminderDay-1"]
+        reveal(sunday, in: app)
+        tapVisibleCentre(of: sunday, in: app)
+        XCTAssertTrue(monday.isEnabled)
+        reveal(monday, in: app)
+        tapVisibleCentre(of: monday, in: app)
+        XCTAssertFalse(sunday.isEnabled)
+
+        app.buttons["goalReminderProbeCancel"].tap()
+        setReaderOrientation(.landscapeLeft, app: app)
+        openReminder(app)
+        let form = app.descendants(matching: .any)["goalReminderForm"].firstMatch
+        let day = app.buttons["goalReminderDay-3"]
+        for _ in 0..<5 where visibleFrame(of: day, in: app).height < 44 {
+            let start = form.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.84))
+            let end = form.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35))
+            start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.12)
+        }
+        capture("Weekday controls at largest Dynamic Type in landscape")
+        for (index, name) in names.enumerated() {
+            let button = app.buttons["goalReminderDay-\(index + 1)"]
+            XCTAssertGreaterThanOrEqual(visibleFrame(of: button, in: app).height, 32, name)
+            XCTAssertEqual(button.label, name)
+        }
+        tapVisibleCentre(of: day, in: app)
+        XCTAssertFalse(day.isSelected)
+        app.buttons["goalReminderProbeCancel"].tap()
     }
 
     /// Show on Library, Show pace and Reminder in every combination: each does only its own part.
@@ -297,22 +434,30 @@ final class GoalReminderUITests: XCTestCase {
     }
 
     @MainActor private func openReadingGoals(_ app: XCUIApplication) {
-        app.selectTab("Settings")
+        if !app.tabBars.buttons["Settings"].isSelected { app.selectTab("Settings") }
         let row = app.buttons["openReadingGoals"]
         revealSettingsRow(row, app: app)
-        tapVisibleCentre(of: row, in: app)
+        let visible = visibleFrame(of: row, in: app)
+        // The debug reminder probe overlays the centre of Settings near the tab bar.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: visible.minX + 48 - app.frame.minX, dy: visible.midY - app.frame.minY)).tap()
         XCTAssertTrue(app.buttons["goalSave"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func turnOnInRow(_ app: XCUIApplication) { setReminder(true, in: app) }
 
-    /// Opens the Reminder screen from the row, sets the switch, and goes back to Reading goals.
-    @MainActor private func setReminder(_ on: Bool, in app: XCUIApplication) {
+    @MainActor private func openReminderRow(_ app: XCUIApplication) {
         let row = app.buttons["goalReminderRow"]
         reveal(row, in: app)
         tapVisibleCentre(of: row, in: app)
+        XCTAssertTrue(app.switches["goalReminderToggle"].waitForExistence(timeout: 5))
+    }
+
+    /// Opens the Reminder screen from the row, sets the switch, and goes back to Reading goals.
+    @MainActor private func setReminder(_ on: Bool, in app: XCUIApplication) {
+        let row = app.buttons["goalReminderRow"]
+        openReminderRow(app)
         let toggle = app.switches["goalReminderToggle"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         if (toggle.value as? String == "1") != on { tapToggle(app) }
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"), object: toggle)
         XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 5), .completed)

@@ -35,6 +35,10 @@
             {
               "label": "Books",
               "value": "Can be in any language, whatever language Leaf is in."
+            },
+            {
+              "label": "Reading reminder",
+              "value": "The reading reminder notification is in English."
             }
           ],
           "kept": [
@@ -105,7 +109,8 @@
           "interface language",
           "simplified",
           "traditional",
-          "localisation"
+          "localisation",
+          "reminder language"
         ],
         "zh-Hans": [
           "语言",
@@ -116,7 +121,8 @@
           "繁体中文",
           "切换语言",
           "界面语言",
-          "汉化"
+          "汉化",
+          "提醒语言"
         ]
       },
       "firstVersion": null,
@@ -139,6 +145,10 @@
             {
               "label": "Change one",
               "value": "iPhone Settings › Leaf."
+            },
+            {
+              "label": "Allow notifications again",
+              "value": "In Reading goals › Reminder, tap Open Settings."
             }
           ],
           "default": [
@@ -190,7 +200,7 @@
             },
             {
               "label": "Notifications",
-              "value": "Asked when you first turn on Remind me to read. Alerts only: no sound and no badge."
+              "value": "Asked when you first turn on Remind me to read, before you save. Only alerts are requested. The reminder has no sound or badge."
             }
           ],
           "since": [
@@ -215,7 +225,8 @@
       },
       "controls": [
         "Remember where I read",
-        "Remind me to read"
+        "Remind me to read",
+        "Open Settings"
       ],
       "searchWords": {
         "en": [
@@ -227,7 +238,8 @@
           "speech recognition",
           "allow",
           "denied",
-          "privacy"
+          "privacy",
+          "notifications off"
         ],
         "zh-Hans": [
           "权限",
@@ -238,7 +250,8 @@
           "语音识别",
           "允许",
           "拒绝",
-          "隐私"
+          "隐私",
+          "关闭通知"
         ]
       },
       "firstVersion": null,

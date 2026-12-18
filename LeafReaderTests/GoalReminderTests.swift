@@ -72,10 +72,9 @@ import XCTest
         reminder.noteReading(at: at(2027, 2, 8, 9, 5))
         let afterReading = await pendingDays()
         XCTAssertEqual(afterReading.first, "2027-02-09", "reading removes today's request")
-        reminder.cameToFront()
         await reminder.settle()
         let afterRefresh = await pendingDays()
-        XCTAssertEqual(afterRefresh.first, "2027-02-09", "and opening Leaf again does not put it back")
+        XCTAssertEqual(afterRefresh.first, "2027-02-09", "reading starts the new window without reopening Leaf")
         XCTAssertEqual(afterRefresh.count, 7)
     }
 
@@ -182,7 +181,7 @@ import XCTest
     func testSevenThenNothingUntilLeafOpensWithNoCatchUp() async {
         clock = at(2027, 2, 8)
         let reminder = await make()
-        reminder.wentToBack()
+        reminder.enteredBackground()
         // Three weeks pass with Leaf closed.
         clock = at(2027, 3, 1, 9)
         center.deliver(until: clock, calendar: calendar)
@@ -196,6 +195,160 @@ import XCTest
         let resumed = await center.pending()
         XCTAssertEqual(resumed.first?.day.reminderKey, "2027-03-01", "the next chosen time, today at 20:30")
         XCTAssertTrue(resumed.allSatisfy { $0.day >= LocalDay(year: 2027, month: 3, day: 1) }, "no catch-up")
+    }
+
+    func testDailyRelaunchesPreserveTheWindowUntilTheSeventhChosenTimePasses() async {
+        clock = at(2027, 2, 8)
+        let initial = await make()
+        initial.wentToBack()
+        for day in 9...16 {
+            clock = at(2027, 2, day)
+            center.deliver(until: clock, calendar: calendar)
+            let before = await pendingDays()
+            XCTAssertFalse(before.isEmpty)
+            let reminder = GoalReminder(center: center, defaults: defaults, calendar: calendar, now: { [unowned self] in clock })
+            reminder.attach(goals: goals, library: { [] })
+            reminder.cameToFront()
+            reminder.cameToFront()
+            reminder.refresh()
+            await reminder.settle()
+            let after = await pendingDays()
+            XCTAssertEqual(after, before, "Opening on February \(day) must not add a day")
+            XCTAssertEqual(after.last, "2027-02-16")
+            if day == 16 {
+                clock = at(2027, 2, 16, 21)
+                center.deliver(until: clock, calendar: calendar)
+                reminder.refresh()
+                reminder.cameToFront()
+                await reminder.settle()
+                let exhausted = await pendingDays()
+                XCTAssertTrue(exhausted.isEmpty, "Staying open across the last reminder cannot resume it")
+                reminder.wentToBack()
+                clock = at(2027, 2, 17)
+                reminder.cameToFront()
+                await reminder.settle()
+                let stillPaused = await pendingDays()
+                XCTAssertTrue(stillPaused.isEmpty, "A temporary inactive scene, such as an alert, cannot resume the cycle")
+                reminder.enteredBackground()
+                reminder.cameToFront()
+                await reminder.settle()
+                let resumed = await pendingDays()
+                XCTAssertEqual(resumed, ["2027-02-17", "2027-02-18", "2027-02-19", "2027-02-22", "2027-02-23", "2027-02-24", "2027-02-25"])
+            }
+        }
+    }
+
+    func testLegacySettingGetsOneBoundedWindowWithoutInventingAReadingDay() async throws {
+        clock = at(2027, 2, 8)
+        let legacy = GoalReminderSetting(goal: "2027#0", on: true)
+        defaults.set(try JSONEncoder().encode(legacy), forKey: GoalReminder.Keys.setting)
+        let reminder = GoalReminder(center: center, defaults: defaults, calendar: calendar, now: { [unowned self] in clock })
+        reminder.attach(goals: goals, library: { [] })
+        reminder.cameToFront()
+        await reminder.settle()
+        XCTAssertEqual(reminder.setting?.cycleStartedAt, clock)
+        XCTAssertNil(defaults.string(forKey: GoalReminder.Keys.lastReadDay))
+        clock = at(2027, 2, 9)
+        reminder.refresh()
+        await reminder.settle()
+        let remaining = await pendingDays()
+        XCTAssertEqual(remaining.count, 6)
+        XCTAssertEqual(remaining.last, "2027-02-16")
+    }
+
+    func testInvalidLegacyDaysAndInvalidSavesAreStoredOff() async throws {
+        clock = at(2027, 2, 8)
+        let invalid = GoalReminderSetting(goal: "2027#0", on: true, weekdays: [0, 8])
+        defaults.set(try JSONEncoder().encode(invalid), forKey: GoalReminder.Keys.setting)
+        let reminder = GoalReminder(center: center, defaults: defaults, calendar: calendar, now: { [unowned self] in clock })
+        reminder.attach(goals: goals, library: { [] })
+        reminder.cameToFront()
+        await reminder.settle()
+        XCTAssertEqual(reminder.setting?.on, false)
+        XCTAssertEqual(reminder.setting?.weekdays, [])
+        reminder.save(GoalReminderSetting(goal: "2027#0", on: true, weekdays: [2, 2]))
+        await reminder.settle()
+        XCTAssertEqual(reminder.setting?.weekdays, [2])
+        reminder.save(GoalReminderSetting(goal: "2027#0", on: true, weekdays: []))
+        await reminder.settle()
+        let pending = await pendingDays()
+        XCTAssertTrue(pending.isEmpty)
+        let saved = try XCTUnwrap(defaults.data(forKey: GoalReminder.Keys.setting))
+        XCTAssertFalse(try JSONDecoder().decode(GoalReminderSetting.self, from: saved).on)
+    }
+
+    func testUnreadableGoalPreservesTheQueueAndReadableGoalCanReconcile() async {
+        clock = at(2027, 2, 8)
+        let reminder = await make()
+        let before = await center.pending()
+        goals.isAvailable = false
+        goals.exists = false
+        goals.send()
+        await reminder.settle()
+        let unavailable = await center.pending()
+        XCTAssertEqual(unavailable, before)
+        XCTAssertTrue(reminder.setting?.on == true)
+        goals.isAvailable = true
+        goals.send()
+        await reminder.settle()
+        let missing = await center.pending()
+        XCTAssertTrue(missing.isEmpty)
+        XCTAssertEqual(reminder.setting?.on, false)
+    }
+
+    func testDenialAfterEnableKeepsIntentAndRepairsTheSameWindowOnReturn() async {
+        clock = at(2027, 2, 8)
+        let reminder = await make()
+        let start = reminder.setting?.cycleStartedAt
+        reminder.enteredBackground()
+        center.status = .denied
+        reminder.cameToFront()
+        await reminder.settle()
+        let denied = await pendingDays()
+        XCTAssertTrue(denied.isEmpty)
+        XCTAssertEqual(reminder.permission, .denied)
+        XCTAssertEqual(reminder.setting?.on, true)
+        XCTAssertNil(reminder.schedulingFailure)
+
+        reminder.enteredBackground()
+        clock = at(2027, 2, 9)
+        center.status = .allowed
+        reminder.cameToFront()
+        await reminder.settle()
+        let repaired = await pendingDays()
+        XCTAssertEqual(repaired.count, 6)
+        XCTAssertEqual(repaired.last, "2027-02-16")
+        XCTAssertEqual(reminder.setting?.cycleStartedAt, start)
+    }
+
+    func testFailedAddIsReportedAndRetryOnlyAddsMissingRequests() async {
+        clock = at(2027, 2, 8)
+        center.failingDay = LocalDay(clock, calendar: calendar)
+        let reminder = await make()
+        let partial = await pendingDays()
+        XCTAssertEqual(partial.count, 6)
+        XCTAssertEqual(reminder.schedulingFailure, "2027#0")
+        let adds = center.adds
+        center.failingDay = nil
+        reminder.refresh()
+        await reminder.settle()
+        let repaired = await pendingDays()
+        XCTAssertEqual(repaired.first, "2027-02-08")
+        XCTAssertEqual(repaired.count, 7)
+        XCTAssertEqual(center.adds, adds + 1)
+        XCTAssertNil(reminder.schedulingFailure)
+        reminder.refresh()
+        await reminder.settle()
+        XCTAssertEqual(center.adds, adds + 1)
+    }
+
+    func testSpringForwardMovesTheMissingTimeAndKeepsTheSevenChosenDays() async {
+        clock = at(2027, 3, 13)
+        _ = await make(weekdays: Array(1...7), hour: 2, minute: 30)
+        let pending = await center.pending()
+        XCTAssertEqual(pending.map(\.day.reminderKey), (14...20).map { "2027-03-\($0)" })
+        XCTAssertEqual(pending.map(\.hour), [3, 2, 2, 2, 2, 2, 2])
+        XCTAssertTrue(pending.allSatisfy { $0.minute == 30 })
     }
 
     func testNothingIsAddedWhileLeafIsAway() async {
@@ -310,7 +463,8 @@ import XCTest
         let reminder = await make(hour: 6, minute: 45)
         reminder.noteReading(at: clock)
         let relaunched = GoalReminder(center: center, defaults: defaults, calendar: calendar, now: { [unowned self] in clock })
-        XCTAssertEqual(relaunched.setting, GoalReminderSetting(goal: "2027#0", on: true, hour: 6, minute: 45, weekdays: [2, 3, 4, 5, 6]))
+        XCTAssertEqual(relaunched.setting, GoalReminderSetting(goal: "2027#0", on: true, hour: 6, minute: 45,
+                                                              weekdays: [2, 3, 4, 5, 6], cycleStartedAt: clock))
         relaunched.attach(goals: goals, library: { [] })
         relaunched.cameToFront()
         await relaunched.settle()
@@ -343,10 +497,13 @@ import XCTest
         library.onReading = { [unowned self, weak reminder] _ in reminder?.noteReading(at: clock) }
         library.noteReading(book.id, at: 0.2, atEnd: false)
         clock = at(2027, 2, 9, 0, 1)
-        library.noteReading(book.id, at: 0.21, atEnd: false)   // within 20 s of the stamp just saved
+        let reader = ReaderModel(bookID: book.id, library: library, initialLocator: nil)
+        reader.noteListening()   // same hook a spoken passage uses, inside the 20 s stamp guard
+        await reminder.settle()
         let days = await pendingDays()
         XCTAssertFalse(days.contains("2027-02-09"), days.joined(separator: ","))
         XCTAssertEqual(days.first, "2027-02-10")
+        XCTAssertEqual(days.last, "2027-02-18", "the spoken passage starts a new seven chosen days")
     }
 
     func testATapIsCounted() {
@@ -368,7 +525,7 @@ import XCTest
     init(calendar: Calendar) { self.calendar = calendar }
     func send() { subject.send() }
 
-    var isAvailable: Bool { true }
+    var isAvailable = true
     var changes: AnyPublisher<Void, Never> { subject.eraseToAnyPublisher() }
     var today: LocalDay { LocalDay(Date(), calendar: calendar) }
     var syncState: GoalSyncState { .off }

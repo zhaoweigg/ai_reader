@@ -8,7 +8,8 @@
         "en": {
           "title": "Setting a goal",
           "summary": [
-            "Set a number of books to finish this year, an amount of time each week, or both."
+            "Set a number of books to finish this year, an amount of time each week, or both.",
+            "The optional reminder belongs to the yearly books goal."
           ],
           "where": [
             {
@@ -98,7 +99,8 @@
           "set goal",
           "yearly goal",
           "resolution",
-          "books per year"
+          "books per year",
+          "goal reminder"
         ],
         "zh-Hans": [
           "阅读目标",
@@ -107,7 +109,8 @@
           "读书计划",
           "今年读几本",
           "挑战",
-          "目标"
+          "目标",
+          "目标提醒"
         ]
       },
       "firstVersion": "1.76.0",
@@ -386,7 +389,15 @@
             },
             {
               "label": "Then",
-              "value": "Choose a Time and the Days, go back and tap Save, or Set goal for a new goal."
+              "value": "Choose a Time and at least one day. Go back and tap Save, or Set goal for a new goal."
+            },
+            {
+              "label": "Notifications off",
+              "value": "Open Settings from Reminder to allow notifications again."
+            },
+            {
+              "label": "Scheduling incomplete",
+              "value": "Tap Try again in Reminder if Leaf couldn’t schedule all reminders."
             }
           ],
           "default": [
@@ -396,7 +407,7 @@
             },
             {
               "label": "Permission",
-              "value": "The iPhone asks the first time you turn it on. If you decline, the switch stays off and your goal works without it."
+              "value": "Your device asks when you first turn on the switch, before you save. If you decline, your goal still works."
             }
           ],
           "limits": [
@@ -405,8 +416,8 @@
               "value": "No reminder comes on a day you have already read or listened on this device."
             },
             {
-              "label": "It rests",
-              "value": "Leaf queues up to seven chosen days, and only while it is open. If you stay away, the reminders stop after those."
+              "label": "When reminders pause",
+              "value": "After seven chosen days without reading or listening here, reminders pause. Returning to Leaf after they pause resumes them at the next chosen time. Reading or listening starts a new window from the next chosen day."
             },
             {
               "label": "It ends",
@@ -414,17 +425,21 @@
             },
             {
               "label": "Next year’s goal",
-              "value": "Turning on next year’s reminder replaces this year’s at once."
+              "value": "Saving next year’s reminder replaces this year’s reminder. The screen shows the first chosen date in the new year."
+            },
+            {
+              "label": "While Leaf is closed",
+              "value": "Leaf queues up to seven chosen days. An already queued reminder can still arrive if another device meets your goal while Leaf is closed here."
             }
           ],
           "kept": [
             {
               "label": "On this device only",
-              "value": "The schedule, and the day you last read or listened here. That date names no book and is kept even with the reminder off."
+              "value": "Leaf keeps the schedule and its start, plus one date for the last day you read or listened here. The date names no book, is kept even with reminders off, and is separate from Reading history."
             },
             {
-              "label": "Nothing is sent",
-              "value": "The iPhone itself delivers the reminder."
+              "label": "Delivery",
+              "value": "Your device delivers the reminder locally."
             }
           ],
           "since": [
@@ -447,12 +462,8 @@
                   "value": "No reminder appears."
                 },
                 {
-                  "label": "Next year’s goal",
-                  "value": "Its reminders start in January."
-                },
-                {
-                  "label": "Turned off in the iPhone",
-                  "value": "Open iPhone Settings, on the same screen, takes you there."
+                  "label": "Permission turned off",
+                  "value": "On iPhone, the Reading goals row says Off in iPhone Settings. Your saved schedule stays on this device."
                 }
               ]
             }
@@ -467,7 +478,8 @@
         "Days",
         "Save",
         "Set goal",
-        "Open iPhone Settings"
+        "Open Settings",
+        "Try again"
       ],
       "searchWords": {
         "en": [
@@ -479,7 +491,10 @@
           "daily reminder",
           "schedule",
           "stop reminders",
-          "turn off"
+          "turn off",
+          "reminder paused",
+          "reminder schedule failed",
+          "reading reminder settings"
         ],
         "zh-Hans": [
           "提醒",
@@ -489,7 +504,10 @@
           "提醒我读书",
           "关闭提醒",
           "推送",
-          "定时提醒"
+          "定时提醒",
+          "提醒暂停",
+          "提醒安排失败",
+          "阅读提醒设置"
         ]
       },
       "firstVersion": "1.78.0",
@@ -677,7 +695,7 @@
           "kept": [
             {
               "label": "On this device only",
-              "value": "The weekly target, the reminder, Show on Library, and the day you last read or listened."
+              "value": "The weekly target, the reminder schedule, and Show on Library stay on this device. The reminder keeps one last-read or last-listened date separately from Reading history."
             },
             {
               "label": "Phone backup",
@@ -685,7 +703,7 @@
             },
             {
               "label": "Notifications",
-              "value": "The books reminder is the only one Leaf sends. The iPhone delivers it."
+              "value": "Your device delivers the yearly goal reminder locally."
             }
           ],
           "since": [
@@ -712,7 +730,8 @@
           "list of books",
           "erase",
           "delete goal",
-          "notifications"
+          "notifications",
+          "last read date"
         ],
         "zh-Hans": [
           "隐私",
@@ -721,7 +740,8 @@
           "书目清单",
           "清除目标",
           "删除目标",
-          "通知"
+          "通知",
+          "上次阅读日期"
         ]
       },
       "firstVersion": "1.76.0",
