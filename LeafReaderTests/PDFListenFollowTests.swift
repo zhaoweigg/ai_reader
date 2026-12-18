@@ -36,11 +36,11 @@ final class PDFListenFollowTests: XCTestCase {
 
     /// A PDF of four pages of text, opened in a window as the reader opens one, with Listen, Reading
     /// statistics, the reading goal and Where I read connected as `ReaderView` connects them.
-    private func open(pages: Int = 4) async throws -> Rig {
+    private func open(pages: Int = 4, size: CGSize = CGSize(width: 420, height: 595)) async throws -> Rig {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let disk = try LibraryDisk(root: root)
         let source = root.appendingPathComponent("Narrated pages.pdf")
-        try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 420, height: 595)).writePDF(to: source) { context in
+        try UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).writePDF(to: source) { context in
             for page in 1...pages {
                 context.beginPage()
                 for line in 0..<12 {
@@ -179,6 +179,54 @@ final class PDFListenFollowTests: XCTestCase {
         XCTAssertEqual(rig.clock.confirmations, 1)
         try await swipe(rig, to: rig.last)
         XCTAssertEqual(rig.isFinished, true)
+    }
+
+    /// Contents, search and the slider go to the top of a page. Near the end of the book the last
+    /// page can then fill more of the screen than the page asked for, with wide pages above all.
+    func testAJumpToThePageBeforeTheLastIsNotReading() async throws {
+        let shapes = ["tall": CGSize(width: 420, height: 595), "wide": CGSize(width: 595, height: 335), "strip": CGSize(width: 595, height: 200)]
+        for (shape, size) in shapes.sorted(by: { $0.key < $1.key }) {
+            for way in ["contents", "search", "slider"] {
+                let rig = try await open(pages: 8, size: size)
+                let target = rig.last - 1
+                let reports = Reports(rig.view)
+                switch way {
+                case "contents": rig.model.send("navigate", value: rig.model.chapters[target].href)
+                case "search":
+                    rig.model.search("Page \(target + 1), line 1:")
+                    let result = try XCTUnwrap(rig.model.searchResults.first)
+                    XCTAssertEqual(PDFLocator.pageIndex(result.locator), target)
+                    rig.model.send("navigate", value: result.locator)
+                default: rig.model.send("seek", value: Double(target) / Double(rig.last))
+                }
+                try await waitUntil("\(shape) \(way): the jump is made") { (rig.shownPage ?? 0) >= target }
+                // PDFKit looks at the page again on its next pass over the view.
+                for _ in 0..<5 {
+                    rig.view.highlightedSelections = nil
+                    rig.view.setNeedsLayout(); rig.view.layoutIfNeeded()
+                    try await Task.sleep(for: .milliseconds(80))
+                }
+                print("PDF-JUMP \(shape) \(way): asked for \(target), reported \(reports.pages), shown \(rig.shownPage ?? -1)")
+                XCTAssertEqual(rig.isFinished, false, "\(shape) \(way) does not finish the book")
+                XCTAssertEqual(rig.clock.confirmations, 0, "\(shape) \(way) is not a page turned")
+                XCTAssertTrue(rig.history.finishes.isEmpty, "\(shape) \(way)")
+                XCTAssertFalse(rig.journal.contents.visits.contains { $0.mode == .read }, "\(shape) \(way) adds no reading to Where I read")
+            }
+        }
+    }
+    /// The pages PDFKit reports, in order.
+    @MainActor private final class Reports {
+        private(set) var pages: [Int] = []
+        private var token: NSObjectProtocol?
+        init(_ view: PDFView) {
+            token = NotificationCenter.default.addObserver(forName: .PDFViewPageChanged, object: view, queue: .main) { [weak self, weak view] _ in
+                MainActor.assumeIsolated {
+                    guard let view, let page = view.currentPage, let index = view.document?.index(for: page) else { return }
+                    self?.pages.append(index)
+                }
+            }
+        }
+        deinit { if let token { NotificationCenter.default.removeObserver(token) } }
     }
 
     func testAPageSwipedToWhileTheVoiceSpeaksIsStillReading() async throws {
