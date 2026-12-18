@@ -72,12 +72,15 @@ struct GoalBooksView: View {
         }
     }
 
+    /// The list rounds the corners of a row without a background too, so its text keeps clear of them.
+    private static let clearRowInsets = EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20)
+
     private func countedList(_ goal: BooksGoalSummary, pace: BooksPace, today: LocalDay) -> some View {
         List {
             Section {
                 heading(goal, pace: pace, today: today)
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowInsets(Self.clearRowInsets)
             }
             if !goal.counted.isEmpty || !goal.waiting.isEmpty {
                 Section {
@@ -118,7 +121,7 @@ struct GoalBooksView: View {
                 }
                 .font(.subheadline)
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                .listRowInsets(Self.clearRowInsets)
             }
             if !earlier.isEmpty {
                 Section("Earlier years") {

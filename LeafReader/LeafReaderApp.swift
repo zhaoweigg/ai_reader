@@ -378,7 +378,8 @@ struct AppView: View {
     /// Leaving Library for the catalog or the bestseller lists takes Discover off the other lists.
     private func showCharts(bestsellers show: Bool) { bestsellers.showingBestsellers = show; webNovels.showing = false; bookLists.showing = false }
     private func open(_ id: UUID, locator: String? = nil, returnsToSaved: Bool = false) {
-        guard let book = library.book(id), !library.isDownloaded(book), sync.isConnected else {
+        if let book = library.book(id), let notice = sync.unavailableNotice(for: book) { library.notice = notice; return }
+        guard let book = library.book(id), !library.isDownloaded(book) else {
             destination = ReadingDestination(id: id, locator: locator, returnsToSaved: returnsToSaved); return
         }
         Task {

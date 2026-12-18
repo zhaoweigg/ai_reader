@@ -248,11 +248,12 @@ final class LibraryStore: ObservableObject {
         guard annotation.valid else { throw BookAnnotationError.selection }
         guard let book = book(bookID), (book.format == .pdf) == !annotation.pdfRanges.isEmpty else { throw BookAnnotationError.selection }
         var annotation = annotation
-        if let existing = book.annotations.first(where: { $0.id == annotation.id || $0.locator == annotation.locator && $0.pdfRanges == annotation.pdfRanges }) {
-            annotation = annotation.mergingEdits(from: existing)
-        }
+        let existing = book.annotations.first(where: { $0.id == annotation.id || $0.locator == annotation.locator && $0.pdfRanges == annotation.pdfRanges })
+        if let existing { annotation = annotation.mergingEdits(from: existing) }
         guard annotation.valid else { throw BookAnnotationError.selection }
-        if let voice = annotation.voiceNote {
+        // A clip the note already names was checked when it was added. Its audio may be missing here,
+        // which must not stop an edit of the words or the colour.
+        if let voice = annotation.voiceNote, voice != existing?.voiceNote {
             guard let url = voiceNoteURL(voice) else { throw VoiceNoteError.missingAudio }
             try VoiceNoteFiles.verify(url, note: voice)
         }
@@ -319,7 +320,7 @@ final class LibraryStore: ObservableObject {
             metadataTasks.removeValue(forKey: id)?.cancel()
             portions?.bookRemoved(book.fingerprint)
             onSave?()
-            try disk.removeFiles(book)
+            try disk.removeFiles(book, lastCopy: isLastCopy(book))
         } catch { notice = LibraryNotice(title: "Could not remove book", message: error.localizedDescription) }
     }
     /// Replaces the library with the result of an iCloud merge. Books that were
@@ -334,10 +335,17 @@ final class LibraryStore: ObservableObject {
             try disk.save(updated)
             books = updated
             removeUnreferencedVoiceNotes(from: previousVoiceNotes)
-            for book in removed { metadataTasks.removeValue(forKey: book.id)?.cancel(); try? disk.removeFiles(book) }
+            for book in removed { metadataTasks.removeValue(forKey: book.id)?.cancel(); try? disk.removeFiles(book, lastCopy: isLastCopy(book)) }
             removeUnusedCustomCovers()
         } catch { notice = LibraryNotice(title: "iCloud changes could not be saved", message: error.localizedDescription) }
     }
+    /// Closing a book that was removed on another device while it was open here saves its
+    /// listening position, and can save prepared text, once more; they go with the book.
+    func forgetReadingFiles(ofRemoved book: Book) {
+        guard canSave, let disk, self.book(book.id) == nil else { return }
+        disk.removeReadingFiles(book, lastCopy: isLastCopy(book))
+    }
+    private func isLastCopy(_ removed: Book) -> Bool { !books.contains { $0.fingerprint == removed.fingerprint } }
     private func removeUnreferencedVoiceNotes(from previous: [VoiceNote]) {
         removeUnreferencedVoiceNoteFiles(Set(previous.map(\.id)))
     }

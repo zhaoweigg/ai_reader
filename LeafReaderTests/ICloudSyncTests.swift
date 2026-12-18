@@ -62,10 +62,10 @@ final class ICloudSyncTests: XCTestCase {
         BookAnnotation(text: text, locator: "epubcfi(/6/2!/4/\(Int(fraction * 100)))", chapter: "One", fraction: fraction)
     }
 
-    private func voiceNote(_ device: Device, book: Book) async throws -> (BookAnnotation, URL) {
+    private func voiceNote(_ device: Device, book: Book, at fraction: Double = 0.3) async throws -> (BookAnnotation, URL) {
         let draft = device.root.appendingPathComponent("recording.m4a")
         try VoiceNoteFixture.write(to: draft, duration: 1.4)
-        var note = annotation("A spoken thought 中文", at: 0.3)
+        var note = annotation("A spoken thought 中文", at: fraction)
         note.note = "Keep the written note too"
         note.voiceNote = try VoiceNoteFiles.inspect(draft, id: UUID()); note.voiceNoteUpdatedAt = Date()
         try await device.library.saveAnnotation(note, bookID: book.id, voiceDraft: draft)
@@ -191,6 +191,8 @@ final class ICloudSyncTests: XCTestCase {
         let book = try await importBook(phone), (note, _) = try await voiceNote(phone, book: book)
         await phone.sync.syncNow(); await tablet.sync.syncNow()
         let clip = try XCTUnwrap(note.voiceNote), cloud = folder.appendingPathComponent("VoiceNotes/" + clip.fileName)
+        phone.library.toggleBookmark(book.id, locator: "epubcfi(/6/4!/4/8)", fraction: 0.45, label: "Mark")
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
         phone.library.remove(book.id)
         await phone.sync.syncNow(); await tablet.sync.syncNow()
         XCTAssertEqual(phone.sync.status, .upToDate); XCTAssertEqual(tablet.sync.status, .upToDate)
@@ -198,7 +200,12 @@ final class ICloudSyncTests: XCTestCase {
         _ = try await importBook(phone)
         await phone.sync.syncNow(); await tablet.sync.syncNow()
         XCTAssertEqual(phone.sync.status, .upToDate); XCTAssertEqual(tablet.sync.status, .upToDate)
-        XCTAssertTrue(tablet.library.books.first?.annotations.allSatisfy { $0.voiceNote == nil } == true)
+        for device in [phone, tablet] {
+            let again = try self.book(device, book.fingerprint)
+            XCTAssertEqual(again.annotations.map(\.note), ["Keep the written note too"], "The words come back, once")
+            XCTAssertEqual(again.annotations.map(\.voiceNote), [nil], "The recording does not")
+            XCTAssertEqual(again.bookmarks.map(\.label), ["Mark"])
+        }
     }
 
     func testVoiceDownloadsAreBoundedAndNeverReplaceAnExistingFileOnFailure() throws {
@@ -945,6 +952,234 @@ extension ICloudSyncTests {
     }
 
     /// A fresh shared folder, for a case that runs twice.
+    // MARK: A recording that is nowhere
+
+    private func cloudClip(_ note: BookAnnotation) throws -> URL {
+        folder.appendingPathComponent("VoiceNotes/" + (try XCTUnwrap(note.voiceNote)).fileName)
+    }
+    private func localClip(_ device: Device, _ note: BookAnnotation) throws -> URL {
+        try XCTUnwrap(device.library.voiceNoteURL(try XCTUnwrap(note.voiceNote)))
+    }
+    private func record(_ fingerprint: String) throws -> SyncedBook {
+        try JSONDecoder().decode(SyncedBook.self, from: Data(contentsOf: folder.appendingPathComponent("Library/\(fingerprint).json")))
+    }
+    private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+
+    func testOneMissingRecordingHoldsNothingElseBackAndALaterCopyRepairsIt() async throws {
+        let phone = try device(), tablet = try device(keepBooks: false), spare = try device(keepBooks: false)
+        let book = try await importBook(phone)
+        let (lost, _) = try await voiceNote(phone, book: book), (good, _) = try await voiceNote(phone, book: book, at: 0.7)
+        await phone.sync.syncNow(); await spare.sync.syncNow()
+        XCTAssertTrue(exists(try localClip(spare, lost)))
+        // The recording goes from this device and from iCloud Drive; only the spare device still has it.
+        try FileManager.default.removeItem(at: cloudClip(lost)); try FileManager.default.removeItem(at: localClip(phone, lost))
+
+        // Books on both sides of it in the sync's order, and one of everything else.
+        var others: [Book] = []
+        while !(others.contains { $0.fingerprint < book.fingerprint } && others.contains { $0.fingerprint > book.fingerprint }) {
+            others.append(try await importText(phone, "Other \(others.count)"))
+        }
+        phone.library.setPosition(others[0].id, locator: "epubcfi(/6/4!/4/2)", fraction: 0.4)
+        try phone.library.saveAnnotation(annotation("Written since", at: 0.6), bookID: book.id)
+        phone.defaults.set("night", forKey: "reader.theme")
+        let question = ReaderChatMessage(isUser: true, text: "Does the rest still sync?")
+        try phone.chats(book.fingerprint).save([question], draft: "")
+        try phone.goals?.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        phone.library.markFinished(others[1].id)
+
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        let clip = try XCTUnwrap(lost.voiceNote)
+        for device in [phone, tablet] {
+            XCTAssertEqual(device.sync.status, .upToDate)
+            XCTAssertEqual(device.sync.missingRecordings, [clip.id], "The screen can say which one")
+            XCTAssertEqual(device.library.books.count, others.count + 1)
+            let notes = try self.book(device, book.fingerprint).annotations
+            XCTAssertEqual(Set(notes.map(\.text)), ["A spoken thought 中文", "Written since"])
+            XCTAssertEqual(notes.first { $0.id == lost.id }, lost, "The note keeps naming its recording")
+            try VoiceNoteFiles.verify(localClip(device, good), note: XCTUnwrap(good.voiceNote))
+        }
+        XCTAssertEqual(try self.book(tablet, others[0].fingerprint).progress, 0.4, accuracy: 0.0001)
+        XCTAssertEqual(tablet.defaults.string(forKey: "reader.theme"), "night")
+        XCTAssertEqual(try tablet.chats(book.fingerprint).page(before: nil, after: nil, limit: 24).messages.map(\.id), [question.id])
+        XCTAssertEqual(counted(tablet), [others[1].fingerprint])
+
+        // Repeated syncs settle: nothing is rewritten, marked as deleted or taken away.
+        let before = try Data(contentsOf: folder.appendingPathComponent("Library/\(book.fingerprint).json"))
+        for _ in 0..<2 { await phone.sync.syncNow(); await tablet.sync.syncNow() }
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("Library/\(book.fingerprint).json")), before)
+        XCTAssertEqual(try record(book.fingerprint).deletedAnnotations, [:])
+        XCTAssertNil(try record(book.fingerprint).deletedVoiceNotes)
+        XCTAssertEqual(phone.sync.missingRecordings, [clip.id])
+        XCTAssertTrue(exists(try cloudClip(good)))
+
+        // Its words can still be edited, and the edit keeps the recording's name.
+        var edited = lost; edited.note = "Edited without the audio"; edited.updatedAt = Date(); edited.contentUpdatedAt = edited.updatedAt
+        try tablet.library.saveAnnotation(edited, bookID: self.book(tablet, book.fingerprint).id)
+        await tablet.sync.syncNow(); await phone.sync.syncNow()
+        let received = try self.book(phone, book.fingerprint).annotations.first { $0.id == lost.id }
+        XCTAssertEqual(received?.note, "Edited without the audio"); XCTAssertEqual(received?.voiceNote, clip)
+        // A clip that was never checked still cannot be named without its audio.
+        var invented = annotation("No such audio", at: 0.8)
+        invented.voiceNote = VoiceNote(id: UUID(), duration: 1, byteCount: 10, sha256: String(repeating: "b", count: 64)); invented.voiceNoteUpdatedAt = Date()
+        XCTAssertThrowsError(try phone.library.saveAnnotation(invented, bookID: book.id))
+
+        // Leaf starts again before anything is repaired: still said, not "Up to date".
+        let restarted = ICloudSync(library: phone.library, defaults: phone.defaults, stateDirectory: phone.root.appendingPathComponent("SyncState"), folderOverride: folder)
+        phone.library.onSave = nil
+        XCTAssertEqual(restarted.missingRecordings, [clip.id])
+        restarted.disconnect(); XCTAssertEqual(restarted.missingRecordings, [])
+
+        await spare.sync.syncNow()
+        XCTAssertEqual(spare.sync.status, .upToDate); XCTAssertEqual(spare.sync.missingRecordings, [])
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        for device in [phone, tablet, spare] {
+            XCTAssertEqual(device.sync.status, .upToDate); XCTAssertEqual(device.sync.missingRecordings, [])
+            for note in [lost, good] { try VoiceNoteFiles.verify(localClip(device, note), note: XCTUnwrap(note.voiceNote)) }
+            XCTAssertEqual(device.library.books.count, others.count + 1)
+        }
+    }
+
+    func testDeletionsStillTravelWhileARecordingIsMissing() async throws {
+        let phone = try device(), tablet = try device()
+        let book = try await importBook(phone)
+        let (lost, _) = try await voiceNote(phone, book: book), (good, _) = try await voiceNote(phone, book: book, at: 0.7)
+        let plain = annotation("Soon gone", at: 0.5)
+        try phone.library.saveAnnotation(plain, bookID: book.id)
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        for url in try [cloudClip(lost), localClip(phone, lost), localClip(tablet, lost)] { try FileManager.default.removeItem(at: url) }
+
+        try phone.library.removeAnnotation(plain.id, bookID: book.id)
+        for _ in 0..<2 { await phone.sync.syncNow(); await tablet.sync.syncNow() }
+        XCTAssertEqual(Set(try self.book(tablet, book.fingerprint).annotations.map(\.id)), [lost.id, good.id], "One deletion, and only that one")
+
+        // Deleting the note itself ends the report on both devices and never brings it back.
+        try phone.library.removeAnnotation(lost.id, bookID: book.id)
+        for _ in 0..<2 { await phone.sync.syncNow(); await tablet.sync.syncNow() }
+        for device in [phone, tablet] {
+            XCTAssertEqual(device.sync.status, .upToDate); XCTAssertEqual(device.sync.missingRecordings, [])
+            XCTAssertEqual(try self.book(device, book.fingerprint).annotations, [good])
+            try VoiceNoteFiles.verify(localClip(device, good), note: XCTUnwrap(good.voiceNote))
+        }
+        XCTAssertTrue(exists(try cloudClip(good)))
+    }
+
+    /// Only a file that is certainly nowhere counts as missing. One iCloud still has to download, or a
+    /// folder that cannot be read, stays an error, and nothing is taken in.
+    func testARecordingThatCannotBeReadIsNotReportedAsMissing() async throws {
+        let phone = try device(), tablet = try device(keepBooks: false)
+        let book = try await importBook(phone), (note, source) = try await voiceNote(phone, book: book)
+        await phone.sync.syncNow()
+        let cloud = try cloudClip(note), placeholder = cloud.deletingLastPathComponent().appendingPathComponent(".\(cloud.lastPathComponent).icloud")
+        try FileManager.default.moveItem(at: cloud, to: placeholder)
+        await tablet.sync.syncNow()
+        if case .failed = tablet.sync.status {} else { XCTFail("A file still in iCloud is not a missing one") }
+        XCTAssertEqual(tablet.sync.missingRecordings, []); XCTAssertTrue(tablet.library.books.isEmpty)
+        try FileManager.default.removeItem(at: placeholder); try FileManager.default.copyItem(at: source, to: cloud)
+
+        let directory = cloud.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: directory)
+        await tablet.sync.syncNow()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory)
+        if case .failed = tablet.sync.status {} else { XCTFail("A folder that cannot be read says nothing about its files") }
+        XCTAssertEqual(tablet.sync.missingRecordings, []); XCTAssertTrue(tablet.library.books.isEmpty)
+
+        await tablet.sync.syncNow()
+        XCTAssertEqual(tablet.sync.status, .upToDate)
+        XCTAssertEqual(tablet.library.books.first?.annotations, [note])
+    }
+
+    // MARK: Removing a book, and a book that is not here
+
+    /// What the remove-book message promises: what goes, what stays, and what adding the file again brings back.
+    func testRemovingABookTakesWhatLeafMadeForItAndLeavesEverythingElse() async throws {
+        let phone = try device(), tablet = try device()
+        let original = try XCTUnwrap(Bundle(for: type(of: self)).url(forResource: "Density.html", withExtension: nil, subdirectory: "Fixtures"))
+        let book = try await importBook(phone), other = try await importText(phone, "Orchard")
+        var note = annotation("Kept in the record", at: 0.3); note.note = "And its words"
+        try phone.library.saveAnnotation(note, bookID: book.id)
+        phone.library.toggleBookmark(book.id, locator: "epubcfi(/6/4!/4/8)", fraction: 0.45, label: "Here")
+        let (kept, _) = try await voiceNote(phone, book: other)
+        let question = ReaderChatMessage(isUser: true, text: "Still here?")
+        try phone.chats(book.fingerprint).save([question], draft: "")
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        // Where Listen stopped, and the text prepared for Ask Leaf.
+        func made(_ device: Device, _ book: Book) throws -> [URL] {
+            let disk = try XCTUnwrap(device.library.disk)
+            return [disk.listeningPosition(book.id), disk.preparedText(book.fingerprint).appendingPathComponent("v1/0.txt")]
+        }
+        func write(_ device: Device, _ book: Book) throws {
+            for url in try made(device, book) {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data("{}".utf8).write(to: url)
+            }
+        }
+        for device in [phone, tablet] { for item in device.library.books { try write(device, item) } }
+        let tabletBook = try self.book(tablet, book.fingerprint), tabletOther = try self.book(tablet, other.fingerprint)
+
+        phone.library.remove(book.id)
+        for _ in 0..<2 { await phone.sync.syncNow(); await tablet.sync.syncNow() }
+        for url in try made(phone, book) + made(tablet, tabletBook) { XCTAssertFalse(exists(url), url.path) }
+        for url in try made(phone, other) + made(tablet, tabletOther) { XCTAssertTrue(exists(url), url.path) }
+        XCTAssertFalse(exists(try XCTUnwrap(phone.library.disk).preparedText(book.fingerprint)), "The folder goes too")
+        XCTAssertTrue(exists(original), "The reader's own file is never touched")
+        for device in [phone, tablet] {
+            XCTAssertEqual(device.library.books.map(\.fingerprint), [other.fingerprint])
+            XCTAssertEqual(device.library.books.first?.annotations, [kept])
+            try VoiceNoteFiles.verify(localClip(device, kept), note: XCTUnwrap(kept.voiceNote))
+            XCTAssertEqual(try device.chats(book.fingerprint).page(before: nil, after: nil, limit: 24).messages.map(\.id), [question.id])
+        }
+        // Closing a reader that still had the book open saves them again; they are dropped with the book.
+        try write(tablet, tabletBook)
+        tablet.library.forgetReadingFiles(ofRemoved: tabletBook); tablet.library.forgetReadingFiles(ofRemoved: tabletOther)
+        for url in try made(tablet, tabletBook) { XCTAssertFalse(exists(url)) }
+        for url in try made(tablet, tabletOther) { XCTAssertTrue(exists(url)) }
+        // Another book that is the same file keeps the prepared text; a record without a proper
+        // fingerprint never reaches the folder that holds every book's text.
+        let disk = try XCTUnwrap(tablet.library.disk)
+        disk.removeReadingFiles(tabletOther, lastCopy: false)
+        XCTAssertTrue(exists(try made(tablet, tabletOther)[1]))
+        disk.removeReadingFiles(Book(id: UUID(), title: "", author: "", fileName: "", format: .txt, fingerprint: ""), lastCopy: true)
+        XCTAssertTrue(exists(try made(tablet, tabletOther)[1]))
+
+        _ = try await importBook(phone)
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        for device in [phone, tablet] {
+            let again = try self.book(device, book.fingerprint)
+            XCTAssertEqual(again.annotations.map(\.note), ["And its words"]); XCTAssertEqual(again.bookmarks.map(\.label), ["Here"])
+        }
+    }
+
+    func testABookNeverDownloadedSaysSoAfterStopSyncing() async throws {
+        let phone = try device(), tablet = try device(keepBooks: false)
+        let first = try await importBook(phone), second = try await importText(phone, "Orchard")
+        await phone.sync.syncNow(); await tablet.sync.syncNow()
+        let waiting = try book(tablet, first.fingerprint), here = try book(tablet, second.fingerprint)
+        try await tablet.sync.download(here)
+        XCTAssertEqual(tablet.sync.file(of: waiting), .inICloud); XCTAssertNil(tablet.sync.unavailableNotice(for: waiting), "Connected: opening downloads it")
+
+        tablet.sync.disconnect()
+        XCTAssertEqual(tablet.library.books.count, 2, "Both stay listed")
+        XCTAssertEqual(tablet.sync.file(of: waiting), .notDownloaded); XCTAssertEqual(tablet.sync.file(of: here), .here)
+        XCTAssertTrue(try XCTUnwrap(tablet.sync.unavailableNotice(for: waiting)).message.contains("Reconnect in Settings › iCloud"))
+        XCTAssertNil(tablet.sync.unavailableNotice(for: here))
+        // Another start of Leaf still knows.
+        let restarted = ICloudSync(library: tablet.library, defaults: tablet.defaults, stateDirectory: tablet.root.appendingPathComponent("SyncState"))
+        XCTAssertEqual(restarted.file(of: waiting), .notDownloaded)
+
+        // A file lost for another reason, in a library that never synced or after the last sync, is not called undownloaded.
+        let alone = try device(connected: false), own = try await importText(alone, "Harbour")
+        try FileManager.default.removeItem(at: XCTUnwrap(alone.library.fileURL(own)))
+        XCTAssertEqual(alone.sync.file(of: own), .missing); XCTAssertNotNil(alone.sync.unavailableNotice(for: own))
+        let later = try await importText(tablet, "Meadow")
+        try FileManager.default.removeItem(at: XCTUnwrap(tablet.library.fileURL(later)))
+        XCTAssertEqual(tablet.sync.file(of: later), .missing)
+
+        // Reconnecting brings the book back as the dialog says.
+        tablet.sync.choose(folder); await tablet.sync.syncNow()
+        try await tablet.sync.download(waiting)
+        XCTAssertEqual(tablet.sync.file(of: waiting), .here)
+    }
+
     private func setUpFolderAgain() {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("LeafSyncTests-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

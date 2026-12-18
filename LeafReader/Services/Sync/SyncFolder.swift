@@ -39,6 +39,16 @@ struct SyncFolder {
         FileManager.default.fileExists(atPath: url.path) || FileManager.default.fileExists(atPath: placeholder(url).path)
     }
 
+    /// True only when the file is certainly not in the folder, not even as a file iCloud has yet
+    /// to download. A folder that cannot be read throws instead of passing for a missing file.
+    func isAbsent(_ url: URL) throws -> Bool {
+        try Self.isAbsent(url) && Self.isAbsent(placeholder(url))
+    }
+    static func isAbsent(_ url: URL) throws -> Bool {
+        do { _ = try url.checkResourceIsReachable(); return false }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return true }
+    }
+
     func read(_ url: URL) throws -> Data {
         var result: Result<Data, Error> = .failure(CocoaError(.fileReadNoSuchFile))
         var coordinationError: NSError?

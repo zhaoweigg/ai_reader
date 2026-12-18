@@ -124,15 +124,19 @@
           "limits": [
             {
               "label": "Couldn’t sync",
-              "value": "The line under it says why. One voice note whose recording is missing stops the whole sync."
+              "value": "The line under it says why."
+            },
+            {
+              "label": "A missing voice recording",
+              "value": "Does not stop the rest. The screen names the note whose audio is neither on this device nor in iCloud Drive. The note is kept, and the recording comes back when a device that still has it syncs."
             },
             {
               "label": "Changing the folder",
-              "value": "There is no button for it. Stop Syncing, then choose again."
+              "value": "Stop Syncing, then choose the new folder."
             },
             {
               "label": "The “What syncs” list there",
-              "value": "Leaves some things out. What syncs, in this guide, has the full list."
+              "value": "Names the main things. What syncs, in this guide, has the full list."
             }
           ],
           "sent": [
@@ -160,7 +164,7 @@
           "moreDetail": [
             {
               "kind": "paragraph",
-              "text": "The status reads Not set up, Syncing…, Up to date or Couldn’t sync, with when it last synced and how many books and highlights there are. Written notes count as highlights."
+              "text": "The status reads Not set up, Syncing…, Up to date, Couldn’t sync, or how many recordings are missing. Under it are when Leaf last synced, and how many books and how many highlights and notes there are."
             },
             {
               "kind": "paragraph",
@@ -180,7 +184,8 @@
         "Sync Now",
         "Not set up",
         "Syncing…",
-        "Up to date"
+        "Up to date",
+        "Books, covers and voice notes in iCloud Drive"
       ],
       "searchWords": {
         "en": [
@@ -192,7 +197,9 @@
           "storage",
           "free up space",
           "remove downloads",
-          "keep books"
+          "keep books",
+          "missing recording",
+          "recording missing"
         ],
         "zh-Hans": [
           "iCloud 设置",
@@ -202,7 +209,9 @@
           "释放空间",
           "删除下载",
           "保留书籍",
-          "同步状态"
+          "同步状态",
+          "录音缺失",
+          "录音找不到"
         ]
       },
       "firstVersion": "1.22.0",
@@ -323,6 +332,10 @@
             {
               "label": "The same file on two devices",
               "value": "Is recognized as one book."
+            },
+            {
+              "label": "A voice note with no audio left to copy",
+              "value": "The note and its passage still sync. The recording follows from a device that still has it."
             }
           ],
           "sent": [
@@ -506,7 +519,7 @@
         "en": {
           "title": "Removing a synced book, and books still in iCloud",
           "summary": [
-            "With sync on, removing a book takes it off all your devices and deletes its file and voice notes from the folder.",
+            "With sync on, removing a book takes it off all your devices and deletes its file, covers, voice notes and Today's portion plan from the folder.",
             "It is not a full erase: a record marked as removed stays in the folder."
           ],
           "where": [
@@ -517,6 +530,10 @@
             {
               "label": "A book with a cloud badge",
               "value": "Tap it to download."
+            },
+            {
+              "label": "A book marked Not downloaded",
+              "value": "This device is not syncing. Choose the folder again in Settings › iCloud, then tap the book."
             }
           ],
           "default": [
@@ -532,11 +549,11 @@
             },
             {
               "label": "What can stay",
-              "value": "Its Ask Leaf conversation and its place in the books goal."
+              "value": "Its Ask Leaf conversation, on your devices and in the folder, and its place in the books goal."
             },
             {
               "label": "Your original file",
-              "value": "Stays in Files."
+              "value": "Stays in Files, if you added the book from there."
             }
           ],
           "kept": [
@@ -589,7 +606,7 @@
         "en": {
           "title": "Stop Syncing",
           "summary": [
-            "Disconnects this device. Your library stays here and in iCloud Drive, and your other devices keep syncing."
+            "Disconnects this device. What is on it stays here, what is in iCloud Drive stays there, and your other devices keep syncing."
           ],
           "where": [
             {
@@ -598,7 +615,7 @@
             },
             {
               "label": "Start again",
-              "value": "Choose the same folder again."
+              "value": "Choose the same folder again, or another one."
             }
           ],
           "default": [
@@ -610,7 +627,11 @@
           "limits": [
             {
               "label": "Books not downloaded",
-              "value": "Stay in the list without a cloud badge, and cannot be opened until you connect again."
+              "value": "Stay in the list, marked Not downloaded. Tapping one says to connect again in Settings › iCloud; nothing you saved in it is lost."
+            },
+            {
+              "label": "A book marked File missing",
+              "value": "Leaf cannot find its file, and this device has not synced since the book was added."
             },
             {
               "label": "The places recovery copy",
@@ -641,14 +662,20 @@
           "turn off icloud",
           "disconnect",
           "change folder",
-          "remove from icloud"
+          "remove from icloud",
+          "not downloaded",
+          "cannot open book",
+          "file missing"
         ],
         "zh-Hans": [
           "停止同步",
           "关闭同步",
           "断开",
           "更换文件夹",
-          "取消 iCloud"
+          "取消 iCloud",
+          "未下载",
+          "打不开书",
+          "文件缺失"
         ]
       },
       "firstVersion": "1.22.0",
@@ -770,7 +797,7 @@
             },
             {
               "label": "Does not sync, but the backup can include it",
-              "value": "Reading history, the weekly goal, the reminder, where Listen stopped, pictures Ask Leaf drew, prepared book text and agent traces."
+              "value": "Reading history, the weekly goal, the reminder, where Listen stopped, pictures Ask Leaf drew, prepared book text, agent traces, and the last Discover lists and book scores Leaf loaded."
             },
             {
               "label": "Does neither",
@@ -778,7 +805,7 @@
             },
             {
               "label": "Temporary",
-              "value": "Discover covers and lists."
+              "value": "Cover pictures from Discover."
             }
           ],
           "since": [

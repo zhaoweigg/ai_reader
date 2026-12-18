@@ -411,7 +411,7 @@
             },
             {
               "label": "Book in iCloud",
-              "value": "If the file is not on this phone yet, download the book before opening a saved passage."
+              "value": "If the file is not on this phone yet, tapping a saved passage downloads the book first. With sync off, Leaf says how to get it back."
             }
           ],
           "kept": [

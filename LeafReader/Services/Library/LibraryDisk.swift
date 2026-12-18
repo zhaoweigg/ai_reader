@@ -66,7 +66,23 @@ struct LibraryDisk {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    func removeFiles(_ book: Book) throws {
+    /// Where Listen keeps this import's place, so a book opens its narration where it stopped.
+    func listeningPosition(_ id: UUID) -> URL { root.appendingPathComponent("Audio/\(id.uuidString).json") }
+
+    /// The book's text as Ask Leaf prepared it, made again whenever the book is opened.
+    func preparedText(_ fingerprint: String) -> URL { root.appendingPathComponent("ChatIndex/\(fingerprint)", isDirectory: true) }
+
+    /// What Leaf made for itself while the book was open. `lastCopy` is false while another
+    /// book in the library is the same file and still uses the prepared text.
+    func removeReadingFiles(_ book: Book, lastCopy: Bool) {
+        try? FileManager.default.removeItem(at: listeningPosition(book.id))
+        if lastCopy, ReadingPortionStore.isFingerprint(book.fingerprint) {
+            try? FileManager.default.removeItem(at: preparedText(book.fingerprint))
+        }
+    }
+
+    func removeFiles(_ book: Book, lastCopy: Bool = true) throws {
+        removeReadingFiles(book, lastCopy: lastCopy)
         let file = fileURL(book)
         if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         if let name = book.coverFileName { try? FileManager.default.removeItem(at: coversDirectory.appendingPathComponent(name)) }

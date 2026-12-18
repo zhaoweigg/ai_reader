@@ -27,6 +27,7 @@ enum UITestSyncFixture {
                 try image.write(to: folder.customCovers.appendingPathComponent(name))
                 book.coverChoice = BookCoverChoice(image: name, source: "Photos", updatedAt: Date(timeIntervalSince1970: 1_700_000_000))
             }
+            if UITesting.flag(.syncMissingRecording) { try seedMissingRecording(on: &book, in: folder) }
             try JSONEncoder().encode(SyncedBook(book)).write(to: folder.library.appendingPathComponent(fingerprint + ".json"))
             if UITesting.flag(.savedSearchFixture) { try seedSavedSearch(in: folder) }
             if UITesting.flag(.syncOtherDevice) { imitateOtherDevice(in: folder) }
@@ -34,6 +35,26 @@ enum UITestSyncFixture {
             UITestGoalFixture.seedOtherDevice(in: folder)
             return folder.root
         } catch { return nil }
+    }
+
+    /// One note of the sample names a recording that no device left in the folder. Two more books,
+    /// an EPUB and a PDF, wait in iCloud Drive.
+    private static func seedMissingRecording(on book: inout Book, in folder: SyncFolder) throws {
+        let made = Date(timeIntervalSince1970: 1_700_000_000)
+        var note = BookAnnotation(text: "A slow day begins before you notice it.", locator: "epubcfi(/6/2!/4/4)", chapter: "Morning", fraction: 0.1)
+        note.note = "Ask about this one"; note.createdAt = made; note.updatedAt = made; note.contentUpdatedAt = made
+        note.voiceNote = VoiceNote(id: UUID(uuidString: "A0D10000-0000-4000-8000-000000000001")!, duration: 12, byteCount: 48_000,
+                                   sha256: String(repeating: "a", count: 64))
+        note.voiceNoteUpdatedAt = made
+        book.annotations = [note]
+        for (title, format) in [("The Art of Noticing", BookFormat.epub), ("Notes from the Coast", .pdf)] {
+            guard let source = Bundle.main.url(forResource: "\(title).\(format.rawValue)", withExtension: nil, subdirectory: "Samples") else { continue }
+            let fingerprint = try LibraryDisk.fingerprint(source)
+            let file = folder.books.appendingPathComponent("\(fingerprint).\(format.rawValue)")
+            if !FileManager.default.fileExists(atPath: file.path) { try FileManager.default.copyItem(at: source, to: file) }
+            let other = Book(id: UUID(), title: title, author: "Leaf Editions", fileName: "", format: format, fingerprint: fingerprint, importedAt: made)
+            try JSONEncoder().encode(SyncedBook(other)).write(to: folder.library.appendingPathComponent(fingerprint + ".json"))
+        }
     }
 
     /// The sample is volume 1 of a series whose volume 2 waits in iCloud Drive, not yet downloaded.

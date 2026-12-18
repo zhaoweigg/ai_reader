@@ -1218,7 +1218,7 @@
           "kept": [
             {
               "label": "Removed from this device",
-              "value": "The book, Leaf’s copy of the file, its cover, reading position, bookmarks, highlights, notes, voice notes, verdict and Today's portion plan."
+              "value": "The book, Leaf’s copy of the file, its cover, reading position, listening position, bookmarks, highlights, notes, voice notes, verdict and Today's portion plan, and the text prepared for Ask Leaf."
             },
             {
               "label": "Removed by sync",
@@ -1226,11 +1226,11 @@
             },
             {
               "label": "What stays in the sync folder",
-              "value": "A record of the removed book, including its title, author, position, verdict, bookmarks, highlights and notes. Adding the same file again can bring them back."
+              "value": "A record of the removed book, including its title, author, position, verdict, bookmarks, highlights and notes, and its Ask Leaf conversation. Adding the same file again can bring them back. Voice recordings do not come back."
             },
             {
               "label": "What stays on this device",
-              "value": "The book’s Ask Leaf conversation, the text prepared for it, its last listening position, and any credit towards a books goal."
+              "value": "The book’s Ask Leaf conversation, and any credit towards a books goal."
             }
           ],
           "since": [

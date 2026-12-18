@@ -1438,7 +1438,10 @@ final class LeafReaderUITests: XCTestCase {
             revealSettingsRow(button, app: app)
             let before = button.frame
             button.tap()
-            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in status.label == "Up to date" }, object: nil)
+            // In landscape the status row is above the screen, where the form can drop it.
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                status.exists ? status.label == "Up to date" : orientation != .portrait
+            }, object: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 10), .completed)
             // Cover the relative-time text change and the former two-second
             // feedback loop with actual settings geometry, not a mocked screen.
