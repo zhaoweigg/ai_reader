@@ -43,10 +43,9 @@ final class PDFTablePageUITests: XCTestCase {
         page.addAnnotation(box)
         return document.dataRepresentation()!
     }
-    @MainActor private func launch(_ book: Data = book, page: Int = 0, speech: Bool = false, asIOS: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(_ book: Data = book, page: Int = 0, speech: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.theme", "day", "-audio.speed.times", "0.75", "-audio.followsText", "YES"]
-        if asIOS { app.launchArguments += ["-pdf.readsPictures", "no"] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
         if speech { app.launchEnvironment["LEAF_UI_APPLE_SPEECH"] = "1" }
@@ -177,12 +176,9 @@ final class PDFTablePageUITests: XCTestCase {
     @MainActor func testAPictureOfAPageInABookWithText() { usePicture(Self.pictures(with: true), page: 2, "Picture in a book with text") }
     @MainActor func testABookOfPictures() { usePicture(Self.pictures(with: false), page: 0, "Book of pictures") }
 
-    @MainActor func testFieldsOnAContentsPageCanBeFilledIn() { fillIn(asIOS: false) }
-    /// Temporary: the same in the same app, with the pages shown as iOS does it by itself.
-    @MainActor func testProbeFieldsAsIOS() { fillIn(asIOS: true) }
-    @MainActor private func fillIn(asIOS: Bool) {
+    @MainActor func testFieldsOnAContentsPageCanBeFilledIn() {
         continueAfterFailure = true
-        let app = launch(Self.fields(), asIOS: asIOS), start = offset(app), name = asIOS ? "As iOS" : "Leaf"
+        let app = launch(Self.fields()), start = offset(app)
         point(60, 595 - 217, app).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4), "The text field takes the keyboard")
         // PDFKit's own field is not an element that can be typed into; its keyboard can be tapped.
@@ -190,10 +186,10 @@ final class PDFTablePageUITests: XCTestCase {
             let keys = app.keyboards.keys, key = [String(letter), letter.uppercased()].map { keys[$0] }.first { $0.exists }
             key?.tap()
         }
-        capture("\(name): typed in the field")
+        capture("Typed in the field")
         point(200, 595 - 60, app).tap(); Thread.sleep(forTimeInterval: 1)
         point(57, 595 - 157, app).tap(); Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(offset(app), start, accuracy: 2, "The book stays where it is")
-        capture("\(name): box ticked")
+        capture("Box tapped")
     }
 }
