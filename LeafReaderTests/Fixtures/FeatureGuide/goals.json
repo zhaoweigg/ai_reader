@@ -1,0 +1,61 @@
+{
+  "area": "goals",
+  "entries": [
+    {
+      "id": "goals.setup",
+      "area": "goals",
+      "copy": {
+        "en": {
+          "title": "Reading goals",
+          "summary": [
+            "Reading goals is a test fixture."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings → Reading goals"
+            }
+          ],
+          "default": [
+            {
+              "label": "Fixture default",
+              "value": "The synthetic control starts off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Test scope",
+              "value": "Uses local fixture data."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The example preference is kept locally."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.10.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading goals"
+      ],
+      "searchWords": {
+        "en": [
+          "reading goals"
+        ],
+        "zh-Hans": [
+          "阅读目标"
+        ]
+      },
+      "firstVersion": "1.10.0",
+      "related": [],
+      "destination": "goals"
+    }
+  ]
+}

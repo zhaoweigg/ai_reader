@@ -39,6 +39,7 @@
 		1D468194E1AC80D093A80CE8 /* WeekGoalSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CA793CBC3F15C4DB8EC7319 /* WeekGoalSheet.swift */; };
 		1E3BF827E383440C5A2D80B1 /* SelectionMenuTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D712A7A841422FB46413096 /* SelectionMenuTrace.swift */; };
 		1FF920A8F11D058C38545531 /* ICloudSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23958D92E043626C40397CC6 /* ICloudSyncView.swift */; };
+		20CE331F391E20CA1ED01CE7 /* FeatureGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE814CFE60569D4B4DA54C73 /* FeatureGuide.swift */; };
 		210E45F23B1C7EDEA9BF8A94 /* BookPlaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 660772FCD2DE513362B58C22 /* BookPlaces.swift */; };
 		2120E8D70C5DE457A6195EEB /* SeriesManagementUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A89DA5092DBF6E20FB79EBC /* SeriesManagementUITests.swift */; };
 		214C6E7114A703B8239F3559 /* UITestChatHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705B8E191CF5FF65065A0E42 /* UITestChatHistory.swift */; };
@@ -661,6 +662,7 @@
 		BDC06B9D7E5BE4D21B41F341 /* SeriesEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeriesEditorView.swift; sourceTree = "<group>"; };
 		BE0F2283A85B21F154C06B04 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		BE809C17AA033084EFD3D517 /* ContinueReadingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinueReadingTests.swift; sourceTree = "<group>"; };
+		BE814CFE60569D4B4DA54C73 /* FeatureGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureGuide.swift; sourceTree = "<group>"; };
 		BE82A0C3CAD929B21C11C6D5 /* GoalPace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalPace.swift; sourceTree = "<group>"; };
 		C109DC778E4736BA72DAF4FE /* LibraryReadingPlacesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryReadingPlacesUITests.swift; sourceTree = "<group>"; };
 		C112110BDAC28BE593F4857D /* ChatRecapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatRecapView.swift; sourceTree = "<group>"; };
@@ -1193,6 +1195,7 @@
 				12BB609D6AC4BDA9B7F4BED5 /* ChatModelControls.swift */,
 				96E14EF665D316B3CB3BA361 /* ChatModels.swift */,
 				55BE9EA53E4F3D5874ADEBB0 /* ChatPassages.swift */,
+				BE814CFE60569D4B4DA54C73 /* FeatureGuide.swift */,
 				43A2C9B67F8B3D6FC34ACF98 /* PDFLocator.swift */,
 				F2A8FFD67DE467605D44CA40 /* PortionPlace.swift */,
 				AA375CCD5FE2A2A6CEEDDF5B /* ReaderPreferences.swift */,
@@ -1625,6 +1628,7 @@
 				6167135957F76F332354ED58 /* CustomCovers.swift in Sources */,
 				2A552ED39A924995B00B75AF /* DiscoverListViews.swift in Sources */,
 				8951C820DD9216031330C624 /* DiscoverLists.swift in Sources */,
+				20CE331F391E20CA1ED01CE7 /* FeatureGuide.swift in Sources */,
 				62CDADDEF9EE92C24356DF4F /* FindCoverView.swift in Sources */,
 				0FA11DA65016C83508135DF1 /* FootnotePeekView.swift in Sources */,
 				A2DF81EE8C1155308717ADF8 /* GoalBooksView.swift in Sources */,

@@ -1,0 +1,93 @@
+{
+  "area": "sync",
+  "entries": [
+    {
+      "id": "sync.icloud",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "iCloud",
+          "summary": [
+            "iCloud is a test fixture."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings → iCloud"
+            }
+          ],
+          "default": [
+            {
+              "label": "Fixture default",
+              "value": "The synthetic control starts off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Test scope",
+              "value": "Uses local fixture data."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Synthetic record",
+              "value": "A sample record stays on the device when the fixture switch is off."
+            },
+            {
+              "label": "Synthetic transfer",
+              "value": "With the fixture switch on, the sample record is copied to the test storage folder."
+            },
+            {
+              "label": "Synthetic retention",
+              "value": "The example copy remains until the test removes it."
+            },
+            {
+              "label": "Synthetic deletion",
+              "value": "Deleting the example copy clears the test folder."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.8.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "The example shows how a stacked list looks on a narrow screen."
+            },
+            {
+              "kind": "stack",
+              "heading": "Synthetic display example",
+              "values": [
+                {
+                  "label": "First example",
+                  "value": "A short value."
+                },
+                {
+                  "label": "Second example",
+                  "value": "A longer value that wraps as the screen narrows or as Dynamic Type grows."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "iCloud"
+      ],
+      "searchWords": {
+        "en": [
+          "icloud"
+        ],
+        "zh-Hans": [
+          "同步"
+        ]
+      },
+      "firstVersion": "1.8.0",
+      "related": [],
+      "destination": "iCloud"
+    }
+  ]
+}
