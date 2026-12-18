@@ -118,8 +118,9 @@ final class ReaderModel: NSObject, ObservableObject {
     var spokenHighlightLocator: String?
     /// Set before a PDF jump, so the page change it causes is not counted as reading.
     var pdfJumpPending = false
-    /// Where Follow, or a link in the PDF, last left it. PDFKit can report the page later, and more
-    /// than once for one move; a change of page found at this very spot is not a page the reader turned.
+    /// Where opening the PDF, going to a place in it, Follow or one of its links last left it.
+    /// PDFKit can report the page later, and more than once for one move; a change of page found
+    /// at this very spot is not a page the reader turned.
     var pdfMovedOffset: CGPoint?
     /// The first unread PDF page for this sitting, seeded from the library's saved place.
     var pdfPortionReadingIndex = 0
@@ -466,6 +467,8 @@ final class ReaderModel: NSObject, ObservableObject {
         if ["seek", "navigate"].contains(action) { rememberReturnPoint(); notePlaceJump() }
         if ["next", "previous", "navigate"].contains(action) { hideControls() }
         if let pdfView {
+            // Near the end the next page can already be on screen: turning to it moves nothing.
+            if ["next", "previous"].contains(action) { pdfMovedOffset = nil }
             switch action {
             case "next": if pdfView.canGoToNextPage { pdfView.goToNextPage(nil) }
             case "previous": if pdfView.canGoToPreviousPage { pdfView.goToPreviousPage(nil) }
@@ -628,7 +631,7 @@ final class ReaderModel: NSObject, ObservableObject {
         guard pdfView === view, let index = initialPDFPage, view.bounds.width > 0, view.bounds.height > 0,
               let doc = view.document, let page = doc.page(at: index) else { return }
         view.layoutDocumentView()
-        view.go(to: page)
+        movePDF(view) { view.go(to: page) }
         guard view.currentPage === page else { return }
         initialPDFPage = nil
         (view as? ReaderPDFView)?.afterInitialLayout = nil
@@ -643,7 +646,7 @@ final class ReaderModel: NSObject, ObservableObject {
     func notePDFJump(to page: PDFPage) {
         if pdfView?.currentPage !== page { pdfJumpPending = true }
     }
-    /// Moves the PDF for the narration or a link, and remembers where that left it.
+    /// Moves the PDF without the reader turning a page, and remembers where that left it.
     func movePDF(_ view: PDFView, _ move: () -> Void) {
         move()
         pdfMovedOffset = (view as? ReaderPDFView)?.scrollOffset
@@ -654,9 +657,9 @@ final class ReaderModel: NSObject, ObservableObject {
         notePDFJump(to: page)
         if target == PDFLocator.position(page: cursor.page, offset: cursor.offset), cursor.offset < page.numberOfCharacters {
             let bounds = page.characterBounds(at: cursor.offset)
-            if !bounds.isEmpty, !bounds.isInfinite { pdfView.go(to: bounds, on: page); return }
+            if !bounds.isEmpty, !bounds.isInfinite { movePDF(pdfView) { pdfView.go(to: bounds, on: page) }; return }
         }
-        pdfView.go(to: page)
+        movePDF(pdfView) { pdfView.go(to: page) }
     }
     func pdfPageChanged(countsAsReading: Bool = true) {
         guard isReady, let view = pdfView, let doc = view.document else { return }

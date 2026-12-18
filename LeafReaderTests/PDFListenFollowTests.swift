@@ -21,6 +21,7 @@ final class PDFListenFollowTests: XCTestCase {
         let goals: ReadingGoalStore
         let journal: ReadingPlaceJournal
         let last: Int
+        let reports: Reports
 
         var isFinished: Bool? { library.book(book.id)?.isFinished }
         var shownPage: Int? { PDFLocator.pageIndex(model.locator) }
@@ -66,6 +67,7 @@ final class PDFListenFollowTests: XCTestCase {
         schedule.second = 0; schedule.spacing = 0; schedule.ceiling = 100_000; schedule.saveInterval = 0
         library.places = ReadingPlaceCapture(journal: journal, locator: locator, defaults: defaults, schedule: schedule, observesApp: false)
 
+        let reports = Reports()
         let model = ReaderModel(bookID: book.id, library: library, initialLocator: nil)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
@@ -95,7 +97,7 @@ final class PDFListenFollowTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
         }
         return Rig(book: book, library: library, model: model, view: try XCTUnwrap(model.pdfView), session: session, speaker: speaker,
-                   history: history, clock: clock, goals: goals, journal: journal, last: pages - 1)
+                   history: history, clock: clock, goals: goals, journal: journal, last: pages - 1, reports: reports)
     }
     private func waitUntil(_ what: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line,
                            _ condition: () -> Bool) async throws {
@@ -181,15 +183,31 @@ final class PDFListenFollowTests: XCTestCase {
         XCTAssertEqual(rig.isFinished, true)
     }
 
-    /// Contents, search and the slider go to the top of a page. Near the end of the book the last
-    /// page can then fill more of the screen than the page asked for, with wide pages above all.
+    /// Of wide pages, several fit on the screen: PDFKit then reports a later page than the one it
+    /// was sent to, soon after the PDF opens and after a jump near the end. Neither is a page turned.
+    private static let shapes = [("tall", CGSize(width: 420, height: 595)), ("wide", CGSize(width: 595, height: 335)),
+                                 ("strip", CGSize(width: 595, height: 200))]
+    func testOpeningAPDFIsNotReadingAndTurningItsPageIs() async throws {
+        for (shape, size) in Self.shapes {
+            for pages in [3, 8] {
+                let rig = try await open(pages: pages, size: size)
+                try await settle(rig)
+                print("PDF-JUMP open \(shape) of \(pages): reported \(rig.reports.pages), shown \(rig.shownPage ?? -1)")
+                assertNothingRead(rig, "opening \(pages) \(shape) pages")
+                guard pages == 8 else { continue }
+                rig.model.send("next")
+                try await settle(rig)
+                print("PDF-JUMP next \(shape): reported \(rig.reports.pages), shown \(rig.shownPage ?? -1)")
+                XCTAssertEqual(rig.clock.confirmations, 1, "Going on a page in \(shape) pages is reading")
+            }
+        }
+    }
     func testAJumpToThePageBeforeTheLastIsNotReading() async throws {
-        let shapes = ["tall": CGSize(width: 420, height: 595), "wide": CGSize(width: 595, height: 335), "strip": CGSize(width: 595, height: 200)]
-        for (shape, size) in shapes.sorted(by: { $0.key < $1.key }) {
-            for way in ["contents", "search", "slider"] {
+        for (shape, size) in Self.shapes {
+            for way in ["contents", "search", "slider", "place"] {
                 let rig = try await open(pages: 8, size: size)
-                let target = rig.last - 1
-                let reports = Reports(rig.view)
+                try await settle(rig)
+                let target = rig.last - 1, before = rig.reports.pages.count
                 switch way {
                 case "contents": rig.model.send("navigate", value: rig.model.chapters[target].href)
                 case "search":
@@ -197,31 +215,47 @@ final class PDFListenFollowTests: XCTestCase {
                     let result = try XCTUnwrap(rig.model.searchResults.first)
                     XCTAssertEqual(PDFLocator.pageIndex(result.locator), target)
                     rig.model.send("navigate", value: result.locator)
-                default: rig.model.send("seek", value: Double(target) / Double(rig.last))
+                case "slider": rig.model.send("seek", value: Double(target) / Double(rig.last))
+                default:
+                    // A saved listening place: a line well down the page.
+                    let text = try XCTUnwrap(rig.view.document?.page(at: target)?.string) as NSString
+                    let line = text.range(of: "line \(size.height > 400 ? 9 : 3):").location
+                    XCTAssertNotEqual(line, NSNotFound)
+                    rig.model.send("navigate", value: PDFLocator.position(page: target, offset: line))
                 }
                 try await waitUntil("\(shape) \(way): the jump is made") { (rig.shownPage ?? 0) >= target }
-                // PDFKit looks at the page again on its next pass over the view.
-                for _ in 0..<5 {
-                    rig.view.highlightedSelections = nil
-                    rig.view.setNeedsLayout(); rig.view.layoutIfNeeded()
-                    try await Task.sleep(for: .milliseconds(80))
-                }
-                print("PDF-JUMP \(shape) \(way): asked for \(target), reported \(reports.pages), shown \(rig.shownPage ?? -1)")
-                XCTAssertEqual(rig.isFinished, false, "\(shape) \(way) does not finish the book")
-                XCTAssertEqual(rig.clock.confirmations, 0, "\(shape) \(way) is not a page turned")
-                XCTAssertTrue(rig.history.finishes.isEmpty, "\(shape) \(way)")
-                XCTAssertFalse(rig.journal.contents.visits.contains { $0.mode == .read }, "\(shape) \(way) adds no reading to Where I read")
+                try await settle(rig)
+                print("PDF-JUMP \(shape) \(way): asked for \(target), reported \(rig.reports.pages.dropFirst(before)), shown \(rig.shownPage ?? -1)")
+                assertNothingRead(rig, "\(shape) \(way)")
+                guard rig.shownPage == target else { continue }
+                rig.model.send("next")
+                try await waitUntil("\(shape) \(way): the last page") { rig.shownPage == rig.last }
+                XCTAssertEqual(rig.isFinished, true, "\(shape) \(way): going on to the last page finishes the book")
             }
         }
+    }
+    /// PDFKit looks at the page again on its next passes over the view.
+    private func settle(_ rig: Rig) async throws {
+        for _ in 0..<5 {
+            rig.view.highlightedSelections = nil
+            rig.view.setNeedsLayout(); rig.view.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(80))
+        }
+    }
+    private func assertNothingRead(_ rig: Rig, _ what: String, line: UInt = #line) {
+        XCTAssertEqual(rig.isFinished, false, "\(what) does not finish the book", line: line)
+        XCTAssertEqual(rig.clock.confirmations, 0, "\(what) is not a page turned", line: line)
+        XCTAssertTrue(rig.history.finishes.isEmpty, what, line: line)
+        XCTAssertFalse(rig.journal.contents.visits.contains { $0.mode == .read }, "\(what) adds no reading to Where I read", line: line)
     }
     /// The pages PDFKit reports, in order.
     @MainActor private final class Reports {
         private(set) var pages: [Int] = []
         private var token: NSObjectProtocol?
-        init(_ view: PDFView) {
-            token = NotificationCenter.default.addObserver(forName: .PDFViewPageChanged, object: view, queue: .main) { [weak self, weak view] _ in
+        init() {
+            token = NotificationCenter.default.addObserver(forName: .PDFViewPageChanged, object: nil, queue: nil) { [weak self] note in
                 MainActor.assumeIsolated {
-                    guard let view, let page = view.currentPage, let index = view.document?.index(for: page) else { return }
+                    guard let view = note.object as? PDFView, let page = view.currentPage, let index = view.document?.index(for: page) else { return }
                     self?.pages.append(index)
                 }
             }
