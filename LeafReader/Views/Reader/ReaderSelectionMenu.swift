@@ -857,9 +857,20 @@ final class ReaderPDFView: PDFView {
         moveForReader { super.perform(action) }
     }
     /// Keeps the line being spoken clear of whatever covers the book. Nil when nothing is followed.
+    /// PDFKit loses the places of the lines on some pages, such as a contents page: then the book
+    /// stays where it is, or goes to the top of the spoken page if none of that page shows.
     func followSpoken(_ spoken: (line: CGRect, page: PDFPage)?) {
+        guard let (line, page) = spoken else { followedLine = nil; return }
+        guard line.hasPlace else {
+            let paper = page.bounds(for: displayBox), clear = bounds.inset(by: spokenClearance)
+            if !convert(paper, from: page).intersects(clear) {
+                followedLine = nil
+                follow(CGRect(x: paper.minX, y: paper.maxY - 1, width: paper.width, height: 1), on: page)
+            }
+            return
+        }
         followedLine = spoken
-        if let spoken { follow(spoken.line, on: spoken.page) }
+        follow(line, on: page)
     }
     private func follow(_ line: CGRect, on page: PDFPage, byAsLittleAsPossible least: Bool = false) {
         guard let scroll = clearance.scroll else { return }
@@ -907,10 +918,6 @@ final class ReaderPDFView: PDFView {
                 let line = convert(convert(selection.bounds(for: page), from: page), to: nil)
                 add("line", [line.minX, line.minY, line.width, line.height])
                 report["text"] = selection.string ?? ""
-            }
-            if let followedLine { // The place Follow went by, which can be one character's.
-                let place = convert(convert(followedLine.line, from: followedLine.page), to: nil)
-                add("followed", [place.minX, place.minY, place.width, place.height])
             }
             return (try? JSONSerialization.data(withJSONObject: report)).map { String(decoding: $0, as: UTF8.self) }
         }

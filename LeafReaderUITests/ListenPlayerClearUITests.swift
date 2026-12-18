@@ -4,10 +4,9 @@ import XCTest
 /// spoken line clear of everything that covers the page; and at every text size the player's
 /// buttons stay apart and its status has room.
 final class ListenPlayerClearUITests: XCTestCase {
-    private static let pages = 16, lines = 14
-    /// Full pages, enough for the fastest voice. Each line is short, so the voice is at the foot of a page soon, even at 1×.
-    private static let book = PlainPDF.data((1...pages).map { page in (1...lines).map { "Page \(page), line \($0), by the sea." } },
-                                           fontSize: 20, top: 44, spacing: 40)
+    /// Full pages of short lines, enough for the fastest voice, with the foot of a page soon reached even at 1×.
+    private static let text = (0..<16).map { PlainPDF.prose(page: $0, lines: 14, width: 22) }
+    private static let book = PlainPDF.data(text, fontSize: 20, top: 44, spacing: 40)
     private static let stop = "book=Contents Location|plan=pages:2|from=pdf:0@0|stop=pdf:1@0.066667"
 
     @MainActor private func launch(speed: String = "1", theme: String = "day", portion: Bool = false, follows: Bool = true, textSize: String? = nil, failing: Bool = false) -> XCUIApplication {
@@ -86,7 +85,7 @@ final class ListenPlayerClearUITests: XCTestCase {
         while Date() < deadline {
             guard let now = spoken(app) else { if done() { break }; continue }
             if seen.last != now.text { seen.append(now.text) }
-            if now.text.range(of: #"^Page \d+, line \d+, by the sea\.$"#, options: .regularExpression) == nil { partial = now.text }
+            if !Self.text.contains(where: { $0.contains(now.text) }) { partial = now.text }
             if now.line.minY < clear.lowerBound - 1 || now.line.maxY > clear.upperBound + 1 {
                 // One reading can fall between the voice going on and the book following it.
                 Thread.sleep(forTimeInterval: 0.3)
@@ -97,6 +96,7 @@ final class ListenPlayerClearUITests: XCTestCase {
             if done() { break }
         }
         capture(what)
+        if seen.isEmpty { continueAfterFailure = false } // There is nothing to check in the rest of the case.
         XCTAssertFalse(seen.isEmpty, "\(what): a line is spoken")
         XCTAssertEqual(worst, "", "\(what): the spoken line is covered")
         XCTAssertEqual(partial, "", "\(what): the whole line is marked")
@@ -144,9 +144,9 @@ final class ListenPlayerClearUITests: XCTestCase {
         setControls(true, app); app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 1)
         Thread.sleep(forTimeInterval: 0.6)
         listen(app)
-        let seen = watch("\(place) last page", app, seconds: 60) { player(app).value as? String == "End of book" || (spoken(app)?.text.contains("line \(Self.lines),") ?? false) }
+        let seen = watch("\(place) last page", app, seconds: 60) { player(app).value as? String == "End of book" || spoken(app)?.text == Self.text.last?.last }
         // At 4× a line is over sooner than it can be read here.
-        if slow { XCTAssertTrue(seen.contains { $0.contains("Page \(Self.pages), line \(Self.lines),") }, "The last line was spoken: \(seen)") }
+        if slow { XCTAssertTrue(seen.contains(Self.text.last?.last ?? ""), "The last line was spoken: \(seen)") }
         setControls(true, app)
         XCTAssertFalse(app.staticTexts["readerProgressLabel"].label == "100%", "Listening to the end finishes nothing")
     }
@@ -237,7 +237,7 @@ final class ListenPlayerClearUITests: XCTestCase {
                 setReaderOrientation(direction, app: app)
                 XCTAssertTrue(app.staticTexts["portionListenStatus"].exists, what)
                 XCTAssertEqual(app.staticTexts["spokenPassage"].exists, size == "L", what)
-                let saved = app.descendants(matching: .any)["spokenMarkFeedback"].firstMatch
+                let saved = app.staticTexts["spokenMarkFeedback"]
                 app.buttons["markSpokenSentence"].tap()
                 XCTAssertTrue(saved.waitForExistence(timeout: 3), what)
                 capture("Mark saved, \(what)")

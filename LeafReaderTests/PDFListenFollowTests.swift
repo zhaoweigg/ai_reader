@@ -35,13 +35,15 @@ final class PDFListenFollowTests: XCTestCase {
     }
     private var window: UIWindow?
 
+    private static func lines(_ page: Int) -> [String] { PlainPDF.prose(page: page, lines: 12, width: 34) }
+
     /// A PDF of four pages of text, opened in a window as the reader opens one, with Listen, Reading
     /// statistics, the reading goal and Where I read connected as `ReaderView` connects them.
     private func open(pages: Int = 4, size: CGSize = CGSize(width: 420, height: 595), data: Data? = nil) async throws -> Rig {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let disk = try LibraryDisk(root: root)
         let source = root.appendingPathComponent("Narrated pages.pdf")
-        let text = (1...pages).map { page in (1...12).map { "Page \(page), line \($0): the boats move over the water." } }
+        let text = (0..<pages).map(Self.lines)
         try (data ?? PlainPDF.data(text, size: size, fontSize: 14, top: 64, spacing: 42)).write(to: source)
         let book = try disk.prepareImport(source, existing: [])
         try disk.save([book])
@@ -204,15 +206,15 @@ final class PDFListenFollowTests: XCTestCase {
                 switch way {
                 case "contents": rig.model.send("navigate", value: rig.model.chapters[target].href)
                 case "search":
-                    rig.model.search("Page \(target + 1), line 1:")
-                    let result = try XCTUnwrap(rig.model.searchResults.first)
+                    rig.model.search(Self.lines(target)[0])
+                    let result = try XCTUnwrap(rig.model.searchResults.first { PDFLocator.pageIndex($0.locator) == target })
                     XCTAssertEqual(PDFLocator.pageIndex(result.locator), target)
                     rig.model.send("navigate", value: result.locator)
                 case "slider": rig.model.send("seek", value: Double(target) / Double(rig.last))
                 default:
                     // A saved listening place: a line well down the page.
                     let text = try XCTUnwrap(rig.view.document?.page(at: target)?.string) as NSString
-                    let line = text.range(of: "line \(size.height > 400 ? 9 : 3):").location
+                    let line = text.range(of: Self.lines(target)[size.height > 400 ? 8 : 2]).location
                     XCTAssertNotEqual(line, NSNotFound)
                     rig.model.send("navigate", value: PDFLocator.position(page: target, offset: line))
                 }
@@ -331,7 +333,7 @@ final class PDFListenFollowTests: XCTestCase {
     /// Where each line of a page begins in its text.
     private func lineStarts(_ rig: Rig, page index: Int) throws -> [Int] {
         let text = try XCTUnwrap(rig.view.document?.page(at: index)?.string) as NSString
-        return (1...12).map { text.range(of: "Page \(index + 1), line \($0):").location }.filter { $0 != NSNotFound }
+        return Self.lines(index).map { text.range(of: $0).location }.filter { $0 != NSNotFound }
     }
 
     func testFollowKeepsTheSpokenLineAboveThePlayer() async throws {
@@ -464,7 +466,7 @@ final class PDFListenFollowTests: XCTestCase {
             let rig = try await open(pages: pages, size: size)
             let scroll = try XCTUnwrap(Self.scrollView(in: rig.view)); try await settle(rig)
             let page = try XCTUnwrap(rig.view.document?.page(at: pages - 1)), paper = page.bounds(for: .cropBox)
-            let lines = try lineStarts(rig, page: pages - 1).filter { paper.contains(page.characterBounds(at: $0)) }
+            let lines = try lineStarts(rig, page: pages - 1).filter { paper.contains(page.selection(for: NSRange(location: $0, length: 1))?.bounds(for: page) ?? .null) }
             for (top, bottom) in [(CGFloat(0), CGFloat(130)), (0, 240), (0, 300), (170, 330)] {
                 rig.model.spokenTopClearance = top; rig.model.spokenBottomClearance = bottom; try await settle(rig)
                 for offset in [try XCTUnwrap(lines.last), lines[0]] {
@@ -481,14 +483,14 @@ final class PDFListenFollowTests: XCTestCase {
     /// The whole line is marked, on every page, from the first word Listen speaks.
     func testTheWholeSpokenLineIsMarkedOnEveryPage() async throws {
         let rig = try await open()
-        rig.session.start(at: rig.model.visiblePDFListeningPosition())
-        try await waitUntil("Listen plays") { rig.session.state == .playing }
         for page in 0...rig.last {
+            // PDFKit has read the page by then.
+            rig.view.go(to: try XCTUnwrap(rig.view.document?.page(at: page))); try await Task.sleep(for: .milliseconds(1200))
             for (index, offset) in try lineStarts(rig, page: page).enumerated() {
                 for step in [0, 5, 13] {
                     try await speakLine(rig, page: page, offset: offset + step)
                     let marked = (rig.view.highlightedSelections?.first?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    XCTAssertEqual(marked, "Page \(page + 1), line \(index + 1): the boats move over the water.")
+                    XCTAssertEqual(marked, Self.lines(page)[index])
                 }
             }
         }
@@ -505,92 +507,35 @@ final class PDFListenFollowTests: XCTestCase {
             }
         }
     }
-    private static func hasPlace(_ rect: CGRect) -> Bool { !rect.isNull && !rect.isInfinite && !rect.isEmpty && [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite) }
-    private static func line(_ page: PDFPage, _ index: Int) -> PDFSelection? {
-        let selection = page.selection(for: NSRange(location: index, length: 1)); selection?.extendForLineBoundaries(); return selection
-    }
 
-    /// Temporary: what is drawn on a page that lost its lines, what a copy of an unlocked document is, and what a copy costs.
-    func testProbeMark() async throws {
-        let rig = try await open(data: PlainPDF.data(Self.contentsPages(4))), page = try XCTUnwrap(rig.view.document?.page(at: 0))
-        let text = try XCTUnwrap(page.string) as NSString, at = text.range(of: "Chapter 6").location
-        try await waitUntil("the page loses its lines") { !Self.hasPlace(Self.line(page, at + 3)?.bounds(for: page) ?? .null) }
-        try await Task.sleep(for: .seconds(1))
-        let document = try XCTUnwrap(rig.view.document), unseen = try XCTUnwrap(PDFDocument(url: XCTUnwrap(document.documentURL)))
-        let copy = try XCTUnwrap(document.copy() as? PDFDocument)
-        for (name, other) in [("opened again", unseen), ("copied", copy)] {
-            let page = try XCTUnwrap(other.page(at: 0)), line = try XCTUnwrap(Self.line(page, at + 3))
-            print("MARK \(name): same page object \(page === document.page(at: 0)), line '\(line.string ?? "")' \(line.bounds(for: page)), ranges \((0..<line.numberOfTextRanges(on: page)).map { line.range(at: $0, on: page) })")
+    /// On such a page there is no line to follow: the book stays, and goes to the spoken page only when none of it shows.
+    func testFollowGoesToAPageWithoutLinesOnlyWhenItIsOffTheScreen() async throws {
+        let rig = try await open(data: PlainPDF.data(Self.contentsPages(4)))
+        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view)), page = try XCTUnwrap(rig.view.document?.page(at: 0))
+        let chapters = ["Chapter 2 ", "Chapter 9 ", "Chapter 15 "]
+        func speak(_ chapter: String) async throws -> CGRect {
+            let offset = (try XCTUnwrap(page.string) as NSString).range(of: chapter).location
+            let passage = ReadAloudPassage(text: chapter, locator: PDFLocator.position(page: 0, offset: offset), nextLocator: "", language: "", label: "")
+            rig.model.highlightReadAloud(passage, range: NSRange(location: 0, length: 7), follow: true)
+            return try XCTUnwrap(rig.view.highlightedSelections?.first).bounds(for: page)
         }
-        let source = try XCTUnwrap(unseen.page(at: 0)), whole = try XCTUnwrap(Self.line(source, at + 3)), place = whole.bounds(for: source)
-        let range = whole.range(at: 0, on: source)
-        let letters = (range.location..<NSMaxRange(range)).compactMap { page.selection(for: NSRange(location: $0, length: 1)) }
-        let joined = PDFSelection(document: document); joined.add(letters)
-        let ways: [(String, [PDFSelection])] = [
-            ("nothing", []), ("one letter", [try XCTUnwrap(page.selection(for: NSRange(location: at + 3, length: 1)))]),
-            ("the range", [try XCTUnwrap(page.selection(for: range))]), ("the line's rectangle", [page.selection(for: place)].compactMap { $0 }),
-            ("from the copy", [whole]), ("letter by letter", letters), ("letters joined", [joined])]
-        for (name, selections) in ways {
-            selections.forEach { $0.color = UIColor.systemYellow.withAlphaComponent(0.48) }
-            rig.view.highlightedSelections = selections.isEmpty ? nil : selections
-            try await Task.sleep(for: .milliseconds(900))
-            let picture = UIGraphicsImageRenderer(bounds: rig.view.bounds).image { _ in rig.view.drawHierarchy(in: rig.view.bounds, afterScreenUpdates: true) }
-            let attachment = XCTAttachment(image: picture); attachment.name = "Mark \(name)"; attachment.lifetime = .keepAlways; add(attachment)
-            print("MARK \(name): yellow \(Self.yellow(picture)), the line is \(rig.view.convert(place, from: page)), text '\(selections.first?.string ?? "")', \(selections.count) selections")
+        rig.model.spokenTopClearance = 100; rig.model.spokenBottomClearance = 240
+        try await Task.sleep(for: .seconds(2))
+        let before = scroll.contentOffset
+        for chapter in chapters {
+            let place = try await speak(chapter)
+            XCTAssertFalse(place.hasPlace, "PDFKit has lost the lines of this page, or the case checks nothing: \(place)")
+            XCTAssertEqual(scroll.contentOffset, before, chapter)
         }
-
-        // A PDF with a password, unlocked by the reader, then copied.
-        let locked = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
-        defer { try? FileManager.default.removeItem(at: locked) }
-        XCTAssertTrue(unseen.write(to: locked, withOptions: [.userPasswordOption: "tide", .ownerPasswordOption: "tide"]))
-        let secret = try XCTUnwrap(PDFDocument(url: locked)); XCTAssertTrue(secret.isLocked); XCTAssertTrue(secret.unlock(withPassword: "tide"))
-        rig.view.document = secret; try await Task.sleep(for: .seconds(2))
-        let shownLine = Self.line(try XCTUnwrap(secret.page(at: 0)), at + 3)
-        print("MARK with a password, shown: '\(shownLine?.string ?? "")' \(String(describing: shownLine?.bounds(for: try XCTUnwrap(secret.page(at: 0)))))")
-        if let copy = secret.copy() as? PDFDocument {
-            let line = copy.page(at: 0).flatMap { page in Self.line(page, at + 3).map { ($0.string ?? "", $0.bounds(for: page)) } }
-            print("MARK with a password, copied: locked \(copy.isLocked), same page object \(copy.page(at: 0) === secret.page(at: 0)), line \(String(describing: line))")
-            try await Task.sleep(for: .seconds(2))
-            let later = copy.page(at: 0).flatMap { page in Self.line(page, at + 3).map { ($0.string ?? "", $0.bounds(for: page)) } }
-            print("MARK with a password, copied, later: \(String(describing: later))")
-        } else { print("MARK with a password: no copy") }
-
-        // The cost, with a long book.
-        func footprint() -> Double {
-            var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
-            _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
-            return Double(info.phys_footprint) / 1_048_576
-        }
-        func timed<T>(_ what: String, _ work: () -> T) -> T {
-            let before = footprint(), start = CACurrentMediaTime(), result = work()
-            print("COST \(what): \(String(format: "%.1f ms, %.1f MB more", (CACurrentMediaTime() - start) * 1000, footprint() - before))"); return result
-        }
-        let dense = (1...1500).map { page in (1...48).map { "Page \(page) line \($0) of a long book about the sea and the boats that cross it every day." } }
-        let long = try await open(data: PlainPDF.data(dense, size: CGSize(width: 595, height: 842), fontSize: 11, top: 50, spacing: 16))
-        let shown = try XCTUnwrap(long.view.document), url = try XCTUnwrap(shown.documentURL)
-        print("COST file \(try Data(contentsOf: url).count / 1024) KB, \(shown.pageCount) pages")
-        for round in 1...2 {
-            let opened = timed("open again \(round)") { PDFDocument(url: url) }, copied = timed("copy \(round)") { shown.copy() as? PDFDocument }
-            for (name, other) in [("opened", opened), ("copied", copied)] {
-                for index in [0, 700, 1499] {
-                    _ = timed("\(name) \(round), first line of page \(index + 1)") { other?.page(at: index).flatMap { page in Self.line(page, 1500).map { $0.bounds(for: page) } } }
-                    _ = timed("\(name) \(round), another line of page \(index + 1)") { other?.page(at: index).flatMap { page in Self.line(page, 2500).map { $0.bounds(for: page) } } }
-                }
-            }
-        }
-    }
-    /// The part of a picture that is marked, in points.
-    private static func yellow(_ picture: UIImage) -> CGRect {
-        guard let image = picture.cgImage else { return .null }
-        let width = image.width, height = image.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        var found = CGRect.null
-        for y in 0..<height { for x in 0..<width {
-            let at = (y * width + x) * 4
-            if pixels[at] > 225, pixels[at + 1] > 180, pixels[at + 2] < 190 { found = found.union(CGRect(x: x, y: y, width: 1, height: 1)) }
-        } }
-        return found.isNull ? found : found.applying(CGAffineTransform(scaleX: 1 / picture.scale, y: 1 / picture.scale))
+        rig.view.go(to: try XCTUnwrap(rig.view.document?.page(at: 3))); try await settle(rig)
+        XCTAssertLessThan(rig.view.convert(page.bounds(for: .cropBox), from: page).maxY, 0)
+        let place = try await speak(chapters[1])
+        XCTAssertFalse(place.hasPlace)
+        XCTAssertEqual(rig.view.convert(page.bounds(for: .cropBox), from: page).minY, 100, accuracy: 2, "The top of the page is in clear view")
+        let there = scroll.contentOffset
+        _ = try await speak(chapters[2])
+        XCTAssertEqual(scroll.contentOffset, there)
+        try await settle(rig)
+        assertNothingRead(rig, "Follow")
     }
 }

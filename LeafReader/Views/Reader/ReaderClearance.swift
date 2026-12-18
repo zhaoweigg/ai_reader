@@ -67,6 +67,11 @@ struct ReaderControlInsets {
     }
 }
 
+extension CGRect {
+    /// PDFKit answers with an endless or empty rectangle for text it has no place for.
+    var hasPlace: Bool { !isNull && !isInfinite && !isEmpty && [minX, minY, width, height].allSatisfy(\.isFinite) }
+}
+
 enum ReaderClearance {
     static func height(book: CGRect, chat: CGRect?) -> CGFloat {
         guard book.height > 0, let chat, book.intersects(chat) else { return 0 }
@@ -126,8 +131,7 @@ enum ReaderClearance {
                   let selection = page.selection(for: NSRange(location: 0, length: text.utf16.count)) else { return nil }
             let paper = page.bounds(for: view.displayBox), ink = selection.bounds(for: page)
             // PDFKit can have no place for the text: then count on text to the edges of the paper.
-            let placed = !ink.isNull && !ink.isInfinite && [ink.minX, ink.minY, ink.width, ink.height].allSatisfy(\.isFinite)
-            return (view.convert(paper, from: page), view.convert(placed ? ink : paper, from: page))
+            return (view.convert(paper, from: page), view.convert(ink.hasPlace ? ink : paper, from: page))
         }
         let requested = bounded(max(height, spoken.bottom))
         var next = requested

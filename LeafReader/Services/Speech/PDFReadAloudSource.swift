@@ -16,9 +16,7 @@ import PDFKit
             selection.color = UIColor.systemYellow.withAlphaComponent(0.48)
             pdfView.highlightedSelections = [selection]
             guard follow else { (pdfView as? ReaderPDFView)?.followSpoken(nil); return }
-            // PDFKit can have no place for a line it has, and none for a line break: then the character's own place, or the book stays.
-            let places = [selection.bounds(for: page), page.characterBounds(at: cursor.offset + range.location)]
-            if let line = places.first(where: \.hasPlace) { (pdfView as? ReaderPDFView)?.followSpoken((line, page)) }
+            (pdfView as? ReaderPDFView)?.followSpoken((selection.bounds(for: page), page))
             return
         }
         guard let webView else { spokenHighlightLocator = nil; spokenHighlightView = nil; return }
@@ -79,10 +77,6 @@ import PDFKit
         let offset = selection.flatMap { $0.numberOfTextRanges(on: page) > 0 ? $0.range(at: 0, on: page).location : nil }
         return PDFLocator.position(page: document.index(for: page), offset: offset == NSNotFound ? 0 : offset ?? 0)
     }
-}
-
-private extension CGRect {
-    var hasPlace: Bool { !isNull && !isInfinite && !isEmpty && [minX, minY, width, height].allSatisfy(\.isFinite) }
 }
 
 enum PDFReadAloudSource {

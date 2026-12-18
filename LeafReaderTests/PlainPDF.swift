@@ -1,6 +1,9 @@
 import Foundation
 
 /// A PDF of plain text lines, for the engine and the UI tests.
+///
+/// PDFKit loses the lines of some pages soon after they are on the screen: of a contents page, and of
+/// lines that are all alike. It keeps those of ordinary paragraphs, so the books to follow are such.
 enum PlainPDF {
     /// One piece of text: where it begins from the left and how far its baseline is from the top of the paper.
     struct Line {
@@ -28,4 +31,23 @@ enum PlainPDF {
         file += "xref\n0 \(objects.count + 1)\n\(table)trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(start)\n%%EOF\n"
         return Data(file.utf8)
     }
+
+    /// The lines of a page of ordinary sentences, each a little longer than `width` letters and different from the others.
+    static func prose(page: Int, lines count: Int, width: Int) -> [String] {
+        var lines: [String] = [], next = page * 17
+        while lines.count < count {
+            var line = ""
+            while line.count < width { line += (line.isEmpty ? "" : " ") + words[next % words.count]; next += 1 }
+            lines.append(line)
+        }
+        return lines
+    }
+    private static let words = """
+        The tide went out before the sun was up and left the long sand bare as far as the old pier. Two boats lay on their sides. \
+        A dog ran after the gulls while the first of the fishermen came down with his lamp still lit, looked at the sky for a sign of rain, \
+        and found none. By noon the harbor was loud again. Children carried buckets over the rocks, and somebody sold warm bread from a cart near the wall. \
+        My grandmother used to say that a town by the water never sleeps, it only listens. I believed her for years. Then one winter the ferry stopped, \
+        the shops closed early, and we learned how quiet a street can be when nobody is waiting for anything. In spring the paint came out, \
+        blue for the doors and white for the boats, and every ladder on the hill was lent twice before breakfast.
+        """.split(separator: " ").map(String.init)
 }
