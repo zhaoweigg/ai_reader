@@ -860,15 +860,11 @@
             },
             {
               "label": "Who receives it",
-              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for Chinese books."
+              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for Chinese books. About this book never asks the New York Times."
             },
             {
               "label": "Your own iCloud Drive",
               "value": "My verdict, when iCloud sync is on."
-            },
-            {
-              "label": "Optional critics lookup",
-              "value": "For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
             },
             {
               "label": "Find cover",
@@ -941,8 +937,7 @@
           "douban",
           "open library",
           "automatic ratings lookup",
-          "weread",
-          "nyt reviews"
+          "weread"
         ],
         "zh-Hans": [
           "关于本书",
@@ -957,8 +952,7 @@
           "读后感",
           "最爱的段落",
           "微信读书评分",
-          "自动查评分",
-          "纽约时报书评"
+          "自动查评分"
         ]
       },
       "firstVersion": "1.53.0",

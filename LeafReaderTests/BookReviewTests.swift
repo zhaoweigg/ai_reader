@@ -322,13 +322,15 @@ private actor PagedReviews: BookReviewServing {
         let store = BookReviewStore(defaults: defaults(), service: service, nytKey: { "nyt-key" })
         let about = Task { await store.load(hailMary, on: .about) }
         try await eventually { service.asked == ["sites"] }
-        // Two Discover pages of the book, opened while About this book waits.
-        let first = Task { await store.load(hailMary, on: .discover) }, second = Task { await store.load(hailMary, on: .discover) }
+        // Two Discover pages of the book, opened while About this book waits; one lists a score.
+        let listed = BookRating(site: .zlibrary, score: "4.2", count: "52 ratings")
+        let fromCatalog = BookReviewQuery(title: hailMary.title, author: hailMary.author, isbns: hailMary.isbns, listed: listed)
+        let first = Task { await store.load(fromCatalog, on: .discover) }, second = Task { await store.load(hailMary, on: .discover) }
         try await Task.sleep(for: .milliseconds(50))
         service.release("sites")
         await about.value; await first.value; await second.value
         XCTAssertEqual(service.asked, ["sites", askedTimes]); XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")])
-        XCTAssertEqual(store.reviews(for: hailMary)?.ratings.count, 1)
+        XCTAssertEqual(store.reviews(for: hailMary)?.ratings.map(\.site), [.zlibrary, .openLibrary])
         XCTAssertFalse(store.isLoading(hailMary, on: .about)); XCTAssertFalse(store.isLoading(hailMary, on: .discover))
     }
 

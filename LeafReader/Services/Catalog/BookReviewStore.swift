@@ -74,10 +74,14 @@ struct MoreReaderReviews: Equatable {
 }
 
 /// Each book's ratings and reviews, looked up when its page opens and kept a week, and
-/// its Ask Leaf summary, kept until the reader asks for a new one.
+/// its Ask Leaf summary, kept until the reader asks for a new one. Both pages share a book's
+/// entry. The New York Times is a separate question, with a week of its own, that only
+/// Discover asks.
 @MainActor final class BookReviewStore: ObservableObject {
     @Published private(set) var entries: [String: BookReviews] = [:]
+    /// The books whose shared lookup is running, and those Discover is asking the Times about.
     @Published private(set) var loading: Set<String> = []
+    @Published private(set) var loadingCritics: Set<String> = []
     @Published private(set) var summaries: [String: BookReviewSummary] = [:]
     /// What the summary is doing now, for each book being summarized.
     @Published private(set) var summarizing: [String: String] = [:]
@@ -90,6 +94,7 @@ struct MoreReaderReviews: Equatable {
     private let nytKey: () -> String?
     private let now: () -> Date
     private var requests: [String: Task<Void, Never>] = [:]
+    private var criticsRequests: [String: Task<Void, Never>] = [:]
     static let cacheKey = "bookreviews.cache.v1"
     static let freshFor: TimeInterval = 7 * 86_400
     /// A site that did not answer is asked again after this long.
@@ -108,40 +113,90 @@ struct MoreReaderReviews: Equatable {
     }
 
     func reviews(for query: BookReviewQuery) -> BookReviews? { entries[query.key] }
-    func isLoading(_ query: BookReviewQuery, on page: BookReviewPage) -> Bool { loading.contains(query.key) }
+    func isLoading(_ query: BookReviewQuery, on page: BookReviewPage) -> Bool {
+        loading.contains(query.key) || page == .discover && loadingCritics.contains(query.key)
+    }
 
+    /// Looks the book up for a page that opened, or again after **Try again** (`force`).
+    /// About this book never asks The New York Times, whatever the entry holds.
     func load(_ query: BookReviewQuery, on page: BookReviewPage, force: Bool = false) async {
+        // When only the Times failed, Try again on Discover is for the Times alone.
+        let onlyCritics = page == .discover && entries[query.key]?.unavailable == [.nyt]
+        let sites = sitesRequest(query, force: force && !onlyCritics)
+        let critics = page == .discover ? criticsRequest(query, force: force, after: sites) : nil
+        await sites?.value
+        showListed(query)
+        await critics?.value
+    }
+
+    /// The list on screen can carry a score the entry lacks, or a newer one.
+    private func showListed(_ query: BookReviewQuery) {
+        guard let listed = query.listed, var entry = entries[query.key], !entry.ratings.contains(listed) else { return }
+        entry.ratings = [listed] + entry.ratings.filter { $0.site != listed.site }
+        entries[query.key] = entry
+    }
+
+    private func isFresh(_ date: Date, answered: Bool) -> Bool {
+        let age = now().timeIntervalSince(date)
+        return age >= 0 && age < (answered ? Self.freshFor : Self.retryAfter)
+    }
+
+    /// The lookup both pages share: the one running, a new one, or nil when the entry is fresh.
+    private func sitesRequest(_ query: BookReviewQuery, force: Bool) -> Task<Void, Never>? {
         let key = query.key
-        if let running = requests[key] { await running.value; return }
-        if !force, var saved = entries[key] {
-            let age = now().timeIntervalSince(saved.fetchedAt)
-            if age >= 0 && age < (saved.unavailable.isEmpty ? Self.freshFor : Self.retryAfter) {
-                // The list on screen can carry a newer score than the one kept.
-                if let listed = query.listed, !saved.ratings.contains(listed) {
-                    saved.ratings = [listed] + saved.ratings.filter { $0.site != listed.site }
-                    entries[key] = saved
-                }
-                return
-            }
-        }
-        let service = service, key2 = (nytKey() ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let running = requests[key] { return running }
+        if !force, let saved = entries[key], isFresh(saved.fetchedAt, answered: saved.unavailable(on: .about).isEmpty) { return nil }
+        let service = service
         loading.insert(key)
         let task = Task { [weak self] in
             var result = await service.reviews(query)
-            if query.suitsNYT, !key2.isEmpty {
-                do { result.critics = try await service.critics(query, nytKey: key2) } catch { result.unavailable.append(.nyt) }
-            }
-            guard let self, !Task.isCancelled else { return }
+            guard let self else { return }
             // Kept for a week (or an hour) from when this store asked, by its own clock.
             result.fetchedAt = self.now()
-            let merged = Self.merged(result, keeping: self.entries[key])
-            if merged.readerReviews != self.entries[key]?.readerReviews { self.more[key] = nil }
+            let old = self.entries[key]
+            var merged = Self.merged(result, keeping: old)
+            // What the Times said, and when, stays as Discover left it.
+            merged.critics = old?.critics ?? []
+            merged.nyt = NYTLookup(askedAt: old?.nytAskedAt)
+            if old?.unavailable.contains(.nyt) == true { merged.unavailable.append(.nyt) }
+            if merged.readerReviews != old?.readerReviews { self.more[key] = nil }
             self.entries[key] = merged
             self.save()
+            self.requests[key] = nil; self.loading.remove(key)
         }
         requests[key] = task
-        await task.value
-        requests[key] = nil; loading.remove(key)
+        return task
+    }
+
+    /// Discover's question to the Times: the one running, a new one, or nil when there is
+    /// nothing to ask. `sites` is the shared lookup in progress, whose entry the answer joins.
+    private func criticsRequest(_ query: BookReviewQuery, force: Bool, after sites: Task<Void, Never>?) -> Task<Void, Never>? {
+        let key = query.key
+        if let running = criticsRequests[key] { return running }
+        if !force, let saved = entries[key], let asked = saved.nytAskedAt,
+           isFresh(asked, answered: !saved.unavailable.contains(.nyt)) { return nil }
+        let nytKey = query.suitsNYT ? (nytKey() ?? "").trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        // With nobody to ask, old links go when their week is over.
+        if nytKey.isEmpty, entries[key]?.nytAskedAt == nil { return nil }
+        let service = service
+        loadingCritics.insert(key)
+        let task = Task { [weak self] in
+            var answer: [CriticReview]? = []
+            if !nytKey.isEmpty { answer = try? await service.critics(query, nytKey: nytKey) }
+            await sites?.value
+            guard let self else { return }
+            if var entry = self.entries[key] {
+                entry.unavailable.removeAll { $0 == .nyt }
+                // A failure keeps the links from last time.
+                if let answer { entry.critics = answer } else { entry.unavailable.append(.nyt) }
+                entry.nyt = NYTLookup(askedAt: nytKey.isEmpty ? nil : self.now())
+                self.entries[key] = entry
+                self.save()
+            }
+            self.criticsRequests[key] = nil; self.loadingCritics.remove(key)
+        }
+        criticsRequests[key] = task
+        return task
     }
 
     /// A site that did not answer this time keeps what it said last time.
@@ -153,7 +208,6 @@ struct MoreReaderReviews: Equatable {
             if site == .douban, result.readerReviews.isEmpty, old.readerReviewsSite == .douban {
                 result.readerReviews = old.readerReviews; result.readerReviewsSite = old.readerReviewsSite; result.readerReviewsURL = old.readerReviewsURL
             }
-            if site == .nyt, result.critics.isEmpty { result.critics = old.critics }
         }
         return result
     }
