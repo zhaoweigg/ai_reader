@@ -65,15 +65,21 @@ final class BookAboutUITests: XCTestCase {
         }
     }
 
-    /// Scrolls Discover, or a book page on it, until `element` is clear of the bars.
+    /// Scrolls Discover, or a book page on it, until `element` is in the middle of the screen.
+    /// The drags stay there too: a book already in the library has a tall footer, which does not scroll.
     @MainActor private func revealOnDiscover(_ element: XCUIElement, app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "Missing \(element.identifier)")
+        let top = app.frame.height * 0.16, bottom = app.frame.height * 0.74
         for _ in 0..<10 {
-            let middle = element.frame.midY, viewport = app.leafContentViewport
-            if middle > viewport.minY + 12, middle < viewport.maxY - 12 { return }
-            app.leafDragContent(up: middle >= viewport.maxY - 12, in: app.scrollViews.containing(.any, identifier: element.identifier).firstMatch)
+            let middle = element.frame.midY
+            if middle > top, middle < bottom { return }
+            let up = middle >= bottom
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.65 : 0.3))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.3 : 0.65)),
+                        withVelocity: .slow, thenHoldForDuration: 0.15)
         }
-        XCTFail("\(element.identifier) at \(element.frame) is not in view \(app.leafContentViewport)")
+        capture("\(element.identifier) out of view")
+        XCTFail("\(element.identifier) at \(element.frame) is not in view")
     }
 
     @MainActor func testAboutAFinishedBookShowsItsDescriptionAndScoresAndKeepsAPrivateVerdict() {

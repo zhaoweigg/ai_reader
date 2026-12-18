@@ -54,7 +54,9 @@ actor UITestBestsellerClient: BestsellerServing {
         }
     }
     @MainActor static func cover(_ entry: BestsellerBook) -> UIImage? {
-        guard let isbn = entry.isbns.first, let root = Bundle.main.url(forResource: "Samples", withExtension: nil) else { return nil }
+        // The About fixture borrows the cover of the book it replaces: without one, the card asks the live cover site.
+        guard let listed = entry.isbns.first, let root = Bundle.main.url(forResource: "Samples", withExtension: nil) else { return nil }
+        let isbn = listed == "9780306406157" ? "9780593234174" : listed
         return UIImage(contentsOfFile: root.appendingPathComponent("BestsellerFixtures/\(isbn).jpg").path)
     }
     nonisolated static func download(_ book: ZLibraryBook, progress: @escaping @Sendable (Double?) -> Void) async throws -> URL {
