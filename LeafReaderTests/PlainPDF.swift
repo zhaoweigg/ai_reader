@@ -13,7 +13,7 @@ enum PlainPDF {
     static func data(_ pages: [[String]], size: CGSize = CGSize(width: 420, height: 595), fontSize: CGFloat, top: CGFloat, spacing: CGFloat, font: String = "Helvetica") -> Data {
         data(pages.map { $0.enumerated().map { Line(text: $0.element, y: top + CGFloat($0.offset) * spacing, size: fontSize) } }, size: size, font: font)
     }
-    static func data(_ pages: [[Line]], size: CGSize = CGSize(width: 420, height: 595), font: String = "Helvetica", info: String = "") -> Data {
+    static func data(_ pages: [[Line]], size: CGSize = CGSize(width: 420, height: 595), font: String = "Helvetica") -> Data {
         var objects = ["<< /Type /Catalog /Pages 2 0 R >>",
                        "<< /Type /Pages /Count \(pages.count) /Kids [\(pages.indices.map { "\(4 + $0 * 2) 0 R" }.joined(separator: " "))] >>",
                        "<< /Type /Font /Subtype /Type1 /BaseFont /\(font) >>"]
@@ -22,14 +22,13 @@ enum PlainPDF {
             objects += ["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 \(size.width) \(size.height)] /Resources << /Font << /F1 3 0 R >> >> /Contents \(5 + index * 2) 0 R >>",
                         "<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream"]
         }
-        if !info.isEmpty { objects.append("<< \(info) >>") }
         var file = "%PDF-1.4\n", table = "0000000000 65535 f \n"
         for (index, object) in objects.enumerated() {
             table += String(format: "%010d 00000 n \n", file.utf8.count)
             file += "\(index + 1) 0 obj\n\(object)\nendobj\n"
         }
         let start = file.utf8.count
-        file += "xref\n0 \(objects.count + 1)\n\(table)trailer\n<< /Size \(objects.count + 1) /Root 1 0 R\(info.isEmpty ? "" : " /Info \(objects.count) 0 R") >>\nstartxref\n\(start)\n%%EOF\n"
+        file += "xref\n0 \(objects.count + 1)\n\(table)trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(start)\n%%EOF\n"
         return Data(file.utf8)
     }
 
