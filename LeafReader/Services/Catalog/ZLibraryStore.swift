@@ -119,6 +119,17 @@ final class ZLibraryStore: ObservableObject {
     private var client: any ZLibraryServing { clientOverride ?? ZLibraryClient(transport: websiteBrowser) }
     private var session: ZLibrarySession?
     private var generation = UUID()
+    private struct FeedKey: Hashable {
+        let feed: ZLibraryFeed
+        let account: String?
+    }
+    private struct FeedRequest {
+        let id: UUID
+        let task: Task<[ZLibraryBook], Error>
+        var readers: Set<UUID>
+    }
+    private var feedRequests: [FeedKey: FeedRequest] = [:]
+    private var feedResults: [FeedKey: [ZLibraryBook]] = [:]
     var matchingContextID: UUID { generation }
     private var downloadTask: Task<Void, Never>?
     private var catalogTask: Task<Void, Never>?
@@ -212,6 +223,8 @@ final class ZLibraryStore: ObservableObject {
     /// the previous account or origin.
     private func resetCatalog() {
         generation = UUID(); clearSnapshots(); downloadTask?.cancel(); downloadTask = nil
+        for request in feedRequests.values { request.task.cancel() }
+        feedRequests.removeAll(); feedResults.removeAll()
         for request in detailRequests.values { request.task.cancel() }
         detailRequests.removeAll(); detailCache.removeAll(); detailOrder.removeAll(); detailFailures.removeAll()
         cancelCatalogLoad(); searchPage = 0; canLoadMore = false; searchLimitReached = false
@@ -374,6 +387,52 @@ final class ZLibraryStore: ObservableObject {
     func show(query: String) {
         cancelCatalogLoad(); activeQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+    /// Library and Discover share a full result and an in-flight passive load.
+    /// A deliberate refresh can request a newer result without changing either view's selection.
+    private func fetchFeed(_ feed: ZLibraryFeed, source: ZLibraryOrigin, session: ZLibrarySession?, refresh: Bool) async throws -> [ZLibraryBook] {
+        try Task.checkCancellation()
+        let key = FeedKey(feed: feed, account: session?.userID)
+        if !refresh, let rows = feedResults[key] { return rows }
+        let service = client
+        let load = {
+            if feed == .recommended {
+                guard let session else { throw ZLibraryError.signInRequired }
+                return try await service.recommended(origin: source, session: session)
+            }
+            return try await service.popular(origin: source, session: session)
+        }
+        if refresh { return try await load() }
+        if feedRequests[key] == nil {
+            let id = UUID(), token = generation
+            let task = Task {
+                defer { if feedRequests[key]?.id == id { feedRequests[key] = nil } }
+                try Task.checkCancellation()
+                let rows = try await load()
+                try Task.checkCancellation()
+                guard generation == token, feedRequests[key]?.id == id else { throw CancellationError() }
+                feedResults[key] = rows
+                return rows
+            }
+            feedRequests[key] = FeedRequest(id: id, task: task, readers: [])
+        }
+        let reader = UUID()
+        feedRequests[key]?.readers.insert(reader)
+        guard let request = feedRequests[key] else { throw CancellationError() }
+        return try await withTaskCancellationHandler {
+            let rows = try await request.task.value
+            try Task.checkCancellation()
+            return rows
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, var active = self.feedRequests[key], active.id == request.id else { return }
+                active.readers.remove(reader)
+                if active.readers.isEmpty {
+                    self.feedRequests[key] = nil
+                    active.task.cancel()
+                } else { self.feedRequests[key] = active }
+            }
+        }
+    }
     /// Library refreshes share one current request and never replace Discover's
     /// selected feed, query, pagination or errors. Explicit refresh bypasses snapshots.
     func loadShelf(force: Bool = false) async {
@@ -414,8 +473,7 @@ final class ZLibraryStore: ObservableObject {
                     try await self.prepareCatalogWebsiteContext(request: UUID())
                     try Task.checkCancellation()
                     guard token == self.generation, source == self.origin, self.shelfTask?.id == id else { return }
-                    if let saved, feed == .recommended { books = try await self.client.recommended(origin: source, session: saved) }
-                    else { books = try await self.client.popular(origin: source, session: saved) }
+                    books = try await self.fetchFeed(feed, source: source, session: saved, refresh: refresh)
                 }
                 try Task.checkCancellation()
                 guard token == self.generation, source == self.origin, self.shelfTask?.id == id else { return }
@@ -424,10 +482,13 @@ final class ZLibraryStore: ObservableObject {
                 guard token == self.generation, source == self.origin, self.shelfTask?.id == id,
                       !Task.isCancelled, !Self.isCancellation(error) else { return }
                 self.shelfGeneration = nil
-                if ZLibraryRequestFailure.issue(error) == .signInRequired {
+                switch ZLibraryRequestFailure.issue(error) {
+                case .signInRequired?:
                     self.connected = false
                     self.shelfError = "Reconnect Z-Library in Discover to refresh recommendations."
-                } else {
+                case .rateLimited(let message)?:
+                    self.shelfError = message
+                default:
                     self.shelfError = "Couldn’t refresh Z-Library books. Try again, or check the connection in Discover."
                 }
                 self.shelfAttemptContext = self.shelfContext
@@ -439,6 +500,7 @@ final class ZLibraryStore: ObservableObject {
     }
     private func cacheShelf(_ books: [ZLibraryBook], feed: ZLibraryFeed, source: ZLibraryOrigin, account: String?) {
         shelfGeneration = generation; shelfFeed = feed
+        feedResults[FeedKey(feed: feed, account: account)] = books
         shelf = books.prefix(12).map { book in detailCache[book.id].map { book.fillingMissingDetails(from: $0) } ?? book }
         shelfError = nil; shelfRetryAfter = nil; shelfAttemptContext = nil
         let cache = ShelfCache(origin: source.url.absoluteString, account: account, feed: feed.rawValue, books: shelf)
@@ -461,7 +523,9 @@ final class ZLibraryStore: ObservableObject {
         do {
             try await prepareCatalogWebsiteContext(request: UUID())
             try Task.checkCancellation(); guard token == generation else { return [] }
-            let page = try await client.search(query, page: 1, order: order, origin: source, session: session)
+            let page = try await ZLibraryRequestPriority.$automatic.withValue(true) {
+                try await client.search(query, page: 1, order: order, origin: source, session: session)
+            }
             try Task.checkCancellation()
             return token == generation ? page.books : []
         } catch { return [] }
@@ -483,11 +547,10 @@ final class ZLibraryStore: ObservableObject {
         if feed == .recommended, saved == nil { throw ZLibraryError.signInRequired }
         try await prepareCatalogWebsiteContext(request: UUID())
         try Task.checkCancellation(); guard token == generation else { throw CancellationError() }
-        let rows: [ZLibraryBook]
-        if feed == .recommended, let saved { rows = try await client.recommended(origin: source, session: saved) }
-        else { rows = try await client.popular(origin: source, session: saved) }
+        let rows = try await fetchFeed(feed, source: source, session: saved, refresh: refresh)
         try Task.checkCancellation(); guard token == generation else { throw CancellationError() }
         let books = rows.map { book in detailCache[book.id].map { book.fillingMissingDetails(from: $0) } ?? book }
+        feedResults[FeedKey(feed: feed, account: saved?.userID)] = books
         snapshots[key] = CatalogSnapshot(books: books, page: 0, canLoadMore: false, limitReached: false)
         return (books, false)
     }
@@ -551,7 +614,7 @@ final class ZLibraryStore: ObservableObject {
         let page = append ? searchPage + 1 : 1
         let task = Task<Void, Never> { [weak self] in
             guard let self else { return }
-            await self.performLoad(query: query, feed: feed, page: page, order: order, append: append, request: request, token: token, source: source)
+            await self.performLoad(query: query, feed: feed, page: page, order: order, append: append, refresh: refresh, request: request, token: token, source: source)
         }
         // Hold a cancellable task: a query change cancels network work as well as rejecting stale results.
         catalogTask = task
@@ -561,7 +624,7 @@ final class ZLibraryStore: ObservableObject {
         // leaving Discover cancel it explicitly through cancelCatalogLoad.
         await task.value
     }
-    private func performLoad(query: String, feed: ZLibraryFeed, page: Int, order: ZLibrarySearchOrder, append: Bool, request: UUID, token: UUID, source: ZLibraryOrigin) async {
+    private func performLoad(query: String, feed: ZLibraryFeed, page: Int, order: ZLibrarySearchOrder, append: Bool, refresh: Bool, request: UUID, token: UUID, source: ZLibraryOrigin) async {
         defer {
             traceCatalogLoad("finished cancelled=\(Task.isCancelled)", request: request)
             if token == generation && request == catalogRequest { loading = false; catalogTask = nil }
@@ -588,10 +651,8 @@ final class ZLibraryStore: ObservableObject {
             let result: [ZLibraryBook], more: Bool
             traceCatalogLoad("request \(query.isEmpty ? feed.rawValue : "search")", request: request)
             if query.isEmpty {
-                if feed == .recommended {
-                    guard let saved else { recommendationConnectionRequired = true; return }
-                    result = try await client.recommended(origin: source, session: saved)
-                } else { result = try await client.popular(origin: source, session: saved) }
+                if feed == .recommended && saved == nil { recommendationConnectionRequired = true; return }
+                result = try await fetchFeed(feed, source: source, session: saved, refresh: refresh)
                 more = false
             }
             else {
@@ -610,7 +671,10 @@ final class ZLibraryStore: ObservableObject {
             let key = CatalogKey(query, order, feed: feed)
             snapshots[key] = CatalogSnapshot(books: books, page: searchPage, canLoadMore: canLoadMore, limitReached: searchLimitReached)
             touch(key); showingSavedResults = false
-            if query.isEmpty { adoptDiscoverShelf(books, feed: feed, source: source) }
+            if query.isEmpty {
+                feedResults[FeedKey(feed: feed, account: saved?.userID)] = books
+                adoptDiscoverShelf(books, feed: feed, source: source)
+            }
         } catch {
             traceCatalogLoad("failed current=\(token == generation && request == catalogRequest) cancelled=\(Task.isCancelled || Self.isCancellation(error))", request: request)
             if token == generation && request == catalogRequest && !Task.isCancelled && !Self.isCancellation(error) {
@@ -684,7 +748,7 @@ final class ZLibraryStore: ObservableObject {
         guard cardDetailsPending(book) else { return }
         let token = generation
         do {
-            var resolved = try await fetchDetails(book)
+            var resolved = try await ZLibraryRequestPriority.$automatic.withValue(true) { try await fetchDetails(book) }
             try Task.checkCancellation()
             guard token == generation else { return }
             resolved.summary = resolved.summary ?? ""

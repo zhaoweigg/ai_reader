@@ -87,8 +87,8 @@ import WebKit
         return String(short.prefix(limit))
     }
 
-    func note(_ event: String) {
-        entries.append("\(clock.string(from: Date())) \(event)")
+    func note(_ event: String, at date: Date = Date()) {
+        entries.append("\(clock.string(from: date)) \(event)")
         if entries.count > Self.limit { entries.removeFirst(entries.count - Self.limit) }
     }
 

@@ -583,6 +583,84 @@ private final class CatalogLoopbackServer: @unchecked Sendable {
         XCTAssertEqual(server.requests.count, 2, "After the pause Leaf asks once more")
     }
 
+    func testRollingCatalogBudgetSpacesAttemptsAndReservesRoomForReaderActions() {
+        let start = ContinuousClock.now
+        var paced = ZLibraryRequestBudget()
+        XCTAssertEqual(paced.admit(at: start, automatic: true), start)
+        XCTAssertEqual(paced.admit(at: start + .seconds(1), automatic: true), start + .seconds(3))
+        XCTAssertEqual(paced.admit(at: start + .seconds(1), automatic: false), start + .seconds(1))
+
+        var budget = ZLibraryRequestBudget()
+        budget.automaticSpacing = .seconds(1)
+        XCTAssertEqual(budget.admit(at: start, automatic: true), start)
+        XCTAssertEqual(budget.admit(at: start, automatic: false), start + .seconds(1))
+        for second in 1..<12 {
+            let now = start + .seconds(second)
+            XCTAssertEqual(budget.admit(at: now, automatic: true), now)
+        }
+        let next = start + .seconds(12)
+        XCTAssertEqual(budget.admit(at: next, automatic: true), start + .seconds(60))
+        for second in 12..<18 {
+            let now = start + .seconds(second)
+            XCTAssertEqual(budget.admit(at: now, automatic: false), now)
+        }
+        XCTAssertEqual(budget.admit(at: start + .seconds(18), automatic: false), start + .seconds(60))
+        XCTAssertEqual(budget.admit(at: start + .seconds(60), automatic: false), start + .seconds(60))
+        XCTAssertEqual(budget.admit(at: start + .seconds(60), automatic: true), start + .seconds(67))
+    }
+
+    func testCatalogBudgetLogsSuccessfulFeedSearchAndDetailsWithoutTheirInputs() async throws {
+        let server = try await server { _ in .init() }
+        let browser = browser(server)
+        browser.requestBudget.spacing = .milliseconds(100)
+        var search = request(server, "/eapi/book/search")
+        search.httpMethod = "POST"
+        search.httpBody = Data("message=private-query".utf8)
+        let fallback = request(server, "/s/private-fallback")
+        _ = try await send(request(server), through: browser)
+        _ = try await send(search, through: browser)
+        _ = try await send(request(server, "/eapi/book/private-id/private-hash"), through: browser)
+        _ = try await send(fallback, through: browser)
+        let log = browser.log.text
+        for line in ["catalog GET /eapi/book/most-popular · HTTP 200", "catalog POST /eapi/book/search · HTTP 200",
+                     "catalog GET /eapi/book/request · HTTP 200", "catalog GET /s/ (website search) · HTTP 200"] {
+            XCTAssertTrue(log.contains(line), log)
+        }
+        for input in ["private-query", "private-fallback", "private-id", "private-hash", "test-account-key"] {
+            XCTAssertFalse(log.contains(input), log)
+        }
+        XCTAssertEqual(server.requests.count, 4)
+    }
+
+    func testQueuedAutomaticCatalogLookupsStopWhenAnotherEndpointIsLimited() async throws {
+        let server = try await server { request in
+            if request.path == "/eapi/user/profile" {
+                return .init(status: 429, headers: ["Retry-After": "120"], body: "diamwall limit", delay: 0.2)
+            }
+            return .init()
+        }
+        let browser = browser(server)
+        let profile = Task { try await send(request(server, "/eapi/user/profile"), through: browser) }
+        try await eventually(timeout: 5, interval: 0.01) { server.requests.count == 1 }
+        for path in ["/eapi/book/search", "/eapi/book/id/hash", "/s/fixture"] {
+            do {
+                _ = try await ZLibraryRequestPriority.$automatic.withValue(true) {
+                    try await send(request(server, path), through: browser)
+                }
+                XCTFail("Automatic catalog requests must wait out the pause")
+            } catch let error as ZLibraryRequestFailure {
+                XCTAssertTrue(error.diagnostic.contains("not sent"), error.diagnostic)
+            }
+        }
+        do {
+            _ = try await profile.value
+            XCTFail("The server limited the profile request")
+        } catch let error as ZLibraryRequestFailure {
+            XCTAssertTrue(error.diagnostic.contains("HTTP 429"), error.diagnostic)
+        }
+        XCTAssertEqual(server.requests.map(\.path), ["/eapi/user/profile"])
+    }
+
     func testFailedAccessCheckIsNotRepeatedForEveryWaitingRequest() async throws {
         let server = try await server { request in
             if request.path == "/" { return .init(headers: ["Content-Type": "text/html"], body: "<html><body>Still checking</body></html>") }

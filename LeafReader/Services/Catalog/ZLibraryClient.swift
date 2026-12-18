@@ -4,6 +4,7 @@ import CoreFoundation
 // The mobile EAPI is unofficial. Keep wire details outside the library and reader.
 enum ZLibraryError: LocalizedError, Equatable {
     case address, query, signInRequired, challenge, accessCheck, response, metadata, service(String), size, file, busy, unreachable, searchRefused
+    case rateLimited(String)
     var errorDescription: String? {
         switch self {
         case .searchRefused: return "Z-Library is refusing searches from apps right now, and its website search did not answer either. This is on Z-Library’s side; its shelves still work. Try again later."
@@ -14,7 +15,7 @@ enum ZLibraryError: LocalizedError, Equatable {
         case .accessCheck: return "The website is requesting a browser access check instead of returning book data. Open the website to review access. If it keeps returning, wait before retrying."
         case .response: return "Z-Library returned an unexpected response. Try again later."
         case .metadata: return "This book’s format is not available yet. Try loading its details again."
-        case .service(let message): return message
+        case .service(let message), .rateLimited(let message): return message
         case .size: return "This download exceeds Leaf’s 100 MB book limit. Choose a smaller edition."
         case .file: return "The download is not a complete supported book. Try another edition."
         case .busy: return "Another book is being imported. Try again when it finishes."
@@ -198,6 +199,9 @@ enum ZLibrarySearchOrder: String, CaseIterable, Identifiable {
 }
 protocol ZLibraryTransport {
     func send(_ request: URLRequest, toFile: Bool, progress: @escaping @Sendable (Double?) -> Void) async throws -> ZLibraryPayload
+}
+enum ZLibraryRequestPriority {
+    @TaskLocal static var automatic = false
 }
 protocol ZLibraryServing {
     func popular(origin: ZLibraryOrigin, session: ZLibrarySession?) async throws -> [ZLibraryBook]
@@ -385,8 +389,10 @@ struct ZLibraryClient: ZLibraryServing {
         do { payload = try await transport.send(request, toFile: false, progress: { _ in }) }
         catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
-            // A website access check is something the reader can act on; say so.
-            if ZLibraryRequestFailure.issue(error) == .accessCheck { throw error }
+            switch ZLibraryRequestFailure.issue(error) {
+            case .accessCheck?, .rateLimited?: throw error
+            default: break
+            }
             let detail = (error as? ZLibraryRequestFailure)?.diagnostic ?? "no answer"
             throw ZLibraryRequestFailure(issue: .searchRefused, diagnostic: refusal + "\nGET /s/ · " + detail)
         }
