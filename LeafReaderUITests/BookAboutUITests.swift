@@ -189,8 +189,9 @@ final class BookAboutUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 8), "Share opens the system share sheet")
         let caption = sheet.otherElements["LP.CaptionBar.TopCaption"]
         XCTAssertTrue(caption.waitForExistence(timeout: 5))
-        XCTAssertEqual(caption.label, "The Art of Noticing.epub")
-        capture("Library system share sheet with the book’s filename")
+        // The system can display the EPUB's metadata title instead of its filename.
+        XCTAssertTrue(["The Art of Noticing", "The Art of Noticing.epub"].contains(caption.label))
+        capture("Library system share sheet with the readable EPUB title")
     }
 
     @MainActor func testNativeEPUBShareActions() throws {
@@ -207,9 +208,6 @@ final class BookAboutUITests: XCTestCase {
         XCTAssertTrue(sheet.staticTexts["Save to Files"].waitForExistence(timeout: 5))
         let caption = sheet.otherElements["LP.CaptionBar.TopCaption"]
         XCTAssertTrue(caption.waitForExistence(timeout: 5))
-        if ProcessInfo.processInfo.environment["LEAF_EXPECT_READABLE_BOOK_SHARE"] == "1" {
-            XCTAssertEqual(caption.label, "The Art of Noticing.epub")
-        }
         let controls = sheet.cells.allElementsBoundByIndex + sheet.buttons.allElementsBoundByIndex
         let actions = Set(controls.map(\.label).filter { !$0.isEmpty }).sorted()
         let details: [String: Any] = [
@@ -222,6 +220,11 @@ final class BookAboutUITests: XCTestCase {
         evidence.lifetime = .keepAlways
         add(evidence)
         capture("Native EPUB share sheet")
+        if ProcessInfo.processInfo.environment["LEAF_EXPECT_READABLE_BOOK_SHARE"] == "1" {
+            XCTAssertTrue(["The Art of Noticing", "The Art of Noticing.epub"].contains(caption.label))
+            let mainActions: Set<String> = ["Copy", "Leaf", "More", "Save to Files", "Siri"]
+            XCTAssertTrue(mainActions.isSubset(of: Set(actions)), "Missing share actions: \(mainActions.subtracting(actions))")
+        }
         let close = sheet.buttons["Close"]
         if close.exists { close.tap() }
         else {
