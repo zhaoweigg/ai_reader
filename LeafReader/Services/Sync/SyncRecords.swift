@@ -174,8 +174,9 @@ struct SyncedSettings: Codable, Equatable {
         "reader.theme", "reader.font", "reader.boldText", "reader.fontSize", "reader.lineHeight", "reader.scrolling",
         "reader.horizontalMargin", "reader.verticalMargin", "reader.paragraphSpacing",
         "reader.chatButtonTransparency", "chat.dictationLanguage", "chat.quickPrompts",
-        "audio.voice", "audio.followsText", "audio.speed",
-        "audio.speed.system",
+        "audio.voice", "audio.followsText", "audio.speed.times",
+        // Speeds from before 1.80.0: an older Leaf on another device still uses them (`ListenSpeed`).
+        "audio.speed", "audio.speed.system",
         "ai.configuration", "zlibrary.origin", "zlibrary.feed", "zlibrary.searchOrder",
         "discover.lists",
         // Today's portion: the two reading estimates and Show pace. How often the estimate

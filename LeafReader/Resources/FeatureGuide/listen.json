@@ -347,7 +347,8 @@
         "en": {
           "title": "Speed",
           "summary": [
-            "Choose how fast the voice reads, from 0.5× to 2×."
+            "Choose how fast the voice reads, from 0.75× to 4×.",
+            "1× is the voice’s normal speed. At 2×, a page takes about half as long."
           ],
           "where": [
             {
@@ -367,8 +368,16 @@
           ],
           "limits": [
             {
-              "label": "Steps",
-              "value": "0.25 at a time."
+              "label": "Speeds",
+              "value": "0.75×, 1×, 1.25×, 1.5×, 1.75×, 2×, 2.5×, 3× and 4×."
+            },
+            {
+              "label": "How close they are",
+              "value": "Leaf measured them with Apple’s basic voices. It checks the Enhanced or Premium voice you use once, without a sound, and adjusts it if it is off. Some voices may not reach the fastest speeds."
+            },
+            {
+              "label": "Another device with a Leaf older than 1.80.0",
+              "value": "A speed you pick here does not change that device. Its speed is used here only until you pick one."
             }
           ],
           "sent": [
@@ -387,6 +396,10 @@
             {
               "label": "First version",
               "value": "1.12.0"
+            },
+            {
+              "label": "1.80.0",
+              "value": "The numbers are true, and 2.5×, 3× and 4× are new. Before, 2× was about four times as fast. A speed chosen earlier shows its true number and sounds about the same."
             }
           ]
         }
@@ -403,6 +416,9 @@
           "playback speed",
           "2x",
           "1.5x",
+          "2.5x",
+          "3x",
+          "4x",
           "rate"
         ],
         "zh-Hans": [
@@ -413,6 +429,8 @@
           "放慢",
           "播放速度",
           "两倍",
+          "三倍",
+          "四倍",
           "朗读速度",
           "听书速度",
           "听书倍速"
@@ -627,7 +645,7 @@
             },
             {
               "label": "The time shown",
-              "value": "An estimate for the chapter. In a PDF it covers one page."
+              "value": "An estimate for the chapter at the speed you chose. In a PDF it covers one page."
             }
           ],
           "kept": [
@@ -958,7 +976,7 @@
           "kept": [
             {
               "label": "Not synced",
-              "value": "The listening place, and how fast the voice really speaks, which Leaf uses for its time estimates."
+              "value": "The listening place, and how fast the voice really speaks, which Leaf uses for its time estimates and to keep the speeds true."
             },
             {
               "label": "Reading history",

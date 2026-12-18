@@ -242,6 +242,25 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "Search the guide")
     }
 
+    /// The speeds Listen offers can be looked up by number in both languages, and the entry says what changed.
+    @MainActor func testListenSpeedEntryIsFoundByItsNumbers() {
+        let app = launch()
+        openGuide(app)
+        let field = app.textFields["guide-search"]
+        for query in ["2.5x", "3x", "三倍", "4x", "四倍"] {
+            field.tap()
+            field.typeText(query + "\n")
+            XCTAssertTrue(element("guide-result-listen.speed", app: app).waitForExistence(timeout: 5), query)
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'guide-result-'")).firstMatch.identifier, "guide-result-listen.speed", query)
+            if query != "四倍" { element("guide-search-reset", app: app).tap() }
+        }
+        element("guide-result-listen.speed", app: app).tap()
+        assertEntry("Speed", app: app)
+        capture("guide-listen-speed")
+        app.swipeUp()
+        capture("guide-listen-speed-2")
+    }
+
     /// The screens the two product reviewers read, from the real Settings with a fresh library.
     @MainActor func testGuideScreensForPM() {
         let app = launch()
@@ -522,7 +541,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
     /// listening, and listening counts at the same rate with help as without it.
     @MainActor func testHelpWhileListeningCountsOnlyListening() {
         let app = launch(["LEAF_UI_APPLE_SPEECH": "1", "LEAF_UI_HISTORY_ON": "1", "LEAF_UI_HISTORY_PROBE": "1"],
-                         arguments: ["-reader.scrolling", "NO", "-audio.speed.system", "1", "-audio.followsText", "YES"])
+                         arguments: ["-reader.scrolling", "NO", "-audio.speed.times", "1", "-audio.followsText", "YES"])
         openBook("The Art of Noticing", app: app)
         showControls(app)
         app.buttons["Listen"].tap()

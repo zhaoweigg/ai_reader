@@ -366,29 +366,86 @@ final class ICloudSyncTests: XCTestCase {
     }
 
     /// Opening a book prepares Listen, which reads the speed. A device where nobody chose one must
-    /// not offer 1× as its own, newer choice; a speed chosen in an older version is still offered.
+    /// not offer 1× as its own, newer choice.
     func testADeviceWhereNobodyChoseAListenSpeedLeavesTheOthersAlone() async throws {
         let phone = try device(), tablet = try device()
-        ReadAloudSession(defaults: phone.defaults, speaker: RecordingSpeaker()).speed = 1.5
+        listen(phone).speed = 2.5
         await phone.sync.syncNow()
         try await Task.sleep(for: .milliseconds(20))
-        XCTAssertEqual(ReadAloudSession(defaults: tablet.defaults, speaker: RecordingSpeaker()).speed, 1)
-        XCTAssertNil(tablet.defaults.object(forKey: "audio.speed.system"), "Nobody chose this speed, so it is not saved")
-        await tablet.sync.syncNow(); await phone.sync.syncNow()
-        XCTAssertEqual(phone.defaults.double(forKey: "audio.speed.system"), 1.5)
-        XCTAssertEqual(ReadAloudSession(defaults: phone.defaults, speaker: RecordingSpeaker()).speed, 1.5)
-        XCTAssertEqual(ReadAloudSession(defaults: tablet.defaults, speaker: RecordingSpeaker()).speed, 1.5, "The new device takes the chosen speed")
+        XCTAssertEqual(listen(tablet).speed, 1)
+        XCTAssertNil(tablet.defaults.object(forKey: ListenSpeed.key), "Nobody chose this speed, so it is not saved")
+        await syncBoth(tablet, phone)
+        XCTAssertEqual(listen(phone).speed, 2.5)
+        XCTAssertEqual(listen(tablet).speed, 2.5, "The new device takes the chosen speed")
     }
-    func testAListenSpeedFromAnOlderVersionIsSavedAndReachesTheOtherDevice() async throws {
+    func testWithNoListenSpeedChosenAnywhereNothingIsSavedOrSynced() async throws {
         let phone = try device(), tablet = try device()
-        phone.defaults.set(1.25, forKey: "audio.speed")
-        XCTAssertEqual(ReadAloudSession(defaults: phone.defaults, speaker: RecordingSpeaker()).speed, 1.25)
-        XCTAssertEqual(phone.defaults.double(forKey: "audio.speed.system"), 1.25, "The speed chosen then is kept as this one")
-        XCTAssertEqual(ReadAloudSession(defaults: tablet.defaults, speaker: RecordingSpeaker()).speed, 1)
-        await phone.sync.syncNow(); await tablet.sync.syncNow(); await phone.sync.syncNow()
-        for device in [phone, tablet] {
-            XCTAssertEqual(ReadAloudSession(defaults: device.defaults, speaker: RecordingSpeaker()).speed, 1.25)
+        for _ in 0..<3 {
+            XCTAssertEqual(listen(phone).speed, 1); XCTAssertEqual(listen(tablet).speed, 1)
+            await syncBoth(phone, tablet)
         }
+        for device in [phone, tablet] {
+            for key in ListenSpeed.oldKeys + [ListenSpeed.key] { XCTAssertNil(device.defaults.object(forKey: key)) }
+        }
+    }
+    /// Both devices work the true speed out from the old number, however often they open and sync.
+    func testAnOldListenSpeedIsConvertedOnBothDevicesAndNeverTwice() async throws {
+        for key in ListenSpeed.oldKeys {
+            let phone = try device(), tablet = try device()
+            phone.defaults.set(1.5, forKey: key)
+            for _ in 0..<4 {
+                await syncBoth(phone, tablet); await syncBoth(tablet, phone)
+                for device in [phone, tablet] {
+                    XCTAssertEqual(listen(device).speed, 2.5)
+                    XCTAssertEqual(device.defaults.double(forKey: key), 1.5)
+                    XCTAssertNil(device.defaults.object(forKey: ListenSpeed.key))
+                }
+            }
+            try FileManager.default.removeItem(at: folder); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+    }
+    /// The phone is on the new Leaf and picks a speed; the other device updates afterwards and opens its book.
+    func testANewListenSpeedSurvivesTheOtherDevicesUpdate() async throws {
+        let phone = try device(), tablet = try device()
+        tablet.defaults.set(2.0, forKey: "audio.speed.system")
+        await syncBoth(tablet, phone)
+        XCTAssertEqual(listen(phone).speed, 4)
+        listen(phone).speed = 1.25
+        await syncBoth(phone, tablet)
+        for _ in 0..<3 {
+            // The updated device opens Listen, and syncs first: its old number must not look newer.
+            XCTAssertEqual(listen(tablet).speed, 1.25)
+            await syncBoth(tablet, phone)
+            XCTAssertEqual(listen(phone).speed, 1.25)
+        }
+        XCTAssertEqual(tablet.defaults.double(forKey: "audio.speed.system"), 2, "An older Leaf keeps its own number")
+        listen(tablet).speed = 3
+        await syncBoth(tablet, phone)
+        XCTAssertEqual(listen(phone).speed, 3)
+    }
+    /// The tablet stays on an older Leaf, which knows only the old setting and writes it.
+    func testAnOlderLeafChangingItsListenSpeedCountsOnlyUntilOneIsChosenHere() async throws {
+        let phone = try device(), older = try device()
+        older.defaults.set(1.25, forKey: "audio.speed.system")
+        await syncBoth(older, phone)
+        XCTAssertEqual(listen(phone).speed, 1.75)
+        try await Task.sleep(for: .milliseconds(20))
+        older.defaults.set(1.75, forKey: "audio.speed.system")
+        await syncBoth(older, phone)
+        XCTAssertEqual(listen(phone).speed, 3, "Nobody has chosen a speed here, so this device goes along")
+
+        listen(phone).speed = 1.5
+        await syncBoth(phone, older)
+        XCTAssertEqual(older.defaults.double(forKey: "audio.speed.system"), 1.75, "A choice here does not change the older Leaf")
+        try await Task.sleep(for: .milliseconds(20))
+        older.defaults.set(0.5, forKey: "audio.speed.system")
+        for _ in 0..<3 {
+            await syncBoth(older, phone)
+            XCTAssertEqual(listen(phone).speed, 1.5, "Nor does a later change there change this one")
+        }
+    }
+    private func listen(_ device: Device) -> ReadAloudSession {
+        ReadAloudSession(defaults: device.defaults, speaker: RecordingSpeaker(), nowPlaying: RecordingNowPlaying())
     }
 
     func testAISettingsChangedOnOneDeviceApplyOnTheOtherWithoutARelaunch() async throws {

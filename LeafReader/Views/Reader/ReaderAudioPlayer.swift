@@ -33,10 +33,10 @@ struct ReaderAudioPlayer: View {
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Listening settings").accessibilityValue(session.spokenText).accessibilityIdentifier("listeningSettings")
                 Menu {
-                    ForEach([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], id: \.self) { speed in
-                        Button(String(format: "%g×", speed)) { session.speed = speed }
+                    ForEach(ListenSpeed.offered, id: \.self) { speed in
+                        Button(ListenSpeed.label(speed)) { session.speed = speed }
                     }
-                } label: { Text(session.speedLabel).font(.caption.weight(.semibold)).frame(minWidth: 38, minHeight: 44) }
+                } label: { Text(session.speedLabel).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5).frame(minWidth: 38, minHeight: 44) }
                     .accessibilityLabel("Playback speed").accessibilityValue(session.speedLabel).accessibilityIdentifier("playbackSpeed")
                 Button { session.previous() } label: { Image(systemName: "backward.end.fill").frame(width: 36, height: 44) }
                     .disabled(!session.canGoBack).accessibilityLabel("Previous passage").accessibilityIdentifier("audioPrevious")
@@ -188,6 +188,13 @@ struct ReaderAudioSettings: View {
     let onStart: () -> Void
     let onResume: () -> Void
     @State private var voices: [AppleReadingVoice] = []
+    /// The speeds are not evenly spaced, so the slider moves through the list. Touching it without moving it picks nothing.
+    private var speedPosition: Binding<Double> {
+        Binding { Double(ListenSpeed.position(of: session.speed)) } set: {
+            let speed = ListenSpeed.offered[min(max(Int($0.rounded()), 0), ListenSpeed.offered.count - 1)]
+            if speed != session.speed { session.speed = speed }
+        }
+    }
     var body: some View {
         Form {
             Section {
@@ -222,7 +229,8 @@ struct ReaderAudioSettings: View {
                     }.accessibilityIdentifier("appleVoiceDownloadGuidance")
                 }
                 HStack { Text("Speed"); Spacer(); Text(session.speedLabel).monospacedDigit().foregroundStyle(.secondary).accessibilityIdentifier("listeningSpeedValue") }
-                Slider(value: $session.speed, in: 0.5...2, step: 0.25) { Text("Playback speed") }
+                Slider(value: speedPosition, in: 0...Double(ListenSpeed.offered.count - 1), step: 1) { Text("Playback speed") }
+                    .accessibilityValue(session.speedLabel)
                     .accessibilityIdentifier("listeningSpeedSlider")
                 Toggle("Follow the spoken passage", isOn: $session.followsText)
                     .accessibilityIdentifier("followSpokenText")
@@ -235,6 +243,7 @@ struct ReaderAudioSettings: View {
         }.leafFormStyle().navigationTitle("Listen")
             .accessibilityIdentifier("listeningForm")
             .onAppear { voices = AppleVoiceCatalog.installed }
+            .onChange(of: voices) { _, _ in session.checkVoice() }
             .onReceive(NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)) { _ in
                 voices = AppleVoiceCatalog.installed
             }

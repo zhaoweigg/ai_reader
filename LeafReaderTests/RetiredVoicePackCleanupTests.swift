@@ -29,7 +29,7 @@ final class RetiredVoicePackCleanupTests: XCTestCase {
     }
     func testRetiredEngineChoicesAreExcludedFromCloudSettings() {
         XCTAssertTrue(SyncedSettings.keys.contains("audio.voice"))
-        XCTAssertTrue(SyncedSettings.keys.contains("audio.speed.system"))
+        for key in ["audio.speed.times", "audio.speed.system"] { XCTAssertTrue(SyncedSettings.keys.contains(key)) }
         for key in ["audio.engine", "audio.kokoroVoice", "audio.speed.kokoro"] { XCTAssertFalse(SyncedSettings.keys.contains(key)) }
     }
 }
