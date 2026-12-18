@@ -7,6 +7,7 @@ struct ReadingGoalsSheet: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var visibility: GoalLibraryVisibility
+    @EnvironmentObject private var reminder: GoalReminder
     @AppStorage("goals.showPace") private var savedShowPace = true
 
     let goals: any ReadingGoalQuerying
@@ -26,6 +27,8 @@ struct ReadingGoalsSheet: View {
         var target: Int
         var showOnLibrary: Bool
         var showPace: Bool
+        /// Saved with Save, dropped with Cancel; asking for permission is the only thing it does before.
+        var reminder: GoalReminderSetting
     }
 
     var body: some View {
@@ -92,7 +95,8 @@ struct ReadingGoalsSheet: View {
     private func select(_ year: Int, showPace: Bool) {
         let existing = goals.summary(year: year, library: library.books)
         draft = Draft(year: year, original: existing, target: existing?.target ?? 12,
-                      showOnLibrary: existing.map(visibility.shows) ?? true, showPace: showPace)
+                      showOnLibrary: existing.map(visibility.shows) ?? true, showPace: showPace,
+                      reminder: reminder.setting(for: GoalReminderSetting.key(year: year, generation: existing?.generation ?? 0)))
     }
 
     private func targetCard(_ draft: Draft) -> some View {
@@ -183,7 +187,11 @@ struct ReadingGoalsSheet: View {
             }
             .padding(.vertical, 13)
             .accessibilityIdentifier("goalShowPace")
-            // Reminder · On this iPhone only belongs here (G-2b).
+            if draft.original?.phase != .closed {
+                Divider()
+                GoalReminderRow(draft: Binding(get: { self.draft?.reminder ?? draft.reminder }, set: { self.draft?.reminder = $0 }),
+                                year: draft.year)
+            }
         }
         .padding(.horizontal, 16)
         .background(theme.surface, in: .rect(cornerRadius: 18))
@@ -235,6 +243,9 @@ struct ReadingGoalsSheet: View {
             }
             if let saved = goals.summary(year: draft.year, library: library.books), saved.phase != .closed {
                 visibility.set(draft.showOnLibrary, for: saved)
+                var setting = draft.reminder
+                setting.goal = GoalReminderSetting.key(year: saved.year, generation: saved.generation)
+                reminder.save(setting)
             }
             savedShowPace = draft.showPace
             dismiss()
