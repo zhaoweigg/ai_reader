@@ -4,6 +4,16 @@
 - Never push directly to remote `main`.
 - Agents may merge their pull requests after the required checks pass; no additional user confirmation is needed.
 
+
+## Feature guide upkeep
+
+Starting with the pull request that adds the guide content (A2), when a PR changes a visible feature, control label, default, availability or handling of user data, update its English guide records and review the English and Chinese search words. Declare all added, changed or retired permanent IDs in a `Guide-Entries` commit trailer. For a change with no user-visible effect, include one `Guide-No-Change` trailer with the specific reason. Run `python3 scripts/check_feature_guide.py --base <current-main-sha> --head <candidate-sha>` and check each affected path in the app. Pass `--app <built-app>` to verify the resources and app version. The coordinator verifies the declaration, gate output and affected-path evidence on the final candidate before merge. Retain the declaration in the squash or merge record.
+
+Ready-to-merge checklist
+
+- Record base/head, declared IDs or reason, passing host gate, bundle/version check and affected page/control results with screenshot review and limits. Compare changed labels, defaults, destinations and data handling with the implementation.
+- After version assignment and rebase, rerun the host gate and built Info check, retest changed paths and report the final head. The coordinator records the result with the merge. At release, reconcile every merged visible feature since the audit base with the catalog diff or reviewed no-change declaration. An unexplained gap blocks the guide release.
+
 # Worktree lifecycle
 
 The user requires at most one worktree per worker.
