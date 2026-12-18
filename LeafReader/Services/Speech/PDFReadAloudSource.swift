@@ -16,7 +16,7 @@ import PDFKit
             pdfView.highlightedSelections = [selection]
             let bounds = selection.bounds(for: page)
             if follow, !pdfView.bounds.insetBy(dx: 0, dy: 8).contains(pdfView.convert(bounds, from: page)) {
-                pdfView.go(to: bounds, on: page)
+                movePDF(pdfView) { pdfView.go(to: bounds, on: page) }
             }
             return
         }
@@ -54,8 +54,10 @@ import PDFKit
         if let pdfView, let document = pdfView.document, let cursor = PDFLocator.cursor(position),
            let page = document.page(at: cursor.page) {
             let rect = page.characterBounds(at: min(cursor.offset, max(0, page.numberOfCharacters - 1)))
-            if !rect.isEmpty { pdfView.go(to: rect, on: page) }
-            else { pdfView.go(to: page) }
+            movePDF(pdfView) {
+                if !rect.isEmpty { pdfView.go(to: rect, on: page) }
+                else { pdfView.go(to: page) }
+            }
         } else if let webView {
             _ = try? await webView.callAsyncJavaScript("await window.Leaf.revealReadAloud({locator});",
                 arguments: ["locator": position], in: nil, contentWorld: .page)

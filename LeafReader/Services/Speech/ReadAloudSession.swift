@@ -415,11 +415,12 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     private static func savedSpeed(defaults: UserDefaults) -> Double {
         let saved = defaults.double(forKey: "audio.speed.system")
         if saved.isFinite && (0.5...2).contains(saved) { return saved }
-        // Preserve Apple's own rate, or migrate the pre-engine shared preference.
+        // Keep a speed chosen before the engines had their own. With none chosen, saving 1 would
+        // look like a new choice to sync, and reset the speed on the other devices.
         let legacy = defaults.double(forKey: "audio.speed")
-        let migrated = legacy.isFinite && (0.5...2).contains(legacy) ? legacy : 1
-        defaults.set(migrated, forKey: "audio.speed.system")
-        return migrated
+        guard legacy.isFinite, (0.5...2).contains(legacy) else { return 1 }
+        defaults.set(legacy, forKey: "audio.speed.system")
+        return legacy
     }
 
     init(bookmarkURL: URL? = nil, defaults: UserDefaults = .standard, speaker: (any ReadAloudSpeaking)? = nil,

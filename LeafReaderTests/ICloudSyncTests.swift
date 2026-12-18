@@ -365,6 +365,32 @@ final class ICloudSyncTests: XCTestCase {
         XCTAssertEqual(phone.defaults.string(forKey: "reader.theme"), "night", "An unchanged setting is not overwritten")
     }
 
+    /// Opening a book prepares Listen, which reads the speed. A device where nobody chose one must
+    /// not offer 1× as its own, newer choice; a speed chosen in an older version is still offered.
+    func testADeviceWhereNobodyChoseAListenSpeedLeavesTheOthersAlone() async throws {
+        let phone = try device(), tablet = try device()
+        ReadAloudSession(defaults: phone.defaults, speaker: RecordingSpeaker()).speed = 1.5
+        await phone.sync.syncNow()
+        try await Task.sleep(for: .milliseconds(20))
+        XCTAssertEqual(ReadAloudSession(defaults: tablet.defaults, speaker: RecordingSpeaker()).speed, 1)
+        XCTAssertNil(tablet.defaults.object(forKey: "audio.speed.system"), "Nobody chose this speed, so it is not saved")
+        await tablet.sync.syncNow(); await phone.sync.syncNow()
+        XCTAssertEqual(phone.defaults.double(forKey: "audio.speed.system"), 1.5)
+        XCTAssertEqual(ReadAloudSession(defaults: phone.defaults, speaker: RecordingSpeaker()).speed, 1.5)
+        XCTAssertEqual(ReadAloudSession(defaults: tablet.defaults, speaker: RecordingSpeaker()).speed, 1.5, "The new device takes the chosen speed")
+    }
+    func testAListenSpeedFromAnOlderVersionIsSavedAndReachesTheOtherDevice() async throws {
+        let phone = try device(), tablet = try device()
+        phone.defaults.set(1.25, forKey: "audio.speed")
+        XCTAssertEqual(ReadAloudSession(defaults: phone.defaults, speaker: RecordingSpeaker()).speed, 1.25)
+        XCTAssertEqual(phone.defaults.double(forKey: "audio.speed.system"), 1.25, "The speed chosen then is kept as this one")
+        XCTAssertEqual(ReadAloudSession(defaults: tablet.defaults, speaker: RecordingSpeaker()).speed, 1)
+        await phone.sync.syncNow(); await tablet.sync.syncNow(); await phone.sync.syncNow()
+        for device in [phone, tablet] {
+            XCTAssertEqual(ReadAloudSession(defaults: device.defaults, speaker: RecordingSpeaker()).speed, 1.25)
+        }
+    }
+
     func testAISettingsChangedOnOneDeviceApplyOnTheOtherWithoutARelaunch() async throws {
         let phone = try device(), tablet = try device()
         let onPhone = AISettingsStore(defaults: phone.defaults, credentials: NoCredentials())

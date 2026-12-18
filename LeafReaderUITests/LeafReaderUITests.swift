@@ -3101,6 +3101,69 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["audioPlayPause"].isEnabled)
         capture("Listen started on a PDF with no readable text")
     }
+    /// A PDF's own links: to other pages, in the two forms PDF files use, and to an address that
+    /// cannot exist. The file is written out here because iOS loses a link's page when it writes a PDF.
+    @MainActor func testLinksInsideAPDF() {
+        continueAfterFailure = false
+        func page(_ lines: [(text: String, link: String?)]) -> [String] {
+            var content = "", annotations = ""
+            for (index, line) in lines.enumerated() {
+                let y = 470 - index * 120
+                content += "BT /F1 25 Tf 180 \(y) Td (\(line.text)) Tj ET "
+                guard let link = line.link else { continue }
+                annotations += "<< /Type /Annot /Subtype /Link /Rect [170 \(y - 18) 470 \(y + 32)] /Border [0 0 0] \(link) >> "
+            }
+            let links = annotations.isEmpty ? "" : " /Annots [\(annotations)]"
+            return ["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents CONTENT 0 R\(links) >>",
+                    "<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream"]
+        }
+        // Objects 4, 6 and 8 are the pages, each followed by its content.
+        let pages = [page([("Go to the third page", "/Dest [8 0 R /XYZ 0 792 0]"),
+                           ("Visit the test website", "/A << /S /URI /URI (https://leaf-test.invalid/) >>")]),
+                     page([("Second page", nil)]),
+                     page([("Back to the first page", "/A << /S /GoTo /D [4 0 R /XYZ 0 792 0] >>")])]
+        var objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Count 3 /Kids [4 0 R 6 0 R 8 0 R] >>",
+                       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+        for (index, page) in pages.enumerated() { objects += [page[0].replacingOccurrences(of: "CONTENT", with: "\(5 + index * 2)"), page[1]] }
+        var file = "%PDF-1.4\n", table = "0000000000 65535 f \n"
+        for (index, object) in objects.enumerated() {
+            table += String(format: "%010d 00000 n \n", file.utf8.count)
+            file += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let start = file.utf8.count
+        file += "xref\n0 \(objects.count + 1)\n\(table)trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(start)\n%%EOF\n"
+
+        let app = launchApp(contentsPDF: Data(file.utf8))
+        tapVisibleLibraryCard(app.buttons["book-Contents Location"], app: app)
+        showReaderControls(app)
+        let title = app.staticTexts["readerChapterTitle"]
+        XCTAssertEqual(title.label, "Page 1 of 3")
+        func tapLink(_ label: String) {
+            let link = readingSurface(app).links[label].firstMatch
+            XCTAssertTrue(link.waitForExistence(timeout: 8))
+            let frame = link.frame
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY)).tap()
+        }
+        func follow(_ label: String, to page: String) {
+            tapLink(label)
+            Thread.sleep(forTimeInterval: 2)
+            capture("After the link: " + label)
+            showReaderControls(app)
+            XCTAssertEqual(title.label, page)
+        }
+        follow("Go to the third page", to: "Page 3 of 3")
+        // 99% at the last page of a book that is not finished, 100% once it is.
+        XCTAssertEqual(app.staticTexts["readerProgressLabel"].label, "99%", "A link to the last page does not finish the book")
+        follow("Back to the first page", to: "Page 1 of 3")
+        XCTAssertFalse(app.buttons["returnToReading"].exists)
+        // The guide says that a website opens in the browser, from a PDF only.
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        tapLink("Visit the test website")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        capture("After the link: a website")
+        safari.terminate()
+    }
     @MainActor func testMissingAppleVoiceKeepsCursorInScroll() { verifyMissingAppleVoice("Scroll") }
     @MainActor func testMissingAppleVoiceKeepsCursorInPDF() { verifyMissingAppleVoice("PDF") }
     @MainActor private func verifyMissingAppleVoice(_ flow: String) {

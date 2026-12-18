@@ -333,8 +333,8 @@ final class TodaysPortionListenUITests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 5))
         tapVisibleCentre(of: line, in: app)
         XCTAssertTrue(app.buttons["portionMark"].waitForExistence(timeout: 5))
-        // One page, the one being read: Other, from the keyboard. Carrying on then reaches a page
-        // before the sample's last, where following the narration would finish the book and its plan.
+        // One page, the one being read: Other, from the keyboard. Carrying on then has a page to go on to.
+        // Following the narration finishes nothing, also on the last page (PDFListenFollowTests).
         app.buttons["portionPagesOther"].tap()
         let field = app.textFields["portionOtherPages"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
