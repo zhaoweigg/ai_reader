@@ -33,6 +33,10 @@
               "value": "Turning it on asks the iPhone for your location While Using the App. Leaf never uses it in the background."
             },
             {
+              "label": "Never answered",
+              "value": "If the switch is on but the iPhone has no answer from you, for example after Allow Once, Leaf asks when you next read or listen."
+            },
+            {
               "label": "Approximate location",
               "value": "Works too. Places are then as large as a city or region."
             },
@@ -80,7 +84,9 @@
           "track",
           "travel",
           "reading map",
-          "turn on"
+          "turn on",
+          "allow location",
+          "permission"
         ],
         "zh-Hans": [
           "阅读地点",
@@ -90,7 +96,8 @@
           "在哪里读",
           "地点记录",
           "旅行",
-          "开启"
+          "开启",
+          "允许定位"
         ]
       },
       "firstVersion": "1.61.0",
@@ -120,7 +127,7 @@
           "default": [
             {
               "label": "How precise",
-              "value": "Neighbourhood, about 1 km."
+              "value": "Neighbourhood, about 1 km across."
             },
             {
               "label": "Pause on this device",
@@ -134,7 +141,11 @@
           "limits": [
             {
               "label": "Nearby spot",
-              "value": "About 150 m, which tells cafés apart. A change applies to places from now on."
+              "value": "About 200 m across, which tells cafés apart. A change applies to places from now on."
+            },
+            {
+              "label": "Uncertain location",
+              "value": "The area is larger when the iPhone is less sure where you are, up to a city or a region."
             },
             {
               "label": "Hidden places",
@@ -234,11 +245,11 @@
             },
             {
               "label": "Listening with the phone locked",
-              "value": "Is recorded as Listened, with no place."
+              "value": "Is recorded as Listened, with no place. The same goes for listening while another app is open."
             },
             {
               "label": "Highlights",
-              "value": "The ones you make on this device join the visit."
+              "value": "The ones you make on this device join the visit. One you remove is no longer counted."
             },
             {
               "label": "Finished here",
@@ -254,7 +265,7 @@
           "kept": [
             {
               "label": "On this device only",
-              "value": "The area’s center and size, the local day and the part of the book."
+              "value": "The area’s center and size, the local day, the part of the book, and whether you listened with Leaf in the background."
             }
           ],
           "since": [
@@ -314,7 +325,7 @@
           "default": [
             {
               "label": "Most often",
-              "value": "Never more than five times in half an hour."
+              "value": "Up to five times per half hour, only while you read or listen with Leaf open."
             }
           ],
           "limits": [
@@ -324,7 +335,11 @@
             },
             {
               "label": "Moving about",
-              "value": "What you read after a check belongs to that place, until a later check somewhere else or the end of the sitting."
+              "value": "What you read after a check belongs to that place, however long you read on, until a later check somewhere else or the end of the sitting."
+            },
+            {
+              "label": "An example",
+              "value": "A steady hour of reading makes about seven checks."
             }
           ],
           "kept": [
@@ -350,7 +365,8 @@
           "how often",
           "arrow",
           "location icon",
-          "frequency"
+          "frequency",
+          "how many times"
         ],
         "zh-Hans": [
           "定位频率",
@@ -358,7 +374,8 @@
           "电量",
           "耗电",
           "位置图标",
-          "定位箭头"
+          "定位箭头",
+          "定位次数"
         ]
       },
       "firstVersion": "1.61.0",
@@ -385,13 +402,17 @@
           "default": [
             {
               "label": "Listening with the phone locked",
-              "value": "Has no place, because Leaf does not use your location in the background."
+              "value": "Has no place, because Leaf does not use your location in the background. It is not given the place you were at before."
             }
           ],
           "limits": [
             {
               "label": "An earlier visit",
               "value": "If the first check matches a visit from the same day at the same place, the pages before it join that visit."
+            },
+            {
+              "label": "Coming back",
+              "value": "If you listen on in Leaf near the same passage, and a check the same day finds you at the same place again, it all becomes one visit there."
             }
           ],
           "kept": [
@@ -419,7 +440,9 @@
           "hatched",
           "striped",
           "phone locked",
-          "why no location"
+          "why no location",
+          "background",
+          "listening locked"
         ],
         "zh-Hans": [
           "没有地点",
@@ -427,7 +450,9 @@
           "缺少位置",
           "斜线",
           "条纹",
-          "为什么没有位置"
+          "为什么没有位置",
+          "锁屏收听",
+          "后台"
         ]
       },
       "firstVersion": "1.61.0",
@@ -466,6 +491,10 @@
             {
               "label": "Reading and listening",
               "value": "Stay separate."
+            },
+            {
+              "label": "Listening with the phone locked",
+              "value": "Is not joined to the visit before it, unless a later check the same day finds you at the same place."
             },
             {
               "label": "The same place",
@@ -666,6 +695,10 @@
             {
               "label": "Your own place",
               "value": "Stays where it was until you choose Read from here."
+            },
+            {
+              "label": "Highlights",
+              "value": "Counts the ones still in the book. One you removed, here or on another device, is left out."
             }
           ],
           "limits": [
@@ -675,7 +708,7 @@
             },
             {
               "label": "Book removed",
-              "value": "The visit stays, but the passage cannot be shown."
+              "value": "The visit stays, with the number of highlights recorded. The passage and the highlights cannot be shown, and there is no Read from here."
             }
           ],
           "kept": [
@@ -716,7 +749,8 @@
           "read from here",
           "rename place",
           "delete visit",
-          "highlights made here"
+          "highlights made here",
+          "highlight count"
         ],
         "zh-Hans": [
           "阅读记录",
@@ -724,7 +758,8 @@
           "预览",
           "从这里读",
           "重命名地点",
-          "删除记录"
+          "删除记录",
+          "高亮数量"
         ]
       },
       "firstVersion": "1.61.0",
@@ -870,7 +905,7 @@
             },
             {
               "label": "Language",
-              "value": "English, Simplified Chinese or Traditional Chinese, following the phone."
+              "value": "The map’s buttons, its scale and Leaf’s place names are in English, Simplified Chinese or Traditional Chinese, following the phone. Apple chooses the language of the names printed on the map."
             },
             {
               "label": "Your position",
@@ -923,7 +958,9 @@
           "town",
           "neighbourhood",
           "offline map",
-          "geonames"
+          "geonames",
+          "scale",
+          "map language"
         ],
         "zh-Hans": [
           "苹果地图",
@@ -932,7 +969,9 @@
           "放大地图",
           "城镇",
           "街区",
-          "离线"
+          "离线",
+          "比例尺",
+          "地图语言"
         ]
       },
       "firstVersion": "1.61.0",
@@ -1056,7 +1095,7 @@
             },
             {
               "label": "Turning it off",
-              "value": "Asks first, then deletes the copy from iCloud Drive. If the folder cannot be reached, try again later."
+              "value": "Asks first, then asks iCloud Drive to delete the copy. If Leaf cannot reach the folder, the deletion stays pending and the screen says the copy could not be removed. Leaf tries again when you next open it, or tap Retry recovery update."
             }
           ],
           "sent": [
@@ -1091,7 +1130,8 @@
         "Reading places",
         "Where I read",
         "Keep a recovery copy",
-        "Restore a recovery copy…"
+        "Restore a recovery copy…",
+        "Retry recovery update"
       ],
       "searchWords": {
         "en": [
@@ -1101,7 +1141,9 @@
           "lost phone",
           "icloud copy",
           "new phone",
-          "encrypted"
+          "encrypted",
+          "delete recovery copy",
+          "pending"
         ],
         "zh-Hans": [
           "恢复副本",
@@ -1110,7 +1152,8 @@
           "手机丢失",
           "换手机",
           "云盘副本",
-          "加密"
+          "加密",
+          "删除恢复副本"
         ]
       },
       "firstVersion": "1.61.0",
@@ -1165,7 +1208,7 @@
           "kept": [
             {
               "label": "In the phone’s backup",
-              "value": "Only the switches, such as Remember where I read and How precise."
+              "value": "Leaf keeps the record of your places out of it. Only the switches, such as Remember where I read and How precise, can be included. The recovery copy is separate."
             }
           ],
           "since": [
@@ -1234,7 +1277,7 @@
           "limits": [
             {
               "label": "If you turn it off",
-              "value": "The visits stay under their places. Read from here no longer works without the book."
+              "value": "The visits stay under their places, without Read from here."
             }
           ],
           "kept": [

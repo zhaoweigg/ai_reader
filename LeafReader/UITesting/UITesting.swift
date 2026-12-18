@@ -109,6 +109,9 @@ enum UITestFlag: String, CaseIterable {
     // With the places fixture: Night Ferry's journal with a memoir's contents, six entries of front
     // matter before Chapter 1, read once in Bothell at the start of Chapter 1 (UITestPlacesFixture.writeFrontMatter)
     case placesFrontMatter = "LEAF_UI_PLACES_FRONT_MATTER"
+    // With the places fixture: one of the café visit's two highlights was removed on another device,
+    // so Night Ferry no longer has it and the journal still names it
+    case placesRemovedHighlight = "LEAF_UI_PLACES_REMOVED_HIGHLIGHT"
     // Library: two stand-in tiles after Series, so the shortcut row overflows at any text size
     case libraryExtraTiles = "LEAF_UI_LIBRARY_EXTRA_TILES"
     case libraryGridFixture = "LEAF_UI_LIBRARY_GRID_FIXTURE"

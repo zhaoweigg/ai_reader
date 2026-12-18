@@ -124,6 +124,17 @@ final class ReadingPlacesPrivacyUITests: XCTestCase {
         XCTAssertFalse(app.buttons["readingPlacesRecoveryChoose"].exists)
         XCTAssertFalse(app.staticTexts["readingPlacesRecoveryDetail"].exists)
         capture("Recovery copy flipped on into the sync folder")
+
+        // The simulator's folder is not in iCloud Drive, so removing the copy fails. The screen
+        // must not go on saying that Leaf is removing it.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let remove = app.buttons["Turn off and remove copy"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        let failed = NSPredicate(format: "label BEGINSWITH %@", "Off, but Leaf couldn’t remove this device’s copy from iCloud Drive. The copy may still be there.")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: failed, object: status)], timeout: 12), .completed, status.label)
+        XCTAssertTrue(app.buttons["Retry recovery update"].exists)
+        capture("Recovery copy could not be removed")
     }
 
     /// A folder that is not in iCloud Drive cannot keep the copy. The switch stays on and

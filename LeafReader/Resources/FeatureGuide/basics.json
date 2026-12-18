@@ -30,7 +30,7 @@
             },
             {
               "label": "Where I read",
-              "value": "English, Simplified Chinese or Traditional Chinese, place names included."
+              "value": "The map buttons and scale, place names, dates and the recovery copy’s words are in English, Simplified Chinese or Traditional Chinese. The other words are mostly English."
             },
             {
               "label": "Books",
@@ -184,7 +184,7 @@
           "kept": [
             {
               "label": "Location, While Using the App",
-              "value": "Asked when you turn on Remember where I read. Leaf keeps the rounded area on this device."
+              "value": "Asked when you turn on Remember where I read. If it is on and the iPhone has no answer from you, asked when you next read or listen. Leaf keeps the rounded area on this device."
             },
             {
               "label": "Microphone",

@@ -176,6 +176,33 @@ final class BookPlacesTests: XCTestCase {
         XCTAssertEqual(pdf.places.map(\.title), ["Kyoto"])
     }
 
+    /// A highlight removed on another device goes from the book by sync, not from this device's
+    /// journal: the visit counts what the book still has, and the journal keeps its record. With
+    /// the book gone, the recorded number stays.
+    @MainActor func testAVisitCountsTheHighlightsTheBookStillHas() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let disk = try LibraryDisk(root: root)
+        var books = try UITestPlacesFixture.books([], disk: disk)
+        let journal = ReadingPlaceJournal()
+        UITestPlacesFixture.seed(journal, books: books)
+        let index = try XCTUnwrap(books.firstIndex { $0.title == UITestPlacesFixture.nightFerry })
+        let edition = books[index].fingerprint
+        func cafe(_ books: [Book]) throws -> BookPlaces.Visit {
+            try disk.save(books)
+            let places = try XCTUnwrap(BookPlaces.load(edition: edition, journal: journal, library: LibraryStore(root: root, seedSamples: false)))
+            return try XCTUnwrap(places.orderedVisits.first { $0.areaTitle == "Café by the river" })
+        }
+        XCTAssertEqual(try cafe(books).highlightIDs, books[index].annotations.map(\.id))
+        let recorded = journal.contents
+        books[index].annotations.removeFirst()
+        XCTAssertEqual(try cafe(books).highlightIDs, books[index].annotations.map(\.id))
+        XCTAssertEqual(books[index].highlightsHere(journal.visits(for: edition)).count, 1, "The Library's place sheet counts the same")
+        XCTAssertEqual(journal.contents, recorded, "Showing a visit changes nothing in the record")
+        books.remove(at: index)
+        XCTAssertEqual(try cafe(books).highlightIDs.count, 2, "Without the book, what was recorded")
+    }
+
     // MARK: Chapters as the book names them
 
     /// A visit at one place in a journal with `outline`, read from `from` to `to` (entry ids).

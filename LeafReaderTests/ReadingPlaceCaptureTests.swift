@@ -577,6 +577,70 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(rig.journal.areas().map { $0.area.label?.city }, ["Tokyo", "Kyoto"])
     }
 
+    /// A sentence is a few ten-thousandths of a novel, so the first one heard after a lock starts
+    /// where the visit at home ended. Opening the journal again took it for the rest of that visit
+    /// and gave the whole journey the last place.
+    func testWhatWasHeardWithThePhoneLockedKeepsNoPlaceWhenTheJournalIsOpenedAgain() throws {
+        let directory = ReadingPlaceJournal.directory(in: try temporaryFolder("LeafPlaces"))
+        let rig = rig(journal: ReadingPlaceJournal(directory: directory))
+        rig.capture.noteEdition(PlaceEdition(fingerprint: "ferry", title: "Night Ferry", author: "", format: .epub))
+        read(rig, from: 0.20, pages: 10, every: 8, size: 0.000_2, mode: .listened)
+        rig.capture.setActive(false)
+        rig.clock.now += 8
+        read(rig, from: 0.202, pages: 190, every: 8, size: 0.000_2, mode: .listened)
+        rig.capture.setActive(true)
+        rig.capture.stop()
+        let expected = ["20.0–20.2 place", "20.2–24.0 no place"]
+        XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), expected)
+        XCTAssertEqual(rig.locator.requests.count, 1)
+
+        // Opened again, twice, and restored from a recovery copy on another device.
+        let reopened = ReadingPlaceJournal(directory: directory)
+        XCTAssertEqual(spans(reopened.visits(for: "ferry")), expected, "The place before the lock is not the journey's")
+        XCTAssertEqual(reopened.foldedOnOpening, 0)
+        reopened.reload()
+        XCTAssertEqual(spans(reopened.visits(for: "ferry")), expected)
+        let copy = try reopened.recoveryCopy(device: UUID(), now: rig.clock.now)
+        let carried = try JSONDecoder().decode(ReadingPlacesRecoveryCopy.self, from: JSONEncoder().encode(copy))
+        let restored = ReadingPlaceJournal()
+        try restored.restore(carried, localDevice: UUID())
+        XCTAssertEqual(spans(restored.visits(for: "ferry")), expected)
+
+        // Records without the mark, from before Leaf kept it, open and fold as they did.
+        var older = reopened.contents
+        for index in older.visits.indices { older.visits[index].inBackground = nil }
+        let data = try JSONEncoder().encode(older)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("inBackground"))
+        older = try JSONDecoder().decode(ReadingPlaceJournal.Contents.self, from: data)
+        XCTAssertTrue(older.mergeResumedVisits())
+        XCTAssertEqual(spans(older.visits), ["20.0–24.0 place"])
+    }
+
+    /// Back at the same place, listening on: still one visit there for that part of the book
+    /// (#203). Somewhere else, the journey keeps no place. A pause in the background, and more
+    /// heard in front without a fix, do not hand the journey to the place before it either.
+    func testListeningOnAfterALockJoinsOnlyWhenAFixSaysTheSamePlace() throws {
+        func journey(returningTo place: (latitude: Double, longitude: Double)?) throws -> ReadingPlaceJournal {
+            let directory = ReadingPlaceJournal.directory(in: try temporaryFolder("LeafPlaces"))
+            let rig = rig(journal: ReadingPlaceJournal(directory: directory))
+            read(rig, from: 0.20, pages: 5, every: 8, size: 0.000_2, mode: .listened)
+            rig.capture.setActive(false)
+            rig.clock.now += 8
+            read(rig, from: 0.201, pages: 20, every: 8, size: 0.000_2, mode: .listened)
+            rig.capture.stop()
+            read(rig, from: 0.205, pages: 20, every: 8, size: 0.000_2, mode: .listened)
+            rig.locator.answer = { place.map { self.fix(rig, $0) } }
+            rig.capture.setActive(true)
+            rig.clock.now += 8
+            read(rig, from: 0.209, pages: 5, every: 8, size: 0.000_2, mode: .listened)
+            rig.capture.stop()
+            return ReadingPlaceJournal(directory: directory)
+        }
+        XCTAssertEqual(spans(try journey(returningTo: Self.kyoto).visits(for: "ferry")), ["20.0–21.0 place"])
+        XCTAssertEqual(spans(try journey(returningTo: Self.tokyo).visits(for: "ferry")), ["20.0–20.1 place", "20.1–20.9 no place", "20.9–21.0 place"])
+        XCTAssertEqual(spans(try journey(returningTo: nil).visits(for: "ferry")), ["20.0–20.1 place", "20.1–21.0 no place"])
+    }
+
     func testReadingAndListeningAreSeparateVisitsOfTheSamePages() {
         let rig = rig()
         read(rig, from: 0.30, pages: 2)
@@ -713,6 +777,59 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         rig.capture.setEnabled(true)
         XCTAssertEqual(rig.locator.permissionRequests, 0)
         XCTAssertTrue(rig.capture.isRecording)
+    }
+
+    /// The switch came back with a phone backup, or iOS forgot its privacy answers: the switch is
+    /// on and nobody was ever asked. Starting to read asks, once, and never from the background.
+    func testASwitchThatIsOnWithoutAnAnswerAsksWhenReadingStarts() {
+        let rig = rig()
+        rig.locator.setAuthorization(.notDetermined)
+        XCTAssertEqual(rig.locator.permissionRequests, 0, "Opening Leaf asks for nothing")
+        rig.capture.setPaused(true)
+        rig.capture.readingStarts()
+        rig.capture.setPaused(false)
+        rig.capture.setActive(false)
+        rig.capture.readingStarts()
+        XCTAssertEqual(rig.locator.permissionRequests, 0, "Not while paused, and not while Leaf is not in front")
+        rig.capture.setActive(true)
+        for _ in 0..<3 { rig.capture.readingStarts() }
+        XCTAssertEqual(rig.locator.permissionRequests, 1, "One question, however many pages are turned")
+        XCTAssertFalse(rig.capture.isRecording)
+        rig.locator.setAuthorization(.allowed)
+        rig.capture.readingStarts()
+        read(rig, from: 0.10, pages: 2)
+        XCTAssertEqual(rig.locator.requests.count, 1)
+        XCTAssertEqual(rig.journal.areas().count, 1)
+        // "Allow Once" runs out: the next reading asks again. An answer of no is never asked again.
+        rig.locator.setAuthorization(.notDetermined)
+        rig.capture.readingStarts()
+        XCTAssertEqual(rig.locator.permissionRequests, 2)
+        rig.locator.setAuthorization(.denied)
+        rig.capture.readingStarts()
+        XCTAssertEqual(rig.locator.permissionRequests, 2)
+        // Off: never.
+        let off = self.rig(enabled: false)
+        off.locator.setAuthorization(.notDetermined)
+        off.capture.readingStarts()
+        XCTAssertEqual(off.locator.permissionRequests, 0)
+        // Turning it on asks by itself, and reading behind the question does not ask twice.
+        off.capture.setEnabled(true)
+        off.capture.readingStarts()
+        XCTAssertEqual(off.locator.permissionRequests, 1)
+    }
+
+    /// What iOS shows with the question, and how the setup screen describes the two sizes.
+    func testTheLocationQuestionAndTheSizesSayWhatHappens() {
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") as? String,
+                       "Leaf uses your approximate location while you read or listen to show where you read. With recovery copy on, your reading places are copied to your private iCloud Drive folder when one is available.")
+        XCTAssertEqual(PlaceAreaGrid.edge(.neighbourhood), 1_000, accuracy: 0.001)
+        XCTAssertEqual(PlaceAreaGrid.edge(.spot), 200, accuracy: 0.001)
+        // "Up to five times per half hour"; a steady hour makes seven checks.
+        let rig = rig()
+        read(rig, from: 0.10, pages: 120)
+        XCTAssertEqual(rig.locator.requests.count, 7)
+        let times = rig.locator.requests.map(\.at)
+        for start in times { XCTAssertLessThanOrEqual(times.filter { $0 >= start && $0 < start + 1_800 }.count, 5) }
     }
 
     func testPausingDropsAFixInFlightAndResumingIsExplicit() {

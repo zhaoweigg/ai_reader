@@ -22,7 +22,7 @@ struct ReaderPreviewView: View {
                 ContentUnavailableView {
                     Label("Book file needed", systemImage: "doc.questionmark")
                 } description: {
-                    Text("This book's file isn't on this iPhone, so the passage can't be shown. Its recorded chapters and pages stay here.")
+                    Text("This book's file isn't on this device, so the passage can't be shown. Its recorded chapters and pages stay here.")
                 }
                 .accessibilityIdentifier("placePreviewUnavailable")
                 .toolbar {

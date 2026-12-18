@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Settings › Where I read: what it does, turning it on (the only thing that asks for
-/// location access), how precise a place is, and pausing on this device.
+/// Settings › Where I read: what it does, turning it on (which asks for location access), how precise a place is, and pausing on this device.
 struct ReadingPlacesSettingsView: View {
     @EnvironmentObject private var places: ReadingPlaceCapture
     @Environment(\.leafTheme) private var theme
@@ -25,10 +24,10 @@ struct ReadingPlacesSettingsView: View {
                     }
                 } footer: { Text(status).accessibilityIdentifier("placesStatus") }
                 Section {
-                    precisionRow(.neighbourhood, "Neighbourhood", "About 1 km · recommended")
-                    precisionRow(.spot, "Nearby spot", "About 150 m · tells cafés apart")
+                    precisionRow(.neighbourhood, "Neighbourhood", "About 1 km across · recommended")
+                    precisionRow(.spot, "Nearby spot", "About 200 m across · tells cafés apart")
                 } header: { Text("How precise") } footer: {
-                    Text("Leaf keeps the rounded area, never the exact spot. A change applies to places from now on.")
+                    Text("Leaf keeps the rounded area, never the exact spot. When your location is uncertain, the area is larger. A change applies to places from now on.")
                 }
                 Section {
                     Toggle("Pause on this device", isOn: Binding(get: { places.isPaused }, set: { places.setPaused($0) }))
@@ -67,9 +66,11 @@ struct ReadingPlacesSettingsView: View {
     private var status: String {
         guard places.isEnabled else { return "Off. Leaf asks for no location and records no places." }
         switch places.authorization {
-        case .notDetermined: return "Waiting for you to allow location While Using the App."
+        case .notDetermined:
+            return places.isPaused ? "Paused. Nothing new is recorded."
+                : "Waiting for you to allow location While Using the App. Leaf asks when you next read or listen."
         case .denied: return "Location access is off for Leaf, so nothing is recorded. Allow it While Using the App in Settings."
-        case .allowed: return places.isPaused ? "Paused. Nothing new is recorded." : "On. Leaf notes a place a few times an hour, only while you read or listen with it open."
+        case .allowed: return places.isPaused ? "Paused. Nothing new is recorded." : "On. Checks while you read or listen with Leaf open, up to five times per half hour."
         }
     }
 

@@ -193,6 +193,15 @@ struct ReadingPlacesRecoveryWording {
     ///   - folder: the verified iCloud Drive folder the copy is kept in, when there is one.
     ///   - syncFolder: the folder Leaf syncs with, which the copy uses when it can.
     func status(wanted: Bool, folder: String?, removing: Bool, syncFolder: String?, issue: ReadingPlacesRecovery.Issue?) -> String {
+        if removing, let issue {
+            let failed = language.text("Off, but Leaf couldn’t remove this device’s copy from iCloud Drive. The copy may still be there. Leaf tries again when you next open it, or you can retry above.",
+                                       "已关闭，但 Leaf 未能从 iCloud 云盘移除本设备的副本，副本可能仍在那里。下次打开 Leaf 时会重试，你也可以在上方重试。",
+                                       "已關閉，但 Leaf 未能從 iCloud 雲碟移除本裝置的副本，副本可能仍在那裡。下次打開 Leaf 時會重試，你也可以在上方重試。")
+            guard issue == .sharedFolder else { return failed }
+            // The one cause the reader can clear.
+            return failed + language.text(" This folder or copy is shared. Stop sharing it so Leaf can remove the copy.",
+                                          "这个文件夹或副本已共享，请停止共享，Leaf 才能移除副本。", "這個檔案夾或副本已共享，請停止共享，Leaf 才能移除副本。")
+        }
         if removing {
             return language.text("Off. Leaf is removing this device’s copy from iCloud Drive.",
                                  "已关闭。Leaf 正在从 iCloud 云盘移除本设备的副本。", "已關閉。Leaf 正在從 iCloud 雲碟移除本裝置的副本。")

@@ -48,6 +48,7 @@ enum UITestPlacesFixture {
             book.locator = locator(at: progress)
             book.lastOpenedAt = now.addingTimeInterval(-900); book.lastReadAt = now.addingTimeInterval(-900); book.positionUpdatedAt = book.lastReadAt
             book.annotations = [highlight(at: 0.32, length: 62, color: .yellow), highlight(at: 0.34, length: 48, color: .green)]
+            if UITesting.flag(.placesRemovedHighlight) { book.annotations.removeLast() }
             if UITesting.flag(.placesMenuFixture) {
                 book.series = BookSeries(id: book.id, name: "Ferry Tales", position: 1)
             }
@@ -101,7 +102,8 @@ enum UITestPlacesFixture {
         // In the order they happened.
         read(day(8), 0, 0.17, .read, area: home)
         read(day(10), 0.17, 0.24, .listened, area: tokyo)
-        read(day(12), 0.31, 0.35, .read, area: kyotoCafe, highlights: ferry.annotations.map(\.id))
+        read(day(12), 0.31, 0.35, .read, area: kyotoCafe,
+             highlights: ferry.annotations.map(\.id) + (UITesting.flag(.placesRemovedHighlight) ? [UUID()] : []))
         pages(day(13), 48...51, area: kyotoCafe, highlights: garden.annotations.map(\.id))
         read(day(14), 0.35, 0.41, .listened, area: kyotoHotel)
         read(day(15), 0.41, 0.44, .listened, area: nil, label: name("Train to Osaka", "去大阪的火车"))
@@ -115,7 +117,7 @@ enum UITestPlacesFixture {
             var remembered = range(0.31, 0.34)
             remembered.chapter = "第四章"
             journal.record(PlaceVisit(edition: edition.fingerprint, day: LocalDay(year: 2025, month: 11, day: 12),
-                                      mode: .read, range: remembered, areaID: kyotoCafe))
+                                      mode: .read, range: remembered, areaID: kyotoCafe, highlightIDs: [UUID(), UUID()]))
         }
     }
 

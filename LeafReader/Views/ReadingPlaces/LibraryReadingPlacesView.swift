@@ -134,7 +134,6 @@ struct LibraryReadingPlacesView: View {
         let areaPins = index.areas.compactMap(pin)
         let cityPins = index.groups.compactMap(pin)
         return ReadingMapView(pins: areaPins, selectedID: lastSelectedID,
-                              language: OfflineMapLanguage(locale: Locale(identifier: "en")),
                               pinsAtScale: { $0 >= 50 ? cityPins : areaPins },
                               savedCamera: $mapCamera, onSelect: show)
             .frame(height: verticalSizeClass == .compact ? 240 : 336)
@@ -382,7 +381,7 @@ private struct ReadingPlaceBooksSheet: View {
         }.joined(separator: " · ")
         let modes = record.modes.count > 1 ? "Read and Listened" : record.modes.contains(.listened) ? "Listened" : "Read"
         let days = record.days.map(ReadingPlacesText.day).joined(separator: ", ")
-        let highlights = ReadingPlacesText.count(record.highlightCount, "highlight")
+        let highlights = ReadingPlacesText.count(book?.highlightsHere(record.visits).count ?? record.highlightCount, "highlight")
         let hasLocalFile = book.map(library.isDownloaded) ?? false
         let fileNotice = "Book file needed for preview"
         let metadata = [ranges, modes, days, highlights] + (hasLocalFile ? [] : [fileNotice])

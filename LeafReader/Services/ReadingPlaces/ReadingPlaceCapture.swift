@@ -32,7 +32,7 @@ enum PlaceAuthorization: Equatable { case notDetermined, denied, allowed }
 protocol PlaceLocating: AnyObject {
     var authorization: PlaceAuthorization { get }
     var onAuthorizationChange: (() -> Void)? { get set }
-    /// Asks for While Using access. Only ever called after the reader turns the feature on.
+    /// Asks for While Using access. Only ever called while the reader has the feature on.
     func requestPermission()
     /// One fix, or nil when none could be had. `fine` asks for enough accuracy to tell a spot.
     func requestFix(fine: Bool, _ completion: @escaping (PlaceFix?) -> Void)
@@ -43,7 +43,8 @@ protocol PlaceLocating: AnyObject {
 /// The rounded cells that fixes are sorted into. An area's id is its cell, so a return
 /// visit lands on the same area, and the centre saved is the cell's, never the fix.
 enum PlaceAreaGrid {
-    /// The radius an area of this precision claims, in metres.
+    /// The radius an area of this precision claims, in metres. The setup screen describes the
+    /// cell (`edge`), which is about 1 km across for a neighbourhood and 200 m for a spot.
     static func radius(_ precision: ReadingArea.Precision) -> Double {
         switch precision {
         case .spot: return 150
@@ -78,8 +79,9 @@ enum PlaceAreaGrid {
 /// A **session** is activity in one book and one mode (reading or listening) until a pause,
 /// leaving the reader, a lock or five idle minutes. Inside it a **range** is uninterrupted
 /// progress; a jump starts a new range. A **checkpoint** pairs the position reached with a
-/// fresh fix. Two checkpoints in the same area, at most twelve minutes apart, prove the
-/// stretch between them; anything else read is kept as "No place recorded".
+/// fresh fix. What is read before a range's first checkpoint has no place. After one, reading
+/// belongs to that area, however long it goes on, until a checkpoint somewhere else or the end
+/// of the sitting. What is heard while Leaf is not in front is kept as "No place recorded".
 ///
 /// Requests are budgeted: one at a session's first activity, one after about two minutes if
 /// the reader has advanced, then at most one every ten minutes, and never more than five in
@@ -128,6 +130,8 @@ final class ReadingPlaceCapture: ObservableObject {
     private var session: Session?
     private var generation = 0
     private var requestPending = false
+    /// The system's question was put since access last changed.
+    private var hasAskedForAccess = false
     /// The last area observed and when: a range that starts within a minute of it needs no new request.
     private var lastObservation: (area: String, at: Date)?
     private var editions: [String: PlaceEdition] = [:]
@@ -137,6 +141,8 @@ final class ReadingPlaceCapture: ObservableObject {
         var edition: String
         var mode: PlaceVisit.Mode
         var day: LocalDay
+        /// Leaf was not in front; `setActive` ends the session either way, so this never changes.
+        var inBackground = false
         var requests = 0
         var firstRequestAt: Date?
         var lastRequestAt: Date?
@@ -193,14 +199,25 @@ final class ReadingPlaceCapture: ObservableObject {
 
     // MARK: The reader's choices
 
-    /// Turning it on is the only thing that asks for location access.
+    /// Turning it on asks for location access.
     func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
         if !enabled { endSession(); cancelRequest() }
         isEnabled = enabled
         defaults.set(enabled, forKey: Keys.enabled)
-        if enabled, locator.authorization == .notDetermined { locator.requestPermission() }
         authorization = locator.authorization
+        if enabled, authorization == .notDetermined { askForAccess() }
+    }
+    /// Reading or listening starts. The switch can be on with the question never answered: the
+    /// switch came back with a phone backup, iOS was told to forget its privacy answers, or the
+    /// answer was "Allow Once". Leaf asks then, once, and only in front and not paused.
+    func readingStarts() {
+        guard isEnabled, !isPaused, isActive, authorization == .notDetermined, !hasAskedForAccess else { return }
+        askForAccess()
+    }
+    private func askForAccess() {
+        hasAskedForAccess = true
+        locator.requestPermission()
     }
     /// Pausing stops requests and new entries at once, a fix in flight included. What was
     /// already read stays as it was recorded.
@@ -234,7 +251,7 @@ final class ReadingPlaceCapture: ObservableObject {
             endSession()
         }
         // A new session's first write waits for its first checkpoint, or half a minute.
-        var session = self.session ?? Session(edition: edition, mode: mode, day: LocalDay(now), lastProgressAt: now, lastSavedAt: now, resumedAt: resumedAt)
+        var session = self.session ?? Session(edition: edition, mode: mode, day: LocalDay(now), inBackground: !isActive, lastProgressAt: now, lastSavedAt: now, resumedAt: resumedAt)
         session.lastProgressAt = now
         if var range = session.range {
             if position.fraction >= range.reached.fraction {
@@ -457,7 +474,8 @@ final class ReadingPlaceCapture: ObservableObject {
     private func materialize(_ range: inout Range, _ session: Session) {
         if range.reached.fraction > range.tailStart.fraction || range.mapped == nil {
             var tail = range.tail ?? PlaceVisit(edition: session.edition, day: session.day, mode: session.mode,
-                                                range: visitRange(from: range.tailStart, to: range.reached), areaID: nil)
+                                                range: visitRange(from: range.tailStart, to: range.reached), areaID: nil,
+                                                inBackground: session.inBackground ? true : nil)
             tail.range = visitRange(from: range.tailStart, to: range.reached)
             range.tail = tail
         }
@@ -515,6 +533,7 @@ final class ReadingPlaceCapture: ObservableObject {
         // Recording stops when access is refused or taken away; a fix in flight is dropped.
         endSession(); cancelRequest()
         authorization = value
+        hasAskedForAccess = false
     }
 
     private static let slack = 0.000_5
