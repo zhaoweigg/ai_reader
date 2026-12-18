@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "overviewArea": "overview",
+  "groups": [
+    {
+      "id": "library",
+      "name": "Library",
+      "areas": [
+        "library",
+        "places",
+        "history",
+        "goals"
+      ]
+    },
+    {
+      "id": "in-a-book",
+      "name": "In a book",
+      "areas": [
+        "reader",
+        "notes",
+        "voice-notes",
+        "listen",
+        "portion",
+        "ask-leaf"
+      ]
+    },
+    {
+      "id": "more",
+      "name": "More in Leaf",
+      "areas": [
+        "discover",
+        "settings",
+        "sync",
+        "basics"
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "file": "overview.json"
+    },
+    {
+      "id": "library",
+      "name": "Books and series",
+      "file": "library.json"
+    },
+    {
+      "id": "places",
+      "name": "Where I read",
+      "file": "places.json"
+    },
+    {
+      "id": "history",
+      "name": "Reading statistics",
+      "file": "history.json"
+    },
+    {
+      "id": "goals",
+      "name": "Reading goals",
+      "file": "goals.json"
+    },
+    {
+      "id": "reader",
+      "name": "The reader",
+      "file": "reader.json"
+    },
+    {
+      "id": "notes",
+      "name": "Bookmarks, highlights and notes",
+      "file": "notes.json"
+    },
+    {
+      "id": "voice-notes",
+      "name": "Voice notes",
+      "file": "voice-notes.json"
+    },
+    {
+      "id": "listen",
+      "name": "Listen",
+      "file": "listen.json"
+    },
+    {
+      "id": "portion",
+      "name": "Today’s portion",
+      "file": "portion.json"
+    },
+    {
+      "id": "ask-leaf",
+      "name": "Ask Leaf",
+      "file": "ask-leaf.json"
+    },
+    {
+      "id": "discover",
+      "name": "Discover",
+      "file": "discover.json"
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "file": "settings.json"
+    },
+    {
+      "id": "sync",
+      "name": "Sync and backup",
+      "file": "sync.json"
+    },
+    {
+      "id": "basics",
+      "name": "Languages, permissions and basics",
+      "file": "basics.json"
+    }
+  ]
+}

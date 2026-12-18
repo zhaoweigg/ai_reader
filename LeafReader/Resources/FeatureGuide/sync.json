@@ -1,0 +1,895 @@
+{
+  "area": "sync",
+  "entries": [
+    {
+      "id": "sync.turn-on",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "Turning sync on",
+          "summary": [
+            "Leaf syncs through a folder you choose in your own iCloud Drive. Leaf has no server and no account."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › iCloud › Choose iCloud Drive Folder…"
+            },
+            {
+              "label": "First",
+              "value": "Make a folder named Leaf in iCloud Drive and choose it."
+            },
+            {
+              "label": "On your other iPhone or iPad",
+              "value": "Choose the same folder."
+            }
+          ],
+          "default": [
+            {
+              "label": "iCloud sync",
+              "value": "Off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Another kind of folder",
+              "value": "Leaf accepts one outside iCloud Drive, but warns that it will not reach your other devices."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What goes there",
+              "value": "Your books, your place in each, bookmarks, highlights, notes, voice notes, chats, plans, the books goal and settings."
+            },
+            {
+              "label": "Who receives it",
+              "value": "Only your own iCloud Drive. A first sync starts at once."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Choose iCloud Drive Folder…",
+        "iCloud"
+      ],
+      "searchWords": {
+        "en": [
+          "sync",
+          "icloud",
+          "turn on sync",
+          "another device",
+          "ipad",
+          "new phone",
+          "share library",
+          "set up",
+          "folder"
+        ],
+        "zh-Hans": [
+          "同步",
+          "iCloud",
+          "云同步",
+          "开启同步",
+          "多设备",
+          "换手机",
+          "选择文件夹",
+          "iCloud 云盘"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "destination": "iCloud",
+      "related": [
+        "sync.icloud",
+        "sync.items",
+        "sync.stop",
+        "overview.privacy"
+      ]
+    },
+    {
+      "id": "sync.icloud",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "The iCloud screen",
+          "summary": [
+            "See whether Leaf is up to date, sync now, and choose whether book files are kept on this device."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › iCloud."
+            }
+          ],
+          "default": [
+            {
+              "label": "Keep books on this device",
+              "value": "On: every book file downloads."
+            },
+            {
+              "label": "With it off",
+              "value": "Only the list arrives. A book downloads when you open it."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Couldn’t sync",
+              "value": "The line under it says why. One voice note whose recording is missing stops the whole sync."
+            },
+            {
+              "label": "Changing the folder",
+              "value": "There is no button for it. Stop Syncing, then choose again."
+            },
+            {
+              "label": "The “What syncs” list there",
+              "value": "Leaves some things out. What syncs, in this guide, has the full list."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Storage",
+              "value": "Books on this device, and what Leaf has in iCloud Drive: books, covers and voice notes."
+            },
+            {
+              "label": "Remove Downloaded Books",
+              "value": "Deletes this device’s copy of every book that is safely in the folder, and turns Keep books on this device off."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "The status reads Not set up, Syncing…, Up to date or Couldn’t sync, with when it last synced and how many books and highlights there are. Written notes count as highlights."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Sync Now starts a sync at once."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "iCloud",
+        "Keep books on this device",
+        "Stop Syncing",
+        "What syncs",
+        "Storage",
+        "Books on this device",
+        "Remove Downloaded Books",
+        "Sync Now",
+        "Not set up",
+        "Syncing…",
+        "Up to date"
+      ],
+      "searchWords": {
+        "en": [
+          "icloud",
+          "sync now",
+          "up to date",
+          "couldn't sync",
+          "sync error",
+          "storage",
+          "free up space",
+          "remove downloads",
+          "keep books"
+        ],
+        "zh-Hans": [
+          "iCloud 设置",
+          "立即同步",
+          "同步失败",
+          "存储空间",
+          "释放空间",
+          "删除下载",
+          "保留书籍",
+          "同步状态"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "destination": "iCloud",
+      "related": [
+        "sync.turn-on",
+        "sync.when",
+        "sync.items",
+        "sync.remove-book"
+      ]
+    },
+    {
+      "id": "sync.when",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "When it syncs",
+          "summary": [
+            "Leaf syncs while it is open: when you come back to it, about two seconds after a change, and once a minute."
+          ],
+          "where": [
+            {
+              "label": "Right away",
+              "value": "Settings › iCloud › Sync Now."
+            }
+          ],
+          "default": [
+            {
+              "label": "By itself",
+              "value": "Once you have chosen a folder."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Leaf closed",
+              "value": "Nothing syncs. Open Leaf on both devices to bring them together."
+            },
+            {
+              "label": "iCloud itself",
+              "value": "Can take longer to carry the files to the other device."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Sent",
+              "value": "Only to the folder you chose in your own iCloud Drive."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "iCloud",
+        "Sync Now"
+      ],
+      "searchWords": {
+        "en": [
+          "when does it sync",
+          "how often",
+          "not syncing",
+          "delay",
+          "background sync",
+          "slow sync"
+        ],
+        "zh-Hans": [
+          "什么时候同步",
+          "多久同步",
+          "不同步",
+          "延迟",
+          "后台同步",
+          "同步慢"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "related": [
+        "sync.icloud",
+        "sync.conflicts"
+      ]
+    },
+    {
+      "id": "sync.items",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "What syncs",
+          "summary": [
+            "With sync on, your library, your notes, your chats, the books goal and most settings travel through your iCloud Drive folder.",
+            "Keys, sign-ins, reading history and Where I read do not sync."
+          ],
+          "where": [
+            {
+              "label": "Turn it on or off",
+              "value": "Settings › iCloud."
+            }
+          ],
+          "default": [
+            {
+              "label": "Until you turn sync on",
+              "value": "Nothing is copied."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Settings",
+              "value": "One travels only after you have changed it somewhere."
+            },
+            {
+              "label": "The same file on two devices",
+              "value": "Is recognized as one book."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Syncs",
+              "value": "Books, covers, your reading position, Finished, favorites, verdicts, series, bookmarks, highlights, notes and voice notes, Ask Leaf conversations, Today's portion plans, and the books goal with its counted books."
+            },
+            {
+              "label": "Syncs: settings",
+              "value": "Appearance, AI settings without keys, quick prompts, dictation language, Listen, Discover lists, the Z-Library address and search order, the Ask Leaf button’s transparency, and your reading pace."
+            },
+            {
+              "label": "Does not sync",
+              "value": "API keys and sign-ins, reading history, the weekly goal, the reminder, Where I read, where Listen stopped, pictures Ask Leaf drew, and questions you have not sent."
+            },
+            {
+              "label": "Who receives it",
+              "value": "Only your own iCloud Drive folder."
+            },
+            {
+              "label": "Also stays on each device",
+              "value": "Agent traces and prepared book text, the Library’s cover size, the place and size of the Ask Leaf button and panel, the list you last opened on Discover, Show on Library and Show pace for goals, the Where I read switches, Keep books on this device, touch recordings and the website log."
+            },
+            {
+              "label": "Recovery copy",
+              "value": "Where I read can keep one in the same folder. It is not sync: no other device reads it by itself."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            },
+            {
+              "label": "1.36.0",
+              "value": "Voice notes."
+            },
+            {
+              "label": "1.40.1",
+              "value": "Quick prompts."
+            },
+            {
+              "label": "1.66.2",
+              "value": "Today's portion plans."
+            },
+            {
+              "label": "1.75.0",
+              "value": "The books goal."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "iCloud",
+        "Show on Library",
+        "Show pace",
+        "Keep books on this device"
+      ],
+      "searchWords": {
+        "en": [
+          "what syncs",
+          "sync list",
+          "does it sync",
+          "notes sync",
+          "settings sync",
+          "keys",
+          "not synced",
+          "missing on other device"
+        ],
+        "zh-Hans": [
+          "同步内容",
+          "哪些同步",
+          "哪些不同步",
+          "笔记同步",
+          "设置同步",
+          "密钥",
+          "另一台没有"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "related": [
+        "sync.storage",
+        "overview.privacy",
+        "places.recovery",
+        "sync.conflicts"
+      ]
+    },
+    {
+      "id": "sync.conflicts",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "When two devices disagree",
+          "summary": [
+            "Leaf merges each kind of thing on its own, so one device never overwrites the other as a whole."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Nothing to choose. Leaf merges by itself."
+            }
+          ],
+          "default": [
+            {
+              "label": "Reading position",
+              "value": "The more recently changed one wins."
+            }
+          ],
+          "limits": [
+            {
+              "label": "AI settings",
+              "value": "Count as one setting. If both devices change them, the later device’s whole set wins."
+            },
+            {
+              "label": "Deletions travel",
+              "value": "Something you delete on one device is deleted on all your synced devices."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Bookmarks, highlights and notes",
+              "value": "Both sides’ items are kept. The later edit wins, and a deletion stays deleted."
+            },
+            {
+              "label": "Ask Leaf",
+              "value": "Messages from both sides are kept. A deleted message stays deleted."
+            },
+            {
+              "label": "Books goal",
+              "value": "Counted books from both sides are kept. An erased goal stays erased."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "Finished, favorite, verdict, series, a chosen cover and every other setting each follow their own most recent change."
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "conflict",
+          "merge",
+          "two devices",
+          "wrong page",
+          "overwritten",
+          "different position",
+          "lost changes"
+        ],
+        "zh-Hans": [
+          "冲突",
+          "合并",
+          "两台设备",
+          "位置不对",
+          "被覆盖",
+          "进度不一致",
+          "丢失更改"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "related": [
+        "sync.when",
+        "sync.items",
+        "reader.place"
+      ]
+    },
+    {
+      "id": "sync.remove-book",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "Removing a synced book, and books still in iCloud",
+          "summary": [
+            "With sync on, removing a book takes it off all your devices and deletes its file and voice notes from the folder.",
+            "It is not a full erase: a record marked as removed stays in the folder."
+          ],
+          "where": [
+            {
+              "label": "Remove",
+              "value": "Library › touch and hold a book › Remove book."
+            },
+            {
+              "label": "A book with a cloud badge",
+              "value": "Tap it to download."
+            }
+          ],
+          "default": [
+            {
+              "label": "New books from another device",
+              "value": "Download by themselves while Keep books on this device is on."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Adding the file again",
+              "value": "Can bring its bookmarks, highlights and notes back. Voice notes do not come back."
+            },
+            {
+              "label": "What can stay",
+              "value": "Its Ask Leaf conversation and its place in the books goal."
+            },
+            {
+              "label": "Your original file",
+              "value": "Stays in Files."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the removed record",
+              "value": "The title and author, your reading position and verdict, and the text of its bookmarks, highlights and notes. It is in your own iCloud Drive folder."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Remove book",
+        "Keep books on this device"
+      ],
+      "searchWords": {
+        "en": [
+          "remove synced book",
+          "delete everywhere",
+          "cloud badge",
+          "download from icloud",
+          "not downloaded",
+          "erase"
+        ],
+        "zh-Hans": [
+          "删除同步的书",
+          "从所有设备删除",
+          "云图标",
+          "从 iCloud 下载",
+          "未下载",
+          "彻底删除"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "related": [
+        "library.removing",
+        "sync.files",
+        "notes.kept"
+      ]
+    },
+    {
+      "id": "sync.stop",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "Stop Syncing",
+          "summary": [
+            "Disconnects this device. Your library stays here and in iCloud Drive, and your other devices keep syncing."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › iCloud › Stop Syncing."
+            },
+            {
+              "label": "Start again",
+              "value": "Choose the same folder again."
+            }
+          ],
+          "default": [
+            {
+              "label": "Asks first",
+              "value": "Nothing is deleted."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Books not downloaded",
+              "value": "Stay in the list without a cloud badge, and cannot be opened until you connect again."
+            },
+            {
+              "label": "The places recovery copy",
+              "value": "Has its own switch in the Where I read settings."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In iCloud Drive",
+              "value": "Everything Leaf had put there stays, until you delete the folder yourself."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "iCloud",
+        "Stop Syncing"
+      ],
+      "searchWords": {
+        "en": [
+          "stop sync",
+          "turn off icloud",
+          "disconnect",
+          "change folder",
+          "remove from icloud"
+        ],
+        "zh-Hans": [
+          "停止同步",
+          "关闭同步",
+          "断开",
+          "更换文件夹",
+          "取消 iCloud"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "related": [
+        "sync.turn-on",
+        "places.recovery"
+      ]
+    },
+    {
+      "id": "sync.files",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "What you see in the Files app",
+          "summary": [
+            "The sync folder holds ordinary files that Leaf writes and reads."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Files › iCloud Drive › the folder you chose."
+            }
+          ],
+          "default": [
+            {
+              "label": "Folders",
+              "value": "Books, Covers, CustomCovers, Library, Chats, VoiceNotes, Portions and Goals, and a Settings file."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Names",
+              "value": "Book files are named by a long code, not by title."
+            },
+            {
+              "label": "Leave them alone",
+              "value": "Renaming or moving these files can make books go missing on your other devices."
+            }
+          ],
+          "kept": [
+            {
+              "label": "A places copy",
+              "value": "If Where I read keeps its recovery copy here, there is also a file named “Leaf Reading Places” and a device code."
+            },
+            {
+              "label": "Not encrypted by Leaf",
+              "value": "Anyone who can open your iCloud Drive can read these files."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "files app",
+          "folder",
+          "icloud drive files",
+          "strange names",
+          "books folder",
+          "settings file",
+          "open folder"
+        ],
+        "zh-Hans": [
+          "文件 App",
+          "文件夹",
+          "云盘文件",
+          "乱码文件名",
+          "书籍文件",
+          "打开文件夹"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "related": [
+        "sync.storage",
+        "places.recovery"
+      ]
+    },
+    {
+      "id": "sync.storage",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "Where everything is kept",
+          "summary": [
+            "For each kind of thing: where it is on the device, whether it syncs, and whether the phone’s own backup can include it."
+          ],
+          "where": [
+            {
+              "label": "See Leaf’s folder",
+              "value": "Files › On My iPhone › Leaf."
+            }
+          ],
+          "default": [
+            {
+              "label": "On this device",
+              "value": "Everything, until you turn on sync."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Phone backup",
+              "value": "“Can include” means Leaf does not keep it out. Whether it is backed up depends on your iPhone’s settings."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Syncs, and the backup can include it",
+              "value": "Library, book files, covers, voice notes, Ask Leaf conversations and the books goal."
+            },
+            {
+              "label": "Syncs, but kept out of the backup",
+              "value": "Today's portion plans."
+            },
+            {
+              "label": "Does not sync, but the backup can include it",
+              "value": "Reading history, the weekly goal, the reminder, where Listen stopped, pictures Ask Leaf drew, prepared book text and agent traces."
+            },
+            {
+              "label": "Does neither",
+              "value": "Where I read, apart from its recovery copy. API keys and sign-ins are in the Keychain, on this device only."
+            },
+            {
+              "label": "Temporary",
+              "value": "Discover covers and lists."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "where is data",
+          "storage",
+          "keychain",
+          "files",
+          "backup",
+          "location of files",
+          "caches",
+          "private"
+        ],
+        "zh-Hans": [
+          "数据保存在哪里",
+          "存储位置",
+          "钥匙串",
+          "缓存",
+          "哪些会备份",
+          "文件位置",
+          "私密"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "related": [
+        "sync.items",
+        "sync.backup",
+        "overview.privacy"
+      ]
+    },
+    {
+      "id": "sync.backup",
+      "area": "sync",
+      "copy": {
+        "en": {
+          "title": "Backup and restore",
+          "summary": [
+            "Leaf has no backup or restore of its own for the whole library. Sync and the phone’s backup do that job."
+          ],
+          "where": [
+            {
+              "label": "Keep a second copy",
+              "value": "Settings › iCloud › Choose iCloud Drive Folder…"
+            },
+            {
+              "label": "One book",
+              "value": "Export its highlights, or touch and hold it in the Library › Share book."
+            },
+            {
+              "label": "Your places",
+              "value": "Where I read has its own recovery copy and restore."
+            }
+          ],
+          "default": [
+            {
+              "label": "Nothing",
+              "value": "Leaf makes no copy until you turn on sync or back up the phone."
+            }
+          ],
+          "limits": [
+            {
+              "label": "On a new phone",
+              "value": "Sign in again to your AI provider and Z-Library. Keys never move."
+            },
+            {
+              "label": "Only through the phone’s backup",
+              "value": "Reading history and the weekly goal. Sync does not carry them."
+            },
+            {
+              "label": "Only through sync",
+              "value": "Today's portion plans. They are kept out of the phone’s backup."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Where copies go",
+              "value": "Your own iCloud Drive, or the phone backup you choose."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "iCloud",
+        "Choose iCloud Drive Folder…",
+        "Share book",
+        "Export"
+      ],
+      "searchWords": {
+        "en": [
+          "backup",
+          "restore",
+          "new phone",
+          "lost phone",
+          "transfer",
+          "move to new device",
+          "export everything",
+          "reinstall"
+        ],
+        "zh-Hans": [
+          "备份",
+          "恢复",
+          "换新手机",
+          "手机丢失",
+          "迁移",
+          "转移数据",
+          "重装",
+          "导出全部"
+        ]
+      },
+      "firstVersion": "1.22.0",
+      "related": [
+        "sync.turn-on",
+        "places.recovery",
+        "notes.export",
+        "sync.storage"
+      ]
+    }
+  ]
+}

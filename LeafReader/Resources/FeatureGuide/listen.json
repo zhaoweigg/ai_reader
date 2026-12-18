@@ -1,0 +1,946 @@
+{
+  "area": "listen",
+  "entries": [
+    {
+      "id": "listen.start",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "Listen",
+          "summary": [
+            "Leaf reads the open book aloud with an Apple voice and marks the line being spoken.",
+            "Everything is spoken on the phone. No book text is sent anywhere."
+          ],
+          "where": [
+            {
+              "label": "From the page",
+              "value": "Reader › tap the page › Listen › Listen from this page."
+            },
+            {
+              "label": "From a word",
+              "value": "Touch and hold text › Listen. It starts at the first word you selected."
+            },
+            {
+              "label": "Where you left off",
+              "value": "Listen › Resume saved listening position, when this book has one."
+            }
+          ],
+          "default": [
+            {
+              "label": "Opening the sheet",
+              "value": "Does not start the voice."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The open book",
+              "value": "Closing the book stops Listen."
+            },
+            {
+              "label": "A voice is needed",
+              "value": "Download an Enhanced or Premium Apple voice in iPhone Settings first."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Where the voice last stopped in each book."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            },
+            {
+              "label": "1.13.2",
+              "value": "Resume saved listening position."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Listen",
+        "Listen from this page",
+        "Resume saved listening position"
+      ],
+      "searchWords": {
+        "en": [
+          "listen",
+          "read aloud",
+          "text to speech",
+          "tts",
+          "audiobook",
+          "audio",
+          "narrate",
+          "speak",
+          "voice",
+          "hear"
+        ],
+        "zh-Hans": [
+          "朗读",
+          "听书",
+          "听",
+          "有声书",
+          "语音朗读",
+          "念书",
+          "读出来",
+          "播放",
+          "文字转语音"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "listen.voice",
+        "listen.player",
+        "listen.readable",
+        "portion.listen"
+      ]
+    },
+    {
+      "id": "listen.player",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "The player",
+          "summary": [
+            "A bar at the bottom of the reader while you listen. With Ask Leaf open it moves to the top."
+          ],
+          "where": [
+            {
+              "label": "Its buttons",
+              "value": "Left to right: speed, previous passage, play or pause, next passage, Mark this sentence, and ✕ to stop."
+            },
+            {
+              "label": "Its settings",
+              "value": "Tap the left side to open the Listen sheet."
+            }
+          ],
+          "default": [
+            {
+              "label": "A passage",
+              "value": "A short stretch, up to about a paragraph."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Going back",
+              "value": "Through what you heard since you started, up to 50 passages."
+            },
+            {
+              "label": "Timers",
+              "value": "There is no sleep timer and no stop at the end of a chapter."
+            },
+            {
+              "label": "Could not start audio",
+              "value": "The play button stays off. Tap ✕, then start again from the Listen sheet."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing of its own",
+              "value": "The place where the voice is gets saved as you listen."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What the status line says",
+              "values": [
+                {
+                  "label": "Preparing audio…",
+                  "value": "Leaf is getting the next words ready."
+                },
+                {
+                  "label": "Listening",
+                  "value": "The voice is speaking."
+                },
+                {
+                  "label": "Paused",
+                  "value": "Tap play to carry on."
+                },
+                {
+                  "label": "End of book",
+                  "value": "There is nothing left to read."
+                },
+                {
+                  "label": "Could not start audio",
+                  "value": "A voice or the text is missing. The line below says which."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Listen",
+        "Mark this sentence",
+        "Preparing audio…",
+        "Listening",
+        "Paused",
+        "End of book",
+        "Could not start audio"
+      ],
+      "searchWords": {
+        "en": [
+          "player",
+          "play",
+          "pause",
+          "stop",
+          "skip",
+          "next",
+          "previous",
+          "rewind",
+          "sleep timer",
+          "controls"
+        ],
+        "zh-Hans": [
+          "播放器",
+          "播放",
+          "暂停",
+          "停止",
+          "下一段",
+          "上一段",
+          "快进",
+          "后退",
+          "定时关闭",
+          "睡眠定时"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "listen.speed",
+        "listen.mark",
+        "listen.background"
+      ]
+    },
+    {
+      "id": "listen.voice",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "Voice",
+          "summary": [
+            "Leaf uses the Enhanced and Premium Apple voices you have downloaded on the phone. It never uses the basic ones."
+          ],
+          "where": [
+            {
+              "label": "Choose one",
+              "value": "Reader › Listen › Voice and speed › Voice."
+            },
+            {
+              "label": "Get more voices",
+              "value": "Download them in iPhone Settings, under Accessibility. Leaf has no button that takes you there."
+            }
+          ],
+          "default": [
+            {
+              "label": "Voice",
+              "value": "Automatic · best quality. Leaf works out the language of each passage and prefers Premium to Enhanced."
+            }
+          ],
+          "limits": [
+            {
+              "label": "A voice you choose",
+              "value": "Reads everything, whatever the language."
+            },
+            {
+              "label": "No voice for the language",
+              "value": "Listen shows “Could not start audio”."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One choice for all books",
+              "value": "It syncs when iCloud sync is on."
+            },
+            {
+              "label": "A voice another device lacks",
+              "value": "That device goes back to Automatic. With sync on, the change can come back to this phone too."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            },
+            {
+              "label": "1.14.3",
+              "value": "Enhanced and Premium voices only."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Voice",
+        "Voice and speed",
+        "Automatic · best quality",
+        "Could not start audio"
+      ],
+      "searchWords": {
+        "en": [
+          "voice",
+          "siri voice",
+          "premium",
+          "enhanced",
+          "download voice",
+          "language",
+          "accent",
+          "better voice",
+          "natural"
+        ],
+        "zh-Hans": [
+          "声音",
+          "语音",
+          "嗓音",
+          "下载语音",
+          "优质语音",
+          "高级语音",
+          "中文语音",
+          "普通话",
+          "音色",
+          "语言"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "listen.start",
+        "listen.speed",
+        "basics.languages"
+      ]
+    },
+    {
+      "id": "listen.speed",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "Speed",
+          "summary": [
+            "Choose how fast the voice reads, from 0.5× to 2×."
+          ],
+          "where": [
+            {
+              "label": "On the player",
+              "value": "Tap the speed, such as 1×."
+            },
+            {
+              "label": "In the sheet",
+              "value": "Reader › Listen › Voice and speed › Speed."
+            }
+          ],
+          "default": [
+            {
+              "label": "Speed",
+              "value": "1×."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Steps",
+              "value": "0.25 at a time."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One speed for all books",
+              "value": "It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Speed",
+        "Voice and speed"
+      ],
+      "searchWords": {
+        "en": [
+          "speed",
+          "faster",
+          "slower",
+          "playback speed",
+          "2x",
+          "1.5x",
+          "rate"
+        ],
+        "zh-Hans": [
+          "速度",
+          "语速",
+          "倍速",
+          "加快",
+          "放慢",
+          "播放速度",
+          "两倍"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "listen.player",
+        "listen.voice"
+      ]
+    },
+    {
+      "id": "listen.follow",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "Follow the spoken passage",
+          "summary": [
+            "The book turns its pages or scrolls to keep the spoken line on screen.",
+            "With it off, the line is still marked but the page stays where it is."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › Listen › Voice and speed › Follow the spoken passage."
+            }
+          ],
+          "default": [
+            {
+              "label": "Follow the spoken passage",
+              "value": "On."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The mark",
+              "value": "The whole line being spoken, in amber; yellow in a PDF."
+            },
+            {
+              "label": "Phone locked",
+              "value": "The page catches up when you come back to Leaf."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One setting for all books",
+              "value": "It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            },
+            {
+              "label": "1.13.0",
+              "value": "The spoken line is marked."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Follow the spoken passage",
+        "Voice and speed"
+      ],
+      "searchWords": {
+        "en": [
+          "follow",
+          "auto scroll",
+          "turn pages",
+          "highlight line",
+          "karaoke",
+          "keep up",
+          "sync text"
+        ],
+        "zh-Hans": [
+          "跟随",
+          "自动翻页",
+          "自动滚动",
+          "高亮当前行",
+          "跟读",
+          "逐行",
+          "同步显示"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "listen.mark",
+        "reader.flow"
+      ]
+    },
+    {
+      "id": "listen.mark",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "Mark this sentence",
+          "summary": [
+            "Saves the sentence being spoken as a yellow highlight, without stopping the voice."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "The highlighter button on the player. You see “Highlight saved”."
+            },
+            {
+              "label": "Find it later",
+              "value": "Reader › Saved › Highlights & notes, or the Bookmarks tab."
+            }
+          ],
+          "default": [
+            {
+              "label": "Color",
+              "value": "Yellow."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Twice on one sentence",
+              "value": "It is saved once."
+            }
+          ],
+          "kept": [
+            {
+              "label": "An ordinary highlight",
+              "value": "Saved with the book. It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.56.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Mark this sentence",
+        "Highlight saved",
+        "Saved",
+        "Highlights & notes"
+      ],
+      "searchWords": {
+        "en": [
+          "mark sentence",
+          "save sentence",
+          "highlight while listening",
+          "quote",
+          "bookmark audio"
+        ],
+        "zh-Hans": [
+          "标记句子",
+          "收藏句子",
+          "听书划线",
+          "保存这句",
+          "记下这句"
+        ]
+      },
+      "firstVersion": "1.56.0",
+      "related": [
+        "notes.highlights",
+        "notes.saved",
+        "listen.player"
+      ]
+    },
+    {
+      "id": "listen.background",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "In the background and on the Lock Screen",
+          "summary": [
+            "Listening carries on with the phone locked or while you use another app.",
+            "The Lock Screen and Control Center show the book and can control it."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Start Listen, then lock the phone or leave Leaf."
+            },
+            {
+              "label": "Buttons there",
+              "value": "Play, pause, next passage and previous passage."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always on",
+              "value": "There is no setting."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Not available there",
+              "value": "Skipping by seconds, and dragging the time bar."
+            },
+            {
+              "label": "The time shown",
+              "value": "An estimate for the chapter. In a PDF it covers one page."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Visible on the locked phone",
+              "value": "The book’s title, chapter, author and cover can be seen by anyone who looks at it while you listen."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.25.0"
+            },
+            {
+              "label": "1.27.0",
+              "value": "The Lock Screen and Control Center."
+            },
+            {
+              "label": "1.29.0",
+              "value": "The chapter and its time."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Listen"
+      ],
+      "searchWords": {
+        "en": [
+          "background",
+          "lock screen",
+          "control center",
+          "screen off",
+          "headphones",
+          "carplay",
+          "now playing",
+          "airpods"
+        ],
+        "zh-Hans": [
+          "后台播放",
+          "锁屏",
+          "控制中心",
+          "息屏",
+          "熄屏",
+          "耳机",
+          "锁屏播放",
+          "车载"
+        ]
+      },
+      "firstVersion": "1.25.0",
+      "related": [
+        "listen.pauses",
+        "listen.player"
+      ]
+    },
+    {
+      "id": "listen.pauses",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "When Listen pauses by itself",
+          "summary": [
+            "A phone call, an alarm or another app taking the sound pauses the voice.",
+            "It does not start again by itself afterwards."
+          ],
+          "where": [
+            {
+              "label": "Carry on",
+              "value": "Tap play on the player or on the Lock Screen."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always on",
+              "value": "There is no setting."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Headphones",
+              "value": "Disconnecting them pauses the voice."
+            },
+            {
+              "label": "Recording and voice notes",
+              "value": "Dictating in Ask Leaf, or recording or playing a voice note, pauses it too."
+            },
+            {
+              "label": "Today's stop",
+              "value": "It pauses there once, if you chose that."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Your listening place is saved at each pause."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            },
+            {
+              "label": "1.71.0",
+              "value": "Pausing at today’s stop."
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "paused",
+          "stopped",
+          "interruption",
+          "phone call",
+          "alarm",
+          "headphones disconnected",
+          "why did it stop"
+        ],
+        "zh-Hans": [
+          "自动暂停",
+          "停了",
+          "打断",
+          "来电",
+          "电话",
+          "闹钟",
+          "耳机断开",
+          "为什么停了"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "portion.listen",
+        "listen.background"
+      ]
+    },
+    {
+      "id": "listen.ending",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "The end of a chapter and of the book",
+          "summary": [
+            "The voice runs straight on into the next chapter, without a pause.",
+            "At the end of the book it shows “End of book”."
+          ],
+          "where": [
+            {
+              "label": "Mark the book finished",
+              "value": "Touch and hold it in the Library › Mark as finished."
+            }
+          ],
+          "default": [
+            {
+              "label": "Next chapter",
+              "value": "Always follows on."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Not finished by listening",
+              "value": "Listening to the end does not mark the book Finished."
+            }
+          ],
+          "kept": [
+            {
+              "label": "The saved listening place",
+              "value": "Cleared when the voice reaches the end."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "End of book",
+        "Mark as finished"
+      ],
+      "searchWords": {
+        "en": [
+          "end of chapter",
+          "next chapter",
+          "end of book",
+          "finish audiobook",
+          "continue"
+        ],
+        "zh-Hans": [
+          "章节结束",
+          "下一章",
+          "听完",
+          "全书结束",
+          "自动下一章",
+          "听完没有标记读完"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "library.finished",
+        "listen.player"
+      ]
+    },
+    {
+      "id": "listen.readable",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "What can be listened to",
+          "summary": [
+            "Any book with real text: EPUB, Kindle files, FB2, TXT, Markdown, HTML, RTF, and PDFs with a text layer."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › Listen. The button is there for every book, whether or not it has text."
+            }
+          ],
+          "default": [
+            {
+              "label": "Pictures between text",
+              "value": "Skipped."
+            }
+          ],
+          "limits": [
+            {
+              "label": "No text",
+              "value": "Comics and scanned PDFs cannot be read aloud: “There is no readable text here. Image-only pages cannot be read aloud.”"
+            },
+            {
+              "label": "Locked PDF",
+              "value": "Unlock it first."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "The text is read on the phone and not copied anywhere."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Listen"
+      ],
+      "searchWords": {
+        "en": [
+          "which books",
+          "formats",
+          "pdf read aloud",
+          "comic",
+          "scanned",
+          "no readable text",
+          "image only"
+        ],
+        "zh-Hans": [
+          "哪些书能听",
+          "支持朗读",
+          "扫描版",
+          "漫画",
+          "没有文字",
+          "无法朗读",
+          "图片书"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "reader.formats",
+        "reader.pdf",
+        "listen.start"
+      ]
+    },
+    {
+      "id": "listen.kept",
+      "area": "listen",
+      "copy": {
+        "en": {
+          "title": "What is kept of listening",
+          "summary": [
+            "Your voice, speed and Follow settings are kept for all books. Your listening place is kept for each book.",
+            "Nothing you hear is sent anywhere."
+          ],
+          "where": [
+            {
+              "label": "Change the settings",
+              "value": "Reader › Listen › Voice and speed."
+            }
+          ],
+          "default": [
+            {
+              "label": "On this device",
+              "value": "Always."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The listening place",
+              "value": "Stays on this device and does not sync. It can be part of the phone’s backup."
+            },
+            {
+              "label": "After removing a book",
+              "value": "A small file with its listening place stays on the phone."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Synced",
+              "value": "Voice, speed and Follow, when iCloud sync is on."
+            },
+            {
+              "label": "Not synced",
+              "value": "The listening place, and how fast the voice really speaks, which Leaf uses for its time estimates."
+            },
+            {
+              "label": "Reading history",
+              "value": "Counts your listening time separately, when you have turned it on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.12.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Voice and speed",
+        "Voice"
+      ],
+      "searchWords": {
+        "en": [
+          "listening position",
+          "privacy",
+          "saved place",
+          "storage",
+          "history",
+          "what is stored"
+        ],
+        "zh-Hans": [
+          "听书进度",
+          "听书记录",
+          "隐私",
+          "保存位置",
+          "存储",
+          "听到哪里"
+        ]
+      },
+      "firstVersion": "1.12.0",
+      "related": [
+        "listen.start",
+        "sync.items",
+        "history.recording"
+      ]
+    }
+  ]
+}

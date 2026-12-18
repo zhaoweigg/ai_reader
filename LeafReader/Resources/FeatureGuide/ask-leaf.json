@@ -1,0 +1,2170 @@
+{
+  "area": "ask-leaf",
+  "entries": [
+    {
+      "id": "ask-leaf.button",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "The floating Ask Leaf button",
+          "summary": [
+            "The large button opens the chat. The small one on its shoulder opens a ring of the seven themes."
+          ],
+          "where": [
+            {
+              "label": "Where it is",
+              "value": "Over the page in every book, and on the Library, Discover and Bookmarks tabs."
+            },
+            {
+              "label": "Move it",
+              "value": "Touch and hold, then drag. Tap elsewhere to finish."
+            },
+            {
+              "label": "Transparency",
+              "value": "Settings › Reading companion › Floating button."
+            }
+          ],
+          "default": [
+            {
+              "label": "Transparency",
+              "value": "88%. You can choose 20% to 95%."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Settings tab",
+              "value": "The button is not shown there."
+            },
+            {
+              "label": "Its position",
+              "value": "Books share one place, and the three tabs share another."
+            },
+            {
+              "label": "Reduce Transparency",
+              "value": "With this iPhone setting on, the button is solid."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Where you put the button."
+            },
+            {
+              "label": "Synced",
+              "value": "Its transparency, when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.2.0"
+            },
+            {
+              "label": "1.8.0",
+              "value": "You can move it."
+            },
+            {
+              "label": "1.9.10",
+              "value": "Transparency."
+            },
+            {
+              "label": "1.34.0",
+              "value": "The small theme button."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading companion",
+        "Floating button",
+        "Transparency"
+      ],
+      "searchWords": {
+        "en": [
+          "floating button",
+          "bubble",
+          "leaf button",
+          "move button",
+          "transparency",
+          "opacity",
+          "hide button",
+          "in the way",
+          "theme button"
+        ],
+        "zh-Hans": [
+          "悬浮按钮",
+          "浮动按钮",
+          "移动按钮",
+          "透明度",
+          "挡住文字",
+          "小按钮",
+          "叶子按钮"
+        ]
+      },
+      "firstVersion": "1.2.0",
+      "destination": "floatingButton",
+      "related": [
+        "ask-leaf.panel",
+        "reader.themes",
+        "settings.floating-button"
+      ]
+    },
+    {
+      "id": "ask-leaf.panel",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "The chat panel",
+          "summary": [
+            "Chat with an AI model of your choice about the book you are reading, or about your library.",
+            "It is optional. Nothing goes to an AI until you set up a provider."
+          ],
+          "where": [
+            {
+              "label": "Open it",
+              "value": "Tap the Ask Leaf button."
+            },
+            {
+              "label": "Change its size",
+              "value": "Drag the bar at its top."
+            },
+            {
+              "label": "Close it",
+              "value": "Tap ✕, or swipe down on the header."
+            },
+            {
+              "label": "More",
+              "value": "The … button holds Compare two books (on the Library tab), Dictation language, Recap the last scene (in a book), AI settings, Floating button and Clear conversation."
+            }
+          ],
+          "default": [
+            {
+              "label": "The book",
+              "value": "Stays full size behind the panel, and you can scroll it clear."
+            }
+          ],
+          "limits": [
+            {
+              "label": "A question",
+              "value": "Up to 4,000 characters."
+            },
+            {
+              "label": "Stopping a reply",
+              "value": "Closing the panel does not stop it. The stop button, Clear conversation and opening AI settings from the panel do."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The panel’s size, and any question you have typed but not sent."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.2.0"
+            },
+            {
+              "label": "1.9.1",
+              "value": "You can change its size."
+            },
+            {
+              "label": "1.38.1",
+              "value": "Replies carry on when you close it."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "If a change could not be saved, the panel offers Try saving again. With VoiceOver, the bar at the top also has a Reset chat size action."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "AI settings",
+        "Floating button",
+        "Clear conversation",
+        "Compare two books",
+        "Recap the last scene",
+        "Dictation language",
+        "Try saving again",
+        "Reset chat size"
+      ],
+      "searchWords": {
+        "en": [
+          "chat",
+          "ai",
+          "assistant",
+          "ask",
+          "question",
+          "resize",
+          "close chat",
+          "panel",
+          "chatbot",
+          "companion"
+        ],
+        "zh-Hans": [
+          "聊天",
+          "对话",
+          "提问",
+          "问问题",
+          "人工智能",
+          "助手",
+          "调整大小",
+          "关闭聊天",
+          "问叶子",
+          "AI"
+        ]
+      },
+      "firstVersion": "1.2.0",
+      "related": [
+        "ask-leaf.provider",
+        "ask-leaf.sent",
+        "ask-leaf.conversations",
+        "ask-leaf.button"
+      ]
+    },
+    {
+      "id": "ask-leaf.conversations",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "One conversation for each book",
+          "summary": [
+            "In a book, the chat is that book’s own conversation.",
+            "On the Library, Discover and Bookmarks tabs it opens on General chat, which is separate from every book."
+          ],
+          "where": [
+            {
+              "label": "Switch",
+              "value": "On a tab, tap the name at the top of the chat and choose a book or General chat."
+            },
+            {
+              "label": "Start again",
+              "value": "… › Clear conversation."
+            }
+          ],
+          "default": [
+            {
+              "label": "What shows",
+              "value": "The latest 24 messages. Older ones load as you scroll back."
+            }
+          ],
+          "limits": [
+            {
+              "label": "New chat",
+              "value": "There is no second conversation for a book."
+            },
+            {
+              "label": "One message",
+              "value": "You cannot delete a single message."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Clear conversation",
+              "value": "Deletes the messages, and this device’s draft and pictures. With iCloud sync on, the messages are deleted on your other devices too, although the message on screen says “from this device”."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.2.0"
+            },
+            {
+              "label": "1.10.3",
+              "value": "Ask Leaf on the Library tab."
+            },
+            {
+              "label": "1.11.2",
+              "value": "General chat."
+            },
+            {
+              "label": "1.44.0",
+              "value": "Older messages load as you scroll back."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "General chat",
+        "Clear conversation"
+      ],
+      "searchWords": {
+        "en": [
+          "conversation",
+          "history",
+          "general chat",
+          "new chat",
+          "clear chat",
+          "delete messages",
+          "switch book",
+          "old messages"
+        ],
+        "zh-Hans": [
+          "对话",
+          "聊天记录",
+          "历史记录",
+          "通用聊天",
+          "新对话",
+          "清除对话",
+          "删除聊天",
+          "切换书"
+        ]
+      },
+      "firstVersion": "1.2.0",
+      "related": [
+        "ask-leaf.kept",
+        "ask-leaf.tabs",
+        "ask-leaf.traces"
+      ]
+    },
+    {
+      "id": "ask-leaf.passages",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Asking about a passage",
+          "summary": [
+            "Select text and tap Ask Leaf to attach it to your question. With the chat already open, just select text.",
+            "A quick prompt such as Explain sends at once. A question you type goes when you tap Send."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › touch and hold text › Ask Leaf."
+            },
+            {
+              "label": "Take it off",
+              "value": "Tap ✕ beside Selected text."
+            },
+            {
+              "label": "One tap",
+              "value": "Explain, Summarize or your own quick prompts, above the box."
+            }
+          ],
+          "default": [
+            {
+              "label": "With nothing selected",
+              "value": "A question in a book is sent with the page on screen."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Include current passage",
+              "value": "When this is off in AI settings, neither the selection nor the page is sent."
+            },
+            {
+              "label": "Reply on its way",
+              "value": "A quick prompt waits in the box until you send it."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent",
+              "value": "The passage, some text near it, the book’s title and author, the chapter and how far you are. It goes to the AI provider you set up."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.7.0"
+            },
+            {
+              "label": "1.9.13",
+              "value": "Select text while the chat is open."
+            },
+            {
+              "label": "1.40.0",
+              "value": "Quick prompts of your own."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Ask Leaf",
+        "Selected text",
+        "Explain",
+        "Summarize",
+        "Include current passage"
+      ],
+      "searchWords": {
+        "en": [
+          "ask about text",
+          "quote",
+          "selection",
+          "explain this",
+          "what does this mean",
+          "summarize",
+          "passage"
+        ],
+        "zh-Hans": [
+          "提问选中文字",
+          "引用",
+          "解释",
+          "总结",
+          "什么意思",
+          "选中提问",
+          "段落"
+        ]
+      },
+      "firstVersion": "1.7.0",
+      "related": [
+        "ask-leaf.sent",
+        "ask-leaf.prompts",
+        "reader.selection"
+      ]
+    },
+    {
+      "id": "ask-leaf.dictation",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Speaking a question",
+          "summary": [
+            "Tap the microphone and speak. Your words appear in the box for you to check before you send them."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Ask Leaf › the microphone beside the box. Tap again to stop."
+            },
+            {
+              "label": "Language",
+              "value": "… › Dictation language, or touch and hold the microphone."
+            }
+          ],
+          "default": [
+            {
+              "label": "Dictation language",
+              "value": "Automatic. It follows the book, then the phone. You can choose 普通话, 國語, 廣東話 or English."
+            },
+            {
+              "label": "Permission",
+              "value": "Leaf asks for the microphone and for speech recognition the first time."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Length",
+              "value": "One minute at a time."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Who hears it",
+              "value": "The phone recognizes your speech when it can for that language. If it cannot, the audio goes to Apple. Leaf keeps no recording."
+            },
+            {
+              "label": "Synced",
+              "value": "The dictation language, when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.20.0"
+            },
+            {
+              "label": "1.20.1",
+              "value": "Chinese."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Dictation language",
+        "Automatic"
+      ],
+      "searchWords": {
+        "en": [
+          "dictate",
+          "voice input",
+          "microphone",
+          "speak",
+          "speech to text",
+          "talk",
+          "siri"
+        ],
+        "zh-Hans": [
+          "语音输入",
+          "听写",
+          "麦克风",
+          "说话提问",
+          "语音转文字",
+          "普通话",
+          "粤语",
+          "国语"
+        ]
+      },
+      "firstVersion": "1.20.0",
+      "related": [
+        "basics.permissions",
+        "ask-leaf.panel"
+      ]
+    },
+    {
+      "id": "ask-leaf.replies",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Replies",
+          "summary": [
+            "While you wait, the chat says what Leaf is doing, such as “Reading the page…”.",
+            "A line under each reply says how it was answered."
+          ],
+          "where": [
+            {
+              "label": "Copy",
+              "value": "Touch and hold a message, then select the text."
+            },
+            {
+              "label": "A picture",
+              "value": "Share or save is under each one."
+            }
+          ],
+          "default": [
+            {
+              "label": "Formatting",
+              "value": "Bold, lists, headings, quotes and code are shown."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The model’s name",
+              "value": "Not shown on a reply."
+            },
+            {
+              "label": "Pictures",
+              "value": "Only with a ChatGPT plan."
+            },
+            {
+              "label": "Problems",
+              "value": "Shown in red with Retry. A dropped connection is tried again by itself first."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Pictures. They do not sync, so another device shows the reply without its picture."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.2.0"
+            },
+            {
+              "label": "1.18.1",
+              "value": "Formatting."
+            },
+            {
+              "label": "1.21.0",
+              "value": "Select and copy text."
+            },
+            {
+              "label": "1.31.0",
+              "value": "Pictures."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "The line under a reply can read “Leaf agent · searched “name” (3) · read Chapter 2”, or say that it was answered without tools."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Share or save",
+        "Retry"
+      ],
+      "searchWords": {
+        "en": [
+          "reply",
+          "answer",
+          "copy answer",
+          "markdown",
+          "formatting",
+          "save picture",
+          "which model",
+          "error"
+        ],
+        "zh-Hans": [
+          "回复",
+          "回答",
+          "复制回答",
+          "保存图片",
+          "格式",
+          "哪个模型",
+          "出错"
+        ]
+      },
+      "firstVersion": "1.2.0",
+      "related": [
+        "ask-leaf.evidence",
+        "ask-leaf.interrupted",
+        "ask-leaf.web"
+      ]
+    },
+    {
+      "id": "ask-leaf.evidence",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Passages Leaf read",
+          "summary": [
+            "Under a reply that used the book’s text, this row opens the excerpts Leaf saved from what it read.",
+            "It shows what Leaf looked at. It is not the whole request, and not proof that the answer is right."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Ask Leaf › under a reply › Passages Leaf read."
+            }
+          ],
+          "default": [
+            {
+              "label": "Closed",
+              "value": "Tap the row to open it."
+            }
+          ],
+          "limits": [
+            {
+              "label": "How much",
+              "value": "Up to six excerpts a reply, up to 800 characters each."
+            },
+            {
+              "label": "Which books",
+              "value": "Ordinary replies keep excerpts for EPUB books only. A recap also keeps them for Kindle files."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Inside the reply",
+              "value": "Saved and deleted with it. They sync with the conversation when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.52.0"
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "evidence",
+          "sources",
+          "passages",
+          "quotes",
+          "proof",
+          "where did this come from",
+          "citations",
+          "excerpts"
+        ],
+        "zh-Hans": [
+          "依据",
+          "出处",
+          "来源",
+          "引用原文",
+          "读过的段落",
+          "证据",
+          "原文"
+        ]
+      },
+      "firstVersion": "1.52.0",
+      "related": [
+        "ask-leaf.answers",
+        "ask-leaf.position"
+      ]
+    },
+    {
+      "id": "ask-leaf.recap",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Recap the last scene",
+          "summary": [
+            "Back in a book after a few days away, Leaf offers up to three points about where you stopped, each with the text it rests on.",
+            "Seeing the offer sends nothing. Tapping it sends at once."
+          ],
+          "where": [
+            {
+              "label": "When you come back",
+              "value": "Tap Recap the last scene beside the page."
+            },
+            {
+              "label": "At any time",
+              "value": "Ask Leaf › … › Recap the last scene, or in an empty conversation."
+            }
+          ],
+          "default": [
+            {
+              "label": "The offer",
+              "value": "Appears when you stopped at least 72 hours ago."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Which books",
+              "value": "EPUB and Kindle files."
+            },
+            {
+              "label": "It needs",
+              "value": "An AI provider, and Include current passage on."
+            },
+            {
+              "label": "A point without support",
+              "value": "Is left out if Leaf cannot tie it to the text it sent."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent",
+              "value": "At most 6,000 characters of the book, ending where you stopped, to the AI provider you set up. No title and no earlier messages."
+            },
+            {
+              "label": "On this device only",
+              "value": "Where you stopped."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.58.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Recap the last scene",
+        "Include current passage"
+      ],
+      "searchWords": {
+        "en": [
+          "recap",
+          "what happened",
+          "remind me",
+          "catch up",
+          "forgot",
+          "summary so far",
+          "last time",
+          "previously"
+        ],
+        "zh-Hans": [
+          "前情提要",
+          "回顾",
+          "上次读到哪",
+          "剧情回顾",
+          "忘了",
+          "上一幕",
+          "提醒我",
+          "之前发生了什么"
+        ]
+      },
+      "firstVersion": "1.58.0",
+      "related": [
+        "reader.mentions",
+        "ask-leaf.position",
+        "ask-leaf.sent"
+      ]
+    },
+    {
+      "id": "ask-leaf.compare",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Compare two books",
+          "summary": [
+            "Give a topic and two of your books. Leaf finds a matching excerpt in each and asks the AI to compare them."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library tab › Ask Leaf › General chat › … › Compare two books."
+            }
+          ],
+          "default": [
+            {
+              "label": "Where it looks",
+              "value": "Only in text up to where you had read."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The topic",
+              "value": "A word or phrase that might appear in both books. Separate alternatives with commas: up to six, 40 characters each and 120 in all."
+            },
+            {
+              "label": "Prepared books only",
+              "value": "Each book must have had Ask Leaf opened in it on this device."
+            },
+            {
+              "label": "It needs",
+              "value": "Include current passage on, in AI settings."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent",
+              "value": "Your topic and the two excerpts, with the books’ titles and authors, to the AI provider you set up. If either book has no match, nothing is sent."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.55.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "Both excerpts are shown under the reply."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Compare two books",
+        "General chat",
+        "Include current passage"
+      ],
+      "searchWords": {
+        "en": [
+          "compare",
+          "two books",
+          "difference",
+          "similar",
+          "contrast",
+          "versus",
+          "theme"
+        ],
+        "zh-Hans": [
+          "比较",
+          "对比",
+          "两本书",
+          "异同",
+          "区别",
+          "主题对比"
+        ]
+      },
+      "firstVersion": "1.55.0",
+      "related": [
+        "ask-leaf.prepared",
+        "ask-leaf.tabs"
+      ]
+    },
+    {
+      "id": "ask-leaf.tabs",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Ask Leaf on Library, Discover and Bookmarks",
+          "summary": [
+            "The chat can look at the list on the screen behind it when your question needs it.",
+            "On a Discover book’s page, “this book” means that book."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library, Discover or Bookmarks › the Ask Leaf button."
+            }
+          ],
+          "default": [
+            {
+              "label": "Opens on",
+              "value": "General chat."
+            }
+          ],
+          "limits": [
+            {
+              "label": "A book’s conversation from a tab",
+              "value": "No page is attached. Leaf sends the book’s title and author. Open the book to ask about a passage."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What can be sent",
+              "value": "Titles, authors, progress and the saved places on that screen, when the AI asks Leaf for the list. It goes to the AI provider you set up."
+            },
+            {
+              "label": "Highlight and note text",
+              "value": "Left out while Include current passage is off."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.10.3, on the Library tab"
+            },
+            {
+              "label": "1.33.0",
+              "value": "On Discover and Bookmarks, and able to read the screen."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "General chat",
+        "Include current passage"
+      ],
+      "searchWords": {
+        "en": [
+          "library chat",
+          "discover chat",
+          "what should i read",
+          "recommend",
+          "my books",
+          "ask about list"
+        ],
+        "zh-Hans": [
+          "书库聊天",
+          "推荐书",
+          "读什么",
+          "我的书",
+          "发现页提问",
+          "书签页提问"
+        ]
+      },
+      "firstVersion": "1.10.3",
+      "related": [
+        "ask-leaf.conversations",
+        "ask-leaf.answers",
+        "ask-leaf.sent"
+      ]
+    },
+    {
+      "id": "ask-leaf.provider",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Setting up an AI provider",
+          "summary": [
+            "Ask Leaf has no AI of its own. You connect one: an Anthropic key, a ChatGPT plan, or another service that uses the Chat Completions format.",
+            "Nothing is sent to an AI until you do this."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading companion › AI settings."
+            },
+            {
+              "label": "Then",
+              "value": "Choose a Provider, fill in its details and tap Save AI settings."
+            },
+            {
+              "label": "ChatGPT",
+              "value": "Continue with ChatGPT opens OpenAI’s own sign-in page. Leaf never sees your password. Choose a model, then tap Save AI settings."
+            }
+          ],
+          "default": [
+            {
+              "label": "Provider",
+              "value": "Anthropic, with no key. Until you save one, sending shows “Add your API key in AI settings to start chatting.”"
+            }
+          ],
+          "limits": [
+            {
+              "label": "It starts working",
+              "value": "Only after Save AI settings. ChatGPT sign-in and sign-out, quick prompts and Remove saved key apply at once."
+            },
+            {
+              "label": "Signing out",
+              "value": "A signed-out ChatGPT account stays in the list."
+            },
+            {
+              "label": "Cost",
+              "value": "Your provider bills a key. ChatGPT requests use your plan and never fall back to a paid key."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the iPhone’s Keychain",
+              "value": "Keys and ChatGPT sign-ins, on this device only. They never sync."
+            },
+            {
+              "label": "Where a key goes",
+              "value": "Only to the address you set for it."
+            },
+            {
+              "label": "Synced",
+              "value": "The provider, address and model, when iCloud sync is on. Not the key."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.2.0"
+            },
+            {
+              "label": "1.3.0",
+              "value": "ChatGPT subscription."
+            },
+            {
+              "label": "1.59.0",
+              "value": "Reasoning effort and Speed."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What each can do",
+              "values": [
+                {
+                  "label": "Anthropic",
+                  "value": "Web search. No pictures. Starts with Claude Haiku 5.5; you can type another model."
+                },
+                {
+                  "label": "ChatGPT subscription",
+                  "value": "Web search and pictures. The models come from your plan."
+                },
+                {
+                  "label": "Chat Completions compatible",
+                  "value": "No web search and no pictures. You type the model, and the address if it is not OpenAI."
+                }
+              ]
+            },
+            {
+              "kind": "stack",
+              "heading": "Reasoning effort and Speed",
+              "values": [
+                {
+                  "label": "When they show",
+                  "value": "Only for models that support them."
+                },
+                {
+                  "label": "Default",
+                  "value": "Both are set to Default."
+                },
+                {
+                  "label": "Fast (costs more)",
+                  "value": "Uses the provider’s faster, more expensive tier. If it is refused, Leaf goes back to normal speed and says so."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading companion",
+        "AI settings",
+        "Provider",
+        "Save AI settings",
+        "Continue with ChatGPT",
+        "Remove saved key",
+        "Reasoning effort",
+        "Speed",
+        "Fast (costs more)"
+      ],
+      "searchWords": {
+        "en": [
+          "api key",
+          "openai",
+          "claude",
+          "anthropic",
+          "chatgpt",
+          "provider",
+          "model",
+          "sign in",
+          "login",
+          "set up ai",
+          "gpt",
+          "deepseek",
+          "cost"
+        ],
+        "zh-Hans": [
+          "接口密钥",
+          "密钥",
+          "API",
+          "模型",
+          "服务商",
+          "登录 ChatGPT",
+          "设置 AI",
+          "人工智能设置",
+          "费用",
+          "订阅"
+        ]
+      },
+      "firstVersion": "1.2.0",
+      "destination": "ai",
+      "related": [
+        "ai.settings",
+        "ask-leaf.sent",
+        "ask-leaf.web"
+      ]
+    },
+    {
+      "id": "ai.settings",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "AI settings and their defaults",
+          "summary": [
+            "Decide what Ask Leaf may send and how hard it works on an answer.",
+            "Include current passage is the switch that matters most: it sends the page or selection with your question."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading companion › AI settings. From a chat: … › AI settings, which stops a reply on its way."
+            },
+            {
+              "label": "To keep a change",
+              "value": "Tap Save AI settings."
+            }
+          ],
+          "default": [
+            {
+              "label": "Include current passage",
+              "value": "On."
+            },
+            {
+              "label": "Agent tools",
+              "value": "All on: 15 switches for what the AI may ask Leaf for."
+            },
+            {
+              "label": "Record agent traces",
+              "value": "On."
+            }
+          ],
+          "limits": [
+            {
+              "label": "When settings apply",
+              "value": "From your next question after saving. Quick prompts save by themselves."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One set",
+              "value": "These settings sync together when iCloud sync is on. If two devices change them, the later change replaces the whole set."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.2.0"
+            },
+            {
+              "label": "1.19.0",
+              "value": "Agent limits, the tool switches and Record agent traces."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "Reading context",
+              "values": [
+                {
+                  "label": "Passage and nearby text",
+                  "value": "12,000 characters. From 2,000 to 24,000."
+                },
+                {
+                  "label": "Text before",
+                  "value": "2,400 characters. From 0 to 8,000."
+                },
+                {
+                  "label": "Text after",
+                  "value": "1,200 characters. From 0 to 4,000."
+                },
+                {
+                  "label": "When they show",
+                  "value": "Only while Include current passage is on."
+                }
+              ]
+            },
+            {
+              "kind": "stack",
+              "heading": "Agent limits",
+              "values": [
+                {
+                  "label": "Tool calls per answer",
+                  "value": "8. From 1 to 16."
+                },
+                {
+                  "label": "Model rounds",
+                  "value": "6. From 2 to 10."
+                },
+                {
+                  "label": "Results per search",
+                  "value": "6. From 1 to 10."
+                },
+                {
+                  "label": "Passage length",
+                  "value": "2,000 characters. From 500 to 4,000."
+                },
+                {
+                  "label": "Tool result limit",
+                  "value": "12,000 characters. From 4,000 to 20,000."
+                },
+                {
+                  "label": "Book preparation time",
+                  "value": "20 seconds. From 5 to 60."
+                },
+                {
+                  "label": "Search highlighted name first",
+                  "value": "On."
+                }
+              ]
+            },
+            {
+              "kind": "stack",
+              "heading": "Response length",
+              "values": [
+                {
+                  "label": "Maximum output",
+                  "value": "2,048 tokens. From 256 to 8,192. Not shown for a ChatGPT subscription."
+                },
+                {
+                  "label": "Use legacy max_tokens field",
+                  "value": "Off. Only for Chat Completions."
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Reset to defaults, under Agent tools, resets the agent limits and the tool switches."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading companion",
+        "AI settings",
+        "Save AI settings",
+        "Include current passage",
+        "Agent tools",
+        "Record agent traces",
+        "Agent limits",
+        "Reading context",
+        "Passage and nearby text",
+        "Text before",
+        "Text after",
+        "Tool calls per answer",
+        "Model rounds",
+        "Results per search",
+        "Passage length",
+        "Tool result limit",
+        "Book preparation time",
+        "Search highlighted name first",
+        "Response length",
+        "Use legacy max_tokens field",
+        "Reset to defaults"
+      ],
+      "searchWords": {
+        "en": [
+          "ai settings",
+          "limits",
+          "tokens",
+          "tools",
+          "context",
+          "length",
+          "include current passage",
+          "privacy switch",
+          "reset"
+        ],
+        "zh-Hans": [
+          "AI 设置",
+          "人工智能设置",
+          "限制",
+          "上下文",
+          "工具",
+          "输出长度",
+          "隐私开关",
+          "附带当前段落",
+          "重置"
+        ]
+      },
+      "firstVersion": "1.2.0",
+      "destination": "ai",
+      "related": [
+        "ask-leaf.provider",
+        "ask-leaf.sent",
+        "ask-leaf.answers",
+        "ask-leaf.traces"
+      ]
+    },
+    {
+      "id": "ask-leaf.sent",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "What is sent with a question",
+          "summary": [
+            "Your question goes to the AI provider you set up, with the passage you selected or the page on screen.",
+            "A typed question goes when you tap Send. Translate, a quick prompt, Recap the last scene and Summarize reviews with Ask Leaf send as soon as you tap them."
+          ],
+          "where": [
+            {
+              "label": "The main switch",
+              "value": "Settings › AI settings › Include current passage. Then tap Save AI settings."
+            },
+            {
+              "label": "What the AI may ask for",
+              "value": "The switches under Agent tools, on the same screen."
+            }
+          ],
+          "default": [
+            {
+              "label": "Include current passage",
+              "value": "On."
+            }
+          ],
+          "limits": [
+            {
+              "label": "With it off",
+              "value": "The page, your selection, and searches through book text stay on the phone. So does the text of your highlights and notes."
+            },
+            {
+              "label": "Still sent with it off",
+              "value": "Your question and the chat so far. The AI can also still ask Leaf for book titles, authors, progress, chart lists and details of saved places."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Sent with a question",
+              "value": "The passage, some text near it, the book’s title and author, the chapter, how far you are in percent, and up to 12 recent messages."
+            },
+            {
+              "label": "Sent if the AI asks",
+              "value": "Passages Leaf finds in your books up to where you have read, your highlights and notes, your book list, and older messages in the chat."
+            },
+            {
+              "label": "Never sent",
+              "value": "The book file, covers, pictures from the book, voice recordings, your Reading history and Where I read."
+            },
+            {
+              "label": "Who receives it",
+              "value": "Only your AI provider, which also runs web searches. When the AI asks for a catalog or chart, Leaf fetches that list from its own site."
+            },
+            {
+              "label": "Nearby text",
+              "value": "From the same chapter. Text after the passage is added only for a selection, and only to the end of the visible page."
+            },
+            {
+              "label": "Instructions from Leaf",
+              "value": "Sent each time: answer in your language, be brief, name chapters and do not give away what lies beyond your place."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.2.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Include current passage",
+        "Agent tools",
+        "Save AI settings",
+        "Translate",
+        "Recap the last scene",
+        "Summarize reviews with Ask Leaf",
+        "AI settings"
+      ],
+      "searchWords": {
+        "en": [
+          "privacy",
+          "what is sent",
+          "data",
+          "who sees",
+          "share",
+          "upload",
+          "openai",
+          "anthropic",
+          "private",
+          "security",
+          "leave phone"
+        ],
+        "zh-Hans": [
+          "隐私",
+          "发送什么",
+          "数据",
+          "谁能看到",
+          "上传",
+          "安全",
+          "离开手机",
+          "发送内容",
+          "共享"
+        ]
+      },
+      "firstVersion": "1.2.0",
+      "destination": "ai",
+      "related": [
+        "overview.privacy",
+        "ask-leaf.answers",
+        "ask-leaf.position",
+        "ai.settings"
+      ]
+    },
+    {
+      "id": "ask-leaf.answers",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "How an answer is made",
+          "summary": [
+            "The AI can ask Leaf to look things up, a few steps at a time, before it answers.",
+            "It can only read. It cannot download a book, add one to the Library or change a setting."
+          ],
+          "where": [
+            {
+              "label": "Turn a tool off",
+              "value": "Settings › AI settings › Agent tools, then Save AI settings."
+            }
+          ],
+          "default": [
+            {
+              "label": "Agent tools",
+              "value": "All on."
+            },
+            {
+              "label": "Names",
+              "value": "If you selected a name or asked who someone is, Leaf searches the book for it first."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Steps",
+              "value": "Within Model rounds and Tool calls per answer."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Where it goes",
+              "value": "What Leaf looks up is sent to the AI provider you set up. That can include your book list, highlights and notes."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.18.2"
+            },
+            {
+              "label": "1.33.0",
+              "value": "Reading the list on a tab."
+            },
+            {
+              "label": "1.38.0",
+              "value": "Your library, saved places, other books and charts, from every chat."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What the AI can ask for",
+              "values": [
+                {
+                  "label": "The open book",
+                  "value": "Search it, read a passage or list its chapters, up to your place. Only in a book, with Include current passage on."
+                },
+                {
+                  "label": "This conversation",
+                  "value": "Older messages of the same chat."
+                },
+                {
+                  "label": "The screen",
+                  "value": "The list on Library, Discover or Bookmarks, and details of one item."
+                },
+                {
+                  "label": "Your library",
+                  "value": "Your books with progress and status, and your bookmarks. Highlight and note text, and text of your other books up to where you stopped, only with Include current passage on."
+                },
+                {
+                  "label": "Book lists",
+                  "value": "Z-Library lists and search, the Indie and New York Times bestsellers, and the 起点 and 微信读书 charts. Leaf fetches these from their sites."
+                },
+                {
+                  "label": "The web",
+                  "value": "Web search, run by the provider. Anthropic and ChatGPT only."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Agent tools",
+        "Save AI settings",
+        "Model rounds",
+        "Tool calls per answer",
+        "Include current passage"
+      ],
+      "searchWords": {
+        "en": [
+          "agent",
+          "tools",
+          "how it works",
+          "search the book",
+          "look up",
+          "steps",
+          "reads my library"
+        ],
+        "zh-Hans": [
+          "怎么回答",
+          "工具",
+          "搜索书内容",
+          "查找",
+          "步骤",
+          "智能体",
+          "读取书库"
+        ]
+      },
+      "firstVersion": "1.18.2",
+      "related": [
+        "ask-leaf.position",
+        "ask-leaf.sent",
+        "ai.settings",
+        "ask-leaf.evidence"
+      ]
+    },
+    {
+      "id": "ask-leaf.position",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "No spoilers: the reading-position rule",
+          "summary": [
+            "Leaf gives the AI book text only from the start of the book to where you are.",
+            "It also tells the AI not to reveal later events it may know from elsewhere. Leaf cannot enforce that part."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Nothing to turn on. It applies to every question in a book."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always on",
+              "value": "There is no setting."
+            }
+          ],
+          "limits": [
+            {
+              "label": "When Leaf cannot place you",
+              "value": "It leaves out the whole current section."
+            },
+            {
+              "label": "Your other books",
+              "value": "Searched only up to the place saved when Ask Leaf last prepared them."
+            },
+            {
+              "label": "Not covered",
+              "value": "Text you paste or quote yourself, an earlier reply in the chat, and web search results."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Leaf works out the limit on the phone, from your place in the book."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.18.2"
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "spoiler",
+          "spoilers",
+          "no spoilers",
+          "ending",
+          "ahead",
+          "give away",
+          "plot",
+          "protect"
+        ],
+        "zh-Hans": [
+          "剧透",
+          "防剧透",
+          "不剧透",
+          "结局",
+          "后面的内容",
+          "透露剧情"
+        ]
+      },
+      "firstVersion": "1.18.2",
+      "related": [
+        "ask-leaf.answers",
+        "ask-leaf.recap",
+        "reader.mentions"
+      ]
+    },
+    {
+      "id": "ask-leaf.prepared",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Book text prepared on the device",
+          "summary": [
+            "To search a book for you, Leaf keeps a plain-text copy of the sections you have reached."
+          ],
+          "where": [
+            {
+              "label": "It is made",
+              "value": "When you open Ask Leaf in that book. It is topped up while a search runs."
+            }
+          ],
+          "default": [
+            {
+              "label": "Time limit",
+              "value": "Book preparation time, in AI settings: 20 seconds."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Other chats",
+              "value": "A book in which you have never opened Ask Leaf on this device cannot be searched from another chat, or compared."
+            },
+            {
+              "label": "After removing a book",
+              "value": "Its prepared text stays on the phone."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "It does not sync. It can be part of the phone’s backup."
+            },
+            {
+              "label": "What is sent",
+              "value": "Not the copy. Only passages found in it, when the AI asks, to the AI provider you set up."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.18.2"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Book preparation time",
+        "AI settings"
+      ],
+      "searchWords": {
+        "en": [
+          "prepare",
+          "index",
+          "search book",
+          "local copy",
+          "storage",
+          "cannot find in book"
+        ],
+        "zh-Hans": [
+          "准备文本",
+          "索引",
+          "本地副本",
+          "搜索不到",
+          "存储"
+        ]
+      },
+      "firstVersion": "1.18.2",
+      "related": [
+        "ask-leaf.compare",
+        "ask-leaf.answers",
+        "library.removing"
+      ]
+    },
+    {
+      "id": "ask-leaf.web",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Web search and pictures",
+          "summary": [
+            "The AI can search the web for things outside the book, such as reviews or the author’s life.",
+            "With a ChatGPT plan it can also draw a picture when you ask."
+          ],
+          "where": [
+            {
+              "label": "Turn web search off",
+              "value": "Settings › AI settings › Agent tools › web_search, then Save AI settings."
+            },
+            {
+              "label": "Draw",
+              "value": "Ask for a picture in the chat, then Share or save."
+            }
+          ],
+          "default": [
+            {
+              "label": "web_search",
+              "value": "On."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Web search works with",
+              "value": "The Anthropic format and a ChatGPT subscription. Chat Completions does not have it."
+            },
+            {
+              "label": "Pictures",
+              "value": "There is no switch for them. If your plan refuses, Leaf answers in words and says so."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Who searches",
+              "value": "Your AI provider runs the search. What it searches for comes from your question and the chat."
+            },
+            {
+              "label": "Pictures",
+              "value": "Stay on this device and do not sync. Clearing the conversation deletes its pictures here."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.31.0, for pictures"
+            },
+            {
+              "label": "1.43.0",
+              "value": "Web search."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "Links the answer relied on are listed under “Sources:”."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Agent tools",
+        "web_search",
+        "Share or save",
+        "Save AI settings"
+      ],
+      "searchWords": {
+        "en": [
+          "web",
+          "internet",
+          "search online",
+          "draw",
+          "image",
+          "picture",
+          "illustration",
+          "generate",
+          "sources",
+          "links"
+        ],
+        "zh-Hans": [
+          "联网搜索",
+          "上网",
+          "网络搜索",
+          "画图",
+          "图片",
+          "生成图片",
+          "插图",
+          "来源",
+          "链接"
+        ]
+      },
+      "firstVersion": "1.31.0",
+      "related": [
+        "ask-leaf.provider",
+        "ask-leaf.replies",
+        "ask-leaf.sent"
+      ]
+    },
+    {
+      "id": "ask-leaf.prompts",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Quick prompts and Translate",
+          "summary": [
+            "Quick prompts are one-tap requests about the text you selected. Translate is beside them on the selection bar.",
+            "Both send the passage to your AI provider as soon as you tap."
+          ],
+          "where": [
+            {
+              "label": "Use one",
+              "value": "Select text › Ask Leaf, then tap a prompt."
+            },
+            {
+              "label": "Edit them",
+              "value": "The pencil beside the prompts, or Settings › AI settings › Quick prompts."
+            },
+            {
+              "label": "Translate",
+              "value": "Select text › Translate."
+            }
+          ],
+          "default": [
+            {
+              "label": "Quick prompts",
+              "value": "Explain and Summarize. They ask in Chinese when the passage is Chinese."
+            }
+          ],
+          "limits": [
+            {
+              "label": "How many",
+              "value": "Up to 12, with names up to 24 characters."
+            },
+            {
+              "label": "Translation",
+              "value": "Chinese into English, anything else into Simplified Chinese. There is no setting for this."
+            },
+            {
+              "label": "Japanese",
+              "value": "A passage with kanji is treated as Chinese."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Your prompts",
+              "value": "Saved as you edit. They sync when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.39.0, for Translate"
+            },
+            {
+              "label": "1.40.0",
+              "value": "Quick prompts you can edit."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "Reset to defaults brings back Explain and Summarize."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Quick prompts",
+        "Translate",
+        "Explain",
+        "Summarize",
+        "Reset to defaults"
+      ],
+      "searchWords": {
+        "en": [
+          "quick prompts",
+          "shortcuts",
+          "translate",
+          "translation",
+          "explain",
+          "summarize",
+          "custom prompt",
+          "template"
+        ],
+        "zh-Hans": [
+          "快捷提示",
+          "快捷提问",
+          "翻译",
+          "中英翻译",
+          "解释",
+          "总结",
+          "自定义提示",
+          "模板",
+          "提示词",
+          "摘要",
+          "概括"
+        ]
+      },
+      "firstVersion": "1.39.0",
+      "related": [
+        "ask-leaf.passages",
+        "reader.selection",
+        "basics.languages"
+      ]
+    },
+    {
+      "id": "ask-leaf.interrupted",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "When a reply is interrupted",
+          "summary": [
+            "A dropped connection or a busy provider is tried again by itself, up to twice.",
+            "If that fails, Retry asks again with your original question and passage."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Ask Leaf › Retry, under the last reply."
+            }
+          ],
+          "default": [
+            {
+              "label": "Closing the panel",
+              "value": "Does not stop a reply. It is there when you open the chat again."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Leaving Leaf",
+              "value": "The reply goes on as long as the iPhone allows. If it is cut off, the question is asked again when you return."
+            },
+            {
+              "label": "Not retried by itself",
+              "value": "A wrong key, a billing problem or a missing model."
+            },
+            {
+              "label": "After a crash",
+              "value": "The half-written reply is kept, with “The previous reply did not finish. You can retry it.”"
+            }
+          ],
+          "kept": [
+            {
+              "label": "Sent again",
+              "value": "A retry sends the question and its passage to your AI provider once more."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.2.0, with Retry"
+            },
+            {
+              "label": "1.30.3",
+              "value": "Tries again by itself."
+            },
+            {
+              "label": "1.34.2",
+              "value": "Asks again when you return to Leaf."
+            },
+            {
+              "label": "1.38.1",
+              "value": "Replies carry on when you close the chat."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Retry"
+      ],
+      "searchWords": {
+        "en": [
+          "failed",
+          "error",
+          "retry",
+          "connection lost",
+          "timeout",
+          "stopped",
+          "interrupted",
+          "no answer",
+          "network"
+        ],
+        "zh-Hans": [
+          "失败",
+          "重试",
+          "断线",
+          "网络错误",
+          "超时",
+          "中断",
+          "没有回答",
+          "回复没完成"
+        ]
+      },
+      "firstVersion": "1.2.0",
+      "related": [
+        "ask-leaf.replies",
+        "ask-leaf.panel"
+      ]
+    },
+    {
+      "id": "ask-leaf.kept",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Where conversations are kept",
+          "summary": [
+            "Every conversation is saved on this device, with the passage you attached and the excerpts Leaf read."
+          ],
+          "where": [
+            {
+              "label": "Delete one",
+              "value": "Ask Leaf › … › Clear conversation."
+            }
+          ],
+          "default": [
+            {
+              "label": "Kept",
+              "value": "Until you clear them."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Removing a book",
+              "value": "Leaves its conversation behind. Adding the same file again brings it back."
+            },
+            {
+              "label": "Agent traces",
+              "value": "Are not cleared with a conversation. Clear them in AI settings."
+            }
+          ],
+          "kept": [
+            {
+              "label": "iCloud",
+              "value": "With iCloud sync on, conversations are copied to your sync folder, General chat included. Deletions reach your other devices too."
+            },
+            {
+              "label": "On this device only",
+              "value": "Pictures, and questions you have typed but not sent."
+            },
+            {
+              "label": "Your AI provider",
+              "value": "What it keeps follows its own policy."
+            },
+            {
+              "label": "Phone backup",
+              "value": "Conversations can be part of it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.4.0"
+            },
+            {
+              "label": "1.22.0",
+              "value": "They sync."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Clear conversation",
+        "AI settings"
+      ],
+      "searchWords": {
+        "en": [
+          "chat history",
+          "saved chats",
+          "storage",
+          "delete chat",
+          "sync chat",
+          "backup",
+          "provider retention"
+        ],
+        "zh-Hans": [
+          "聊天记录保存",
+          "对话保存在哪里",
+          "删除聊天",
+          "同步聊天",
+          "对话备份",
+          "清除记录"
+        ]
+      },
+      "firstVersion": "1.4.0",
+      "related": [
+        "ask-leaf.conversations",
+        "ask-leaf.traces",
+        "sync.items",
+        "library.removing"
+      ]
+    },
+    {
+      "id": "ask-leaf.traces",
+      "area": "ask-leaf",
+      "copy": {
+        "en": {
+          "title": "Agent traces",
+          "summary": [
+            "A detailed record of how an answer was made, for finding out what went wrong.",
+            "Each trace holds the full request: the passage, earlier messages, each search and its results."
+          ],
+          "where": [
+            {
+              "label": "See or share one",
+              "value": "Settings › AI settings › Troubleshooting › Agent traces."
+            },
+            {
+              "label": "Turn it off",
+              "value": "Record agent traces, on the same screen, then Save AI settings."
+            },
+            {
+              "label": "Delete them",
+              "value": "Agent traces › Clear."
+            }
+          ],
+          "default": [
+            {
+              "label": "Record agent traces",
+              "value": "On."
+            }
+          ],
+          "limits": [
+            {
+              "label": "How many",
+              "value": "The latest 50."
+            },
+            {
+              "label": "Which chats",
+              "value": "Only questions asked inside a book. Not the chats on the tabs, recaps or comparisons."
+            },
+            {
+              "label": "Clear conversation",
+              "value": "Does not delete traces."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "They do not sync, and leave the phone only if you copy or share one. They can be part of the phone’s backup."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.19.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "AI settings",
+        "Troubleshooting",
+        "Agent traces",
+        "Record agent traces",
+        "Save AI settings",
+        "Clear"
+      ],
+      "searchWords": {
+        "en": [
+          "trace",
+          "debug",
+          "log",
+          "troubleshooting",
+          "tokens",
+          "what was sent",
+          "record",
+          "developer"
+        ],
+        "zh-Hans": [
+          "跟踪记录",
+          "调试",
+          "日志",
+          "排查问题",
+          "发送了什么",
+          "令牌",
+          "记录"
+        ]
+      },
+      "firstVersion": "1.19.0",
+      "related": [
+        "ask-leaf.sent",
+        "ai.settings",
+        "ask-leaf.kept"
+      ]
+    }
+  ]
+}

@@ -181,8 +181,71 @@ final class FeatureGuideUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Help with Reading history"].isHittable)
     }
 
+    /// The guide as it ships: both Chinese examples, then the longest privacy pages from top to bottom.
+    func testShippedGuideFindsChineseWordsAndShowsLongPages() throws {
+        let app = try launch(shipped: true)
+        enterGuide(app)
+        XCTAssertEqual(element("guide-new-goals.reminder", in: app).value as? String, "Added in 1.78.0")
+        attachScreenshot("shipped-home-day")
+        let field = app.textFields["guide-search"]
+        for (query, id) in [("朗读", "listen.start"), ("阅读时间", "history.recording")] {
+            field.tap()
+            field.typeText(query + "\n")
+            XCTAssertTrue(element("guide-result-\(id)", in: app).isHittable, query)
+            attachScreenshot("shipped-search-\(id)")
+            element("guide-search-reset", in: app).tap()
+        }
+        for (query, id, title) in [
+            ("what leaves the device", "overview.privacy", "What leaves the device"),
+            ("what syncs", "sync.items", "What syncs"),
+            ("remind me to read", "goals.reminder", "Reminder"),
+        ] {
+            field.tap()
+            field.typeText(query + "\n")
+            let row = element("guide-result-\(id)", in: app)
+            scrollTo(row, in: app)
+            row.tap()
+            XCTAssertEqual(element("guide-entry-title", in: app).label, title)
+            readThrough(id, in: app)
+            back(app)
+            element("guide-search-reset", in: app).tap()
+        }
+    }
+
+    func testShippedGuideAtLargestTextInNight() throws {
+        let app = try launch(theme: "night", largeText: true, shipped: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        field.tap()
+        field.typeText("朗读\n")
+        attachScreenshot("shipped-search-night-ax5")
+        let row = element("guide-result-listen.start", in: app)
+        scrollTo(row, in: app)
+        row.tap()
+        XCTAssertEqual(element("guide-entry-title", in: app).label, "Listen")
+        readThrough("listen.start-ax5", in: app)
+    }
+
+    /// Opens More detail when the entry has it, and keeps a screenshot of each screenful.
+    private func readThrough(_ name: String, in app: XCUIApplication) {
+        let detail = app.buttons.containing(.staticText, identifier: "More detail").firstMatch
+        var opened = false
+        for page in 1...14 {
+            if !opened, detail.exists, detail.isHittable {
+                detail.tap()
+                opened = true
+            }
+            attachScreenshot("shipped-\(name)-\(page)")
+            let related = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'guide-related-'"))
+            let last = related.count > 0 ? related.element(boundBy: related.count - 1) : nil
+            if let last, last.exists, last.isHittable { return }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTFail("\(name) did not reach its related entries")
+    }
+
     private func launch(theme: String = "day", largeText: Bool = false, longResults: Bool = false,
-                        probes: Bool = false, geometry: Bool = false) throws -> XCUIApplication {
+                        probes: Bool = false, geometry: Bool = false, shipped: Bool = false) throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-testing"]
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
@@ -191,7 +254,7 @@ final class FeatureGuideUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_GUIDE_LARGE_TEXT"] = largeText ? "1" : "0"
         app.launchEnvironment["LEAF_UI_GUIDE_PROBES"] = probes ? "1" : "0"
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = geometry ? "1" : "0"
-        app.launchEnvironment["LEAF_UI_GUIDE_FIXTURES"] = try fixtures(longResults: longResults)
+        if !shipped { app.launchEnvironment["LEAF_UI_GUIDE_FIXTURES"] = try fixtures(longResults: longResults) }
         app.launch()
         return app
     }

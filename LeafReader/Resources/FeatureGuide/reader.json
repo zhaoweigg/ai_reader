@@ -1,0 +1,1662 @@
+{
+  "area": "reader",
+  "entries": [
+    {
+      "id": "reader.formats",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Formats",
+          "summary": [
+            "Leaf opens books without copy protection in most common formats.",
+            "Reading a downloaded book sends nothing off the phone."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › tap a book."
+            }
+          ],
+          "default": [
+            {
+              "label": "How a book opens",
+              "value": "At your saved place, or at the start of a new book."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Not supported",
+              "value": "Copy-protected books, KFX, CBR, DjVu and Word files."
+            },
+            {
+              "label": "Pictures only",
+              "value": "Comics and scanned PDFs have no text, so there is no search, selection or Listen."
+            },
+            {
+              "label": "Plain text files",
+              "value": "TXT, Markdown and HTML files are read as UTF-8. A file saved in another encoding, such as GBK, shows wrong characters."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The book file, exactly as you imported it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What to know about each",
+              "values": [
+                {
+                  "label": "EPUB",
+                  "value": "Ordinary and fixed-layout books."
+                },
+                {
+                  "label": "MOBI, AZW, AZW3, PRC",
+                  "value": "Kindle files without copy protection. Protected files are refused."
+                },
+                {
+                  "label": "FB2, FBZ",
+                  "value": "FictionBook, zipped or not."
+                },
+                {
+                  "label": "CBZ",
+                  "value": "Comics."
+                },
+                {
+                  "label": "TXT, Markdown",
+                  "value": "Markdown shows headings, bold, code, quotes and bullets, but not italics, links, numbered lists or tables."
+                },
+                {
+                  "label": "HTML",
+                  "value": "One page. Scripts and outside links are removed."
+                },
+                {
+                  "label": "RTF",
+                  "value": "Text only; its formatting is lost."
+                },
+                {
+                  "label": "PDF",
+                  "value": "Its own layout. See PDFs."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "formats",
+          "file types",
+          "epub",
+          "kindle",
+          "mobi",
+          "azw3",
+          "pdf",
+          "comic",
+          "cbz",
+          "fb2",
+          "txt",
+          "drm",
+          "protected book",
+          "garbled text",
+          "encoding",
+          "cannot open",
+          "book won't open"
+        ],
+        "zh-Hans": [
+          "格式",
+          "支持的格式",
+          "电子书",
+          "漫画",
+          "文本文件",
+          "加密",
+          "版权保护",
+          "乱码",
+          "编码",
+          "打不开",
+          "打不开书"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "library.adding",
+        "reader.pdf"
+      ]
+    },
+    {
+      "id": "reader.touch",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Touch",
+          "summary": [
+            "Tap the middle of the page to show or hide the controls.",
+            "In Pages, tap near the left or right edge to turn the page, or swipe sideways."
+          ],
+          "where": [
+            {
+              "label": "Pages",
+              "value": "The outer 30% of each side turns the page. A swipe past a chapter’s last page opens the next chapter."
+            },
+            {
+              "label": "Scroll",
+              "value": "Swipe up and down. Any tap shows or hides the controls."
+            },
+            {
+              "label": "PDF",
+              "value": "One long strip of pages. Swipe to scroll, tap the edges to change page, pinch to zoom."
+            },
+            {
+              "label": "Touch and hold",
+              "value": "Selects text and brings up Leaf’s action bar."
+            }
+          ],
+          "default": [
+            {
+              "label": "Edge taps",
+              "value": "On in Pages."
+            }
+          ],
+          "limits": [
+            {
+              "label": "While Ask Leaf is open",
+              "value": "Every tap shows or hides the controls. Edge taps do not turn pages."
+            },
+            {
+              "label": "Comics and fixed-layout books",
+              "value": "Edge taps turn pages only while Reading flow is set to Pages. They do not turn by swiping."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "Taps and swipes are not recorded, unless you turn on Record reader touches."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.0.5",
+              "value": "Tap the middle to show or hide the controls."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Pages",
+        "Scroll",
+        "Ask Leaf"
+      ],
+      "searchWords": {
+        "en": [
+          "tap",
+          "swipe",
+          "turn page",
+          "next page",
+          "gesture",
+          "edges",
+          "zoom",
+          "pinch",
+          "full screen",
+          "hide buttons"
+        ],
+        "zh-Hans": [
+          "翻页",
+          "点击",
+          "滑动",
+          "手势",
+          "下一页",
+          "上一页",
+          "缩放",
+          "隐藏按钮",
+          "全屏"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.controls",
+        "reader.flow",
+        "reader.selection"
+      ]
+    },
+    {
+      "id": "reader.controls",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "The controls",
+          "summary": [
+            "A tap on the page brings up a bar at the top and a bar at the bottom.",
+            "The slider shows how far you are and takes you anywhere in the book when you let go."
+          ],
+          "where": [
+            {
+              "label": "Top bar",
+              "value": "The down arrow closes the book. Then the title and current chapter, and the bookmark button."
+            },
+            {
+              "label": "Slider row",
+              "value": "Previous page, the slider, the percentage, next page. Today's portion has a line above it in books that support it."
+            },
+            {
+              "label": "Bottom row",
+              "value": "Contents, Saved, Places, Listen and Appearance."
+            }
+          ],
+          "default": [
+            {
+              "label": "Hidden",
+              "value": "The controls stay out of the way until you tap."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Places",
+              "value": "Shown only when Where I read is on and this book has places."
+            },
+            {
+              "label": "Percentage",
+              "value": "Stops at 99% until the book is Finished."
+            },
+            {
+              "label": "While Ask Leaf is open",
+              "value": "Ask Leaf covers the bottom row. For a book in a series, a Contents button joins the top bar."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing of its own",
+              "value": "The slider moves your place, and your place is saved with the book."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.62.1",
+              "value": "Places."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Contents",
+        "Saved",
+        "Places",
+        "Listen",
+        "Appearance"
+      ],
+      "searchWords": {
+        "en": [
+          "toolbar",
+          "menu",
+          "buttons",
+          "progress bar",
+          "slider",
+          "percent",
+          "close book",
+          "back to library",
+          "jump"
+        ],
+        "zh-Hans": [
+          "工具栏",
+          "菜单",
+          "按钮",
+          "进度条",
+          "进度",
+          "百分比",
+          "关闭书",
+          "返回书库",
+          "跳转",
+          "滑块"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.touch",
+        "reader.way-back",
+        "portion.library"
+      ]
+    },
+    {
+      "id": "reader.flow",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Pages or Scroll",
+          "summary": [
+            "Pages turns one page at a time. Scroll runs the chapters together as one long page."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › tap the page › Appearance › Layout › Reading flow."
+            },
+            {
+              "label": "Also",
+              "value": "Settings › Reading flow."
+            }
+          ],
+          "default": [
+            {
+              "label": "Reading flow",
+              "value": "Pages."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Scroll",
+              "value": "A thin divider marks each new chapter: “Next Chapter”, or 下一章 in a Chinese book."
+            },
+            {
+              "label": "PDFs and comics",
+              "value": "Keep their own layout whichever you choose."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One choice for all books",
+              "value": "It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.4"
+            },
+            {
+              "label": "1.9.15",
+              "value": "Chapters run on without a break in Scroll."
+            },
+            {
+              "label": "1.14.9",
+              "value": "Chapter dividers."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading flow",
+        "Pages",
+        "Scroll",
+        "Layout",
+        "Appearance"
+      ],
+      "searchWords": {
+        "en": [
+          "scroll",
+          "pages",
+          "page turning",
+          "vertical",
+          "continuous",
+          "horizontal",
+          "swipe up",
+          "reading mode"
+        ],
+        "zh-Hans": [
+          "滚动",
+          "分页",
+          "翻页方式",
+          "上下滑动",
+          "左右翻页",
+          "连续阅读",
+          "阅读模式",
+          "竖向"
+        ]
+      },
+      "firstVersion": "1.0.4",
+      "related": [
+        "reader.touch",
+        "reader.appearance",
+        "reader.pdf"
+      ]
+    },
+    {
+      "id": "reader.appearance",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Appearance",
+          "summary": [
+            "Set the text size, typeface, spacing and margins while you watch the page change.",
+            "Your choices apply to every book at once, not to one book."
+          ],
+          "where": [
+            {
+              "label": "In a book",
+              "value": "Reader › tap the page › Appearance, then Font, Layout or Themes."
+            },
+            {
+              "label": "Anywhere",
+              "value": "The same controls are at the top of the Settings tab."
+            },
+            {
+              "label": "Fine adjustment",
+              "value": "Appearance › Layout › Fine tuning."
+            }
+          ],
+          "default": [
+            {
+              "label": "Text",
+              "value": "Text size 19 pt, Bold text off, Typeface Georgia."
+            },
+            {
+              "label": "Spacing",
+              "value": "Line spacing Standard (1.65), paragraph spacing 0.65."
+            },
+            {
+              "label": "Margins",
+              "value": "Standard: 20 pt at the sides, 12 pt at the top and bottom."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Not changed",
+              "value": "PDFs, comics and fixed-layout books keep their own look."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "All of these choices. They sync when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.24.0",
+              "value": "The four Chinese typefaces."
+            },
+            {
+              "label": "1.32.0",
+              "value": "Bold text."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What you can choose",
+              "values": [
+                {
+                  "label": "Text size",
+                  "value": "12 to 32 pt."
+                },
+                {
+                  "label": "Typeface",
+                  "value": "Georgia, Palatino, System, 霞鹜文楷, 思源宋体, 霞鹜新致宋 and 霞鹜新晰黑."
+                },
+                {
+                  "label": "Line spacing",
+                  "value": "Tight, Standard or Loose. Fine tuning goes from 1.10 to 2.20."
+                },
+                {
+                  "label": "Paragraph spacing",
+                  "value": "0 to 1.50, in Fine tuning."
+                },
+                {
+                  "label": "Margins",
+                  "value": "Narrow, Standard or Wide. Fine tuning: sides 8 to 48 pt, top and bottom 0 to 48 pt."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Appearance",
+        "Font",
+        "Layout",
+        "Themes",
+        "Text size",
+        "Bold text",
+        "Typeface",
+        "Line spacing",
+        "Margins",
+        "Fine tuning"
+      ],
+      "searchWords": {
+        "en": [
+          "font",
+          "font size",
+          "bigger text",
+          "text size",
+          "bold",
+          "typeface",
+          "line spacing",
+          "margins",
+          "layout",
+          "aa",
+          "style"
+        ],
+        "zh-Hans": [
+          "字体",
+          "字号",
+          "字体大小",
+          "放大字",
+          "加粗",
+          "粗体",
+          "行距",
+          "段距",
+          "页边距",
+          "边距",
+          "排版",
+          "外观",
+          "宋体",
+          "楷体",
+          "黑体",
+          "间距"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.themes",
+        "settings.presets",
+        "reader.flow",
+        "sync.items"
+      ]
+    },
+    {
+      "id": "reader.themes",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Themes",
+          "summary": [
+            "Seven color themes: Day, Paper, Night, Sepia, Sage, Dusk and Black.",
+            "A theme colors the whole app: the page, the Library, menus and Ask Leaf."
+          ],
+          "where": [
+            {
+              "label": "In a book",
+              "value": "Reader › tap the page › Appearance › Themes."
+            },
+            {
+              "label": "In Settings",
+              "value": "Settings › App theme."
+            },
+            {
+              "label": "Quickly",
+              "value": "The small palette button riding on the Ask Leaf button opens a ring of the seven."
+            }
+          ],
+          "default": [
+            {
+              "label": "App theme",
+              "value": "Day."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Pictures",
+              "value": "PDF pages and comic artwork keep their own colors."
+            },
+            {
+              "label": "Quotes",
+              "value": "Quoted blocks have a muted sage tint in every theme. In dark themes, text that would be too faint is recolored."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One choice",
+              "value": "It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0, with Day, Paper and Night"
+            },
+            {
+              "label": "1.9.0",
+              "value": "Six themes, across the whole app."
+            },
+            {
+              "label": "1.26.0",
+              "value": "Black."
+            },
+            {
+              "label": "1.34.0",
+              "value": "The palette button."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Themes",
+        "App theme",
+        "Day",
+        "Paper",
+        "Night",
+        "Sepia",
+        "Sage",
+        "Dusk",
+        "Black"
+      ],
+      "searchWords": {
+        "en": [
+          "theme",
+          "dark mode",
+          "night mode",
+          "colour",
+          "color",
+          "background",
+          "sepia",
+          "black",
+          "oled",
+          "eye comfort",
+          "palette"
+        ],
+        "zh-Hans": [
+          "主题",
+          "夜间模式",
+          "深色模式",
+          "黑色",
+          "背景颜色",
+          "护眼",
+          "颜色",
+          "配色",
+          "皮肤",
+          "白天"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "settings.theme",
+        "ask-leaf.button",
+        "settings.presets"
+      ]
+    },
+    {
+      "id": "reader.contents",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Contents",
+          "summary": [
+            "The book’s own table of contents, with the chapter you are in marked Reading here."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › tap the page › Contents."
+            },
+            {
+              "label": "Find your chapter",
+              "value": "The Reading here button at the top left scrolls the list back to it."
+            },
+            {
+              "label": "Its series",
+              "value": "View series is at the top for a book in a series."
+            }
+          ],
+          "default": [
+            {
+              "label": "Opens at",
+              "value": "The chapter you are reading."
+            }
+          ],
+          "limits": [
+            {
+              "label": "TXT, Markdown, HTML and RTF",
+              "value": "The list is the headings in the file."
+            },
+            {
+              "label": "PDF",
+              "value": "A plain list of pages. The PDF’s own outline is not used."
+            },
+            {
+              "label": "No list in the book",
+              "value": "“No table of contents”. Use the slider instead."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "The list is read from the book each time you open it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.21.12",
+              "value": "Your current chapter is marked."
+            },
+            {
+              "label": "1.30.0",
+              "value": "The Reading here button."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Contents",
+        "Reading here",
+        "View series"
+      ],
+      "searchWords": {
+        "en": [
+          "table of contents",
+          "toc",
+          "chapters",
+          "chapter list",
+          "jump to chapter",
+          "outline",
+          "reading here"
+        ],
+        "zh-Hans": [
+          "目录",
+          "章节",
+          "章节列表",
+          "跳到章节",
+          "当前章节",
+          "大纲"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.search",
+        "reader.way-back",
+        "library.series"
+      ]
+    },
+    {
+      "id": "reader.search",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Search in the book",
+          "summary": [
+            "Find a word or phrase anywhere in the open book."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › tap the page › Contents › Search this book. Type, then press Search on the keyboard."
+            }
+          ],
+          "default": [
+            {
+              "label": "Where it looks",
+              "value": "The whole book, not only the part you have read."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Results",
+              "value": "Up to 200, each with its chapter and a line of text. Capitals make no difference."
+            },
+            {
+              "label": "PDF",
+              "value": "A result opens its page, not the exact line."
+            },
+            {
+              "label": "No text",
+              "value": "Comics and scanned PDFs have nothing to search."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Private",
+              "value": "The search runs on the phone. Nothing is sent or saved."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.65.2",
+              "value": "Moved into Contents."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Contents",
+        "Search this book"
+      ],
+      "searchWords": {
+        "en": [
+          "search",
+          "find in book",
+          "find text",
+          "look for a word",
+          "phrase",
+          "results"
+        ],
+        "zh-Hans": [
+          "搜索",
+          "书内搜索",
+          "全文搜索",
+          "查找",
+          "找词",
+          "查找文字",
+          "搜索本书"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.mentions",
+        "library.search",
+        "notes.tab",
+        "reader.way-back"
+      ]
+    },
+    {
+      "id": "reader.way-back",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "The way back",
+          "summary": [
+            "After a jump, a small button at the bottom left takes you back to where you were, for example “Back to 41%”."
+          ],
+          "where": [
+            {
+              "label": "When it appears",
+              "value": "After the slider, a Contents entry, a search result, a saved place, Read from here, or a footnote’s Show in book."
+            },
+            {
+              "label": "After Earlier mentions",
+              "value": "The button says Return to reading."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always on",
+              "value": "There is no setting."
+            }
+          ],
+          "limits": [
+            {
+              "label": "One place",
+              "value": "It keeps only the first place you left."
+            },
+            {
+              "label": "Links",
+              "value": "Following an ordinary link inside the book leaves no way back."
+            },
+            {
+              "label": "It goes away",
+              "value": "When you tap it, dismiss it, or arrive back by yourself."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Not kept",
+              "value": "It is gone once you close the book."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.28.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Return to reading",
+        "Show in book",
+        "Read from here"
+      ],
+      "searchWords": {
+        "en": [
+          "go back",
+          "back button",
+          "return",
+          "lost my place",
+          "undo jump",
+          "back to"
+        ],
+        "zh-Hans": [
+          "返回",
+          "回到原处",
+          "回到刚才",
+          "跳回",
+          "返回阅读位置",
+          "找不到位置"
+        ]
+      },
+      "firstVersion": "1.28.0",
+      "related": [
+        "reader.controls",
+        "reader.links",
+        "reader.place"
+      ]
+    },
+    {
+      "id": "reader.footnotes",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Footnotes",
+          "summary": [
+            "Tap a footnote number to read the note in a small sheet, without leaving the page."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › tap the footnote’s number or mark."
+            },
+            {
+              "label": "Go to the note",
+              "value": "Show in book opens the note where it stands and leaves a way back."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always on",
+              "value": "There is no setting. The sheet opens at half height."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Long notes",
+              "value": "The sheet shows the first 4,000 characters."
+            },
+            {
+              "label": "PDF",
+              "value": "Footnotes do not open this way in PDFs."
+            },
+            {
+              "label": "Unusual books",
+              "value": "If Leaf cannot tell that a link is a footnote, it follows it as an ordinary link."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "The note is read from the book on your phone."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.49.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Show in book"
+      ],
+      "searchWords": {
+        "en": [
+          "footnote",
+          "endnote",
+          "note number",
+          "reference",
+          "annotation number",
+          "peek"
+        ],
+        "zh-Hans": [
+          "脚注",
+          "注释",
+          "尾注",
+          "注脚",
+          "弹出注释",
+          "角标"
+        ]
+      },
+      "firstVersion": "1.49.0",
+      "related": [
+        "reader.links",
+        "reader.way-back"
+      ]
+    },
+    {
+      "id": "reader.links",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Links",
+          "summary": [
+            "A link to another place in the book is followed. A link to a website does nothing."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › tap a link in the text."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always on",
+              "value": "There is no setting."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Websites",
+              "value": "The reader never opens the web."
+            },
+            {
+              "label": "No way back",
+              "value": "An ordinary link moves the page without leaving a way back."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "No address is opened, sent or saved."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "link",
+          "hyperlink",
+          "website",
+          "url",
+          "cross reference",
+          "browser"
+        ],
+        "zh-Hans": [
+          "链接",
+          "超链接",
+          "网址",
+          "网页",
+          "跳转"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.footnotes",
+        "reader.way-back"
+      ]
+    },
+    {
+      "id": "reader.selection",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Selecting text",
+          "summary": [
+            "Touch and hold a word to select it. Leaf’s action bar appears beside the selection.",
+            "Translate sends the passage to your AI provider as soon as you tap it. Ask Leaf attaches the passage and waits for your question, but a quick prompt sends at once."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › touch and hold text, then drag the handles."
+            }
+          ],
+          "default": [
+            {
+              "label": "Highlight color",
+              "value": "Yellow."
+            }
+          ],
+          "limits": [
+            {
+              "label": "A missing button",
+              "value": "Listen needs a place Leaf can start from. Highlight, Note, Voice and Earlier mentions need a passage Leaf can find again in the book."
+            },
+            {
+              "label": "Look Up and Earlier mentions",
+              "value": "For one to four words, 24 characters at most."
+            },
+            {
+              "label": "Where it works",
+              "value": "Every book with real text, PDFs included."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent",
+              "value": "Only Ask Leaf and Translate send text, and only to the AI provider you set up. The other buttons keep it on the phone."
+            },
+            {
+              "label": "Look Up",
+              "value": "Opens the iPhone’s own dictionary."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.7.0, for asking about a passage"
+            },
+            {
+              "label": "1.14.5",
+              "value": "The action bar."
+            },
+            {
+              "label": "1.39.0",
+              "value": "Translate."
+            },
+            {
+              "label": "1.50.0",
+              "value": "Look Up."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What each button does",
+              "values": [
+                {
+                  "label": "Ask Leaf",
+                  "value": "Opens the chat with the passage attached."
+                },
+                {
+                  "label": "Listen",
+                  "value": "Starts reading aloud from the selection."
+                },
+                {
+                  "label": "Translate",
+                  "value": "Asks your AI to translate it: Chinese into English, anything else into Simplified Chinese."
+                },
+                {
+                  "label": "Highlight",
+                  "value": "Saves a yellow highlight at once."
+                },
+                {
+                  "label": "Note",
+                  "value": "Opens the note sheet for the passage."
+                },
+                {
+                  "label": "Voice",
+                  "value": "Opens the note sheet ready to record."
+                },
+                {
+                  "label": "Copy",
+                  "value": "Copies the text."
+                },
+                {
+                  "label": "Look Up",
+                  "value": "Shows the iPhone’s dictionary."
+                },
+                {
+                  "label": "Earlier mentions",
+                  "value": "Lists earlier places in the book with the same words."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Ask Leaf",
+        "Listen",
+        "Translate",
+        "Highlight",
+        "Note",
+        "Voice",
+        "Copy",
+        "Look Up",
+        "Earlier mentions"
+      ],
+      "searchWords": {
+        "en": [
+          "select",
+          "copy",
+          "translate",
+          "dictionary",
+          "look up",
+          "define",
+          "highlight",
+          "long press",
+          "touch and hold",
+          "action bar"
+        ],
+        "zh-Hans": [
+          "选中",
+          "选择文字",
+          "长按",
+          "复制",
+          "翻译",
+          "查词",
+          "词典",
+          "字典",
+          "划线",
+          "划词",
+          "生词",
+          "单词",
+          "词汇"
+        ]
+      },
+      "firstVersion": "1.7.0",
+      "related": [
+        "notes.highlights",
+        "reader.mentions",
+        "ask-leaf.sent",
+        "voice.recording"
+      ]
+    },
+    {
+      "id": "reader.mentions",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Earlier mentions",
+          "summary": [
+            "Select a name or word to see up to six earlier places where it appears, nearest first.",
+            "Tap one to go there; Return to reading brings you back."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › select one to four words › Earlier mentions."
+            }
+          ],
+          "default": [
+            {
+              "label": "Where it looks",
+              "value": "Only before your selection, so it does not show what comes later."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Exact match",
+              "value": "Including capitals, so “leaf” does not find “Leaf”."
+            },
+            {
+              "label": "How far back",
+              "value": "Up to 64 sections of a book, or 64 pages of a PDF. Leaf says when there may be more."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Private",
+              "value": "The search runs on the phone. No AI is used and nothing is saved."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.54.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Earlier mentions",
+        "Return to reading"
+      ],
+      "searchWords": {
+        "en": [
+          "earlier mentions",
+          "who is this",
+          "character",
+          "name",
+          "previous appearance",
+          "first mentioned",
+          "x-ray"
+        ],
+        "zh-Hans": [
+          "之前出现",
+          "前文提到",
+          "人物",
+          "这是谁",
+          "名字",
+          "出现过",
+          "前文"
+        ]
+      },
+      "firstVersion": "1.54.0",
+      "related": [
+        "reader.selection",
+        "reader.search",
+        "ask-leaf.recap"
+      ]
+    },
+    {
+      "id": "reader.place",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Your place, and finishing",
+          "summary": [
+            "Leaf saves your place as you read and when you close the book.",
+            "The place is tied to the text, so a new type size or turning the phone keeps your passage."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Nothing to do. Open the book again to carry on."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always on",
+              "value": "Your place is always kept."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Finished",
+              "value": "Set when you read to the end: 99.5% of a book, or the last page of a PDF."
+            },
+            {
+              "label": "Does not finish a book",
+              "value": "Jumping to the end, or listening to it."
+            },
+            {
+              "label": "One-page PDFs",
+              "value": "Use Mark as finished in the Library."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved with the book",
+              "value": "On this device. It syncs when iCloud sync is on, and the most recent place wins."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Mark as finished"
+      ],
+      "searchWords": {
+        "en": [
+          "reading position",
+          "progress",
+          "save place",
+          "resume",
+          "where was i",
+          "finish",
+          "complete",
+          "percentage"
+        ],
+        "zh-Hans": [
+          "阅读位置",
+          "进度",
+          "自动保存",
+          "上次读到",
+          "续读",
+          "读完",
+          "百分比"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "library.finished",
+        "sync.conflicts",
+        "portion.mark"
+      ]
+    },
+    {
+      "id": "reader.pdf",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "PDFs",
+          "summary": [
+            "A PDF keeps its own page layout and colors. Only the space around the page takes your theme.",
+            "Bookmarks, search, highlights, notes, Export, Listen and Today's portion all work."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › tap a PDF."
+            }
+          ],
+          "default": [
+            {
+              "label": "Zoom",
+              "value": "The page fits the width of the screen."
+            }
+          ],
+          "limits": [
+            {
+              "label": "No effect",
+              "value": "Text size, typeface, margins, and Pages or Scroll."
+            },
+            {
+              "label": "Works by page",
+              "value": "Contents is a list of pages, a search result opens its page, and your place is saved by page."
+            },
+            {
+              "label": "Not available",
+              "value": "Footnotes in a small sheet, and Recap."
+            },
+            {
+              "label": "Scanned PDFs",
+              "value": "Pictures of pages have no text to search, select or hear."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Password",
+              "value": "“Unlock this PDF” asks for it each time you open the book. Leaf does not store it."
+            },
+            {
+              "label": "Your marks",
+              "value": "Highlights are kept beside the book. The PDF file is never changed."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Unlock this PDF",
+        "Export",
+        "Listen"
+      ],
+      "searchWords": {
+        "en": [
+          "pdf",
+          "password",
+          "locked pdf",
+          "scanned",
+          "zoom",
+          "page numbers"
+        ],
+        "zh-Hans": [
+          "密码",
+          "加密",
+          "扫描版",
+          "影印",
+          "页码",
+          "放大"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.formats",
+        "reader.touch",
+        "portion.books"
+      ]
+    },
+    {
+      "id": "reader.next-volume",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "At the end of a volume",
+          "summary": [
+            "When you reach the end of a book in a series, a small card offers the next volume."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › the end of the book › Open."
+            },
+            {
+              "label": "If the file is in iCloud",
+              "value": "The card offers Download. You can keep reading meanwhile."
+            },
+            {
+              "label": "To set it up",
+              "value": "Add the books to a series in the Library."
+            }
+          ],
+          "default": [
+            {
+              "label": "The card",
+              "value": "Shown until you open the next volume or dismiss it."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Only your own books",
+              "value": "The next volume has to be in your Library, in the same series."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing new",
+              "value": "It uses the series you made. Dismissing the card is not a setting."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.57.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Open",
+        "Download"
+      ],
+      "searchWords": {
+        "en": [
+          "next book",
+          "next volume",
+          "sequel",
+          "series",
+          "continue series",
+          "end of book"
+        ],
+        "zh-Hans": [
+          "下一卷",
+          "下一册",
+          "下一本",
+          "续集",
+          "系列",
+          "下册"
+        ]
+      },
+      "firstVersion": "1.57.0",
+      "related": [
+        "library.series",
+        "library.finished"
+      ]
+    },
+    {
+      "id": "reader.touch-recording",
+      "area": "reader",
+      "copy": {
+        "en": {
+          "title": "Record reader touches",
+          "summary": [
+            "Records scroll positions and touch timings to help track down scrolling and tap problems. It never records the book’s text.",
+            "Nothing leaves the phone unless you share the recording yourself."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Diagnostics › Record reader touches."
+            },
+            {
+              "label": "Share or delete",
+              "value": "Share recording and Clear recording are beside it."
+            }
+          ],
+          "default": [
+            {
+              "label": "Record reader touches",
+              "value": "Off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Size",
+              "value": "Keeps the newest 8,000 events."
+            },
+            {
+              "label": "It stays on",
+              "value": "Until you turn it off, or for a year at most."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "One file. It does not sync."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.2"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Diagnostics",
+        "Record reader touches",
+        "Share recording",
+        "Clear recording"
+      ],
+      "searchWords": {
+        "en": [
+          "diagnostics",
+          "debug",
+          "log",
+          "problem",
+          "bug report",
+          "record",
+          "touch log",
+          "touch recorder"
+        ],
+        "zh-Hans": [
+          "诊断",
+          "日志",
+          "记录触摸",
+          "问题反馈",
+          "调试",
+          "录制"
+        ]
+      },
+      "firstVersion": "1.22.2",
+      "related": [
+        "settings.diagnostics",
+        "reader.touch"
+      ]
+    }
+  ]
+}

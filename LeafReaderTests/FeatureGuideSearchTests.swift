@@ -59,6 +59,9 @@ final class FeatureGuideSearchTests: XCTestCase {
         XCTAssertEqual(search(entries, for: "readinghistory"), ["history"])
         XCTAssertEqual(search(entries, for: "ｶﾀｶﾅ"), ["notes"])
         XCTAssertEqual(search(entries, for: "oﬃce"), ["notes"])
+        let stop = try [entry("stop", title: "Today's stop"), entry("finish", title: "A book’s last page")]
+        XCTAssertEqual(search(stop, for: "today’s stop"), ["stop"])
+        XCTAssertEqual(search(stop, for: "book's last"), ["finish"])
         XCTAssertTrue(FeatureGuideSearch.isEmpty(" \n\t　"))
         XCTAssertEqual(search(entries, for: "archive"), [])
     }

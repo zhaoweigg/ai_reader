@@ -30,6 +30,9 @@ targets:
       - path: LeafReader/Resources/Places
         type: folder
         buildPhase: resources
+      - path: LeafReader/Resources/FeatureGuide
+        type: folder
+        buildPhase: resources
     info:
       path: LeafReader/Info.plist
       properties:

@@ -73,6 +73,8 @@ struct FeatureGuideSearch {
     private static func normalize(_ text: String) -> String {
         text.precomposedStringWithCompatibilityMapping
             .folding(options: [.caseInsensitive], locale: searchLocale)
+            // The iPhone keyboard types a curly apostrophe; some control labels have a straight one.
+            .replacingOccurrences(of: "’", with: "'")
             .split(whereSeparator: \.isWhitespace)
             .joined(separator: " ")
     }

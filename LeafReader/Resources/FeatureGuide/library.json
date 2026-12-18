@@ -1,0 +1,1249 @@
+{
+  "area": "library",
+  "entries": [
+    {
+      "id": "library.adding",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Adding books",
+          "summary": [
+            "Import opens the Files picker, where you can choose several book files at once.",
+            "Leaf copies each file into its own folder and never changes your original."
+          ],
+          "where": [
+            {
+              "label": "From Files",
+              "value": "Library › Import (the + button, top right)."
+            },
+            {
+              "label": "From another app",
+              "value": "Choose Leaf when Files or another app offers to open a book file. Leaf has no share-sheet extension of its own."
+            },
+            {
+              "label": "From Discover",
+              "value": "Download a book with your Z-Library account, or add a free Project Gutenberg book."
+            },
+            {
+              "label": "From another device",
+              "value": "With iCloud sync on, a book you added elsewhere downloads by itself. If it shows a cloud badge, tap it to download."
+            }
+          ],
+          "default": [
+            {
+              "label": "Sample books",
+              "value": "Four are added the first time Leaf runs: an EPUB, an FB2, a PDF and a TXT. Remove them like any other book."
+            }
+          ],
+          "limits": [
+            {
+              "label": "File types",
+              "value": "EPUB, PDF, MOBI, AZW, AZW3, PRC, FB2, FBZ, CBZ, TXT, Markdown, HTML and RTF."
+            },
+            {
+              "label": "Size",
+              "value": "Up to 100 MB a book."
+            },
+            {
+              "label": "Refused",
+              "value": "An empty file, an unreadable PDF or an unsupported type, with a message. A ZIP file opens only when it is an FB2 book (.fb2.zip)."
+            },
+            {
+              "label": "The same book twice",
+              "value": "Leaf recognizes a file by its contents, whatever its name: “This book is already in your library.”"
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The book file in Leaf’s folder. The title, author and cover are read from the file on the device."
+            },
+            {
+              "label": "What is sent",
+              "value": "Importing a file sends nothing. With iCloud sync on, the book is also copied to your sync folder."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Import"
+      ],
+      "searchWords": {
+        "en": [
+          "add a book",
+          "import",
+          "upload",
+          "open file",
+          "files app",
+          "epub",
+          "pdf",
+          "mobi",
+          "kindle",
+          "azw3",
+          "txt",
+          "add books",
+          "sample books",
+          "duplicate"
+        ],
+        "zh-Hans": [
+          "导入",
+          "添加书籍",
+          "加书",
+          "上传",
+          "打开文件",
+          "本地书",
+          "电子书格式",
+          "文件",
+          "样书",
+          "重复"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.formats",
+        "library.removing",
+        "discover.adding",
+        "sync.icloud"
+      ]
+    },
+    {
+      "id": "library.tiles",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Shortcut tiles",
+          "summary": [
+            "One row of buttons at the top of the Library leads to your reading goal, Reading places, Series and Reading statistics.",
+            "Swipe the row sideways to see them all."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library, under the heading."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always there",
+              "value": "Reading places, Series and Reading statistics."
+            },
+            {
+              "label": "Reading goal",
+              "value": "Appears when this year has a books goal and its Show on Library switch is on for this device."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Order",
+              "value": "The tiles cannot be rearranged or hidden, apart from the goal."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing of its own",
+              "value": "Each tile only opens its screen."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.63.3, as one row"
+            },
+            {
+              "label": "Before that",
+              "value": "Reading places 1.61.0 and Series 1.63.0 had their own buttons. Reading statistics joined in 1.74.0 and the goal in 1.76.0."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading places",
+        "Reading statistics",
+        "Show on Library"
+      ],
+      "searchWords": {
+        "en": [
+          "shortcuts",
+          "tiles",
+          "buttons at the top",
+          "row",
+          "library top",
+          "quick links"
+        ],
+        "zh-Hans": [
+          "快捷方式",
+          "快捷入口",
+          "顶部按钮",
+          "磁贴",
+          "书库顶部"
+        ]
+      },
+      "firstVersion": "1.63.3",
+      "related": [
+        "goals.books-progress",
+        "places.library",
+        "library.series",
+        "history.statistics"
+      ]
+    },
+    {
+      "id": "library.continue",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Continue reading",
+          "summary": [
+            "A shelf of the books you are in the middle of, most recently read first.",
+            "Only page turns, scrolling and listening move a book up the shelf; jumping about in it does not."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › Continue reading."
+            },
+            {
+              "label": "For one book",
+              "value": "Touch and hold a card: Mark as finished, Remove from Continue reading, About this book, Where I read or View series. The last two appear when they apply."
+            }
+          ],
+          "default": [
+            {
+              "label": "On the shelf",
+              "value": "Every book you have opened and not finished. With none in progress it suggests an unopened book: “A good place to begin”."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Cards",
+              "value": "Up to six, then a See all card."
+            },
+            {
+              "label": "Undo",
+              "value": "After you mark a book finished or take it off the shelf here, Undo stays at the top for 6 seconds."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved with the book",
+              "value": "The last time you read it and whether you took it off the shelf. Both sync when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0, as a card for one book"
+            },
+            {
+              "label": "1.60.0",
+              "value": "The shelf with every book in progress, Mark as finished and Remove from Continue reading."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "On each card",
+              "values": [
+                {
+                  "label": "Status",
+                  "value": "“Just started”, a percentage such as “34% read”, or “Almost done” from 95%."
+                },
+                {
+                  "label": "Today's portion",
+                  "value": "A book with a finish date shows a second line, such as today’s stop or “Finish by 20 Dec”."
+                },
+                {
+                  "label": "Take it off the shelf",
+                  "value": "The book, its place and its notes stay. Reading it again brings it back."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Continue reading",
+        "Mark as finished",
+        "Remove from Continue reading",
+        "See all",
+        "Undo",
+        "A good place to begin",
+        "About this book",
+        "Where I read",
+        "View series"
+      ],
+      "searchWords": {
+        "en": [
+          "continue reading",
+          "currently reading",
+          "in progress",
+          "recent books",
+          "resume",
+          "last book",
+          "shelf",
+          "remove from shelf"
+        ],
+        "zh-Hans": [
+          "继续阅读",
+          "正在读",
+          "在读",
+          "最近阅读",
+          "接着看",
+          "上次读到",
+          "移出继续阅读",
+          "书架",
+          "撤销",
+          "取消读完"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "library.finished",
+        "portion.library",
+        "reader.place"
+      ]
+    },
+    {
+      "id": "library.finished",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Finished",
+          "summary": [
+            "Finished is a status, not a percentage.",
+            "Leaf sets it when you read to the end, or you set it yourself at any point."
+          ],
+          "where": [
+            {
+              "label": "By reading",
+              "value": "Reach the end: 99.5% of a book, or the last page of a PDF."
+            },
+            {
+              "label": "By hand",
+              "value": "Touch and hold the book in the Library › Mark as finished. It is also in About this book."
+            },
+            {
+              "label": "Take it back",
+              "value": "Touch and hold the book › Mark as unfinished. Your place stays where it was."
+            },
+            {
+              "label": "Start over",
+              "value": "Touch and hold the book › Read again. Your place goes back to the start, and your notes and this year’s goal credit stay."
+            }
+          ],
+          "default": [
+            {
+              "label": "Never by listening",
+              "value": "Listening to the end does not finish a book. Nor does jumping to the end."
+            }
+          ],
+          "limits": [
+            {
+              "label": "One-page PDFs",
+              "value": "Only Mark as finished works for a PDF with a single page."
+            },
+            {
+              "label": "Goal and plan",
+              "value": "Mark as unfinished takes the finish back from your books goal, and can bring back the Today's portion plan that the finish ended."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved with the book",
+              "value": "The finish and its date. They sync when iCloud sync is on."
+            },
+            {
+              "label": "Reading history",
+              "value": "When it is on, the dated finish is also kept there, on this device only."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0, as a filter and label worked out from the percentage"
+            },
+            {
+              "label": "1.47.3",
+              "value": "The Finished badge on the cover."
+            },
+            {
+              "label": "1.60.0",
+              "value": "A status of its own, with Mark as finished, Mark as unfinished and Read again."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Finished",
+        "Mark as finished",
+        "Mark as unfinished",
+        "Read again"
+      ],
+      "searchWords": {
+        "en": [
+          "finished",
+          "mark as read",
+          "completed",
+          "done reading",
+          "read again",
+          "reread",
+          "unfinished",
+          "badge",
+          "check mark"
+        ],
+        "zh-Hans": [
+          "读完",
+          "已读完",
+          "看完",
+          "标记读完",
+          "标为已读",
+          "重读",
+          "再读一遍",
+          "未读完",
+          "完成"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "goals.books",
+        "reader.place",
+        "library.continue",
+        "listen.ending"
+      ]
+    },
+    {
+      "id": "library.search",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Your library: search, sort and filters",
+          "summary": [
+            "Search your own books by title, author, series or format, and narrow them with the tabs and the sort menu.",
+            "When no book shows, Leaf also looks on Z-Library and offers its matches underneath."
+          ],
+          "where": [
+            {
+              "label": "Search",
+              "value": "Library › Find a title, author or series. Typing “pdf” lists your PDFs."
+            },
+            {
+              "label": "Tabs",
+              "value": "All books, Reading, Favorites or Finished."
+            },
+            {
+              "label": "Sort and format",
+              "value": "The menu beside Your library: Recently opened, Recently added, Title or Author, and All formats or one format."
+            }
+          ],
+          "default": [
+            {
+              "label": "Sort",
+              "value": "Recently opened."
+            },
+            {
+              "label": "Not remembered",
+              "value": "Search, tab, sort and format all go back to their defaults each time Leaf starts."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Words in a book",
+              "value": "This search does not look inside books. Open a book › Contents to search its text."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent",
+              "value": "When no book shows under the tab and format you have chosen, the words you typed go to Z-Library after a pause of about half a second, even without an account. This also happens when the book is in your library but a tab or format hides it."
+            },
+            {
+              "label": "Not kept",
+              "value": "Leaf does not save what you search for."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.16.0",
+              "value": "Matches on Z-Library."
+            },
+            {
+              "label": "1.63.0",
+              "value": "Search by series."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Find a title, author or series",
+        "Your library",
+        "All books",
+        "Reading",
+        "Favorites",
+        "Finished",
+        "Recently opened",
+        "Recently added",
+        "Title",
+        "Author",
+        "All formats",
+        "Matches on Z-Library"
+      ],
+      "searchWords": {
+        "en": [
+          "search library",
+          "find a book",
+          "sort",
+          "filter",
+          "favorites",
+          "format",
+          "order",
+          "author",
+          "title",
+          "all books"
+        ],
+        "zh-Hans": [
+          "搜索书库",
+          "找书",
+          "查找",
+          "排序",
+          "筛选",
+          "收藏",
+          "喜欢的书",
+          "格式",
+          "书名",
+          "作者",
+          "全部图书",
+          "书库"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "discover.library-shelves",
+        "reader.search",
+        "library.cover-size"
+      ]
+    },
+    {
+      "id": "library.cover-size",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Library layout",
+          "summary": [
+            "Choose large, medium or small covers for the Library grid.",
+            "The menu says how many books fit across."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › the grid button in the top bar › Large covers, Medium covers or Small covers."
+            }
+          ],
+          "default": [
+            {
+              "label": "Size",
+              "value": "Large covers."
+            }
+          ],
+          "limits": [
+            {
+              "label": "iPhone only",
+              "value": "On iPad the covers are always large and the button is not shown."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The choice does not sync."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.66.1"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What each size shows",
+              "values": [
+                {
+                  "label": "Large covers",
+                  "value": "Title, author, series, format, the favorite heart and progress."
+                },
+                {
+                  "label": "Medium covers",
+                  "value": "Title, author and the favorite heart."
+                },
+                {
+                  "label": "Small covers",
+                  "value": "The cover and title."
+                },
+                {
+                  "label": "A book in progress",
+                  "value": "Medium and small still show a short status, such as “34% read”."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Library layout",
+        "Large covers",
+        "Medium covers",
+        "Small covers"
+      ],
+      "searchWords": {
+        "en": [
+          "cover size",
+          "grid",
+          "layout",
+          "smaller covers",
+          "bigger covers",
+          "columns",
+          "more books per row"
+        ],
+        "zh-Hans": [
+          "封面大小",
+          "书库布局",
+          "大封面",
+          "中封面",
+          "小封面",
+          "网格",
+          "每行几本",
+          "图标大小"
+        ]
+      },
+      "firstVersion": "1.66.1",
+      "related": [
+        "library.search",
+        "library.find-cover"
+      ]
+    },
+    {
+      "id": "library.book-menu",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "A book’s menu",
+          "summary": [
+            "Touch and hold a book in the Library to see everything you can do with it."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › touch and hold a book in the grid."
+            },
+            {
+              "label": "Read about it",
+              "value": "About this book, and Where I read when the book has reading places on this device."
+            },
+            {
+              "label": "Status",
+              "value": "Mark as finished, or Mark as unfinished and Read again for a finished book."
+            },
+            {
+              "label": "Organize",
+              "value": "Add to a series, or View series and Move to a series…; Add to favorites or Remove from favorites."
+            },
+            {
+              "label": "Share or remove",
+              "value": "Share book, or Remove book."
+            }
+          ],
+          "default": [
+            {
+              "label": "Nothing to set",
+              "value": "The menu changes with the book’s state."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Share book",
+              "value": "Sends Leaf’s copy of the file through the share sheet, under a coded file name. A book that is still only in iCloud Drive has to be downloaded first."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Favorites",
+              "value": "Saved with the book; they sync when iCloud sync is on."
+            },
+            {
+              "label": "Share book",
+              "value": "The file goes only where you send it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.65.1",
+              "value": "Where I read in this menu."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "About this book",
+        "Where I read",
+        "Mark as finished",
+        "Mark as unfinished",
+        "Read again",
+        "Add to a series",
+        "View series",
+        "Move to a series…",
+        "Add to favorites",
+        "Remove from favorites",
+        "Share book",
+        "Remove book"
+      ],
+      "searchWords": {
+        "en": [
+          "long press",
+          "context menu",
+          "share book",
+          "send book",
+          "favorite",
+          "heart",
+          "book options",
+          "export book file"
+        ],
+        "zh-Hans": [
+          "长按",
+          "书籍菜单",
+          "分享书籍",
+          "发送图书",
+          "收藏",
+          "加入收藏",
+          "取消收藏",
+          "喜欢",
+          "更多操作"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "library.about",
+        "library.finished",
+        "library.series",
+        "library.removing"
+      ]
+    },
+    {
+      "id": "library.about",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "About this book",
+          "summary": [
+            "One sheet about a book: its cover, status, description, scores from book sites, and your private verdict once you have finished it.",
+            "Opening it looks up the scores by itself."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › touch and hold a book › About this book. Also on a Continue reading card."
+            },
+            {
+              "label": "My verdict",
+              "value": "Appears once the book is Finished. It stays through a reread if you had filled it in."
+            }
+          ],
+          "default": [
+            {
+              "label": "Scores",
+              "value": "Looked up as soon as the sheet opens, without asking."
+            }
+          ],
+          "limits": [
+            {
+              "label": "My verdict",
+              "value": "Up to 2,000 characters, and one Favorite passage chosen from your highlights."
+            },
+            {
+              "label": "Description",
+              "value": "Read from the book’s own file. PDF, TXT, Markdown, HTML and RTF files carry none."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent for scores",
+              "value": "The book’s ISBN; or its title, with the author for Open Library, when it has no ISBN. Nothing else from your library is sent."
+            },
+            {
+              "label": "Who receives it",
+              "value": "Open Library for books that are not Chinese. 豆瓣 for any book with an ISBN, and by title for Chinese books. 微信读书 by title, for Chinese books only."
+            },
+            {
+              "label": "Scores on this device",
+              "value": "Kept for a week, then looked up again."
+            },
+            {
+              "label": "My verdict",
+              "value": "Saved with the book when you leave the field, close the sheet or leave Leaf. It syncs when iCloud sync is on and is never sent to a book site."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.53.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "Also on this sheet, when they apply",
+              "values": [
+                {
+                  "label": "Cover",
+                  "value": "Find cover, or Change cover."
+                },
+                {
+                  "label": "Today's portion",
+                  "value": "The finish date, with Change date and End plan."
+                },
+                {
+                  "label": "Links",
+                  "value": "View series, Where I read and Reading history."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "About this book",
+        "Scores",
+        "My verdict",
+        "Find cover",
+        "Change cover",
+        "Favorite passage",
+        "Description",
+        "View series",
+        "Where I read",
+        "Reading history"
+      ],
+      "searchWords": {
+        "en": [
+          "book details",
+          "info",
+          "rating",
+          "score",
+          "synopsis",
+          "summary",
+          "review",
+          "verdict",
+          "my rating",
+          "opinion",
+          "isbn",
+          "douban",
+          "open library"
+        ],
+        "zh-Hans": [
+          "关于本书",
+          "书籍信息",
+          "图书详情",
+          "评分",
+          "豆瓣评分",
+          "简介",
+          "内容简介",
+          "我的评价",
+          "书评",
+          "读后感",
+          "最爱的段落"
+        ]
+      },
+      "firstVersion": "1.53.0",
+      "related": [
+        "library.find-cover",
+        "discover.ratings",
+        "library.finished",
+        "overview.privacy"
+      ]
+    },
+    {
+      "id": "library.find-cover",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Find cover",
+          "summary": [
+            "Give a book a cover from a book site or from your photos.",
+            "Leaf first lists what it will send and to which site, and sends nothing until you tap Search online."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › touch and hold a book › About this book › Find cover, or Change cover when it already has one."
+            },
+            {
+              "label": "From a picture",
+              "value": "Choose from Photos. The system picker opens, so Leaf needs no access to your photo library."
+            },
+            {
+              "label": "Undo it",
+              "value": "Restore original, or Remove cover."
+            },
+            {
+              "label": "Choose one",
+              "value": "Tap a result, then Use cover."
+            }
+          ],
+          "default": [
+            {
+              "label": "Nothing is sent",
+              "value": "Opening the sheet sends nothing."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Results",
+              "value": "Up to four covers. Other editions widens the search."
+            },
+            {
+              "label": "Edit",
+              "value": "Changing the title or author here changes only the search; the book keeps its own. Leaf then searches by those words instead of the ISBN."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What Search online sends",
+              "value": "The ISBN, or the title, with the author for Open Library. Never the book’s text, your photos, notes or places."
+            },
+            {
+              "label": "Who receives it",
+              "value": "豆瓣 and Open Library. Chinese titles go to 豆瓣 and 微信读书 instead of Open Library. The sites’ image servers see which covers load."
+            },
+            {
+              "label": "The cover you choose",
+              "value": "A separate picture on this device; the book file is not changed. It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.66.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "How a result is marked",
+              "values": [
+                {
+                  "label": "ISBN match",
+                  "value": "The cover belongs to this edition."
+                },
+                {
+                  "label": "Edition may differ",
+                  "value": "Found by title and author."
+                },
+                {
+                  "label": "May be a different book",
+                  "value": "Found by title only. Look before you use it."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Find cover",
+        "Change cover",
+        "Search online",
+        "Choose from Photos",
+        "Restore original",
+        "Remove cover",
+        "Other editions",
+        "Use cover",
+        "Edit",
+        "ISBN match",
+        "May be a different book"
+      ],
+      "searchWords": {
+        "en": [
+          "cover",
+          "missing cover",
+          "change cover",
+          "book image",
+          "custom cover",
+          "photo",
+          "artwork",
+          "wrong cover"
+        ],
+        "zh-Hans": [
+          "封面",
+          "找封面",
+          "更换封面",
+          "换封面",
+          "没有封面",
+          "自定义封面",
+          "封面图片",
+          "从相册选择",
+          "恢复原封面"
+        ]
+      },
+      "firstVersion": "1.66.0",
+      "related": [
+        "library.about",
+        "library.cover-size",
+        "overview.privacy"
+      ]
+    },
+    {
+      "id": "library.series",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Series",
+          "summary": [
+            "Group the volumes you own, keep them in order, and let Leaf offer the next one when you finish.",
+            "You make every series yourself; Leaf only suggests matching books by the numbers in their titles."
+          ],
+          "where": [
+            {
+              "label": "See them",
+              "value": "Library › Series."
+            },
+            {
+              "label": "Start one",
+              "value": "Touch and hold a book › Add to a series. Or Library › Series › + (New series)."
+            },
+            {
+              "label": "Change one",
+              "value": "The ⋯ button on a series card: Edit series, Merge series… or End series."
+            },
+            {
+              "label": "In the reader",
+              "value": "View series, at the top of Contents."
+            }
+          ],
+          "default": [
+            {
+              "label": "No series",
+              "value": "Leaf never groups books by itself."
+            }
+          ],
+          "limits": [
+            {
+              "label": "One series a book",
+              "value": "Adding a book to another series moves it."
+            },
+            {
+              "label": "Suggestions",
+              "value": "Ready-made groups are offered only while you have no series."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved with each book",
+              "value": "The series name and the book’s place in it. They sync when iCloud sync is on."
+            },
+            {
+              "label": "End series",
+              "value": "Removes only the grouping. The books, notes and places stay."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.57.0, as Add to a series and the card for the next volume"
+            },
+            {
+              "label": "1.63.0",
+              "value": "The Series list and each series’ own page."
+            },
+            {
+              "label": "1.63.2",
+              "value": "Merge series and End series."
+            },
+            {
+              "label": "1.65.0",
+              "value": "The ⋯ button on each card."
+            },
+            {
+              "label": "1.65.3",
+              "value": "The New series button."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "How it works",
+              "values": [
+                {
+                  "label": "A card",
+                  "value": "The covers, how many are finished, and the book to continue or read next."
+                },
+                {
+                  "label": "A series page",
+                  "value": "Every volume in order with its status, and a note where titles jump, such as from Vol. 2 to Vol. 4."
+                },
+                {
+                  "label": "Merge series",
+                  "value": "The destination keeps its name and order. The other series’ books are added after them."
+                },
+                {
+                  "label": "At the end of a volume",
+                  "value": "The reader shows a small card, “Next in …”, with Open. It never opens the next book by itself."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Series",
+        "Add to a series",
+        "New series",
+        "Edit series",
+        "Merge series…",
+        "End series",
+        "View series",
+        "Open"
+      ],
+      "searchWords": {
+        "en": [
+          "series",
+          "volumes",
+          "trilogy",
+          "group books",
+          "sequel",
+          "next book",
+          "order",
+          "merge series",
+          "collection",
+          "box set"
+        ],
+        "zh-Hans": [
+          "系列",
+          "丛书",
+          "套书",
+          "分卷",
+          "合集",
+          "三部曲",
+          "下一本",
+          "续集",
+          "合并系列",
+          "编组",
+          "归类"
+        ]
+      },
+      "firstVersion": "1.57.0",
+      "related": [
+        "reader.next-volume",
+        "library.book-menu",
+        "reader.contents"
+      ]
+    },
+    {
+      "id": "library.removing",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Remove book",
+          "summary": [
+            "Takes a book out of Leaf after you confirm, together with what you saved in it.",
+            "Your original file in Files is never touched."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › touch and hold a book › Remove book › Remove from library."
+            }
+          ],
+          "default": [
+            {
+              "label": "Extra choices",
+              "value": "“Also remove where I read it” appears when the book has reading places, and “Also clear its reading history” when it has history. Each starts on."
+            }
+          ],
+          "limits": [
+            {
+              "label": "No undo",
+              "value": "Add the file again to get the book back."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Removed from this device",
+              "value": "The book, Leaf’s copy of the file, its cover, reading position, bookmarks, highlights, notes, voice notes, verdict and Today's portion plan."
+            },
+            {
+              "label": "Removed by sync",
+              "value": "With iCloud sync on, the book also leaves the Library on your other devices, and its file, covers and voice recordings leave the sync folder."
+            },
+            {
+              "label": "What stays in the sync folder",
+              "value": "A record of the removed book, including its title, author, position, verdict, bookmarks, highlights and notes. Adding the same file again can bring them back."
+            },
+            {
+              "label": "What stays on this device",
+              "value": "The book’s Ask Leaf conversation, the text prepared for it, its last listening position, and any credit towards a books goal."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.61.0",
+              "value": "The choice to remove where you read it."
+            },
+            {
+              "label": "1.74.0",
+              "value": "The choice to clear its reading history."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Remove book",
+        "Remove from library",
+        "Also remove where I read it",
+        "Also clear its reading history"
+      ],
+      "searchWords": {
+        "en": [
+          "delete book",
+          "remove",
+          "uninstall book",
+          "erase",
+          "get rid of",
+          "deleted book came back",
+          "delete"
+        ],
+        "zh-Hans": [
+          "删除书籍",
+          "删书",
+          "移除图书",
+          "清除",
+          "移出书库",
+          "删掉",
+          "删除后恢复",
+          "删除",
+          "不要了"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "sync.remove-book",
+        "places.remove-book",
+        "history.settings",
+        "ask-leaf.kept"
+      ]
+    }
+  ]
+}

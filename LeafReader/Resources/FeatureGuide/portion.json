@@ -1,0 +1,1001 @@
+{
+  "area": "portion",
+  "entries": [
+    {
+      "id": "portion.books",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "Which books have Today's portion",
+          "summary": [
+            "Today's portion marks a place to stop for today in the open book. Nothing interrupts your reading when you reach it.",
+            "It works in every book with flowing text, and in PDFs."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › tap the page › Today's portion, the line above the slider."
+            }
+          ],
+          "default": [
+            {
+              "label": "No stop",
+              "value": "Leaf marks nothing until you ask."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Minutes",
+              "value": "EPUB, Kindle files, FB2, TXT, Markdown, HTML and RTF."
+            },
+            {
+              "label": "Pages",
+              "value": "PDF."
+            },
+            {
+              "label": "Finish by a date",
+              "value": "All of those books."
+            },
+            {
+              "label": "Not available",
+              "value": "Comics, fixed-layout books, and a PDF you have not unlocked."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One plan a book",
+              "value": "Kept on this device. It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.67.0, for books with flowing text"
+            },
+            {
+              "label": "1.70.0",
+              "value": "PDFs."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Today's portion",
+        "Minutes",
+        "Pages",
+        "Finish by"
+      ],
+      "searchWords": {
+        "en": [
+          "today's portion",
+          "daily reading",
+          "plan",
+          "stop",
+          "which books",
+          "pdf",
+          "schedule",
+          "how much to read"
+        ],
+        "zh-Hans": [
+          "今日阅读",
+          "每日阅读",
+          "阅读计划",
+          "今天读多少",
+          "哪些书",
+          "读到哪里停"
+        ]
+      },
+      "firstVersion": "1.67.0",
+      "related": [
+        "portion.start",
+        "portion.amount",
+        "portion.finish-date",
+        "reader.pdf"
+      ]
+    },
+    {
+      "id": "portion.start",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "Today's portion",
+          "summary": [
+            "Choose where to stop today, by an amount or by a date to finish the book.",
+            "The line above the progress slider then shows how far your stop is."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › tap the page › Today's portion."
+            }
+          ],
+          "default": [
+            {
+              "label": "The sheet",
+              "value": "Opens at half height. The book behind it does not move."
+            }
+          ],
+          "limits": [
+            {
+              "label": "One stop",
+              "value": "Each book has one stop a day. Marking another asks “Replace today’s stop?”"
+            }
+          ],
+          "kept": [
+            {
+              "label": "One plan a book",
+              "value": "Kept on this device. It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.67.0"
+            },
+            {
+              "label": "1.69.0",
+              "value": "Finish by a date."
+            },
+            {
+              "label": "1.70.0",
+              "value": "PDF pages."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What the line says",
+              "values": [
+                {
+                  "label": "Today · about 8 min to your stop",
+                  "value": "A stop in minutes."
+                },
+                {
+                  "label": "Today · to 54%",
+                  "value": "Today’s share of a finish date."
+                },
+                {
+                  "label": "Today · through p. 60",
+                  "value": "A stop in a PDF."
+                },
+                {
+                  "label": "Past today's stop",
+                  "value": "You have read past it. Another 10 min is beside it."
+                },
+                {
+                  "label": "Today · stop at 42%",
+                  "value": "You jumped beyond the stop without reading to it."
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "A small tick on the slider shows where the stop is."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Today's portion",
+        "Past today's stop"
+      ],
+      "searchWords": {
+        "en": [
+          "today's portion",
+          "daily goal",
+          "plan",
+          "stop reading",
+          "bedtime",
+          "how long",
+          "schedule",
+          "read a bit"
+        ],
+        "zh-Hans": [
+          "今日阅读",
+          "今日阅读量",
+          "每天读多少",
+          "阅读计划",
+          "定量阅读",
+          "睡前阅读",
+          "停在哪里",
+          "计划"
+        ]
+      },
+      "firstVersion": "1.67.0",
+      "related": [
+        "portion.amount",
+        "portion.finish-date",
+        "portion.mark",
+        "goals.set"
+      ]
+    },
+    {
+      "id": "portion.amount",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "Minutes or pages, for today",
+          "summary": [
+            "Choose 5, 10, 15, 30 or Other. Leaf shows where you would stop before you mark it.",
+            "It is for today only. The next day you open the book, it is gone."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › Today's portion › Minutes, or Pages in a PDF › Mark my stop."
+            },
+            {
+              "label": "After a jump",
+              "value": "Start from lets you choose Your reading place or Start here."
+            }
+          ],
+          "default": [
+            {
+              "label": "Amount",
+              "value": "10 minutes, or 5 pages in a PDF. Your last number is not remembered."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Minutes",
+              "value": "1 to 180."
+            },
+            {
+              "label": "Pages",
+              "value": "Whole pages, counting the one you are on."
+            },
+            {
+              "label": "Your place",
+              "value": "Marking a stop never moves the page."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One stop a book",
+              "value": "Kept on this device. It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.67.0"
+            },
+            {
+              "label": "1.70.0",
+              "value": "Pages in a PDF."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Minutes",
+        "Pages",
+        "Other",
+        "Mark my stop",
+        "Start from",
+        "Your reading place",
+        "Start here"
+      ],
+      "searchWords": {
+        "en": [
+          "minutes",
+          "pages",
+          "ten minutes",
+          "how long",
+          "timer",
+          "read for 10 minutes",
+          "set amount"
+        ],
+        "zh-Hans": [
+          "分钟",
+          "页数",
+          "读十分钟",
+          "读几页",
+          "设定时间",
+          "阅读时长",
+          "定时阅读"
+        ]
+      },
+      "firstVersion": "1.67.0",
+      "related": [
+        "portion.placing",
+        "portion.pace",
+        "portion.listen"
+      ]
+    },
+    {
+      "id": "portion.placing",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "How Leaf places a minutes stop",
+          "summary": [
+            "Leaf counts the text from where you are and stops at a natural break inside your time, never past it.",
+            "So 10 minutes can show “About 8 min”."
+          ],
+          "where": [
+            {
+              "label": "See it",
+              "value": "Reader › Today's portion. The preview says where it stops, such as “the end of a chapter”."
+            }
+          ],
+          "default": [
+            {
+              "label": "Reading speed",
+              "value": "200 words a minute for English and similar text; 300 characters a minute for Chinese and Japanese."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The break",
+              "value": "A chapter end near the end of your time; if not, a paragraph end; if not, the end of a sentence."
+            },
+            {
+              "label": "When no sentence fits",
+              "value": "The stop can fall at a word, or at a character in Chinese. Use the longer end stops after the sentence instead, a little past your time."
+            },
+            {
+              "label": "Mixed books",
+              "value": "Each language is counted at its own speed."
+            },
+            {
+              "label": "PDF",
+              "value": "The stop is the end of a whole page. Five pages from page 12 stops after page 16."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Private",
+              "value": "The counting is done on the phone. No book text is stored or sent."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.67.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "A chapter end is used when it falls in the last fifth of your time, and a paragraph end when it falls in the last tenth."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Use the longer end"
+      ],
+      "searchWords": {
+        "en": [
+          "how is it calculated",
+          "words per minute",
+          "reading speed",
+          "chapter end",
+          "paragraph",
+          "sentence",
+          "estimate"
+        ],
+        "zh-Hans": [
+          "怎么计算",
+          "每分钟字数",
+          "阅读速度",
+          "章节末尾",
+          "段落",
+          "句子",
+          "估算时间"
+        ]
+      },
+      "firstVersion": "1.67.0",
+      "related": [
+        "portion.pace",
+        "portion.amount"
+      ]
+    },
+    {
+      "id": "portion.pace",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "Your pace, and How I read",
+          "summary": [
+            "After you read past a minutes stop, Leaf asks whether the same time should hold less or more text next time.",
+            "You can also set your speed yourself."
+          ],
+          "where": [
+            {
+              "label": "The question",
+              "value": "Reader › Today's portion, after a stop: Less text, About right or More text."
+            },
+            {
+              "label": "Set it yourself",
+              "value": "Reader › Today's portion › Minutes › How I read."
+            }
+          ],
+          "default": [
+            {
+              "label": "Speed",
+              "value": "200 words and 300 characters a minute."
+            },
+            {
+              "label": "Show pace",
+              "value": "On. It shows Ahead, On track or Behind beside a finish date."
+            }
+          ],
+          "limits": [
+            {
+              "label": "What an answer changes",
+              "value": "Less text slows the estimate by 15%. More text speeds it up by 15%. Leaf does not time you."
+            },
+            {
+              "label": "How often",
+              "value": "At most three times for English-type text and three for Chinese-type text, on each device."
+            },
+            {
+              "label": "Not asked",
+              "value": "For PDFs, for a stop you reached by listening, or at the end of the book."
+            },
+            {
+              "label": "Range",
+              "value": "50 to 600 words, or 50 to 900 characters, a minute."
+            }
+          ],
+          "kept": [
+            {
+              "label": "For all books",
+              "value": "The two speeds and Show pace. They sync when iCloud sync is on."
+            },
+            {
+              "label": "A different Show pace",
+              "value": "Reading goals has its own switch."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.68.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "How I read",
+        "Less text",
+        "About right",
+        "More text",
+        "Show pace",
+        "Ahead",
+        "On track",
+        "Behind"
+      ],
+      "searchWords": {
+        "en": [
+          "pace",
+          "speed",
+          "words per minute",
+          "characters per minute",
+          "too long",
+          "too short",
+          "slow reader",
+          "fast reader",
+          "wpm"
+        ],
+        "zh-Hans": [
+          "阅读速度",
+          "每分钟多少字",
+          "读得快",
+          "读得慢",
+          "太多",
+          "太少",
+          "速度设置",
+          "进度快慢"
+        ]
+      },
+      "firstVersion": "1.68.0",
+      "related": [
+        "portion.placing",
+        "portion.finish-date",
+        "goals.books-progress"
+      ]
+    },
+    {
+      "id": "portion.finish-date",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "Finish by a date",
+          "summary": [
+            "Pick a date to finish the book by. Each day Leaf marks a stop for that day’s share of what is left.",
+            "Read more today and tomorrow’s share is smaller."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › Today's portion › Finish by."
+            },
+            {
+              "label": "Change or end it",
+              "value": "Change date and End plan, in the same sheet or in About this book."
+            },
+            {
+              "label": "Just for today",
+              "value": "With a date set, you can still mark a minutes or pages stop for today. The date stays and tomorrow adjusts."
+            }
+          ],
+          "default": [
+            {
+              "label": "Date",
+              "value": "A week, today included."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Worked out on opening",
+              "value": "Today’s share is set when you open the book, from the place you reached."
+            },
+            {
+              "label": "The last day",
+              "value": "Its share runs to the end of the book."
+            },
+            {
+              "label": "Confirming",
+              "value": "End plan asks first in About this book, but not in the reader."
+            }
+          ],
+          "kept": [
+            {
+              "label": "It stays set",
+              "value": "Until you finish the book, change the date or end the plan. Finishing the book ends the plan."
+            },
+            {
+              "label": "One plan a book",
+              "value": "Kept on this device. It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.69.0"
+            },
+            {
+              "label": "1.70.0",
+              "value": "PDFs."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "How a day’s share is worked out",
+              "values": [
+                {
+                  "label": "The share",
+                  "value": "What is left of the book divided by the days left. No reading speed is used."
+                },
+                {
+                  "label": "Flowing text",
+                  "value": "The stop moves on to the next paragraph or chapter end."
+                },
+                {
+                  "label": "PDF",
+                  "value": "Whole pages, rounded up."
+                }
+              ]
+            },
+            {
+              "kind": "stack",
+              "heading": "Ahead, On track or Behind",
+              "values": [
+                {
+                  "label": "What is compared",
+                  "value": "What you have read since the plan began against an even pace, up to yesterday."
+                },
+                {
+                  "label": "Ahead or Behind",
+                  "value": "The gap is at least one full day’s share."
+                },
+                {
+                  "label": "Today",
+                  "value": "Counts from tomorrow."
+                },
+                {
+                  "label": "Hidden",
+                  "value": "When Show pace is off."
+                }
+              ]
+            },
+            {
+              "kind": "stack",
+              "heading": "If something is in the way",
+              "values": [
+                {
+                  "label": "The date has passed",
+                  "value": "Choose a new date or End plan. No stop is set until you do."
+                },
+                {
+                  "label": "Retry",
+                  "value": "The share could not be worked out."
+                },
+                {
+                  "label": "Refresh",
+                  "value": "The working-out was canceled."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Finish by",
+        "Change date",
+        "End plan",
+        "Just for today",
+        "Choose a new date",
+        "Ahead",
+        "On track",
+        "Behind",
+        "The date has passed"
+      ],
+      "searchWords": {
+        "en": [
+          "deadline",
+          "finish date",
+          "finish by",
+          "due date",
+          "book club",
+          "schedule",
+          "days left",
+          "on track",
+          "behind"
+        ],
+        "zh-Hans": [
+          "截止日期",
+          "读完日期",
+          "完成日期",
+          "期限",
+          "读书会",
+          "还剩几天",
+          "进度落后",
+          "每日计划",
+          "计划"
+        ]
+      },
+      "firstVersion": "1.69.0",
+      "related": [
+        "portion.start",
+        "library.about",
+        "portion.library",
+        "goals.books"
+      ]
+    },
+    {
+      "id": "portion.mark",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "The mark at today’s stop",
+          "summary": [
+            "A short stroke in the margin beside the last line, with “Today's stop” at the foot of the page when there is room.",
+            "Reading on is up to you. Nothing pops up."
+          ],
+          "where": [
+            {
+              "label": "In a PDF",
+              "value": "“Stop after this page” appears below the page."
+            }
+          ],
+          "default": [
+            {
+              "label": "Once you have set a stop",
+              "value": "The mark is always shown."
+            }
+          ],
+          "limits": [
+            {
+              "label": "What counts as passing it",
+              "value": "Turning the page, scrolling past it or hearing it. Jumping past with the slider or Contents does not."
+            },
+            {
+              "label": "Afterwards",
+              "value": "The line reads “Past today's stop”. Another 10 min beside it starts a new portion from there."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Whether you passed it",
+              "value": "Kept with the plan. It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.67.0"
+            },
+            {
+              "label": "1.70.0",
+              "value": "PDFs."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Today's stop",
+        "Stop after this page",
+        "Past today's stop"
+      ],
+      "searchWords": {
+        "en": [
+          "mark",
+          "line in the margin",
+          "stop sign",
+          "passed",
+          "another 10 minutes",
+          "keep reading"
+        ],
+        "zh-Hans": [
+          "停止标记",
+          "页边标记",
+          "今天读到这里",
+          "已读过",
+          "再读十分钟",
+          "继续读"
+        ]
+      },
+      "firstVersion": "1.67.0",
+      "related": [
+        "portion.start",
+        "portion.listen",
+        "reader.place"
+      ]
+    },
+    {
+      "id": "portion.listen",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "Today's portion with Listen",
+          "summary": [
+            "Set a portion while listening and it starts at the sentence being spoken, timed by the voice at your speed.",
+            "Listen can pause once when it gets there."
+          ],
+          "where": [
+            {
+              "label": "Set it while listening",
+              "value": "Reader › Today's portion. Listen will pause here is in the sheet."
+            },
+            {
+              "label": "A stop set earlier",
+              "value": "The player shows “Today's stop is ahead”. Tap Pause there."
+            },
+            {
+              "label": "Carry on",
+              "value": "Tap Keep listening after the pause."
+            }
+          ],
+          "default": [
+            {
+              "label": "Listen will pause here",
+              "value": "On, for a portion you set while listening."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Other stops",
+              "value": "A stop set while reading, or on another device, does not pause Listen by itself."
+            },
+            {
+              "label": "PDF",
+              "value": "The pause comes at the end of the stop page."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Whether Listen should pause. It does not sync."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.71.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Listen will pause here",
+        "Pause there",
+        "Keep listening",
+        "Today's stop is ahead"
+      ],
+      "searchWords": {
+        "en": [
+          "pause listening",
+          "sleep",
+          "stop after 10 minutes",
+          "audiobook timer",
+          "listen for",
+          "auto stop"
+        ],
+        "zh-Hans": [
+          "听到哪里停",
+          "定时停止",
+          "自动暂停",
+          "听十分钟",
+          "睡前听书",
+          "继续听"
+        ]
+      },
+      "firstVersion": "1.71.0",
+      "related": [
+        "listen.pauses",
+        "listen.start",
+        "portion.amount"
+      ]
+    },
+    {
+      "id": "portion.library",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "Today's portion in the Library",
+          "summary": [
+            "A book with a finish date shows its stop for today on its Continue reading card."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › Continue reading."
+            },
+            {
+              "label": "The whole plan",
+              "value": "Touch and hold the book › About this book."
+            }
+          ],
+          "default": [
+            {
+              "label": "Shown by itself",
+              "value": "Whenever the book has a finish date."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Only finish dates",
+              "value": "A minutes or pages stop for today is not shown in the Library."
+            },
+            {
+              "label": "A new day",
+              "value": "Today's stop appears after you open the book that day. Until then the card shows “Finish by” and the date."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing more",
+              "value": "It shows the plan kept with the book."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.66.6"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "About this book shows the date with its pace word, today’s stop and the days left, with Change date and End plan."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Continue reading",
+        "About this book",
+        "Change date",
+        "End plan"
+      ],
+      "searchWords": {
+        "en": [
+          "library card",
+          "finish by",
+          "plan on cover",
+          "days left",
+          "about this book"
+        ],
+        "zh-Hans": [
+          "书库里的计划",
+          "继续阅读卡片",
+          "剩余天数",
+          "完成日期",
+          "今天读到"
+        ]
+      },
+      "firstVersion": "1.66.6",
+      "related": [
+        "library.continue",
+        "library.about",
+        "portion.finish-date"
+      ]
+    },
+    {
+      "id": "portion.kept",
+      "area": "portion",
+      "copy": {
+        "en": {
+          "title": "What is kept of Today's portion",
+          "summary": [
+            "Each book’s plan, today’s stop and whether you passed it. No book text is stored.",
+            "It goes nowhere but your own iCloud Drive folder, and only when iCloud sync is on."
+          ],
+          "where": [
+            {
+              "label": "Remove a plan",
+              "value": "Reader › Today's portion › End plan."
+            }
+          ],
+          "default": [
+            {
+              "label": "On this device",
+              "value": "One small file for each book."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Phone backup",
+              "value": "Plans are kept out of it. With iCloud sync off, restoring the phone does not bring them back."
+            },
+            {
+              "label": "Two devices",
+              "value": "An ended plan stays ended, and a later day’s stop wins. Sync never moves your page."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Synced",
+              "value": "The plan, your reading speeds and Show pace."
+            },
+            {
+              "label": "Not synced",
+              "value": "Whether Listen should pause, and how often the pace question was asked."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.67.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "End plan",
+        "Today's portion"
+      ],
+      "searchWords": {
+        "en": [
+          "privacy",
+          "storage",
+          "sync",
+          "plan lost",
+          "backup",
+          "restore",
+          "what is stored"
+        ],
+        "zh-Hans": [
+          "隐私",
+          "存储",
+          "同步计划",
+          "计划丢失",
+          "计划备份",
+          "恢复计划",
+          "保存了什么"
+        ]
+      },
+      "firstVersion": "1.67.0",
+      "related": [
+        "sync.items",
+        "sync.backup",
+        "overview.privacy"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "area": "voice-notes",
+  "entries": [
+    {
+      "id": "voice.recording",
+      "area": "voice-notes",
+      "copy": {
+        "en": {
+          "title": "Recording a voice note",
+          "summary": [
+            "Record your thoughts on a passage in your own voice. The recording is kept beside its highlight and written note."
+          ],
+          "where": [
+            {
+              "label": "From a selection",
+              "value": "Reader › touch and hold text › Voice › Record voice note › Stop recording › Save."
+            },
+            {
+              "label": "On a saved highlight",
+              "value": "Tap the highlight or its pencil › Record voice note."
+            },
+            {
+              "label": "Record again",
+              "value": "Remove voice note, then Record voice note."
+            }
+          ],
+          "default": [
+            {
+              "label": "Microphone",
+              "value": "Leaf asks the first time you record. If you refuse, the sheet offers Open Settings."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Length",
+              "value": "10 minutes or about 12 MB, whichever comes first."
+            },
+            {
+              "label": "One each",
+              "value": "A highlight holds one recording."
+            },
+            {
+              "label": "What stops it",
+              "value": "Leaving Leaf, a phone call, the microphone disconnecting, or starting Listen or dictation. What you had recorded stays in the sheet until you save or cancel."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "A recording is stored when you tap Save. Cancel throws it away."
+            },
+            {
+              "label": "Never sent to an AI",
+              "value": "Leaf does not transcribe recordings."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.36.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Voice",
+        "Record voice note",
+        "Stop recording",
+        "Save",
+        "Remove voice note",
+        "Open Settings",
+        "Cancel"
+      ],
+      "searchWords": {
+        "en": [
+          "voice note",
+          "record",
+          "audio",
+          "microphone",
+          "speak",
+          "voice memo",
+          "dictate note"
+        ],
+        "zh-Hans": [
+          "语音笔记",
+          "录音",
+          "语音备注",
+          "麦克风",
+          "语音",
+          "录制",
+          "语音批注"
+        ]
+      },
+      "firstVersion": "1.36.0",
+      "related": [
+        "voice.playing",
+        "voice.kept",
+        "notes.written",
+        "basics.permissions"
+      ]
+    },
+    {
+      "id": "voice.playing",
+      "area": "voice-notes",
+      "copy": {
+        "en": {
+          "title": "Playing and deleting voice notes",
+          "summary": [
+            "Play a recording from the passage’s sheet, from Saved inside the book, or from the Bookmarks tab."
+          ],
+          "where": [
+            {
+              "label": "Play",
+              "value": "Saved › Highlights & notes, then the play button on the row."
+            },
+            {
+              "label": "Delete the recording",
+              "value": "Tap the pencil › Remove voice note › Save."
+            },
+            {
+              "label": "Delete everything",
+              "value": "Delete highlight and notes, or swipe the row."
+            }
+          ],
+          "default": [
+            {
+              "label": "Player",
+              "value": "Play and pause only."
+            }
+          ],
+          "limits": [
+            {
+              "label": "In the background",
+              "value": "Playback stops when you leave Leaf."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Deleted means deleted",
+              "value": "The audio file goes too. With sync on, it is also removed from your sync folder."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.36.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Saved",
+        "Highlights & notes",
+        "Remove voice note",
+        "Delete highlight and notes",
+        "Save"
+      ],
+      "searchWords": {
+        "en": [
+          "play recording",
+          "listen to voice note",
+          "delete recording",
+          "remove audio",
+          "pause"
+        ],
+        "zh-Hans": [
+          "播放录音",
+          "听录音",
+          "删除录音",
+          "播放语音笔记",
+          "暂停"
+        ]
+      },
+      "firstVersion": "1.36.0",
+      "related": [
+        "voice.recording",
+        "notes.saved",
+        "notes.tab"
+      ]
+    },
+    {
+      "id": "voice.kept",
+      "area": "voice-notes",
+      "copy": {
+        "en": {
+          "title": "What is kept of voice notes",
+          "summary": [
+            "Each recording is an audio file in Leaf’s own folder on this device.",
+            "Recordings are never transcribed and never sent to an AI. Ask Leaf sees only that a note has audio."
+          ],
+          "where": [
+            {
+              "label": "Remove one",
+              "value": "Open the note › Remove voice note › Save."
+            }
+          ],
+          "default": [
+            {
+              "label": "On this device",
+              "value": "Always. Recordings can be part of the phone’s backup."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Exports",
+              "value": "Voice notes are not part of an export."
+            }
+          ],
+          "kept": [
+            {
+              "label": "iCloud",
+              "value": "With iCloud sync on, recordings are copied to your sync folder and to your other devices, even when the book files stay in iCloud."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.36.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Remove voice note",
+        "Save"
+      ],
+      "searchWords": {
+        "en": [
+          "voice note storage",
+          "privacy",
+          "transcription",
+          "audio files",
+          "sync recordings",
+          "backup"
+        ],
+        "zh-Hans": [
+          "录音保存",
+          "录音隐私",
+          "转文字",
+          "音频文件",
+          "同步录音",
+          "录音备份"
+        ]
+      },
+      "firstVersion": "1.36.0",
+      "related": [
+        "sync.items",
+        "overview.privacy",
+        "ask-leaf.sent"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,712 @@
+{
+  "area": "goals",
+  "entries": [
+    {
+      "id": "goals.set",
+      "area": "goals",
+      "copy": {
+        "en": {
+          "title": "Setting a goal",
+          "summary": [
+            "Set a number of books to finish this year, an amount of time each week, or both."
+          ],
+          "where": [
+            {
+              "label": "Books in a year",
+              "value": "Settings › Reading goals."
+            },
+            {
+              "label": "Also",
+              "value": "Library › Finished › Set a goal for the year."
+            },
+            {
+              "label": "Time each week",
+              "value": "Settings › Reading goals › Time each week, or Library › Reading statistics › Set weekly goal."
+            }
+          ],
+          "default": [
+            {
+              "label": "Books in a year",
+              "value": "None. The sheet suggests 12; you can choose 1 to 99."
+            },
+            {
+              "label": "Show on Library",
+              "value": "On, on the device where you set the goal."
+            },
+            {
+              "label": "Show pace",
+              "value": "On, for both goals. It shows Ahead, On track or Behind."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Two Save buttons",
+              "value": "Save on the Reading goals sheet also creates the books goal it is showing, if that year has none. If you want only a weekly goal, save in Time each week, then leave Reading goals with Cancel."
+            },
+            {
+              "label": "In December",
+              "value": "The sheet lets you choose next year too. Its tile appears on 1 January."
+            },
+            {
+              "label": "Another device",
+              "value": "A goal that arrives by sync counts there, but its tile stays hidden until you turn on Show on Library there."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Synced",
+              "value": "The books goal, when iCloud sync is on."
+            },
+            {
+              "label": "On this device only",
+              "value": "The weekly goal, the reminder, Show on Library and Show pace."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.76.0"
+            },
+            {
+              "label": "1.77.0",
+              "value": "Time each week."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading goals",
+        "Finished",
+        "Time each week",
+        "Reading statistics",
+        "Set weekly goal",
+        "Books in a year",
+        "Show on Library",
+        "Show pace",
+        "Save",
+        "Cancel"
+      ],
+      "searchWords": {
+        "en": [
+          "goal",
+          "reading goal",
+          "challenge",
+          "target",
+          "set goal",
+          "yearly goal",
+          "resolution",
+          "books per year"
+        ],
+        "zh-Hans": [
+          "阅读目标",
+          "设定目标",
+          "年度目标",
+          "读书计划",
+          "今年读几本",
+          "挑战",
+          "目标"
+        ]
+      },
+      "firstVersion": "1.76.0",
+      "canonicalFeatureID": "goals.books",
+      "destination": "goals",
+      "related": [
+        "goals.books",
+        "goals.weekly",
+        "goals.reminder",
+        "portion.start"
+      ]
+    },
+    {
+      "id": "goals.books",
+      "area": "goals",
+      "copy": {
+        "en": {
+          "title": "Books in a year",
+          "summary": [
+            "Choose how many books you would like to finish this year. Leaf counts each one as you finish it."
+          ],
+          "where": [
+            {
+              "label": "Set it",
+              "value": "Settings › Reading goals."
+            },
+            {
+              "label": "Books you finished earlier",
+              "value": "When you set the goal, tick the ones to count."
+            },
+            {
+              "label": "See the list",
+              "value": "Library › tap the goal, or the line under Finished."
+            }
+          ],
+          "default": [
+            {
+              "label": "Suggested number",
+              "value": "12 books."
+            }
+          ],
+          "limits": [
+            {
+              "label": "What counts",
+              "value": "Reading to the end, or Mark as finished. Listening alone does not finish a book."
+            },
+            {
+              "label": "Once a year",
+              "value": "Reading a book again does not count it twice in one year."
+            },
+            {
+              "label": "Undo",
+              "value": "Undo and Mark as unfinished take that finish back. Removing a book keeps it counted."
+            },
+            {
+              "label": "Elsewhere",
+              "value": "A book you read outside Leaf cannot be added."
+            },
+            {
+              "label": "Left out",
+              "value": "A book you leave out cannot be put back from the list."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The goal and the list of counted books: titles, authors and finish days. They sync when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.76.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "A finish from another device",
+              "values": [
+                {
+                  "label": "Not counted yet",
+                  "value": "The goal has not seen this finish. Tap Count it to add it."
+                },
+                {
+                  "label": "Leave out",
+                  "value": "Swipe the row. Leaf does not ask again, and there is no Undo."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading goals",
+        "Finished",
+        "Mark as finished",
+        "Mark as unfinished",
+        "Undo",
+        "Count it",
+        "Leave out"
+      ],
+      "searchWords": {
+        "en": [
+          "books a year",
+          "yearly goal",
+          "how many books",
+          "count books",
+          "annual",
+          "challenge",
+          "finished books"
+        ],
+        "zh-Hans": [
+          "年度目标",
+          "一年读几本",
+          "读书数量",
+          "书单",
+          "读完几本",
+          "年度挑战",
+          "计入",
+          "撤销"
+        ]
+      },
+      "firstVersion": "1.76.0",
+      "destination": "goals",
+      "related": [
+        "goals.books-progress",
+        "goals.set",
+        "library.finished",
+        "goals.reminder"
+      ]
+    },
+    {
+      "id": "goals.books-progress",
+      "area": "goals",
+      "copy": {
+        "en": {
+          "title": "Where your books goal shows",
+          "summary": [
+            "A tile in the Library, a line under Finished, and a list of every counted book."
+          ],
+          "where": [
+            {
+              "label": "Tile",
+              "value": "Library › the goal, for example “Books · 3 of 12 · On track”."
+            },
+            {
+              "label": "List",
+              "value": "Tap the tile or the line under Finished."
+            },
+            {
+              "label": "Change it",
+              "value": "In the list: Edit goal, or End goal and erase this list."
+            }
+          ],
+          "default": [
+            {
+              "label": "Tile",
+              "value": "Shown on the device where you set the goal. Show on Library turns it on or off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "On track",
+              "value": "Within one book of an even pace, up to the end of yesterday. Ahead or Behind means a whole book or more."
+            },
+            {
+              "label": "Take off",
+              "value": "Removes a book from the count, with Undo for six seconds."
+            },
+            {
+              "label": "Earlier years",
+              "value": "Once this year has a goal, an earlier year’s list can no longer be opened."
+            }
+          ],
+          "kept": [
+            {
+              "label": "End goal and erase this list",
+              "value": "Removes the goal from all your synced devices. Your books and reading history stay."
+            },
+            {
+              "label": "The list",
+              "value": "On this device. It syncs when iCloud sync is on."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.76.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "An even pace spreads the books still to go from the day you set the goal to 31 December. How pace works, in the list, shows the sum for your goal."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Edit goal",
+        "End goal and erase this list",
+        "Show on Library",
+        "Take off",
+        "Undo",
+        "Finished",
+        "Ahead",
+        "On track",
+        "Behind",
+        "How pace works"
+      ],
+      "searchWords": {
+        "en": [
+          "goal progress",
+          "tile",
+          "on track",
+          "behind",
+          "ahead",
+          "counted books",
+          "edit goal",
+          "delete goal",
+          "pace"
+        ],
+        "zh-Hans": [
+          "目标进度",
+          "进度",
+          "落后",
+          "超前",
+          "已计入的书",
+          "修改目标",
+          "删除目标",
+          "节奏"
+        ]
+      },
+      "firstVersion": "1.76.0",
+      "canonicalFeatureID": "goals.books",
+      "destination": "goals",
+      "related": [
+        "goals.books",
+        "library.tiles",
+        "portion.pace"
+      ]
+    },
+    {
+      "id": "goals.reminder",
+      "area": "goals",
+      "copy": {
+        "en": {
+          "title": "Reminder",
+          "summary": [
+            "Leaf can quietly remind you to read on the days you choose. It belongs to your Books in a year goal.",
+            "The message says “A little room to read.” It has no sound and no badge, and names no book and no number."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading goals › Reminder › Remind me to read."
+            },
+            {
+              "label": "Then",
+              "value": "Choose a Time and the Days, go back and tap Save."
+            }
+          ],
+          "default": [
+            {
+              "label": "Remind me to read",
+              "value": "Off. Leaf suggests 8:30 pm, Monday to Friday."
+            },
+            {
+              "label": "Permission",
+              "value": "The iPhone asks the first time you turn it on. If you decline, the switch stays off and your goal works without it."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Not on a day you have read",
+              "value": "No reminder comes on a day you have already read or listened on this device."
+            },
+            {
+              "label": "It rests",
+              "value": "Leaf queues up to seven chosen days, and only while it is open. If you stay away, the reminders stop after those."
+            },
+            {
+              "label": "It ends",
+              "value": "When the goal is met or erased, or its year is over. It does not come back by itself."
+            },
+            {
+              "label": "Saving",
+              "value": "Save on Reading goals also creates the books goal it is showing, if that year has none. Turning on next year’s reminder replaces this year’s at once."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The schedule, and the day you last read or listened here. That date names no book and is kept even with the reminder off."
+            },
+            {
+              "label": "Nothing is sent",
+              "value": "The iPhone itself delivers the reminder."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.78.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "More about reminders",
+              "values": [
+                {
+                  "label": "Tapping one",
+                  "value": "Opens Leaf at the top of the Library. A book that was open stays open."
+                },
+                {
+                  "label": "While Leaf is open",
+                  "value": "No reminder appears."
+                },
+                {
+                  "label": "Next year’s goal",
+                  "value": "Its reminders start in January."
+                },
+                {
+                  "label": "Turned off in the iPhone",
+                  "value": "Open iPhone Settings, on the same screen, takes you there."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading goals",
+        "Reminder",
+        "Remind me to read",
+        "Time",
+        "Days",
+        "Save",
+        "Open iPhone Settings"
+      ],
+      "searchWords": {
+        "en": [
+          "reminder",
+          "notification",
+          "remind me",
+          "alert",
+          "nudge",
+          "daily reminder",
+          "schedule",
+          "stop reminders",
+          "turn off"
+        ],
+        "zh-Hans": [
+          "提醒",
+          "通知",
+          "每日提醒",
+          "阅读提醒",
+          "提醒我读书",
+          "关闭提醒",
+          "推送",
+          "定时提醒"
+        ]
+      },
+      "firstVersion": "1.78.0",
+      "destination": "goals",
+      "related": [
+        "goals.books",
+        "goals.set",
+        "basics.permissions"
+      ]
+    },
+    {
+      "id": "goals.weekly",
+      "area": "goals",
+      "copy": {
+        "en": {
+          "title": "Time each week",
+          "summary": [
+            "Choose how much time you would like to read or listen each week. Reading statistics shows how it is going."
+          ],
+          "where": [
+            {
+              "label": "Set it",
+              "value": "Library › Reading statistics › Set weekly goal."
+            },
+            {
+              "label": "Also",
+              "value": "Settings › Reading goals › Time each week."
+            },
+            {
+              "label": "Change or end it",
+              "value": "Reading statistics › Edit. End goal is there too."
+            }
+          ],
+          "default": [
+            {
+              "label": "Time",
+              "value": "Suggests 1 hour. You can choose 30 min, 1 h, 2 h, or Custom."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Needs Reading history",
+              "value": "Without it you can save a target, but no minutes are counted. Keep reading history in the sheet turns it on at once, even if you then cancel."
+            },
+            {
+              "label": "Each week",
+              "value": "Starts fresh. Past weeks are not scored, and there is no streak."
+            },
+            {
+              "label": "Reminder",
+              "value": "There is none for this goal."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The target. It does not sync, and it can be part of the phone’s backup."
+            },
+            {
+              "label": "Clearing reading history",
+              "value": "Keeps the target and starts this week again."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.77.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "How pace works",
+              "values": [
+                {
+                  "label": "An even week",
+                  "value": "The target is shared equally across the days."
+                },
+                {
+                  "label": "Behind",
+                  "value": "You are under where an even week stood at the end of yesterday."
+                },
+                {
+                  "label": "On track",
+                  "value": "You have reached that, but not today’s share."
+                },
+                {
+                  "label": "Ahead",
+                  "value": "Today’s share is done too."
+                },
+                {
+                  "label": "Set in mid-week",
+                  "value": "Time already recorded this week counts. The rest is shared over the days left."
+                },
+                {
+                  "label": "Days not recorded",
+                  "value": "Are left out of the sharing."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading statistics",
+        "Set weekly goal",
+        "Reading goals",
+        "Time each week",
+        "Edit",
+        "End goal",
+        "Custom",
+        "Keep reading history",
+        "Reading history",
+        "Ahead",
+        "On track",
+        "Behind"
+      ],
+      "searchWords": {
+        "en": [
+          "weekly goal",
+          "minutes a week",
+          "hours",
+          "time goal",
+          "read more",
+          "habit",
+          "weekly target",
+          "streak"
+        ],
+        "zh-Hans": [
+          "每周目标",
+          "每周阅读时间",
+          "阅读时间目标",
+          "一周读多久",
+          "分钟",
+          "习惯",
+          "时间目标"
+        ]
+      },
+      "firstVersion": "1.77.0",
+      "destination": "goals",
+      "related": [
+        "history.statistics",
+        "history.counting",
+        "goals.set"
+      ]
+    },
+    {
+      "id": "goals.kept",
+      "area": "goals",
+      "copy": {
+        "en": {
+          "title": "What is kept of your goals",
+          "summary": [
+            "The books goal and its list of counted books: titles, authors and finish days.",
+            "Leaf sends goals nowhere but your own iCloud Drive folder, and only the books goal."
+          ],
+          "where": [
+            {
+              "label": "Erase the books goal",
+              "value": "Library › tap the goal › End goal and erase this list."
+            },
+            {
+              "label": "Remove the weekly goal",
+              "value": "Library › Reading statistics › Edit › End goal."
+            }
+          ],
+          "default": [
+            {
+              "label": "On this device",
+              "value": "Always."
+            }
+          ],
+          "limits": [
+            {
+              "label": "After a book leaves the Library",
+              "value": "Its title and author stay in the list."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Synced",
+              "value": "The books goal and its list, when iCloud sync is on."
+            },
+            {
+              "label": "On this device only",
+              "value": "The weekly target, the reminder, Show on Library, Show pace, and the day you last read or listened."
+            },
+            {
+              "label": "Phone backup",
+              "value": "All of these can be part of it."
+            },
+            {
+              "label": "Notifications",
+              "value": "The books reminder is the only one Leaf sends. The iPhone delivers it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.76.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "End goal and erase this list",
+        "Reading statistics",
+        "Edit",
+        "End goal",
+        "Show on Library",
+        "Show pace"
+      ],
+      "searchWords": {
+        "en": [
+          "privacy",
+          "goals sync",
+          "storage",
+          "list of books",
+          "erase",
+          "delete goal",
+          "notifications"
+        ],
+        "zh-Hans": [
+          "隐私",
+          "目标同步",
+          "存储",
+          "书目清单",
+          "清除目标",
+          "删除目标",
+          "通知"
+        ]
+      },
+      "firstVersion": "1.76.0",
+      "canonicalFeatureID": "goals.books",
+      "related": [
+        "overview.privacy",
+        "sync.items",
+        "goals.books"
+      ]
+    }
+  ]
+}

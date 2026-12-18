@@ -1,0 +1,1026 @@
+{
+  "area": "discover",
+  "entries": [
+    {
+      "id": "discover.lists",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "The lists on Discover",
+          "summary": [
+            "Discover shows one list of books at a time. Tap a chip to change the list.",
+            "The books come from Z-Library with your account, or straight from Project Gutenberg for free classics."
+          ],
+          "where": [
+            {
+              "label": "Choose a list",
+              "value": "Discover › the row of chips."
+            },
+            {
+              "label": "Show, hide or reorder",
+              "value": "The slider button at the end of the row opens Discover lists."
+            }
+          ],
+          "default": [
+            {
+              "label": "Shown at first",
+              "value": "Popular, For you, NYT, Indie, 起点, 微信读书, 豆瓣 and Gutenberg."
+            },
+            {
+              "label": "Hidden at first",
+              "value": "Apple Books, Prize winners and Open Library."
+            }
+          ],
+          "limits": [
+            {
+              "label": "At least one",
+              "value": "One list always stays on. Restore the original lists brings back the starting set."
+            },
+            {
+              "label": "Offline",
+              "value": "Chart lists are kept for 6 hours, so they still show. Pull down to refresh."
+            },
+            {
+              "label": "A small difference in names",
+              "value": "The Popular chip shows the heading Most popular, and For you shows Recommended."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Who is asked",
+              "value": "Each list comes from its own site. The request carries no account and nothing about you, apart from Z-Library’s lists, which use your Z-Library account when you have connected one. Prize winners is built into Leaf and asks nobody."
+            },
+            {
+              "label": "Synced",
+              "value": "Which lists show, and their order, when iCloud sync is on."
+            },
+            {
+              "label": "On this device only",
+              "value": "The chip you last tapped, and the choices inside a list."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.7.0, with Popular"
+            },
+            {
+              "label": "1.15.0",
+              "value": "For you."
+            },
+            {
+              "label": "1.37.0",
+              "value": "NYT and Indie."
+            },
+            {
+              "label": "1.41.0",
+              "value": "起点."
+            },
+            {
+              "label": "1.42.0",
+              "value": "微信读书."
+            },
+            {
+              "label": "1.47.0",
+              "value": "The other lists, and Discover lists to choose them."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What each list shows",
+              "values": [
+                {
+                  "label": "Popular",
+                  "value": "Z-Library’s most downloaded, up to 200."
+                },
+                {
+                  "label": "For you",
+                  "value": "Z-Library’s picks for your account, up to 200."
+                },
+                {
+                  "label": "NYT",
+                  "value": "New York Times hardcover Fiction or Nonfiction, top 15."
+                },
+                {
+                  "label": "Indie",
+                  "value": "Independent bookshops’ hardcover Fiction or Nonfiction, top 15."
+                },
+                {
+                  "label": "起点",
+                  "value": "The 月票, 畅销, 阅读指数 and 推荐票 charts, top 20, with a category menu."
+                },
+                {
+                  "label": "微信读书",
+                  "value": "The 总榜, 飙升, 新书 and 神作 charts, up to 100."
+                },
+                {
+                  "label": "豆瓣",
+                  "value": "Top 250 and 新书速递."
+                },
+                {
+                  "label": "Gutenberg",
+                  "value": "The most downloaded free classics."
+                },
+                {
+                  "label": "Apple Books",
+                  "value": "Top paid and Top free, for one of seven stores."
+                },
+                {
+                  "label": "Prize winners",
+                  "value": "Booker, International Booker, Pulitzer, National Book Award, Hugo, Nebula and 茅盾文学奖."
+                },
+                {
+                  "label": "Open Library",
+                  "value": "What is popular today, this week or this month."
+                }
+              ]
+            },
+            {
+              "kind": "stack",
+              "heading": "Where each list starts",
+              "values": [
+                {
+                  "label": "NYT and Indie",
+                  "value": "Nonfiction. The choice is shared between them."
+                },
+                {
+                  "label": "起点",
+                  "value": "The 月票 chart, all categories."
+                },
+                {
+                  "label": "Apple Books",
+                  "value": "Your region’s store if it is one of the seven; otherwise the United States."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Discover lists",
+        "Popular",
+        "For you",
+        "NYT",
+        "Indie",
+        "Gutenberg",
+        "Apple Books",
+        "Prize winners",
+        "Open Library",
+        "Restore the original lists",
+        "Most popular",
+        "Recommended"
+      ],
+      "searchWords": {
+        "en": [
+          "discover",
+          "bestsellers",
+          "charts",
+          "new york times",
+          "popular books",
+          "recommendations",
+          "prize",
+          "awards",
+          "douban",
+          "qidian",
+          "weread",
+          "free books"
+        ],
+        "zh-Hans": [
+          "发现",
+          "榜单",
+          "畅销书",
+          "排行榜",
+          "推荐",
+          "豆瓣",
+          "起点",
+          "微信读书",
+          "获奖图书",
+          "免费书",
+          "茅盾文学奖"
+        ]
+      },
+      "firstVersion": "1.7.0",
+      "related": [
+        "discover.adding",
+        "discover.sent",
+        "discover.library-shelves"
+      ]
+    },
+    {
+      "id": "discover.search",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "Searching Discover",
+          "summary": [
+            "Search Z-Library by title, author or ISBN.",
+            "It always searches Z-Library, whichever list is showing."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Discover › Title, author, or ISBN › Search."
+            },
+            {
+              "label": "Order",
+              "value": "Search order, above the results."
+            }
+          ],
+          "default": [
+            {
+              "label": "Search order",
+              "value": "Most popular."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Results",
+              "value": "30 at a time with Load more books, up to 300."
+            },
+            {
+              "label": "Filters",
+              "value": "None for language, format or year."
+            },
+            {
+              "label": "Length",
+              "value": "Up to 500 characters."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent",
+              "value": "The words you search for go to Z-Library, with or without an account."
+            },
+            {
+              "label": "Synced",
+              "value": "Search order, when iCloud sync is on."
+            },
+            {
+              "label": "Not kept",
+              "value": "What you searched for."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.8.4"
+            },
+            {
+              "label": "1.9.5",
+              "value": "Search order."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "Search order can be Most popular, Best match, Recently added, Title (A–Z), Title (Z–A), Year, or File size, largest or smallest first."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Title, author, or ISBN",
+        "Search",
+        "Search order",
+        "Most popular",
+        "Load more books",
+        "Best match",
+        "Recently added",
+        "Title (A–Z)",
+        "Title (Z–A)",
+        "Year"
+      ],
+      "searchWords": {
+        "en": [
+          "search books",
+          "find a book",
+          "z-library search",
+          "isbn",
+          "author",
+          "sort results",
+          "order"
+        ],
+        "zh-Hans": [
+          "搜索图书",
+          "找书",
+          "搜书",
+          "查找书籍",
+          "书号",
+          "作者",
+          "排序",
+          "搜索结果"
+        ]
+      },
+      "firstVersion": "1.8.4",
+      "related": [
+        "discover.zlibrary",
+        "library.search",
+        "discover.sent"
+      ]
+    },
+    {
+      "id": "discover.adding",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "Add, Choose, Find",
+          "summary": [
+            "On most charts Leaf looks each book up on Z-Library for you, and a button on the row says what it found."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Discover › a chart › the button on a row."
+            },
+            {
+              "label": "Gutenberg",
+              "value": "Free EPUB adds the book without any account."
+            }
+          ],
+          "default": [
+            {
+              "label": "Looked up by itself",
+              "value": "With a Z-Library account connected, each row is looked up as it scrolls into view."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Speed",
+              "value": "Leaf spaces these lookups out, so on a long list the rows fill in a few at a time."
+            },
+            {
+              "label": "Without an account",
+              "value": "Rows show Connect, and nothing is looked up."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent",
+              "value": "With an account connected, the ISBN, or the title and author, of every book that scrolls into view goes to Z-Library as a search."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.37.0"
+            },
+            {
+              "label": "1.78.1",
+              "value": "Lookups are spaced out."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What the button means",
+              "values": [
+                {
+                  "label": "In library",
+                  "value": "You already have it."
+                },
+                {
+                  "label": "Add",
+                  "value": "One sure match in a format Leaf reads. One tap downloads it."
+                },
+                {
+                  "label": "Choose",
+                  "value": "Possible editions to look at first. It opens the book’s page."
+                },
+                {
+                  "label": "Find",
+                  "value": "No match yet. The book’s page offers a Z-Library search."
+                },
+                {
+                  "label": "Connect",
+                  "value": "No Z-Library account yet."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Add",
+        "Choose",
+        "Find",
+        "Connect",
+        "In library",
+        "Free EPUB"
+      ],
+      "searchWords": {
+        "en": [
+          "add",
+          "choose",
+          "find",
+          "download",
+          "get book",
+          "one tap",
+          "edition",
+          "match",
+          "checking"
+        ],
+        "zh-Hans": [
+          "添加",
+          "下载",
+          "加入书库",
+          "选择版本",
+          "查找",
+          "匹配",
+          "一键下载",
+          "找不到"
+        ]
+      },
+      "firstVersion": "1.37.0",
+      "related": [
+        "discover.book-page",
+        "discover.zlibrary",
+        "library.adding"
+      ]
+    },
+    {
+      "id": "discover.book-page",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "A book’s page on Discover",
+          "summary": [
+            "See the description, the edition and its ratings, then add the book to your Library."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Discover › tap a cover or a row."
+            },
+            {
+              "label": "Add it",
+              "value": "Add to library, or Add free EPUB for a Gutenberg book. Then View in library."
+            },
+            {
+              "label": "Another edition",
+              "value": "Search other editions, on the page of a book from a chart."
+            }
+          ],
+          "default": [
+            {
+              "label": "Downloading",
+              "value": "Starts only when you tap."
+            }
+          ],
+          "limits": [
+            {
+              "label": "One at a time",
+              "value": "Only one book downloads at once."
+            },
+            {
+              "label": "Size and time",
+              "value": "Up to 100 MB. A download that takes longer than five minutes fails."
+            },
+            {
+              "label": "Leaving the page",
+              "value": "Cancels a download you started there from a Z-Library book. One started with Add on a row carries on."
+            },
+            {
+              "label": "The same book again",
+              "value": "An edition you already added is not downloaded twice. If you had imported the same file, its place and bookmarks stay."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent",
+              "value": "Opening the page asks review sites about this book. Downloading uses your Z-Library account, or Project Gutenberg for a free book."
+            },
+            {
+              "label": "On this device",
+              "value": "The downloaded book, for reading offline."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.7.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Add to library",
+        "Add free EPUB",
+        "View in library",
+        "Search other editions"
+      ],
+      "searchWords": {
+        "en": [
+          "download book",
+          "add to library",
+          "edition",
+          "description",
+          "file size",
+          "language",
+          "cancel download",
+          "book details"
+        ],
+        "zh-Hans": [
+          "下载书",
+          "加入书库",
+          "版本",
+          "简介",
+          "文件大小",
+          "语言",
+          "取消下载",
+          "图书详情"
+        ]
+      },
+      "firstVersion": "1.7.0",
+      "related": [
+        "discover.ratings",
+        "discover.adding",
+        "library.adding"
+      ]
+    },
+    {
+      "id": "discover.ratings",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "Ratings and reviews",
+          "summary": [
+            "Every Discover book page gathers scores from book sites and the most useful 豆瓣 reader reviews.",
+            "Summarize reviews with Ask Leaf asks your own AI for a short summary, as soon as you tap it."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Discover › a book › Ratings & reviews."
+            },
+            {
+              "label": "More",
+              "value": "More reviews loads 20 at a time, up to 100."
+            }
+          ],
+          "default": [
+            {
+              "label": "Looked up by itself",
+              "value": "When you open a book’s page."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Critics",
+              "value": "Links to New York Times reviews, only if you have saved an NYT key."
+            },
+            {
+              "label": "The summary",
+              "value": "Uses web search where your provider has it. Otherwise the AI answers from what it already knows; the label under the summary says which."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Sent to review sites",
+              "value": "The book’s ISBN, or its title, with the author for Open Library. No account is used."
+            },
+            {
+              "label": "Who receives it",
+              "value": "Open Library, 豆瓣 and 微信读书, whichever suit the book, and the New York Times if you saved a key."
+            },
+            {
+              "label": "Sent for the summary",
+              "value": "The title, author, first ISBN and the scores on the page, to your AI provider."
+            },
+            {
+              "label": "On this device",
+              "value": "Results for the last 60 books, for 7 days."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.45.0"
+            },
+            {
+              "label": "1.46.0",
+              "value": "More reviews."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Ratings & reviews",
+        "More reviews",
+        "Critics",
+        "Summarize reviews with Ask Leaf"
+      ],
+      "searchWords": {
+        "en": [
+          "ratings",
+          "reviews",
+          "score",
+          "stars",
+          "critics",
+          "summary",
+          "is it good",
+          "douban",
+          "open library"
+        ],
+        "zh-Hans": [
+          "评分",
+          "书评",
+          "评价",
+          "豆瓣评分",
+          "星级",
+          "短评",
+          "评论",
+          "好不好看",
+          "总结书评"
+        ]
+      },
+      "firstVersion": "1.45.0",
+      "related": [
+        "library.about",
+        "discover.nyt-key",
+        "ask-leaf.web"
+      ]
+    },
+    {
+      "id": "discover.zlibrary",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "Connecting Z-Library",
+          "summary": [
+            "Sign in to Z-Library once on each device to download books and get its recommendations.",
+            "You sign in on the website itself. Leaf saves the session, never your password."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Discover › the person button, top right › Sign in on Z-Library."
+            },
+            {
+              "label": "Then",
+              "value": "Sign in on the page and tap Check connection."
+            },
+            {
+              "label": "Sign out",
+              "value": "The same screen › Disconnect."
+            }
+          ],
+          "default": [
+            {
+              "label": "Website",
+              "value": "https://z-library.sk. Save website address changes it."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Downloads",
+              "value": "Your account has a daily allowance. The screen shows how many remain."
+            },
+            {
+              "label": "Changing the address",
+              "value": "Signs you out of the account you are using."
+            },
+            {
+              "label": "When the site misbehaves",
+              "value": "The sheet says what happened and offers Reload. Website log shows more."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the iPhone’s Keychain",
+              "value": "The session, on this device only. It does not sync."
+            },
+            {
+              "label": "Synced",
+              "value": "The website address, when iCloud sync is on."
+            },
+            {
+              "label": "Disconnect",
+              "value": "Deletes the saved session, the lists and the site’s data."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.7.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Sign in on Z-Library",
+        "Check connection",
+        "Disconnect",
+        "Website",
+        "Save website address",
+        "Reload",
+        "Website log"
+      ],
+      "searchWords": {
+        "en": [
+          "z-library",
+          "zlib",
+          "sign in",
+          "login",
+          "account",
+          "connect",
+          "download limit",
+          "cookie",
+          "website address",
+          "blocked",
+          "too many requests",
+          "zlibrary",
+          "z library"
+        ],
+        "zh-Hans": [
+          "Z-Library",
+          "zlib",
+          "登录",
+          "账号",
+          "连接",
+          "下载额度",
+          "下载次数",
+          "网址",
+          "打不开",
+          "退出登录"
+        ]
+      },
+      "firstVersion": "1.7.0",
+      "related": [
+        "settings.diagnostics",
+        "discover.search",
+        "discover.sent"
+      ]
+    },
+    {
+      "id": "discover.nyt-key",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "The optional NYT key",
+          "summary": [
+            "New York Times lists work without a key. With your own key they come straight from the New York Times.",
+            "A key also adds Critics links to book pages."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Book discovery › NYT Books connection."
+            },
+            {
+              "label": "Save or remove it",
+              "value": "Save connection, or Use public feed."
+            }
+          ],
+          "default": [
+            {
+              "label": "Key",
+              "value": "None. The lists load from a public relay, Team Book Club."
+            }
+          ],
+          "limits": [
+            {
+              "label": "What a key needs",
+              "value": "Access to the New York Times Books API. Get an NYT Books API key opens the page for it."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the iPhone’s Keychain",
+              "value": "On this device only. It does not sync."
+            },
+            {
+              "label": "Who receives it",
+              "value": "Only the New York Times."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.37.0"
+            },
+            {
+              "label": "1.37.3",
+              "value": "Lists work without a key."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Book discovery",
+        "NYT Books connection",
+        "Save connection",
+        "Use public feed",
+        "Get an NYT Books API key",
+        "Critics"
+      ],
+      "searchWords": {
+        "en": [
+          "nyt",
+          "new york times",
+          "api key",
+          "bestsellers",
+          "critics",
+          "books api",
+          "key"
+        ],
+        "zh-Hans": [
+          "纽约时报",
+          "畅销书榜",
+          "接口密钥",
+          "密钥",
+          "书评人",
+          "NYT"
+        ]
+      },
+      "firstVersion": "1.37.0",
+      "destination": "nyt",
+      "related": [
+        "discover.lists",
+        "discover.ratings"
+      ]
+    },
+    {
+      "id": "discover.library-shelves",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "Discover on the Library tab",
+          "summary": [
+            "The Library shows a Z-Library shelf and a Bestsellers shelf under your own books.",
+            "A search that finds nothing in the list you are looking at also asks Z-Library."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library, below your books. See all opens the list on Discover."
+            },
+            {
+              "label": "Search further",
+              "value": "Type in the Library’s search, then Search Z-Library for the same words."
+            }
+          ],
+          "default": [
+            {
+              "label": "Loaded by themselves",
+              "value": "Both shelves, when the Library appears."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The Z-Library shelf",
+              "value": "Recommended for you with an account, Popular on Z-Library without one."
+            },
+            {
+              "label": "No switch",
+              "value": "The shelves cannot be turned off."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What is sent on opening",
+              "value": "Leaf asks Z-Library and the Indie bestseller site for their lists, even without an account. Nothing about your books is sent."
+            },
+            {
+              "label": "What a search sends",
+              "value": "When no book shows under the tab and format you have chosen, the words you typed go to Z-Library after a short pause."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.16.0"
+            },
+            {
+              "label": "1.37.0",
+              "value": "Bestsellers."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "The matches appear under Matches on Z-Library."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "See all",
+        "Recommended for you",
+        "Popular on Z-Library",
+        "Bestsellers",
+        "Matches on Z-Library"
+      ],
+      "searchWords": {
+        "en": [
+          "shelf",
+          "recommended for you",
+          "popular",
+          "bestsellers",
+          "library home",
+          "matches",
+          "network on launch"
+        ],
+        "zh-Hans": [
+          "书库推荐",
+          "为你推荐",
+          "热门",
+          "畅销书",
+          "书架",
+          "书库首页",
+          "自动联网"
+        ]
+      },
+      "firstVersion": "1.16.0",
+      "related": [
+        "library.search",
+        "discover.lists",
+        "discover.sent"
+      ]
+    },
+    {
+      "id": "discover.sent",
+      "area": "discover",
+      "copy": {
+        "en": {
+          "title": "What Discover sends",
+          "summary": [
+            "Discover asks book sites for lists, searches, reviews and covers.",
+            "It never sends your library, your notes or your reading."
+          ],
+          "where": [
+            {
+              "label": "Leave an account out",
+              "value": "Use Discover without connecting Z-Library. Lists and searches still work."
+            }
+          ],
+          "default": [
+            {
+              "label": "Sent by itself",
+              "value": "List requests, the lookups on chart rows when an account is connected, and the review lookup when you open a book’s page."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Covers",
+              "value": "The sites that hold cover pictures see which covers load."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Z-Library",
+              "value": "Receives list requests, your searches and, with an account, a lookup for each chart row on screen."
+            },
+            {
+              "label": "Chart sites",
+              "value": "Receive a plain request for the list, with no account: the New York Times or its relay, IndieBound, 起点, 微信读书, 豆瓣, Gutendex for Project Gutenberg, Apple and Open Library."
+            },
+            {
+              "label": "Review sites",
+              "value": "Receive the ISBN or title of the book whose page you opened."
+            },
+            {
+              "label": "Your AI provider",
+              "value": "Receives a book’s details only when you tap Summarize reviews with Ask Leaf."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.7.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Summarize reviews with Ask Leaf"
+      ],
+      "searchWords": {
+        "en": [
+          "privacy",
+          "network",
+          "what is sent",
+          "data",
+          "tracking",
+          "requests",
+          "sites"
+        ],
+        "zh-Hans": [
+          "隐私",
+          "联网",
+          "发送什么",
+          "数据",
+          "网络请求",
+          "网站",
+          "跟踪"
+        ]
+      },
+      "firstVersion": "1.7.0",
+      "related": [
+        "overview.privacy",
+        "discover.ratings",
+        "discover.adding"
+      ]
+    }
+  ]
+}
