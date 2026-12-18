@@ -310,7 +310,9 @@ final class GoalReminderUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(day.frame.height, 44, name)
         }
         capture("All seven weekday controls at largest Dynamic Type in portrait")
+        app.buttons["goalReminderProbeCancel"].tap()
         setReaderOrientation(.landscapeLeft, app: app)
+        openReminder(app)
         for weekday in 3...6 {
             let day = app.buttons["goalReminderDay-\(weekday)"]
             reveal(day, in: app)

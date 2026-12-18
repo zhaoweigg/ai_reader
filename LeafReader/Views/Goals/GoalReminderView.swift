@@ -115,22 +115,32 @@ struct GoalReminderView: View {
         })
     }
 
+    private var weekdayCalendar: Calendar {
+        var calendar = reminder.calendar
+        calendar.locale = .autoupdatingCurrent
+        return calendar
+    }
+
     /// Weekday numbers in the order of the local week.
-    private var weekdays: [Int] { (0..<7).map { (reminder.calendar.firstWeekday - 1 + $0) % 7 + 1 } }
+    private var weekdays: [Int] {
+        let first = weekdayCalendar.firstWeekday
+        return (0..<7).map { (first - 1 + $0) % 7 + 1 }
+    }
 
     private func dayButton(_ weekday: Int) -> some View {
         let chosen = draft.weekdays.contains(weekday)
+        let calendar = weekdayCalendar
         return Button {
             if chosen { draft.weekdays.removeAll { $0 == weekday } } else { draft.weekdays = (draft.weekdays + [weekday]).sorted() }
         } label: {
-            Text(reminder.calendar.veryShortStandaloneWeekdaySymbols[weekday - 1]).font(.subheadline.weight(.semibold))
+            Text(calendar.veryShortStandaloneWeekdaySymbols[weekday - 1]).font(.subheadline.weight(.semibold))
                 .frame(minWidth: textSize.isAccessibilitySize ? 52 : 36, minHeight: 44)
                 .foregroundStyle(chosen ? theme.onAccent : Color.secondary)
                 .background(chosen ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.quaternary), in: .circle)
         }
         .buttonStyle(.plain)
         .disabled(chosen && draft.weekdays.count == 1)
-        .accessibilityLabel(reminder.calendar.standaloneWeekdaySymbols[weekday - 1])
+        .accessibilityLabel(calendar.standaloneWeekdaySymbols[weekday - 1])
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityIdentifier("goalReminderDay-\(weekday)")
     }
