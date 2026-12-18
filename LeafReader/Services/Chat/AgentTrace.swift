@@ -81,6 +81,8 @@ struct AgentTrace: Codable, Identifiable, Equatable {
     var question: String
     var selection: String?
     var limits: AgentLimits?
+    /// The saved conversation's fingerprint. Older traces have no reliable linkage.
+    var conversationID: String? = nil
     var steps: [Step] = []
     var outcome: Outcome = .complete
     var error: String?
@@ -92,7 +94,9 @@ struct AgentTrace: Codable, Identifiable, Equatable {
     var usage: TokenUsage { steps.compactMap(\.usage).reduce(TokenUsage(), +) }
     var json: String {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]; encoder.dateEncodingStrategy = .iso8601
-        return (try? encoder.encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        var shared = self
+        shared.conversationID = nil
+        return (try? encoder.encode(shared)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
     }
 }
 
@@ -186,23 +190,54 @@ final class AgentTraceRecorder {
 @MainActor
 final class AgentTraceStore: ObservableObject {
     @Published private(set) var traces: [AgentTrace] = []
+    @Published private(set) var storageError: String?
     static let limit = 50
     private let file: URL?
+    private var loaded = false
     init(directory: URL?) {
         file = directory?.appendingPathComponent("agent-traces.json")
-        if let file, let data = try? Data(contentsOf: file) {
+        perform { try loadIfNeeded() }
+    }
+    private func loadIfNeeded() throws {
+        guard !loaded else { return }
+        if let file {
             let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
-            traces = (try? decoder.decode([AgentTrace].self, from: data)) ?? []
+            do { traces = try decoder.decode([AgentTrace].self, from: Data(contentsOf: file)) }
+            catch let error as CocoaError where error.code == .fileReadNoSuchFile {}
+        }
+        loaded = true
+    }
+    func add(_ trace: AgentTrace) {
+        perform {
+            try loadIfNeeded()
+            try save(Array(([trace] + traces).prefix(Self.limit)))
         }
     }
-    func add(_ trace: AgentTrace) { traces.insert(trace, at: 0); traces = Array(traces.prefix(Self.limit)); save() }
-    func remove(_ id: UUID) { traces.removeAll { $0.id == id }; save() }
-    func clear() { traces = []; save() }
-    private func save() {
-        guard let file else { return }
-        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
-        try? encoder.encode(traces).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    @discardableResult func remove(_ id: UUID) -> Bool {
+        perform {
+            try loadIfNeeded()
+            try save(traces.filter { $0.id != id })
+        }
+    }
+    func clear() { perform { try save([]) } }
+    func remove(conversation id: String) throws {
+        try loadIfNeeded()
+        let remaining = traces.filter { $0.conversationID != id }
+        if remaining.count != traces.count { try save(remaining) }
+        storageError = nil
+    }
+    @discardableResult private func perform(_ operation: () throws -> Void) -> Bool {
+        do { try operation(); storageError = nil; return true }
+        catch { storageError = "Agent traces could not be opened or saved on this device. Try again."; return false }
+    }
+    private func save(_ replacement: [AgentTrace]) throws {
+        if let file {
+            let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            try encoder.encode(replacement).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+        traces = replacement
+        loaded = true
     }
 }

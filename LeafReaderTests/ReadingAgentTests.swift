@@ -465,6 +465,27 @@ final class ReadingAgentTests: XCTestCase {
         XCTAssertTrue(seed.isEmpty)
     }
 
+    func testConfiguredCallLimitIsSentAndEnforcedAtOneEightAndSixteen() async throws {
+        let sections = book()
+        let index = BookTextIndex(source: retain(FixtureBookSource(sections)), directory: nil)
+        let call = AgentToolCall(id: "read", name: "read_passage", arguments: #"{"section":0}"#)
+        for count in [1, AgentLimits().maxToolCalls, 16] {
+            var limits = AgentLimits()
+            limits.maxToolCalls = count
+            let toolbox = ReadingAgentToolbox(book: ReadingAgentBook(index: index, boundary: boundary(sections))) { _ in "{}" }
+            let requested = Array(repeating: AgentEvent.toolCall(call), count: count + 1)
+            let provider = ScriptedAgentProvider([requested + [.finished(truncated: false)], [.text("Answer"), .finished(truncated: false)]])
+            let request = ChatRequest.conversation([.init(isUser: true, text: "Who is this?")], bookTools: true, agentLimits: limits)
+            _ = try await ReadingAgentRunner.run(provider: provider, request: request, toolbox: toolbox, limits: limits, onText: { _ in }, onWithdraw: {})
+            XCTAssertTrue(provider.requests[0].system.contains("Use at most \(count) Leaf tool calls"))
+            XCTAssertFalse(provider.requests[0].system.contains("about six"))
+            XCTAssertEqual(provider.requests.map(\.allowTools), [true, false])
+            guard case .toolResults(let results) = provider.requests[1].items.last else { return XCTFail("Missing tool results") }
+            XCTAssertEqual(results.filter { !$0.output.contains("Tool limit reached") }.count, count)
+            XCTAssertTrue(results.last?.output.contains("Tool limit reached") == true)
+        }
+    }
+
     func testSavedLimitsClampAndDefaultTracesOn() throws {
         let saved = #"{"provider":"anthropic","agentLimits":{"maxToolCalls":99,"maxRounds":1,"passageLength":2500,"disabledTools":["read_passage"]}}"#
         let configuration = try JSONDecoder().decode(ChatConfiguration.self, from: Data(saved.utf8))

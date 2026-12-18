@@ -254,7 +254,7 @@ struct ReaderChatButtonSettings: View {
                 Button("Reset transparency") { transparency = ReaderChatButtonAppearance.defaultTransparency }
                     .accessibilityIdentifier("resetChatButtonTransparency")
             } footer: {
-                Text("Applies immediately to the floating Ask Leaf button in Library and every book. Each view remembers its own position. Long press the button to move it. The small palette button above it switches the reading theme; it sits on the side nearer the screen edge. Reduce Transparency in iOS uses a solid button.")
+                Text("Applies immediately in books and on Library, Discover and Bookmarks. Long press the floating Ask Leaf button to move it. The tabs share one position. Books share another. The small palette button switches the reading theme and sits on the side nearer the screen edge. Reduce Transparency in iOS uses a solid button.")
             }
             .listRowBackground(theme.surface)
         }.leafFormStyle()

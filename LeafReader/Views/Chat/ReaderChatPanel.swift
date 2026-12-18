@@ -92,7 +92,7 @@ struct ResizableChatPanel: View {
             let full = max(fullHeight, geometry.size.height)
             let composing = geometry.size.height < full - 80
             let hasSelection = session.selectedContext != nil
-            let hasStatus = session.notice != nil || session.error != nil || session.historyError != nil
+            let hasStatus = session.notice != nil || session.error != nil || session.historyError != nil || session.clearCleanupError != nil
             let limits = ReaderChatSizing.bounds(fullHeight: full, availableHeight: geometry.size.height, composing: composing, hasSelection: hasSelection, hasStatus: hasStatus)
             let preferred = ReaderChatSizing.height(fraction: composing ? composingHeightFraction : heightFraction,
                 fullHeight: full, availableHeight: geometry.size.height, composing: composing, hasSelection: hasSelection, hasStatus: hasStatus)
@@ -147,6 +147,7 @@ struct ReaderChatPanel: View {
     @AppStorage("chat.dictationLanguage") private var dictationLanguage = DictationLanguage.system.rawValue
     @ObservedObject var session: ReaderChatSession
     @EnvironmentObject private var settings: AISettingsStore
+    @EnvironmentObject private var traces: AgentTraceStore
     let bookTitle: String
     let isComposing: Bool
     var context: Context = .reader
@@ -482,6 +483,12 @@ struct ReaderChatPanel: View {
                     }
                     .frame(maxWidth: .infinity).background(composerFocusArea)
                 }
+                if let cleanupError = session.clearCleanupError {
+                    HStack {
+                        Text(cleanupError).font(.caption).foregroundStyle(.red)
+                        Button("Retry cleanup") { session.finishClearCleanup(traces: traces) }.font(.caption.bold())
+                    }.frame(maxWidth: .infinity)
+                }
                 if let error = session.error {
                     HStack(spacing: 8) {
                         Text(error).font(.caption).foregroundStyle(.red).lineLimit(3).accessibilityIdentifier("readerChatError")
@@ -572,8 +579,12 @@ struct ReaderChatPanel: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("readerChatPanel")
         .accessibilityAction(.escape, close)
         .onDisappear { dictation.cancel() }
+        .onAppear { session.finishClearCleanup(traces: traces) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { dictation.suspend(background: phase == .background) } }
-        .onChange(of: ObjectIdentifier(session)) { _, _ in dictation.cancel() }
+        .onChange(of: ObjectIdentifier(session)) { _, _ in
+            dictation.cancel()
+            session.finishClearCleanup(traces: traces)
+        }
         .onChange(of: dictationLanguage) { _, _ in dictation.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: ReadAloudAudioSession.willActivate)) { _ in dictation.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: VoiceNoteSession.willActivate)) { _ in dictation.cancel() }
@@ -588,14 +599,17 @@ struct ReaderChatPanel: View {
             Button("OK", role: .cancel) { dictation.error = nil }
         } message: { Text(dictation.error ?? "") }
         .confirmationDialog(context == .general ? "Clear your general conversation?" : "Clear this book’s conversation?", isPresented: $confirmsClear, titleVisibility: .visible) {
-            Button("Clear conversation", role: .destructive) { session.clear() }
+            Button("Clear conversation", role: .destructive) { session.clear(traces: context == .general ? nil : traces) }
                 .accessibilityIdentifier("confirmClearConversation")
             Button("Cancel", role: .cancel) {}
         } message: {
             let deletion = context == .general
-                ? "This deletes the general chat’s saved messages and draft from this device. Book conversations are kept."
-                : "This deletes this book’s saved messages and draft from this device."
-            Text(deletion + " Reading history keeps its counts of your questions.")
+                ? "This deletes General chat messages here and on synced devices. The draft and pictures on this device are deleted. Book conversations are kept."
+                : "This deletes this book’s messages here and on synced devices. Its draft, pictures and the agent traces linked to it on this device are deleted."
+            let legacy = context != .general && traces.traces.contains { $0.conversationID == nil }
+                ? " Older traces without a book ID may remain. Review them in AI settings → Troubleshooting."
+                : ""
+            Text(deletion + legacy + " Reading history keeps its counts of your questions.")
         }
         .sheet(isPresented: $editsQuickPrompts) {
             NavigationStack { QuickPromptsEditor(closes: true) }

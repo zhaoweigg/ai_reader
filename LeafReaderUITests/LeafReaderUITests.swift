@@ -4026,6 +4026,11 @@ final class LeafReaderUITests: XCTestCase {
         capture("Reading context limits in AI settings")
         let save = app.buttons["saveAISettings"]
         revealSettingsRow(save, app: app)
+        let syncDisclosure = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "last saved AI configuration")).firstMatch
+        revealSettingsRow(syncDisclosure, app: app)
+        XCTAssertTrue(syncDisclosure.exists)
+        capture("AI settings sync disclosure")
+        revealSettingsRow(save, app: app)
         save.tap()
         XCTAssertTrue(app.staticTexts["AI settings saved"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -4045,7 +4050,12 @@ final class LeafReaderUITests: XCTestCase {
         revealSettingsRow(decrement, app: app)
         XCTAssertTrue(app.staticTexts["11,000 chars"].exists, "The reading context limit is saved")
         let traces = app.buttons["openAgentTraces"]
-        for _ in 0..<8 where !(traces.exists && traces.isHittable) { app.swipeUp() }
+        revealSettingsRow(traces, app: app)
+        let traceDisclosure = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Record agent traces is on by default")).firstMatch
+        revealSettingsRow(traceDisclosure, app: app)
+        XCTAssertTrue(traceDisclosure.exists)
+        capture("Troubleshooting trace recording scope")
+        revealSettingsRow(traces, app: app)
         traces.tap()
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "agentTrace-")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -4496,6 +4506,10 @@ final class LeafReaderUITests: XCTestCase {
         }
         openButtonSettings()
         let slider = app.sliders["chatButtonTransparency"]
+        let scope = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Library, Discover and Bookmarks")).firstMatch
+        revealSettingsRow(scope, app: app)
+        XCTAssertTrue(scope.label.contains("The tabs share one position"))
+        capture("Floating button tabs and shared positions")
         XCTAssertEqual(slider.value as? String,"88%")
         slider.adjust(toNormalizedSliderPosition:0)
         XCTAssertEqual(slider.value as? String,"20%")
@@ -5099,6 +5113,10 @@ final class LeafReaderUITests: XCTestCase {
         let identity = app.descendants(matching: .any)["connectedChatGPTAccount"].firstMatch
         XCTAssertEqual(identity.value as? String, "reader@example.test")
         XCTAssertEqual(app.buttons["chatGPTModelPicker"].value as? String, "Sample Reader")
+        let saveModel = app.staticTexts["chatGPTSaveModelNotice"]
+        revealSettingsRow(saveModel, app: app)
+        XCTAssertTrue(saveModel.label.contains("Save AI settings"))
+        capture("ChatGPT sign-in and model save disclosure")
         let add = app.buttons["addChatGPTAccount"]
         XCTAssertEqual(add.label, "Add another ChatGPT account")
         revealSettingsRow(add, app: app)
@@ -5933,6 +5951,7 @@ final class LeafReaderUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label == %@", "Send message"), evaluatedWith: app.buttons["sendReaderChat"])
         waitForExpectations(timeout: 5)
         app.buttons["chatOptions"].tap(); app.buttons["requestClearConversation"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "agent traces linked to it on this device")).firstMatch.waitForExistence(timeout: 5))
         capture("Clear conversation confirmation")
         if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }
         else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap() }

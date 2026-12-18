@@ -176,7 +176,7 @@
           "limits": [
             {
               "label": "Ask Leaf’s switches",
-              "value": "Do nothing until you set up an AI provider."
+              "value": "Apply after you set up an AI provider. Record agent traces keeps up to 50 on-device records for questions asked inside a book, including prompts, passages, messages, replies and tool results."
             },
             {
               "label": "Discover lists in the Library",
@@ -367,7 +367,7 @@
           "sent": [
             {
               "label": "Ask Leaf",
-              "value": "Your question, the passage and the book’s details go to the AI provider you set up. Translate, a quick prompt, Recap the last scene and Summarize reviews with Ask Leaf send as soon as you tap."
+              "value": "Your question goes to the AI provider you set up. With Include current passage on, it can carry a passage and book details. Enabled tools can still share library and saved-item details with passage sharing off. Translate, quick prompts, Recap the last scene and Summarize reviews with Ask Leaf can send as soon as you tap."
             },
             {
               "label": "Library and Discover",
@@ -418,6 +418,10 @@
             {
               "label": "Keys and sign-ins",
               "value": "Stay in the iPhone’s Keychain and go only to the service they belong to."
+            },
+            {
+              "label": "Agent traces",
+              "value": "Trace files from questions asked in a book stay on this device unless you share them. With iCloud sync on, the recording switch syncs as part of AI settings."
             }
           ],
           "since": [

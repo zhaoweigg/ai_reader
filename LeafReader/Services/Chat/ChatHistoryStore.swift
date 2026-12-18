@@ -51,6 +51,19 @@ enum ChatImageStore {
     static func remove(_ names: [String], in directory: URL) {
         for name in names { if let url = url(name, in: directory) { try? FileManager.default.removeItem(at: url) } }
     }
+    static func removeUnreferenced(in directory: URL, keeping referenced: () throws -> Set<String>) throws {
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey])
+        } catch let error as CocoaError where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) { return }
+        guard !files.isEmpty else { return }
+        let names = try referenced()
+        for file in files where isStoredName(file.lastPathComponent) && !names.contains(file.lastPathComponent) {
+            if try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
+                try FileManager.default.removeItem(at: file)
+            }
+        }
+    }
     static func isStoredName(_ name: String) -> Bool {
         let parts = name.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 2, ["jpg", "png", "webp"].contains(parts[1]) else { return false }
@@ -81,11 +94,13 @@ enum ChatHistoryError: LocalizedError {
 @MainActor
 final class ChatHistoryStore: ChatHistoryStorage {
     private var database: OpaquePointer?
-    private let conversation: String
+    let conversation: String
+    let imageDirectory: URL
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     init(directory: URL, conversation: String) throws {
         self.conversation = conversation
+        imageDirectory = directory.appendingPathComponent("Images", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                 attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
@@ -105,6 +120,17 @@ final class ChatHistoryStore: ChatHistoryStorage {
                 CREATE TABLE IF NOT EXISTS selected_drafts (conversation TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL);
                 CREATE TABLE IF NOT EXISTS deleted_messages (conversation TEXT NOT NULL, id TEXT NOT NULL, deleted_at REAL NOT NULL,
                     PRIMARY KEY(conversation, id));
+                CREATE TABLE IF NOT EXISTS pending_trace_cleanup (conversation TEXT PRIMARY KEY NOT NULL);
+                CREATE TABLE IF NOT EXISTS pending_image_cleanup (pending INTEGER PRIMARY KEY);
+                CREATE TRIGGER IF NOT EXISTS chat_images_after_delete AFTER DELETE ON messages
+                WHEN instr(CAST(old.payload AS TEXT), '"images":') > 0
+                BEGIN INSERT OR IGNORE INTO pending_image_cleanup VALUES (1); END;
+                CREATE TRIGGER IF NOT EXISTS chat_images_after_update AFTER UPDATE OF payload ON messages
+                WHEN CASE WHEN instr(CAST(old.payload AS TEXT), '"images":') > 0
+                    THEN json_extract(CAST(old.payload AS TEXT), '$.images')
+                         IS NOT json_extract(CAST(new.payload AS TEXT), '$.images')
+                    ELSE 0 END
+                BEGIN INSERT OR IGNORE INTO pending_image_cleanup VALUES (1); END;
                 """)
         } catch {
             sqlite3_close(database); database = nil
@@ -196,8 +222,14 @@ final class ChatHistoryStore: ChatHistoryStorage {
             guard sqlite3_step(statement) == SQLITE_DONE else { throw ChatHistoryError.write }
         }
     }
-    func clear() throws {
+    func clear() throws { try clear(queueTraceCleanup: false) }
+
+    func clear(queueTraceCleanup: Bool) throws {
         try transaction {
+            // Inspect this conversation's picture references in the transaction.
+            // Explicit clear can still remove damaged rows: the sweep requires
+            // the surviving rows to be readable before it removes any files.
+            _ = try imageNames(clearing: conversation)
             // Other devices must remove these messages too, not bring them back.
             try recordDeletion(conversation, ids: messageIDs(conversation))
             for table in ["messages", "drafts", "selected_drafts"] {
@@ -206,9 +238,66 @@ final class ChatHistoryStore: ChatHistoryStorage {
                 bind(conversation, to: statement, at: 1)
                 guard sqlite3_step(statement) == SQLITE_DONE else { throw ChatHistoryError.write }
             }
+            if queueTraceCleanup {
+                let statement = try prepare("INSERT OR IGNORE INTO pending_trace_cleanup VALUES (?)")
+                defer { sqlite3_finalize(statement) }
+                bind(conversation, to: statement, at: 1)
+                guard sqlite3_step(statement) == SQLITE_DONE else { throw ChatHistoryError.write }
+            }
+            try execute("INSERT OR IGNORE INTO pending_image_cleanup VALUES (1)")
         }
         // Discard old WAL pages too; failures here do not undo the committed clear.
         sqlite3_wal_checkpoint_v2(database, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
+    }
+
+    func finishTraceCleanup(using traces: AgentTraceStore) throws {
+        let query = try prepare("SELECT 1 FROM pending_trace_cleanup WHERE conversation = ?")
+        defer { sqlite3_finalize(query) }
+        bind(conversation, to: query, at: 1)
+        let result = sqlite3_step(query)
+        if result == SQLITE_DONE { return }
+        guard result == SQLITE_ROW else { throw ChatHistoryError.unreadable }
+        sqlite3_reset(query)
+        try traces.remove(conversation: conversation)
+        let statement = try prepare("DELETE FROM pending_trace_cleanup WHERE conversation = ?")
+        defer { sqlite3_finalize(statement) }
+        bind(conversation, to: statement, at: 1)
+        guard sqlite3_step(statement) == SQLITE_DONE else { throw ChatHistoryError.write }
+    }
+
+    /// False while a reply is streaming. The on-disk marker survives interruption
+    /// between the message transaction, file deletion and marker removal.
+    @discardableResult func finishImageCleanup(in directory: URL? = nil) throws -> Bool {
+        let directory = directory ?? imageDirectory
+        let query = try prepare("SELECT 1 FROM pending_image_cleanup")
+        defer { sqlite3_finalize(query) }
+        let result = sqlite3_step(query)
+        if result == SQLITE_DONE { return true }
+        guard result == SQLITE_ROW else { throw ChatHistoryError.unreadable }
+        guard !ReaderChatSession.hasStreamingReply(in: directory) else { return false }
+        sqlite3_reset(query)
+        try ChatImageStore.removeUnreferenced(in: directory) { try imageNames() }
+        try execute("DELETE FROM pending_image_cleanup")
+        return true
+    }
+
+    private func imageNames(clearing conversation: String? = nil) throws -> Set<String> {
+        let predicate = conversation == nil ? "" : "WHERE messages.conversation = ?"
+        let payload = "CAST(messages.payload AS TEXT)"
+        let readable = conversation == nil ? payload : "CASE WHEN json_valid(\(payload)) THEN \(payload) END"
+        let statement = try prepare("""
+            SELECT images.value FROM messages, json_each(\(readable), '$.images') AS images
+            \(predicate)
+            """)
+        defer { sqlite3_finalize(statement) }
+        if let conversation { bind(conversation, to: statement, at: 1) }
+        var names = Set<String>()
+        while true {
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE { return names }
+            guard result == SQLITE_ROW, let name = sqlite3_column_text(statement, 0) else { throw ChatHistoryError.unreadable }
+            names.insert(String(cString: name))
+        }
     }
     // MARK: iCloud sync
 
@@ -273,16 +362,22 @@ final class ChatHistoryStore: ChatHistoryStorage {
                 guard sqlite3_step(statement) == SQLITE_DONE else { throw ChatHistoryError.write }
             }
         }
+        // This may run during a reply. In that case the marker is left for the
+        // last writer to finish, or for the next time a conversation opens.
+        try? finishImageCleanup()
     }
     private func messageIDs(_ conversation: String) throws -> [UUID] {
         let statement = try prepare("SELECT id FROM messages WHERE conversation = ?")
         defer { sqlite3_finalize(statement) }
         bind(conversation, to: statement, at: 1)
         var ids: [UUID] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
-            if let text = sqlite3_column_text(statement, 0), let id = UUID(uuidString: String(cString: text)) { ids.append(id) }
+        while true {
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE { return ids }
+            guard result == SQLITE_ROW, let text = sqlite3_column_text(statement, 0),
+                  let id = UUID(uuidString: String(cString: text)) else { throw ChatHistoryError.unreadable }
+            ids.append(id)
         }
-        return ids
     }
     private func recordDeletion(_ conversation: String, ids: [UUID]) throws {
         let now = Date().timeIntervalSince1970

@@ -335,7 +335,7 @@
             },
             {
               "label": "Clearing a chat",
-              "value": "Keeps these counts. Clear reading history removes them."
+              "value": "Clear conversation keeps these counts. Clear reading history removes them. Explain selection and Summarize selection count under their respective actions when sent as written. Editing either draft counts as In your own words."
             }
           ],
           "kept": [
@@ -378,7 +378,8 @@
           "cost",
           "model",
           "how many questions",
-          "ai usage"
+          "ai usage",
+          "how you asked"
         ],
         "zh-Hans": [
           "提问次数",
@@ -387,7 +388,8 @@
           "用量",
           "模型",
           "问了多少",
-          "AI 用量"
+          "AI 用量",
+          "提问方式"
         ]
       },
       "firstVersion": "1.74.0",

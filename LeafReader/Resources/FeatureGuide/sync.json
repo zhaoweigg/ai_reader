@@ -449,7 +449,7 @@
           "limits": [
             {
               "label": "AI settings",
-              "value": "Count as one setting. If both devices change them, the later device’s whole set wins."
+              "value": "The last saved AI configuration wins as one set, including Include current passage and Record agent traces. Quick prompts and dictation language sync separately."
             },
             {
               "label": "Deletions travel",
@@ -493,7 +493,8 @@
           "wrong page",
           "overwritten",
           "different position",
-          "lost changes"
+          "lost changes",
+          "AI settings conflict"
         ],
         "zh-Hans": [
           "冲突",
@@ -502,7 +503,8 @@
           "位置不对",
           "被覆盖",
           "进度不一致",
-          "丢失更改"
+          "丢失更改",
+          "AI 设置冲突"
         ]
       },
       "firstVersion": "1.22.0",

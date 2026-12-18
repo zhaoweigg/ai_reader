@@ -68,13 +68,13 @@ struct AISettingsView: View {
                         contextStepper("Text after", value: $configuration.contextLimits.after, range: ReadingContextLimits.afterRange, step: 400, id: "contextAfter")
                     }
                     let limit = configuration.contextLimits.characters.formatted()
-                    Text("Sending shares your question, up to \(limit) characters of selected or visible text, nearby text, book details, approximate reading progress and recent discussion. The AI can also ask for passages it searches in your books up to where you stopped reading, your highlights and notes, and earlier discussion it searches for. Book text is prepared on this device. Images and entire books are not uploaded. Disable this to send questions and chat text only; book search, highlight text and notes are then off. Catalog, bestseller and library lists are available to every chat.")
+                    Text("With passage sharing on, sending can include your question, up to \(limit) characters of selected or visible text and nearby text, book details, reading progress and recent discussion. Leaf prepares excerpts on this device. Enabled tools can search book text up to where you stopped reading and read highlight and note text. Turning sharing off withholds passages and the text of highlights and notes and disables book text search. Enabled tools can still send titles, authors, progress and saved-item details such as chapter, date and position. Catalog and bestseller lists are available to every chat.")
                         .font(.footnote).foregroundStyle(.secondary)
                     if configuration.sharePage {
                         Text("Nearby text stays within the current chapter, and text after a selection stops at the end of the visible page. Larger limits give the AI more to work with but use more of your plan.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    Text("Conversations and drafts are saved on this device for each book until you clear them. Provider retention follows that provider’s policy.")
+                    Text("Book and General chat messages are saved here until you clear them. With iCloud sync on, messages and their deletions sync to your other devices. Drafts and picture files stay on this device. Provider retention follows that provider’s policy.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section {
@@ -99,6 +99,8 @@ struct AISettingsView: View {
                 if saved { Section { Label("AI settings saved", systemImage: "checkmark.circle").foregroundStyle(theme.accent) } }
                 Section {
                     Button("Save AI settings", action: save).accessibilityIdentifier("saveAISettings")
+                } footer: {
+                    Text("With iCloud sync on, the last saved AI configuration replaces the earlier set, including passage sharing and trace recording. Quick prompts and dictation language sync separately. Keys, sign-ins and trace files stay on this device.")
                 }
             }.listRowBackground(theme.surface)
         }.leafFormStyle()

@@ -27,7 +27,7 @@
           "default": [
             {
               "label": "Transparency",
-              "value": "88%. You can choose 20% to 95%."
+              "value": "88%. You can choose 20% to 95%. Changes apply immediately in books and on all three tabs."
             }
           ],
           "limits": [
@@ -267,6 +267,10 @@
             {
               "label": "One message",
               "value": "You cannot delete a single message."
+            },
+            {
+              "label": "Older traces",
+              "value": "Older traces without a book ID may remain. Review them in AI settings › Troubleshooting."
             }
           ],
           "sent": [
@@ -278,7 +282,7 @@
           "kept": [
             {
               "label": "Clear conversation",
-              "value": "Deletes the messages, and this device’s draft and pictures. With iCloud sync on, the messages are deleted on your other devices too, although the message on screen says “from this device”."
+              "value": "Deletes the messages here and, with iCloud sync on, on your other devices. This device’s draft and pictures are deleted. For a book chat, Clear also deletes the local agent traces linked to that book."
             }
           ],
           "since": [
@@ -314,7 +318,8 @@
           "clear chat",
           "delete messages",
           "switch book",
-          "old messages"
+          "old messages",
+          "clear conversation"
         ],
         "zh-Hans": [
           "对话",
@@ -324,7 +329,8 @@
           "新对话",
           "清除对话",
           "删除聊天",
-          "切换书"
+          "切换书",
+          "清除聊天记录"
         ]
       },
       "firstVersion": "1.2.0",
@@ -757,7 +763,7 @@
           "sent": [
             {
               "label": "What is sent",
-              "value": "At most 6,000 characters of the book, ending where you stopped, to the AI provider you set up. No title and no earlier messages."
+              "value": "At most 6,000 characters of the book, ending where you stopped, to the AI provider you set up. Leaf sends a fresh request without tools, the book title or earlier messages."
             }
           ],
           "kept": [
@@ -839,7 +845,7 @@
             },
             {
               "label": "It needs",
-              "value": "Include current passage on, in AI settings."
+              "value": "In Settings › AI settings, turn on Include current passage, then tap Save AI settings to enable Compare."
             }
           ],
           "sent": [
@@ -881,7 +887,8 @@
           "similar",
           "contrast",
           "versus",
-          "theme"
+          "theme",
+          "enable comparison"
         ],
         "zh-Hans": [
           "比较",
@@ -889,7 +896,8 @@
           "两本书",
           "异同",
           "区别",
-          "主题对比"
+          "主题对比",
+          "开启书籍比较"
         ]
       },
       "firstVersion": "1.55.0",
@@ -1004,7 +1012,7 @@
             },
             {
               "label": "ChatGPT",
-              "value": "Continue with ChatGPT opens OpenAI’s own sign-in page. Leaf never sees your password. Choose a model, then tap Save AI settings."
+              "value": "Continue with ChatGPT opens OpenAI’s sign-in page and saves your sign-in when you return. Choose a model, then tap Save AI settings to apply the provider and model."
             }
           ],
           "default": [
@@ -1122,7 +1130,8 @@
           "set up ai",
           "gpt",
           "deepseek",
-          "cost"
+          "cost",
+          "save selected model"
         ],
         "zh-Hans": [
           "接口密钥",
@@ -1134,7 +1143,8 @@
           "设置 AI",
           "人工智能设置",
           "费用",
-          "订阅"
+          "订阅",
+          "保存所选模型"
         ]
       },
       "firstVersion": "1.2.0",
@@ -1198,7 +1208,7 @@
           "kept": [
             {
               "label": "One set",
-              "value": "On this device. If two devices change them, the later change replaces the whole set on both."
+              "value": "With iCloud sync on, the last saved AI configuration replaces the earlier set, including passage sharing and trace recording. Quick prompts and dictation language sync separately. Keys, sign-ins and the trace files stay on this device."
             }
           ],
           "since": [
@@ -1322,7 +1332,8 @@
           "length",
           "include current passage",
           "privacy switch",
-          "reset"
+          "reset",
+          "sync AI settings"
         ],
         "zh-Hans": [
           "AI 设置",
@@ -1333,7 +1344,8 @@
           "输出长度",
           "隐私开关",
           "附带当前段落",
-          "重置"
+          "重置",
+          "同步 AI 设置"
         ]
       },
       "firstVersion": "1.2.0",
@@ -1378,7 +1390,7 @@
             },
             {
               "label": "Still sent with it off",
-              "value": "Your question and the chat so far. The AI can also still ask Leaf for book titles, authors, progress, chart lists and details of saved places."
+              "value": "Your question and chat text. Enabled tools can also send book titles, authors, progress, chart lists and details about bookmarks, highlights and notes, such as chapter, date and position."
             }
           ],
           "sent": [
@@ -1442,7 +1454,8 @@
           "anthropic",
           "private",
           "security",
-          "leave phone"
+          "leave phone",
+          "saved item details"
         ],
         "zh-Hans": [
           "隐私",
@@ -1453,7 +1466,8 @@
           "安全",
           "离开手机",
           "发送内容",
-          "共享"
+          "共享",
+          "书签和笔记信息"
         ]
       },
       "firstVersion": "1.2.0",
@@ -1494,7 +1508,7 @@
           "limits": [
             {
               "label": "Steps",
-              "value": "Within Model rounds and Tool calls per answer."
+              "value": "Leaf tells the AI the configured Tool calls per answer limit and enforces it along with Model rounds."
             }
           ],
           "sent": [
@@ -1572,7 +1586,8 @@
           "search the book",
           "look up",
           "steps",
-          "reads my library"
+          "reads my library",
+          "tool call limit"
         ],
         "zh-Hans": [
           "怎么回答",
@@ -1581,7 +1596,8 @@
           "查找",
           "步骤",
           "智能体",
-          "读取书库"
+          "读取书库",
+          "工具调用上限"
         ]
       },
       "firstVersion": "1.18.2",
@@ -2021,7 +2037,7 @@
           "kept": [
             {
               "label": "In the conversation",
-              "value": "Your question and its passage, so that Retry can use them."
+              "value": "Your question and its passage, so that Retry can use them. Leaf removes picture files from replaced replies once no saved message refers to them and active replies have ended."
             }
           ],
           "since": [
@@ -2057,7 +2073,8 @@
           "stopped",
           "interrupted",
           "no answer",
-          "network"
+          "network",
+          "retry pictures"
         ],
         "zh-Hans": [
           "失败",
@@ -2067,7 +2084,8 @@
           "超时",
           "中断",
           "没有回答",
-          "回复没完成"
+          "回复没完成",
+          "重试生成图片"
         ]
       },
       "firstVersion": "1.2.0",
@@ -2104,7 +2122,7 @@
             },
             {
               "label": "Agent traces",
-              "value": "Are not cleared with a conversation. Clear them in AI settings."
+              "value": "Clear conversation deletes traces linked to the book. Older traces without a book ID may remain. Review them in Settings › AI settings › Troubleshooting › Agent traces."
             }
           ],
           "sent": [
@@ -2120,7 +2138,7 @@
           "kept": [
             {
               "label": "On this device only",
-              "value": "Pictures, and questions you have typed but not sent."
+              "value": "Drafts and picture files stay on this device. When synced messages are deleted, Leaf removes their unreferenced picture files here too."
             },
             {
               "label": "Phone backup",
@@ -2151,7 +2169,8 @@
           "delete chat",
           "sync chat",
           "backup",
-          "provider retention"
+          "provider retention",
+          "delete pictures"
         ],
         "zh-Hans": [
           "聊天记录保存",
@@ -2159,7 +2178,8 @@
           "删除聊天",
           "同步聊天",
           "对话备份",
-          "清除记录"
+          "清除记录",
+          "删除聊天图片"
         ]
       },
       "firstVersion": "1.4.0",
@@ -2178,7 +2198,7 @@
           "title": "Agent traces",
           "summary": [
             "A detailed record of how an answer was made, for finding out what went wrong.",
-            "Each trace holds the full request: the passage, earlier messages, each search and its results."
+            "A trace can include the full prompt, passages, earlier messages, replies, tool results, timing and token usage."
           ],
           "where": [
             {
@@ -2207,11 +2227,11 @@
             },
             {
               "label": "Which chats",
-              "value": "Only questions asked inside a book. Not the chats on the tabs, recaps or comparisons."
+              "value": "Questions originally asked inside a book. Retries of those questions can also be recorded. Recaps, comparisons, review summaries and questions first asked on a tab are outside this recording."
             },
             {
               "label": "Clear conversation",
-              "value": "Does not delete traces."
+              "value": "Deletes this book’s linked traces. Older traces without a book ID may remain. Open Agent traces to review or delete them."
             }
           ],
           "sent": [
@@ -2223,7 +2243,7 @@
           "kept": [
             {
               "label": "On this device only",
-              "value": "They do not sync. They can be part of the phone’s backup."
+              "value": "Trace files stay on this device and do not sync. Trace files may be included in a device backup."
             }
           ],
           "since": [
@@ -2251,7 +2271,8 @@
           "tokens",
           "what was sent",
           "record",
-          "developer"
+          "developer",
+          "older traces"
         ],
         "zh-Hans": [
           "跟踪记录",
@@ -2260,7 +2281,8 @@
           "排查问题",
           "发送了什么",
           "令牌",
-          "记录"
+          "记录",
+          "旧版跟踪记录"
         ]
       },
       "firstVersion": "1.19.0",

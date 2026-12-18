@@ -23,6 +23,7 @@ final class ReaderChatSession: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var notice: String?
     @Published private(set) var historyError: String?
+    @Published private(set) var clearCleanupError: String?
     /// The conversation has saved messages before the oldest loaded one.
     @Published private(set) var hasEarlierMessages = false
     /// The newest messages were let go while the reader was far back in the conversation.
@@ -30,6 +31,7 @@ final class ReaderChatSession: ObservableObject {
     /// What the book search agent is doing, shown in place of “Thinking…”.
     @Published private(set) var activity: String?
     private let history: (any ChatHistoryStorage)?
+    private var savedHistory: ChatHistoryStore? { history as? ChatHistoryStore }
     /// Where generated pictures are kept: beside the chat database, or a
     /// temporary folder for a conversation that is not saved.
     let imageDirectory: URL
@@ -66,7 +68,8 @@ final class ReaderChatSession: ObservableObject {
     private var draftDirty = false
     private var selectionDirty = false
     /// The prompt last put in the draft for the reader, so the next one can replace it.
-    private var preparedPrompt: (text: String, kind: QuestionRecord.Asked)?
+    private typealias PreparedPrompt = (text: String, kind: QuestionRecord.Asked, editedKind: QuestionRecord.Asked)
+    private var preparedPrompt: PreparedPrompt?
     private var draftDictated = false
     private var countedQuestion: (id: UUID, recording: AskLeafCounter?)?
     private var activeHistoryAttempt: AskLeafCounter.Attempt?
@@ -96,6 +99,14 @@ final class ReaderChatSession: ObservableObject {
     private var resumeOnForeground = false { didSet { updateRetention() } }
     private var retentionChanged: ((Bool) -> Void)?
     private static let conversations = ChatSessionRegistry<ReaderChatSession>()
+    private static let streamingSessions = NSHashTable<ReaderChatSession>.weakObjects()
+
+    static func hasStreamingReply(in directory: URL) -> Bool {
+        let path = directory.standardizedFileURL.resolvingSymlinksInPath().path
+        return streamingSessions.allObjects.contains {
+            $0.isSending && $0.imageDirectory.standardizedFileURL.resolvingSymlinksInPath().path == path
+        }
+    }
 
     /// Library, other tabs and the reader reopen the same live request instead
     /// of interpreting its saved streaming checkpoint as an interrupted reply.
@@ -119,7 +130,8 @@ final class ReaderChatSession: ObservableObject {
 
     init(history: (any ChatHistoryStorage)? = nil, imageDirectory: URL? = nil) {
         self.history = history; historyRequired = history != nil
-        self.imageDirectory = imageDirectory ?? FileManager.default.temporaryDirectory.appendingPathComponent("LeafChatImages", isDirectory: true)
+        self.imageDirectory = imageDirectory ?? (history as? ChatHistoryStore)?.imageDirectory
+            ?? FileManager.default.temporaryDirectory.appendingPathComponent("LeafChatImages/\(UUID())", isDirectory: true)
         let center = NotificationCenter.default
         lifecycleObservers = [
             center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
@@ -244,6 +256,7 @@ final class ReaderChatSession: ObservableObject {
         flushPendingText()
         checkpoint?.cancel(); checkpoint = nil
         guard historyReadable, history != nil || !historyRequired else { return false }
+        defer { if !isSending { try? savedHistory?.finishImageCleanup(in: imageDirectory) } }
         guard !pendingMessageIDs.isEmpty || draftDirty || selectionDirty else {
             return historyError == nil || save([], draft: draft)
         }
@@ -280,7 +293,11 @@ final class ReaderChatSession: ObservableObject {
     func attachSelection(_ context: ReadingChatContext, prompt: String = "") {
         guard !context.isEmpty else { return }
         selectedContext = context.bounded(); selectionDirty = true
-        if !prompt.isEmpty { draft = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? prompt : draft + "\n\n" + prompt }
+        if !prompt.isEmpty {
+            draft = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? prompt : draft + "\n\n" + prompt
+            preparedPrompt = ReaderSelectionIntent.allCases.first { $0.prompt(for: context.text) == prompt }
+                .map { (prompt, .init($0), .ownWords) }
+        }
         flush()
     }
     /// Attaches a passage with a request that is complete in itself, such as Translate.
@@ -331,7 +348,7 @@ final class ReaderChatSession: ObservableObject {
             draft = String(current.dropLast(previous.count)) + prompt
         }
         else if !current.hasSuffix(prompt) { draft += "\n\n" + prompt }
-        preparedPrompt = (prompt, kind)
+        preparedPrompt = (prompt, kind, .other)
         flush()
     }
 
@@ -356,7 +373,7 @@ final class ReaderChatSession: ObservableObject {
         let recording = statistics?.recording(outsideBook: comparison != nil)
         let asked: QuestionRecord.Asked
         if comparison == nil, let preparedPrompt, question.contains(preparedPrompt.text) {
-            asked = question == preparedPrompt.text ? preparedPrompt.kind : .other
+            asked = question == preparedPrompt.text ? preparedPrompt.kind : preparedPrompt.editedKind
         } else { asked = .ownWords }
         let dictated = comparison == nil && draftDictated
         if hasNewerMessages { loadLatest(); guard historyError == nil else { return } }
@@ -406,7 +423,7 @@ final class ReaderChatSession: ObservableObject {
     }
     /// A question whose passage is still being gathered: nothing has left the device.
     private var pendingQuestion: (question: UUID, reply: UUID, draft: String,
-                                  prepared: (text: String, kind: QuestionRecord.Asked)?, dictated: Bool)?
+                                  prepared: PreparedPrompt?, dictated: Bool)?
     private func appendReply() -> UUID {
         let id = UUID()
         messages.append(ReaderChatMessage(id: id, isUser: false, text: "", state: .streaming))
@@ -429,6 +446,8 @@ final class ReaderChatSession: ObservableObject {
             let provider = isComparison ? nil : try settings.provider()
             replySettings = settings
             if let id = messages.last?.id { try history?.remove(id) }
+            if history == nil { ChatImageStore.remove(messages.last?.images ?? [], in: imageDirectory) }
+            try? savedHistory?.finishImageCleanup(in: imageDirectory)
             messages.removeLast() // Retain the original question and passage snapshot.
             let configuration = settings.configuration
             adopt(configuration)
@@ -455,7 +474,7 @@ final class ReaderChatSession: ObservableObject {
         if recapIsRunning { recap = nil; recapInput = nil; activity = nil; flush(); return }
         if let recorder = activeRecorder {
             recorder.failed("Response stopped.", outcome: .stopped)
-            traceStore?.add(recorder.finish(outcome: .stopped)); activeRecorder = nil
+            recordTrace(recorder.finish(outcome: .stopped)); activeRecorder = nil
         }
         if pendingQuestion != nil { withdrawPending(); flush(); return }
         if let last = messages.indices.last, messages[last].state == .streaming { messages[last].state = .stopped; changed(messages[last]) }
@@ -516,7 +535,15 @@ final class ReaderChatSession: ObservableObject {
         guard !isSending, flush() else { return }
         error = nil; notice = nil
         let provider: any ChatProvider
-        do { provider = try settings.provider() }
+        do {
+            let configured = try settings.provider()
+            if var subscription = configured as? ChatGPTSubscriptionProvider {
+                subscription.imageGeneration = false
+                provider = subscription
+            } else {
+                provider = configured
+            }
+        }
         catch { recap = .unavailable(error.localizedDescription, settings: true); return }
         guard settings.configuration.sharePage else { recap = .unavailable(RecapError.sharingOff.localizedDescription, settings: true); return }
         adopt(settings.configuration)
@@ -601,26 +628,54 @@ final class ReaderChatSession: ObservableObject {
         retry(settings: settings)
         if isSending { notice = Self.resumedNotice }
     }
-    func clear() {
+    func clear(traces: AgentTraceStore? = nil) {
         stop(); checkpoint?.cancel(); checkpoint = nil
+        generation = UUID()
         guard history != nil || !historyRequired else { return }
+        let traces = traces ?? traceStore
         do {
-            // Every saved reply in this conversation, not just the loaded page.
-            var pictures = messages.flatMap { $0.images ?? [] }
-            var cursor: Int64?
-            while let history, let page = try? history.page(before: cursor, after: nil, limit: 48) {
-                pictures += page.messages.flatMap { $0.images ?? [] }
-                guard page.hasEarlier, let oldest = page.oldest, oldest != cursor else { break }
-                cursor = oldest
+            if let savedHistory {
+                try savedHistory.clear(queueTraceCleanup: traces != nil)
+            } else {
+                try history?.clear()
+                if history == nil { ChatImageStore.remove(messages.flatMap { $0.images ?? [] }, in: imageDirectory) }
             }
-            try history?.clear()
-            ChatImageStore.remove(pictures, in: imageDirectory)
             pendingMessageIDs = []; setSavedDraft(""); selectedContext = nil; selectionDirty = false
             preparedPrompt = nil; draftDictated = false; countedQuestion = nil; recapHistorySource = nil
             messages = []; error = nil; notice = nil; historyReadable = true; historyError = nil
             recap = nil; recapInput = nil
             oldest = nil; newest = nil; sequences = [:]; hasEarlierMessages = false; hasNewerMessages = false
+            finishClearCleanup(traces: traces)
         } catch { historyError = "The saved conversation could not be cleared. Your history has been kept. Try again." }
+    }
+
+    func finishClearCleanup(traces: AgentTraceStore?) {
+        guard let savedHistory else { return }
+        var traceFailure = false
+        if let traces {
+            do { try savedHistory.finishTraceCleanup(using: traces) }
+            catch { traceFailure = true }
+        }
+        let picturesFinished = try? savedHistory.finishImageCleanup(in: imageDirectory)
+        if traceFailure || picturesFinished == nil {
+            clearCleanupError = "Some local pictures or agent traces could not be deleted."
+        } else if picturesFinished == false {
+            clearCleanupError = "Picture cleanup will finish after active replies end."
+        } else {
+            clearCleanupError = nil
+        }
+    }
+
+    private func recordTrace(_ trace: AgentTrace) {
+        guard let traceStore else { return }
+        // A new trace must not enter a conversation with a pending trace deletion.
+        // Retry the old deletion first, so a later cleanup cannot remove this reply.
+        do {
+            try savedHistory?.finishTraceCleanup(using: traceStore)
+            traceStore.add(trace)
+        } catch {
+            clearCleanupError = "Agent traces could not be deleted. This reply’s trace was not saved."
+        }
     }
     deinit {
         task?.cancel(); checkpoint?.cancel(); pendingTextFlush?.cancel()
@@ -630,6 +685,7 @@ final class ReaderChatSession: ObservableObject {
 
     private func start(_ operation: @escaping @MainActor (UUID) async -> Void) {
         error = nil; notice = nil; backgroundedDuringReply = appInBackground(); resumeOnForeground = false; isSending = true
+        Self.streamingSessions.add(self)
         let token = UUID(); generation = token
         task = Task { await operation(token) }
     }
@@ -669,7 +725,8 @@ final class ReaderChatSession: ObservableObject {
         let recorder: AgentTraceRecorder? = asked?.comparison == nil && recordTraces && traceStore != nil ? AgentTraceRecorder(trace: AgentTrace(
             provider: traceSource.provider, model: traceSource.model, bookTitle: asked?.context?.title ?? "",
             chapter: asked?.context?.chapter ?? "", question: asked?.text ?? "",
-            selection: asked?.context?.source == "selection" ? asked?.context?.text : nil, limits: tools == nil ? nil : agentLimits)) : nil
+            selection: asked?.context?.source == "selection" ? asked?.context?.text : nil, limits: tools == nil ? nil : agentLimits,
+            conversationID: savedHistory?.conversation)) : nil
         activeRecorder = recorder
         let recovery = ChatRetryBudget(policy: retryPolicy)
         do {
@@ -690,7 +747,8 @@ final class ReaderChatSession: ObservableObject {
                 toolbox.activity = { [weak self] text in if self?.generation == token { self?.activity = text } }
                 do {
                     let request = ChatRequest.conversation(history, earlierMessages: book == nil && app == nil ? earlierDiscussion(before: older, sharePage: sharePage) : [],
-                                                           bookTools: book != nil, appTools: app != nil, screen: book == nil ? screen?.name : nil, limits: contextLimits)
+                                                           bookTools: book != nil, appTools: app != nil, screen: book == nil ? screen?.name : nil,
+                                                           limits: contextLimits, agentLimits: agentLimits)
                     var detail = book.map { Self.traceDetail(asked?.context?.bounded(contextLimits), boundary: $0.boundary, limits: agentLimits) }
                         ?? screen.map { "\($0.name) screen · limits \(agentLimits.maxToolCalls) calls / \(agentLimits.maxRounds) rounds" }
                         ?? "no book open · limits \(agentLimits.maxToolCalls) calls / \(agentLimits.maxRounds) rounds"
@@ -735,7 +793,7 @@ final class ReaderChatSession: ObservableObject {
             guard generation == token, let index = messages.firstIndex(where: { $0.id == id }) else { return }
             finishHistoryAttempt(truncated ? .cutShort : .answered)
             if asked?.comparison == nil { messages[index].trace = trace }
-            if let recorder { traceStore?.add(recorder.finish(outcome: truncated ? .truncated : .complete)) }
+            if let recorder { recordTrace(recorder.finish(outcome: truncated ? .truncated : .complete)) }
             if truncated {
                 messages[index].state = .stopped
                 notice = "The reply ended before completion. Retry or ask for a shorter answer."
@@ -758,7 +816,7 @@ final class ReaderChatSession: ObservableObject {
             if backgroundedDuringReply, ChatRetryBudget.backgroundInterruption(error) {
                 // Not the reader's or the provider's fault: continue on return instead of showing an error.
                 recorder?.failed("Interrupted while Leaf was in the background.", outcome: .failed)
-                if let recorder { traceStore?.add(recorder.finish(outcome: .failed)) }
+                if let recorder { recordTrace(recorder.finish(outcome: .failed)) }
                 // Keep an owner until either the foreground notification or the
                 // queued foreground continuation takes over. Close may have
                 // already removed every view; Stop clears this pending flag.
@@ -774,7 +832,7 @@ final class ReaderChatSession: ObservableObject {
             self.error = errorMessage(error)
             if let recorder {
                 recorder.failed(self.error ?? "Failed", outcome: .failed)
-                traceStore?.add(recorder.finish(outcome: .failed))
+                recordTrace(recorder.finish(outcome: .failed))
             }
         }
         if generation == token { activeRecorder = nil; activity = nil; isSending = false; task = nil; flush(); refreshLatest() }
@@ -879,7 +937,14 @@ final class ReaderChatSession: ObservableObject {
         let name = try ChatImageStore.save(data, in: imageDirectory)
         flushPendingText()
         activity = nil
-        messages[index].images = (messages[index].images ?? []) + [name]; changed(messages[index])
+        let previous = messages[index].images
+        messages[index].images = (previous ?? []) + [name]; changed(messages[index])
+        // Publish the file's reference before another session can sweep the shared directory.
+        if !flush() {
+            messages[index].images = previous
+            ChatImageStore.remove([name], in: imageDirectory)
+            throw ChatHistoryError.write
+        }
     }
     /// The file for one of a reply's pictures, if it is on this device.
     func imageURL(_ name: String) -> URL? { ChatImageStore.url(name, in: imageDirectory) }
@@ -949,7 +1014,7 @@ final class ReaderChatSession: ObservableObject {
         withdraw(id, token: token)
         // The interrupted attempt is asked again in full, so its pictures are redrawn.
         if let index = messages.firstIndex(where: { $0.id == id }), let pictures = messages[index].images {
-            ChatImageStore.remove(pictures, in: imageDirectory)
+            if history == nil { ChatImageStore.remove(pictures, in: imageDirectory) }
             messages[index].images = nil; changed(messages[index])
         }
         activity = "Connection interrupted. Retrying (\(retry)/\(retryPolicy.delays.count))…"

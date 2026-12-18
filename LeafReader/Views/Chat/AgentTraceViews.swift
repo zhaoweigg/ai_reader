@@ -45,7 +45,7 @@ struct AgentTroubleshootingSection: View {
                 HStack { Text("Agent traces"); Spacer(); Text(traces.traces.count.formatted()).foregroundStyle(.secondary) }
             }.accessibilityIdentifier("openAgentTraces")
         } header: { Text("Troubleshooting") } footer: {
-            Text("Traces record each answer's prompt, searches, tool results, timing and token usage. They stay on this device (last \(AgentTraceStore.limit)) unless you share one.")
+            Text("Record agent traces is on by default for questions you ask inside a book. A retry of an in-book question can also be recorded. The last \(AgentTraceStore.limit) traces can include full prompts, passages, earlier messages, replies, tool results, timing and token usage. The files stay on this device unless you share them. Questions first asked on a tab, recaps, comparisons and review summaries are outside this recording.")
         }
     }
 }
@@ -73,8 +73,9 @@ struct AgentTracesView: View {
                     .pickerStyle(.segmented).accessibilityIdentifier("agentTraceFilter")
             }.listRowBackground(Color.clear)
             if visible.isEmpty {
-                ContentUnavailableView("No traces", systemImage: "list.bullet.rectangle", description: Text("Ask Leaf a question while Record agent traces is on."))
+                ContentUnavailableView("No traces", systemImage: "list.bullet.rectangle", description: Text("Ask Leaf a question inside a book while Record agent traces is on."))
             }
+            if let error = traces.storageError { Text(error).foregroundStyle(.red) }
             ForEach(visible) { trace in
                 NavigationLink { AgentTraceDetailView(trace: trace) } label: { AgentTraceRow(trace: trace) }
                     .listRowBackground(theme.surface).accessibilityIdentifier("agentTrace-\(trace.id.uuidString)")
@@ -153,7 +154,8 @@ struct AgentTraceDetailView: View {
             Section {
                 Button(copied ? "Copied" : "Copy JSON", systemImage: "doc.on.doc") { UIPasteboard.general.string = trace.json; copied = true }
                     .accessibilityIdentifier("copyAgentTrace")
-                Button("Delete trace", systemImage: "trash", role: .destructive) { traces.remove(trace.id); dismiss() }
+                Button("Delete trace", systemImage: "trash", role: .destructive) { if traces.remove(trace.id) { dismiss() } }
+                if let error = traces.storageError { Text(error).foregroundStyle(.red) }
             }.listRowBackground(theme.surface)
         }
         .scrollContentBackground(.hidden).background(theme.canvas)
