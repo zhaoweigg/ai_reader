@@ -279,7 +279,7 @@ struct SeriesPageView: View {
             .accessibilityLabel(String(localized: "Open \(book.title)"))
             .accessibilityIdentifier("seriesOpen\(suffix)-\(book.title)")
         } else if !sync.isConnected {
-            Text("The file isn’t on this iPhone.").font(.footnote).foregroundStyle(.secondary)
+            Text("The file isn’t on this device.").font(.footnote).foregroundStyle(.secondary)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Text(failed.contains(book.id) ? "Couldn’t download it. Check iCloud Drive and try again." : "In iCloud Drive")

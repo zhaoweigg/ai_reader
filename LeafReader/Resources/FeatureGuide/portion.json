@@ -906,7 +906,7 @@
           "kept": [
             {
               "label": "Nothing more",
-              "value": "It shows the plan kept with the book."
+              "value": "It shows the plan kept with the book. “On this device” identifies a local plan in About this book."
             }
           ],
           "since": [
@@ -935,14 +935,16 @@
           "finish by",
           "plan on cover",
           "days left",
-          "about this book"
+          "about this book",
+          "on this device"
         ],
         "zh-Hans": [
           "书库里的计划",
           "继续阅读卡片",
           "剩余天数",
           "完成日期",
-          "今天读到"
+          "今天读到",
+          "在此设备上"
         ]
       },
       "firstVersion": "1.66.6",

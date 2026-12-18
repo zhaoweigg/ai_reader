@@ -176,6 +176,8 @@ enum LibraryError: LocalizedError {
     case unsupported(String), tooLarge, empty, unavailable, invalidPDF, unsafePath, duplicate
     var errorDescription: String? {
         switch self {
+        case .unsupported(let name) where name.lowercased().hasSuffix(".zip"):
+            return "For ZIP archives, choose an FB2 book with a .fb2.zip filename."
         case .unsupported(let name): return "\(name) is not a supported book. Choose \(BookFormat.summary)."
         case .tooLarge: return "This book is larger than 100 MB. Import a smaller copy to keep reading responsive."
         case .empty: return "This file is empty. Download the book again and try importing it."

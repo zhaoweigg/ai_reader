@@ -163,7 +163,7 @@ extension BookReviewServing {
 
 struct BookReviewClient: BookReviewServing {
     var session: URLSession = URLSession(configuration: .ephemeral)
-    static let userAgent = "LeafReader/1.45 (book discovery)"
+    static let userAgent = "LeafReader (book discovery)"
 
     func reviews(_ query: BookReviewQuery, nytKey: String?) async -> BookReviews {
         let key = nytKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

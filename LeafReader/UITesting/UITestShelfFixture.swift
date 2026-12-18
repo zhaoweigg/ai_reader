@@ -101,6 +101,9 @@ enum UITestShelfFixture {
             }, immediately: true)
         }
         library.setSeries(group, name: name, members: ids)
+        if state == "missing", let book = ids.first.flatMap(library.book), let file = library.fileURL(book) {
+            try FileManager.default.removeItem(at: file)
+        }
     }
 
 

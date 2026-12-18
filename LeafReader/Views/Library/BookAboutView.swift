@@ -178,7 +178,7 @@ struct BookAboutView: View {
                 ProgressView("Reading the book’s details…").font(.subheadline).accessibilityIdentifier("aboutDescriptionLoading")
             case .notDownloaded:
                 note(sync.isConnected
-                     ? "The book is in iCloud Drive and not on this iPhone yet. Open it once to download it, then its description appears here."
+                     ? "The book is in iCloud Drive and not on this device yet. Open it once to download it, then its description appears here."
                      : "The book’s file is not on this device. If it is in iCloud Drive, reconnect in Settings › iCloud to download it.")
                     .accessibilityIdentifier("aboutDescriptionMissing")
             case .failed:
@@ -216,6 +216,8 @@ struct BookAboutView: View {
         let entry = detailsSettled ? reviews.reviews(for: query) : nil
         return VStack(alignment: .leading, spacing: 10) {
             Text("Scores").font(.headline).accessibilityAddTraits(.isHeader)
+            note("Leaf automatically looks up ratings using this book’s ISBN or its title and author. Sources include Open Library, 豆瓣 and 微信读书.")
+                .accessibilityIdentifier("aboutScoresDisclosure")
             if let entry, !entry.ratings.isEmpty {
                 BookRatingCards(ratings: entry.ratings, edge: 16)
             }

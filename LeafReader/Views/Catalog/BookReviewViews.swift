@@ -147,9 +147,10 @@ struct BookReviewsSection: View {
                     Label("Summarize reviews with Ask Leaf", systemImage: "sparkles").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered).tint(theme.accent).accessibilityIdentifier("summarizeBookReviews")
-                Text("Your AI searches the web for reviews of this book. Its title and author are sent; nothing from your library is.")
-                    .font(.caption2).foregroundStyle(.secondary)
             }
+            Text("Uses web reviews when searched. Otherwise the answer comes from the model’s general knowledge. Sends the title, author and, when available, the first ISBN and displayed scores and rating counts to your AI provider.")
+                .font(.caption2).foregroundStyle(.secondary)
+                .accessibilityIdentifier("bookReviewSummaryDisclosure")
             if let error = reviews.summaryErrors[query.key], reviews.summarizing[query.key] == nil {
                 Text(error).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("bookReviewSummaryError")
             }

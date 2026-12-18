@@ -38,7 +38,7 @@
             },
             {
               "label": "Offline",
-              "value": "Chart lists are kept for 6 hours, so they still show. Pull down to refresh."
+              "value": "Cached charts can still show offline. 豆瓣 and Gutenberg keep the first page, with Load more available after you reopen Leaf. Refresh an older cached chart before continuing past the saved books."
             },
             {
               "label": "A small difference in names",
@@ -186,7 +186,10 @@
           "douban",
           "qidian",
           "weread",
-          "free books"
+          "free books",
+          "load more",
+          "cached first page",
+          "up to 100 books"
         ],
         "zh-Hans": [
           "发现",
@@ -199,7 +202,10 @@
           "微信读书",
           "获奖图书",
           "免费书",
-          "茅盾文学奖"
+          "茅盾文学奖",
+          "加载更多",
+          "缓存首页",
+          "最多100本"
         ]
       },
       "firstVersion": "1.7.0",
@@ -227,6 +233,10 @@
             {
               "label": "Order",
               "value": "Search order, above the results."
+            },
+            {
+              "label": "From Library",
+              "value": "Tap Search Z-Library for your Library search words. This works even when a book in your Library matches."
             }
           ],
           "default": [
@@ -303,7 +313,8 @@
           "isbn",
           "author",
           "sort results",
-          "order"
+          "order",
+          "library search fallback"
         ],
         "zh-Hans": [
           "搜索图书",
@@ -313,7 +324,8 @@
           "书号",
           "作者",
           "排序",
-          "搜索结果"
+          "搜索结果",
+          "书库未找到"
         ]
       },
       "firstVersion": "1.8.4",
@@ -356,6 +368,14 @@
             {
               "label": "Without an account",
               "value": "Rows show Connect, and nothing is looked up."
+            },
+            {
+              "label": "Downloading from a row",
+              "value": "A download started with Add on a row can continue when you leave the list. Keep a Z-Library book page open for a download started from that page."
+            },
+            {
+              "label": "Possible editions",
+              "value": "Leaf shows how many editions it found. One possible edition can still need a closer look before you add it."
             }
           ],
           "sent": [
@@ -428,7 +448,9 @@
           "one tap",
           "edition",
           "match",
-          "checking"
+          "checking",
+          "possible edition",
+          "download timeout"
         ],
         "zh-Hans": [
           "添加",
@@ -438,7 +460,9 @@
           "查找",
           "匹配",
           "一键下载",
-          "找不到"
+          "找不到",
+          "可能的版本",
+          "下载超时"
         ]
       },
       "firstVersion": "1.37.0",
@@ -474,7 +498,7 @@
           "default": [
             {
               "label": "Downloading",
-              "value": "Starts only when you tap."
+              "value": "Tap Add to library to start. A saved Z-Library session is verified before download, and the page offers to reconnect if the site rejects it."
             }
           ],
           "limits": [
@@ -484,11 +508,11 @@
             },
             {
               "label": "Size and time",
-              "value": "Up to 100 MB. A download that takes longer than five minutes fails."
+              "value": "Z-Library downloads allow up to 100 MB and five minutes for the file. If a download times out, try adding the book again."
             },
             {
               "label": "Leaving the page",
-              "value": "Cancels a download you started there from a Z-Library book. One started with Add on a row carries on."
+              "value": "Keep this page open while the book downloads. A download started with Add on a row can continue when you leave the list."
             },
             {
               "label": "The same book again",
@@ -530,7 +554,9 @@
           "file size",
           "language",
           "cancel download",
-          "book details"
+          "book details",
+          "keep this page open",
+          "saved session"
         ],
         "zh-Hans": [
           "下载书",
@@ -540,7 +566,9 @@
           "文件大小",
           "语言",
           "取消下载",
-          "图书详情"
+          "图书详情",
+          "保持页面打开",
+          "已保存的会话"
         ]
       },
       "firstVersion": "1.7.0",
@@ -589,15 +617,15 @@
           "sent": [
             {
               "label": "To review sites",
-              "value": "The book’s ISBN, or its title, with the author for Open Library. No account is used."
+              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs, or a title keyword for a Chinese query when an ISBN match is unavailable. 微信读书 receives a title keyword for a Chinese query whose list entry has no 微信读书 score."
             },
             {
               "label": "Which sites",
-              "value": "Open Library, 豆瓣 and 微信读书, whichever suit the book, and the New York Times if you saved a key."
+              "value": "For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
             },
             {
               "label": "For the summary",
-              "value": "The title, author, first ISBN and the scores on the page, to your AI provider."
+              "value": "Your AI provider receives the title, author and, when available, the first ISBN and the displayed scores and rating counts."
             }
           ],
           "kept": [
@@ -634,7 +662,10 @@
           "summary",
           "is it good",
           "douban",
-          "open library"
+          "open library",
+          "rating counts",
+          "model general knowledge",
+          "weread"
         ],
         "zh-Hans": [
           "评分",
@@ -645,7 +676,10 @@
           "短评",
           "评论",
           "好不好看",
-          "总结书评"
+          "总结书评",
+          "评分人数",
+          "模型常识",
+          "微信读书"
         ]
       },
       "firstVersion": "1.45.0",
@@ -682,7 +716,7 @@
           "default": [
             {
               "label": "Website",
-              "value": "https://z-library.sk. Save website address changes it."
+              "value": "The starting address is https://z-library.sk. Tap Save website address after editing it. Leaf shows “Website address saved” when the save succeeds."
             }
           ],
           "limits": [
@@ -696,7 +730,11 @@
             },
             {
               "label": "When the site misbehaves",
-              "value": "The sheet says what happened and offers Reload. Website log shows more."
+              "value": "The sheet can offer Reload. Open Website log any time from the website sheet to see its diagnostics."
+            },
+            {
+              "label": "An address synced from another device",
+              "value": "Reopen Leaf to use the new website address. Sign in to that site on this device if it has no saved session for the new address. A session saved for the previous address stays with that site."
             }
           ],
           "sent": [
@@ -750,7 +788,11 @@
           "blocked",
           "too many requests",
           "zlibrary",
-          "z library"
+          "z library",
+          "website address saved",
+          "website log",
+          "reconnect",
+          "synced website address"
         ],
         "zh-Hans": [
           "Z-Library",
@@ -762,7 +804,11 @@
           "下载次数",
           "网址",
           "打不开",
-          "退出登录"
+          "退出登录",
+          "网址已保存",
+          "网站日志",
+          "重新连接",
+          "同步的网址"
         ]
       },
       "firstVersion": "1.7.0",
@@ -869,17 +915,17 @@
         "en": {
           "title": "Discover on the Library tab",
           "summary": [
-            "The Library shows a Z-Library shelf and a Bestsellers shelf under your own books.",
-            "A search that finds nothing in the list you are looking at also asks Z-Library."
+            "The Library shows a Z-Library shelf and a Bestsellers shelf above Your library.",
+            "Leaf automatically asks Z-Library for a search when no book in your whole Library matches."
           ],
           "where": [
             {
               "label": "Path",
-              "value": "Library, below your books. See all opens the list on Discover."
+              "value": "Library, above Your library. See all opens the list on Discover."
             },
             {
               "label": "Search further",
-              "value": "Type in the Library’s search, then Search Z-Library for the same words."
+              "value": "Type in the Library’s search, then tap Search Z-Library for the same words, even if you have matches."
             }
           ],
           "default": [
@@ -905,7 +951,7 @@
             },
             {
               "label": "When you search",
-              "value": "When no book shows under the tab and format you have chosen, the words you typed go to Z-Library after a short pause."
+              "value": "Leaf automatically sends your words after a short pause if no book in your whole Library matches. Tapping Search Z-Library sends the words to Z-Library from Discover."
             }
           ],
           "kept": [
@@ -947,7 +993,9 @@
           "bestsellers",
           "library home",
           "matches",
-          "network on launch"
+          "network on launch",
+          "whole library miss",
+          "hidden local match"
         ],
         "zh-Hans": [
           "书库推荐",
@@ -956,7 +1004,9 @@
           "畅销书",
           "书架",
           "书库首页",
-          "自动联网"
+          "自动联网",
+          "全书库搜索",
+          "本地匹配被隐藏"
         ]
       },
       "firstVersion": "1.16.0",
@@ -997,7 +1047,7 @@
           "sent": [
             {
               "label": "Z-Library",
-              "value": "Receives list requests, your searches and, with an account, a lookup for each chart row on screen."
+              "value": "Receives list requests, deliberate Discover searches including Search Z-Library from the Library, automatic Library searches that match no owned book and, with an account, a lookup for each chart row on screen."
             },
             {
               "label": "Chart sites",
@@ -1005,11 +1055,19 @@
             },
             {
               "label": "Review sites",
-              "value": "Receive the ISBN or title of the book whose page you opened."
+              "value": "Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs, or a title keyword for a Chinese query when an ISBN match is unavailable. 微信读书 receives a title keyword for a Chinese query whose list entry has no 微信读书 score. For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
             },
             {
               "label": "Your AI provider",
-              "value": "Receives a book’s details only when you tap Summarize reviews with Ask Leaf."
+              "value": "When you tap Summarize reviews with Ask Leaf, your AI provider receives the title, author and, when available, the first ISBN and the displayed scores and rating counts."
+            },
+            {
+              "label": "App identifier",
+              "value": "Public lists, rating lookups and cover searches identify the app as LeafReader in their requests."
+            },
+            {
+              "label": "Book cover hosts",
+              "value": "NYT and Indie cover requests send the book’s ISBN to images.penguinrandomhouse.com. Other lists use covers.openlibrary.org, bookcover.yuewen.com, Douban’s doubanio.com and douban.com, Gutenberg’s gutenberg.org, Apple’s mzstatic.com, and 微信读书 image hosts such as cdn.weread.qq.com, myqcloud.com, qqmail.com and qpic.cn. Z-Library supplies the addresses for its covers."
             }
           ],
           "kept": [
@@ -1037,7 +1095,11 @@
           "data",
           "tracking",
           "requests",
-          "sites"
+          "sites",
+          "ratings lookup",
+          "app identifier",
+          "cover hosts",
+          "penguin random house"
         ],
         "zh-Hans": [
           "隐私",
@@ -1046,7 +1108,10 @@
           "数据",
           "网络请求",
           "网站",
-          "跟踪"
+          "跟踪",
+          "评分查询",
+          "应用标识",
+          "封面图片网站"
         ]
       },
       "firstVersion": "1.7.0",

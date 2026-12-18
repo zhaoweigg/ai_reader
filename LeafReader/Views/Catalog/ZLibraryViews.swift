@@ -289,10 +289,11 @@ struct ZLibraryBookView: View {
                 } else if edition.format == nil {
                     Text("Leaf does not support this edition’s format. Choose another book or edition.").font(.footnote).foregroundStyle(.secondary)
                 } else {
-                    Button { if catalog.connected { catalog.add(edition,library:library) } else { connection = true } } label: {
-                        Label(catalog.downloadingID == book.id ? "Adding to library…" : catalog.connected ? "Add to library" : "Connect to add book",systemImage:"plus").frame(maxWidth:.infinity)
+                    Button { if catalog.canTryAdd { catalog.add(edition,library:library) } else { connection = true } } label: {
+                        Label(catalog.downloadingID == book.id ? "Adding to library…" : catalog.canTryAdd ? "Add to library" : "Connect to add book",systemImage:"plus").frame(maxWidth:.infinity)
                     }.buttonStyle(CatalogAddButtonStyle()).disabled(catalog.downloadingID != nil || library.isImporting).accessibilityIdentifier("catalogAddBook")
-                    Text("Saved on this device for offline reading").font(.caption).foregroundStyle(.secondary)
+                    Text(catalog.downloadingID == book.id ? "Keep this page open while the book downloads." : "Saved on this device for offline reading")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }.padding().frame(maxWidth:.infinity).background(.regularMaterial)
         }
@@ -377,16 +378,39 @@ struct ZLibraryConnectionView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @State private var addressError: String?
+    @State private var addressSaved = false
+    @State private var savingAddress = false
     @State private var signingIn = false
     var body: some View {
         NavigationStack {
             Form {
                 Group {
-                    Section("Website") {
+                    Section {
                         TextField("https://z-library.sk",text:$address).textContentType(.URL).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .accessibilityIdentifier("zlibraryAddress")
-                        Button("Save website address") { Task { do { try await catalog.changeAddress(address); addressError = nil } catch { addressError = error.localizedDescription } } }
+                        Button("Save website address") {
+                            savingAddress = true
+                            Task {
+                                defer { savingAddress = false }
+                                do {
+                                    try await catalog.changeAddress(address)
+                                    addressError = nil
+                                    addressSaved = true
+                                } catch {
+                                    addressSaved = false
+                                    addressError = error.localizedDescription
+                                }
+                            }
+                        }
                         if let addressError { Text(addressError).foregroundStyle(.red).font(.footnote) }
+                        if addressSaved {
+                            Label("Website address saved", systemImage: "checkmark.circle")
+                                .font(.footnote).foregroundStyle(theme.accent)
+                        }
+                    } header: {
+                        Text("Website")
+                    } footer: {
+                        Text("Changing the website address signs you out of the current site.")
                     }
                     Section {
                         if catalog.connected {
@@ -405,6 +429,8 @@ struct ZLibraryConnectionView: View {
                     if let error = catalog.connectionError { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
                 }.listRowBackground(theme.surface)
             }.leafFormStyle()
+            .disabled(savingAddress)
+            .onChange(of: address) { addressSaved = false; addressError = nil }
             .toolbarBackground(theme.canvas, for: .navigationBar)
             .navigationTitle("Connection").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.topBarTrailing) { Button("Close",systemImage:"xmark") { dismiss() }.labelStyle(.iconOnly).accessibilityLabel("Close connection") } }
@@ -437,12 +463,10 @@ struct ZLibraryWebsiteSignIn: View {
                         }
                     }
                 if let message {
-                    VStack(spacing:6) {
-                        Text(message).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("zlibraryWebsiteMessage")
-                        // Whatever went wrong, what the browser did is there to read and to send.
-                        Button("Website log") { showingLog = true }.font(.footnote).accessibilityIdentifier("zlibraryWebsiteLog")
-                    }.padding()
+                    Text(message).font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("zlibraryWebsiteMessage").padding()
                 }
+                Button("Website log") { showingLog = true }.font(.footnote).accessibilityIdentifier("zlibraryWebsiteLog")
                 if let error = catalog.connectionError { Text(error).font(.footnote).foregroundStyle(.red).padding() }
                 Button { checking = true; checkTask = Task {
                     let cookies = await catalog.websiteData.httpCookieStore.allCookies()

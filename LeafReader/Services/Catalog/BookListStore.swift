@@ -23,7 +23,15 @@ import Combine
     private let now: () -> Date
     private var requests: [BookListSelection: (UUID, Task<Void, Never>)] = [:]
     private var download: Task<Void, Never>?
-    private static let cacheKey = "booklists.cache.v1", cachedLists = 10
+    private static let cacheKey = "booklists.cache.v2", legacyCacheKey = "booklists.cache.v1"
+    private static let cachedLists = 10, cachedRows = 50, cacheBytes = 1_000_000
+    /// Preserve the first upstream page and its cursor together. Added pages are
+    /// session-only, so a restart resumes after the rows that were actually kept.
+    private struct CachedPage: Codable {
+        var list: BookList
+        let refreshBeforePaging: Bool
+    }
+    private var firstPages: [BookListSelection: CachedPage] = [:]
     /// How far "Load more" goes down a long list.
     static let mostBooks = 250
 
@@ -48,12 +56,31 @@ import Combine
         }
         charts = chosen
         country = BookListCountry(rawValue: defaults.string(forKey: "booklists.country") ?? "") ?? Self.localCountry
-        if let data = defaults.data(forKey: Self.cacheKey), data.count <= 1_000_000,
-           let cached = try? JSONDecoder().decode([BookList].self, from: data) {
-            lists = cached.suffix(Self.cachedLists).filter { list in
-                !list.books.isEmpty && list.books.count <= 50 && !list.selection.chart.isBundled
-                    && list.books.enumerated().allSatisfy { $0.element.rank == $0.offset + 1 && $0.element.source == list.selection.source }
+        let saved: [CachedPage]
+        if let data = defaults.data(forKey: Self.cacheKey), data.count <= Self.cacheBytes,
+           let decoded = try? JSONDecoder().decode([CachedPage].self, from: data) {
+            saved = decoded
+        } else if let data = defaults.data(forKey: Self.legacyCacheKey), data.count <= Self.cacheBytes,
+                  let legacy = try? JSONDecoder().decode([BookList].self, from: data) {
+            // v1 could save a truncated list and discard its cursor. Its rows
+            // still work offline; refresh pageable lists before resuming.
+            saved = legacy.map { list in
+                var list = list
+                let needsRefresh = list.selection.chart.isPageable
+                if needsRefresh { list.next = nil }
+                return CachedPage(list: list, refreshBeforePaging: needsRefresh)
             }
+        } else {
+            saved = []
+        }
+        for page in saved.suffix(Self.cachedLists) {
+            let list = page.list
+            guard !list.books.isEmpty, list.books.count <= Self.cachedRows, !list.selection.chart.isBundled,
+                  firstPages[list.selection] == nil,
+                  list.books.enumerated().allSatisfy({ $0.element.rank == $0.offset + 1 && $0.element.source == list.selection.source })
+            else { continue }
+            firstPages[list.selection] = page
+            lists.append(list)
         }
     }
     /// The reader's own Apple Books store, when Leaf offers it.
@@ -69,7 +96,7 @@ import Combine
         if let request = requests[requested] { await request.1.value; return }
         if !force, let saved = list(requested) {
             let age = now().timeIntervalSince(saved.fetchedAt)
-            if requested.chart.isBundled || (age >= 0 && age < 6 * 3600) { return }
+            if requested.chart.isBundled || (firstPages[requested]?.refreshBeforePaging == false && age >= 0 && age < 6 * 3600) { return }
         }
         await request(requested, after: nil)
     }
@@ -96,11 +123,23 @@ import Combine
                 if let shown {
                     guard self.list(requested) == shown else { return }
                     // A list can move between two requests; a book already shown is not listed twice.
-                    let known = Set(shown.books.map(\.bookID)), added = result.books.filter { !known.contains($0.bookID) }
+                    var known = Set(shown.books.map(\.bookID))
+                    let added = result.books.filter { known.insert($0.bookID).inserted }
+                    let next = result.next.flatMap { $0 > (shown.next ?? 0) ? $0 : nil }
                     result = BookList(selection: requested, published: shown.published, fetchedAt: shown.fetchedAt,
-                                      books: shown.books + added, next: added.isEmpty ? nil : result.next)
+                                      books: Array((shown.books + added).prefix(Self.mostBooks)), next: next)
                 }
                 result = Self.numbered(result)
+                if shown == nil, !requested.chart.isBundled {
+                    let truncated = result.books.count > Self.cachedRows
+                    // An oversized response cannot retain a trustworthy cursor after truncation.
+                    let first = truncated
+                        ? BookList(selection: requested, published: result.published, fetchedAt: result.fetchedAt,
+                                   books: Array(result.books.prefix(Self.cachedRows)), next: nil)
+                        : result
+                    self.firstPages[requested] = CachedPage(list: first,
+                        refreshBeforePaging: requested.chart.isPageable && truncated)
+                }
                 // The newest list goes last; the oldest falls out of the cache.
                 self.lists.removeAll { $0.selection == requested }; self.lists.append(result)
                 self.lists = Array(self.lists.suffix(Self.cachedLists))
@@ -118,14 +157,18 @@ import Combine
         let books = list.books.enumerated().map { index, book in var book = book; book.rank = index + 1; return book }
         return BookList(selection: list.selection, published: list.published, fetchedAt: list.fetchedAt, books: books, next: list.next)
     }
-    /// Only the first page of each list is kept between launches; "Load more" fetches the rest again.
     private func save() {
-        let firstPages = lists.filter { !$0.selection.chart.isBundled }.map { list -> BookList in
-            guard list.books.count > 50 else { return list }
-            let kept = Array(list.books.prefix(50))
-            return BookList(selection: list.selection, published: list.published, fetchedAt: list.fetchedAt, books: kept, next: nil)
+        let retained = Set(lists.map(\.selection))
+        firstPages = firstPages.filter { retained.contains($0.key) }
+        var pages = lists.compactMap { firstPages[$0.selection] }.filter { !$0.list.books.isEmpty }
+        while let data = try? JSONEncoder().encode(pages) {
+            if data.count <= Self.cacheBytes {
+                defaults.set(data, forKey: Self.cacheKey)
+                defaults.removeObject(forKey: Self.legacyCacheKey)
+                return
+            }
+            pages.removeFirst()
         }
-        defaults.set(try? JSONEncoder().encode(firstPages), forKey: Self.cacheKey)
     }
 
     func existing(_ book: ListedBook, in library: LibraryStore, candidates: [ZLibraryBook] = []) -> Book? {

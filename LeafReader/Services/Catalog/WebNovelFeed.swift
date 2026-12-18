@@ -35,7 +35,7 @@ enum WebNovelChart: String, CaseIterable, Codable, Identifiable {
         case .sales: return "sales"
         case .reading: return "reading index"
         case .recommended: return "recommendation votes"
-        case .top: return "the 200 most read books"
+        case .top: return "up to 100 of the most read books"
         case .rising: return "published books rising fastest"
         case .newBooks: return "newly published books"
         case .acclaimed: return "published books with the highest recommendation rate"
@@ -154,7 +154,7 @@ struct WebNovelClient: WebNovelServing {
 
     func list(_ selection: WebNovelSelection, offset: Int) async throws -> WebNovelList {
         var request = URLRequest(url: selection.requestURL(offset: offset), timeoutInterval: 25)
-        request.setValue("LeafReader/1.42 (book discovery)", forHTTPHeaderField: "User-Agent")
+        request.setValue("LeafReader (book discovery)", forHTTPHeaderField: "User-Agent")
         request.setValue(selection.source == .qidian ? "text/html" : "application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()

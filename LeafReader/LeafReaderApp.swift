@@ -11,6 +11,7 @@ enum LeafReaderEntry {
             return
         }
         #endif
+        LibraryBookShareCopy.discardClosedCopies()
         LeafReaderApp.main()
     }
 }

@@ -140,7 +140,7 @@ struct BestsellerFeedClient: BestsellerServing {
     }
     private func request(_ url: URL, nytAPI: Bool = false) async throws -> Data {
         var request = URLRequest(url: url, timeoutInterval: 25)
-        request.setValue("LeafReader/1.35 (book discovery)", forHTTPHeaderField: "User-Agent")
+        request.setValue("LeafReader (book discovery)", forHTTPHeaderField: "User-Agent")
         request.setValue(nytAPI ? "application/json" : "text/html", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()

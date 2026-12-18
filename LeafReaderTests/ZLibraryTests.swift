@@ -21,6 +21,7 @@ private final class CatalogTransport: ZLibraryTransport {
     var profileError: Error?
     var downloadError: Error?
     var profiles = 0
+    var profileOrigins: [ZLibraryOrigin] = []
     var downloads = 0
     var suspendProfile = false
     var continuation: CheckedContinuation<ZLibraryProfile,Error>?
@@ -40,7 +41,7 @@ private final class CatalogTransport: ZLibraryTransport {
     var searchHandler: ((String, Int) async throws -> ZLibrarySearchPage)?
     var orderedSearchHandler: ((String, Int, ZLibrarySearchOrder) async throws -> ZLibrarySearchPage)?
     func profile(origin:ZLibraryOrigin,session:ZLibrarySession) async throws -> ZLibraryProfile {
-        profiles += 1
+        profiles += 1; profileOrigins.append(origin)
         if suspendProfile { return try await withCheckedThrowingContinuation { continuation = $0 } }
         if let profileError { throw profileError }
         return ZLibraryProfile(name:"Test reader",remaining:remaining)
@@ -470,6 +471,146 @@ private final class CatalogURLProtocol: URLProtocol {
         XCTAssertTrue(store.shelfError?.contains("Reconnect") == true); XCTAssertNil(store.error)
         await store.loadShelf(); XCTAssertEqual(client.recommendedSessions.count, 1); XCTAssertFalse(store.shelfLoading)
     }
+    func testLibraryLookupSkipsEveryHiddenMatchAndDebouncesOneWholeLibraryMiss() async {
+        let client = CatalogService(), (catalog, _, _) = store(client)
+        let id = UUID()
+        var owned = Book(id: id, title: "The Test Book", author: "Example Author",
+                         fileName: "older.epub", format: .epub, fingerprint: "fixture")
+        let seriesID = UUID()
+        owned.series = BookSeries(id: seriesID, name: "Example Saga", position: 1)
+        let books = [owned], series = [LibrarySeries(id: seriesID, volumes: books)]
+        for (query, filter, format) in [
+            ("Test Book", LibraryFilter.favorites, nil),
+            ("Example Author", .finished, nil),
+            ("EPUB", .all, BookFormat.pdf),
+            ("Example Saga", .favorites, nil)
+        ] {
+            let local = LibrarySearch.matches(query, books: books, series: series)
+            XCTAssertEqual(local.map(\.id), [id])
+            XCTAssertTrue(local.filter { filter.includes($0) && (format == nil || format == $0.format) }.isEmpty)
+            let lookup = LibrarySearch(query: query, filter: filter, format: format, libraryIDs: [id], hasLocalMatch: !local.isEmpty)
+            let result = await lookup.preview(using: catalog, current: { lookup })
+            XCTAssertNil(result)
+        }
+        XCTAssertTrue(client.searchCalls.isEmpty)
+        let miss = LibrarySearch(query: "Whole library miss", filter: .all, format: nil, libraryIDs: [id], hasLocalMatch: false)
+        let started = ContinuousClock.now
+        let result = await miss.preview(using: catalog, current: { miss })
+        XCTAssertNotNil(result)
+        XCTAssertGreaterThanOrEqual(started.duration(to: .now), .milliseconds(600))
+        XCTAssertEqual(client.searchCalls.map(\.0), ["Whole library miss"])
+    }
+
+    func testLibraryLookupDropsAnAddedMatchAndAnInFlightStalePreview() async throws {
+        let client = CatalogService(), (catalog, _, _) = store(client)
+        let miss = LibrarySearch(query: "Test", filter: .all, format: nil, libraryIDs: [], hasLocalMatch: false)
+        var current = miss
+        let waiting = Task { await miss.preview(using: catalog, current: { current }) }
+        try await Task.sleep(for: .milliseconds(100))
+        current = LibrarySearch(query: "Test", filter: .all, format: nil, libraryIDs: [UUID()], hasLocalMatch: true)
+        let cancelled = await waiting.value
+        XCTAssertNil(cancelled)
+        XCTAssertTrue(client.searchCalls.isEmpty)
+
+        current = miss
+        var pending: CheckedContinuation<ZLibrarySearchPage, Error>?
+        client.searchHandler = { [self] query, _ in
+            if query == "Test" { return try await withCheckedThrowingContinuation { pending = $0 } }
+            return ZLibrarySearchPage(books: [book], hasMore: false)
+        }
+        let old = Task { await miss.preview(using: catalog, current: { current }) }
+        try await eventually { pending != nil }
+        let new = LibrarySearch(query: "Later", filter: .favorites, format: .pdf, libraryIDs: [], hasLocalMatch: false)
+        current = new
+        let newer = await new.preview(using: catalog, current: { current })
+        XCTAssertEqual(newer, [book])
+        pending?.resume(returning: ZLibrarySearchPage(books: [], hasMore: false))
+        let stale = await old.value
+        XCTAssertNil(stale)
+        XCTAssertEqual(client.searchCalls.map(\.0), ["Test", "Later"])
+    }
+
+    func testColdSavedAccountVerifiesOnceAtAddAndCanReconnectAfterRejection() async throws {
+        let client = CatalogService(), (_, credentials, defaults) = store(client)
+        try credentials.write(String(decoding: JSONEncoder().encode(session), as: UTF8.self), account: origin.url.absoluteString)
+        let cold = ZLibraryStore(defaults: defaults, credentials: credentials, client: client)
+        let library = LibraryStore(root: try temporaryFolder(), seedSamples: false)
+        XCTAssertTrue(cold.canTryAdd)
+        XCTAssertFalse(cold.connected)
+        XCTAssertEqual(client.profiles, 0)
+        let file = try temporaryFolder().appendingPathComponent("download.txt")
+        try "A local fixture.".write(to: file, atomically: true, encoding: .utf8)
+        client.file = file
+        cold.add(book, library: library)
+        try await eventually { cold.downloadingID == nil }
+        XCTAssertNotNil(cold.importedID)
+        XCTAssertTrue(cold.connected)
+        XCTAssertEqual(client.profiles, 1)
+        XCTAssertEqual(client.downloads, 1)
+
+        let expired = ZLibraryStore(defaults: defaults, credentials: credentials, client: client)
+        client.profileError = ZLibraryError.signInRequired
+        expired.add(book, library: library)
+        try await eventually { expired.downloadingID == nil }
+        XCTAssertFalse(expired.canTryAdd)
+        XCTAssertFalse(expired.connected)
+        XCTAssertEqual(expired.importError, ZLibraryError.signInRequired.localizedDescription)
+        XCTAssertEqual(client.profiles, 2)
+        XCTAssertEqual(client.downloads, 1)
+        client.profileError = nil
+        let reconnected = await expired.connect(session)
+        XCTAssertTrue(reconnected)
+        XCTAssertTrue(expired.canTryAdd)
+    }
+
+    func testPendingSavedAccountAddDoesNotDownloadAfterCancellationOrOriginChange() async throws {
+        for changeAddress in [false, true] {
+            let client = CatalogService(), (_, credentials, defaults) = store(client)
+            try credentials.write(String(decoding: JSONEncoder().encode(session), as: UTF8.self), account: origin.url.absoluteString)
+            let cold = ZLibraryStore(defaults: defaults, credentials: credentials, client: client)
+            client.suspendProfile = true
+            let library = LibraryStore(root: try temporaryFolder(), seedSamples: false)
+            cold.add(book, library: library)
+            try await eventually { client.continuation != nil }
+            if changeAddress { try await cold.changeAddress("https://other.example") }
+            else { cold.cancelDownload() }
+            client.continuation?.resume(returning: ZLibraryProfile(name: "Fixture", remaining: 1))
+            try await eventually { cold.downloadingID == nil }
+            XCTAssertEqual(client.profileOrigins, [origin])
+            XCTAssertEqual(client.downloads, 0)
+            XCTAssertFalse(cold.connected)
+            XCTAssertNil(cold.importError)
+            if changeAddress { XCTAssertFalse(cold.canTryAdd) }
+        }
+    }
+
+    func testSyncedAddressIsReadOnReopenAndRequiresItsOwnSavedSession() async throws {
+        let client = CatalogService(), (first, credentials, defaults) = store(client)
+        let saved = await first.connect(session)
+        XCTAssertTrue(saved)
+        let secondAddress = try ZLibraryOrigin("https://other.example")
+        // Sync writes the preference. The existing catalog keeps its original origin.
+        defaults.set(secondAddress.url.absoluteString, forKey: "zlibrary.origin")
+        XCTAssertEqual(first.origin, origin)
+        let reopened = ZLibraryStore(defaults: defaults, credentials: credentials, client: client)
+        XCTAssertEqual(reopened.origin, secondAddress)
+        XCTAssertFalse(reopened.connected)
+        XCTAssertFalse(reopened.canTryAdd)
+        XCTAssertEqual(client.profileOrigins, [origin])
+        XCTAssertNotNil(try credentials.read(account: origin.url.absoluteString))
+    }
+
+    func testDownloadTimeoutOffersRetryWithStableCopy() async throws {
+        let client = CatalogService(), (catalog, _, _) = store(client)
+        _ = await catalog.connect(session)
+        client.downloadError = URLError(.timedOut)
+        let library = LibraryStore(root: try temporaryFolder(), seedSamples: false)
+        catalog.add(book, library: library)
+        try await eventually { catalog.downloadingID == nil }
+        XCTAssertEqual(catalog.importError, "The download timed out. Try adding the book again.")
+        XCTAssertTrue(catalog.canTryAdd)
+    }
+
     func testDiscoveryOffMakesNoLibraryRequestsAndPreviewLeavesDiscoverUnchanged() async throws {
         let client = CatalogService(), (store, credentials, defaults) = store(client)
         client.popularBooks = [book]

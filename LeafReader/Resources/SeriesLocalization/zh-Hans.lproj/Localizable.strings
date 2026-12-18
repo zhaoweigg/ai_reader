@@ -33,7 +33,9 @@
 "Find a title, author or series" = "查找书名、作者或系列";
 "Reading places" = "阅读地点";
 "bookMenu.whereIRead" = "阅读地点";
-"The file isn’t on this iPhone." = "此文件不在这部 iPhone 上。";
+"The file isn’t on this device." = "此文件不在此设备上。";
+"On this device" = "在此设备上";
+"The book is in iCloud Drive and not on this device yet. Open it once to download it, then its description appears here." = "这本书在 iCloud Drive 中，尚未下载到此设备。打开这本书以下载，随后简介会显示在这里。";
 "%lld of 1 book finished" = "已读完 %lld 本，共 1 本";
 "1 owned book · %lld finished" = "拥有 1 本 · 已读完 %lld 本";
 "Edit series" = "编辑系列";

@@ -1,11 +1,104 @@
 import Combine
 import SwiftUI
+#if DEBUG
+import UniformTypeIdentifiers
+#endif
 
-private enum LibraryFilter: String, CaseIterable { case all = "All books", reading = "Reading", favorites = "Favorites", finished = "Finished" }
 private struct LibraryGoalSetup: Identifiable {
     let year: Int
     var id: Int { year }
 }
+
+private struct LibraryBookSharePresenter: UIViewControllerRepresentable {
+    let copy: LibraryBookShareCopy
+    let finished: () -> Void
+
+    func makeUIViewController(context: Context) -> Presenter {
+        Presenter(copy: copy, finished: finished)
+    }
+
+    func updateUIViewController(_ controller: Presenter, context: Context) {}
+
+    final class Presenter: UIViewController {
+        private let copy: LibraryBookShareCopy
+        private let finished: () -> Void
+        private var didPresent = false
+
+        init(copy: LibraryBookShareCopy, finished: @escaping () -> Void) {
+            self.copy = copy
+            self.finished = finished
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard !didPresent else { return }
+            didPresent = true
+            let activity = BookActivityController(activityItems: [copy.url], applicationActivities: nil)
+            if let popover = activity.popoverPresentationController {
+                popover.sourceView = view
+                popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            }
+            activity.didClose = { [copy, finished] in
+                copy.close()
+                finished()
+            }
+            present(activity, animated: true)
+        }
+    }
+
+    private final class BookActivityController: UIActivityViewController {
+        var didClose: (() -> Void)?
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            guard isBeingDismissed || presentingViewController == nil else { return }
+            let closed = didClose
+            didClose = nil
+            closed?()
+        }
+    }
+}
+
+#if DEBUG
+private struct LibrarySharePasteProbe: View {
+    @State private var result = ""
+
+    var body: some View {
+        VStack {
+            PasteButton(supportedContentTypes: [.epub, .fileURL]) { providers in
+                guard let provider = providers.first else { result = "No EPUB on the pasteboard"; return }
+                if provider.hasItemConformingToTypeIdentifier(UTType.epub.identifier) {
+                    _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.epub.identifier) { url, _ in
+                        compare(url)
+                    }
+                } else {
+                    provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                        let url = item as? URL ?? (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                        compare(url)
+                    }
+                }
+            }
+            .accessibilityIdentifier("sharePasteEPUB")
+            Text(result).accessibilityIdentifier("sharePasteResult")
+        }
+        .padding(8).background(.regularMaterial)
+    }
+
+    private nonisolated func compare(_ url: URL?) {
+        let scoped = url?.startAccessingSecurityScopedResource() == true
+        defer { if scoped { url?.stopAccessingSecurityScopedResource() } }
+        let pasted = url.flatMap { try? Data(contentsOf: $0) }
+        let sample = Bundle.main.url(forResource: "The Art of Noticing", withExtension: "epub", subdirectory: "Samples")
+            .flatMap { try? Data(contentsOf: $0) }
+        let matches = pasted != nil && pasted == sample
+        Task { @MainActor in result = matches ? "EPUB bytes match" : "EPUB bytes unavailable or different" }
+    }
+}
+#endif
 
 private enum LibrarySort: String, CaseIterable { case recent = "Recently opened", added = "Recently added", title = "Title", author = "Author" }
 
@@ -41,7 +134,10 @@ struct LibraryView: View {
     @StateObject private var chat = TabChat()
     @State private var catalogBook: ZLibraryBook?
     @State private var bestsellerBook: BestsellerBook?
-    @State private var catalogMatches: [ZLibraryBook] = []
+    @State private var catalogPreview: (LibrarySearch, [ZLibraryBook])?
+    @State private var showingShareUnavailable = false
+    @State private var showingShareError = false
+    @State private var sharingBook: LibraryBookShareCopy?
     @State private var aboutBook: Book?
     @State private var pendingAboutOpen: UUID?
     /// Where I read opened from a book's context menu.
@@ -64,22 +160,17 @@ struct LibraryView: View {
     private var gridSize: LibraryGridSize { allowsGridSizes ? savedGridSize : .large }
     private var gridTextSize: DynamicTypeSize { allowsGridSizes ? dynamicTypeSize : .large }
 
-    private var visible: [Book] {
-        let matchingSeries = query.isEmpty ? Set<UUID>() : Set(library.seriesGroups.lazy
-            .filter { $0.name.localizedCaseInsensitiveContains(query) }.map(\.id))
-        return library.books.filter { book in
-            let matchesQuery = query.isEmpty
-                || "\(book.title) \(book.author) \(book.format.label)".localizedCaseInsensitiveContains(query)
-                || book.series.map { matchingSeries.contains($0.id) } == true
-            let matchesFilter: Bool
-            switch filter {
-            case .all: matchesFilter = true
-            case .reading: matchesFilter = book.lastOpenedAt != nil && !book.isFinished
-            case .favorites: matchesFilter = book.isFavorite
-            case .finished: matchesFilter = book.isFinished
-            }
-            return matchesQuery && matchesFilter && (format == nil || format == book.format)
-        }.sorted { lhs, rhs in
+    private var searchText: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var localMatches: [Book] {
+        LibrarySearch.matches(searchText, books: library.books, series: library.seriesGroups)
+    }
+    private func catalogLookup(for matches: [Book]) -> LibrarySearch {
+        LibrarySearch(query: searchText, filter: filter, format: format,
+                      libraryIDs: searchText.isEmpty ? [] : Set(library.books.map(\.id)),
+                      hasLocalMatch: !matches.isEmpty)
+    }
+    private func visibleBooks(from matches: [Book]) -> [Book] {
+        matches.filter { filter.includes($0) && (format == nil || format == $0.format) }.sorted { lhs, rhs in
             switch sort {
             case .recent: return (lhs.lastOpenedAt ?? .distantPast) > (rhs.lastOpenedAt ?? .distantPast)
             case .added: return lhs.importedAt > rhs.importedAt
@@ -104,7 +195,10 @@ struct LibraryView: View {
     /// Changes when a goal reminder is tapped: the Library returns to its top.
     @Environment(\.libraryTopRequest) private var topRequest
     var body: some View {
-        NavigationStack {
+        let matches = localMatches
+        let visible = visibleBooks(from: matches)
+        let lookup = catalogLookup(for: matches)
+        return NavigationStack {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
@@ -134,7 +228,8 @@ struct LibraryView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
                             Text("Your library").font(.title2.weight(.semibold)).id("libraryHeader")
-                            Text("\(library.books.count)").font(.subheadline).foregroundStyle(.secondary)
+                            Text("\(visible.count)").font(.subheadline).foregroundStyle(.secondary)
+                                .accessibilityLabel(visible.count == 1 ? "1 book shown" : "\(visible.count) books shown").accessibilityIdentifier("libraryBookCount")
                             Spacer()
                             Menu {
                                 Picker("Sort books", selection: $sort) { ForEach(LibrarySort.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
@@ -170,14 +265,19 @@ struct LibraryView: View {
                         ContentUnavailableView {
                             Label(library.books.isEmpty ? "Make room for a good book" : "No books here yet", systemImage: "book.closed")
                         } description: {
-                            Text(query.isEmpty ? "Import a book from Files, iCloud Drive, or another app." : "Try another title or author, or change your filters.")
+                            if lookup.hasLocalMatch && !lookup.query.isEmpty {
+                                Text("A book in your library matches. Change your filters to see it.")
+                                    .accessibilityIdentifier("libraryHiddenMatch")
+                            } else {
+                                Text(lookup.query.isEmpty ? "Import a book from Files, iCloud Drive, or another app." : "Try another title or author, or change your filters.")
+                            }
                         } actions: {
                             if library.books.isEmpty { Button("Import books", action: onImport).buttonStyle(.borderedProminent).foregroundStyle(theme.onAccent) }
                         }.padding(.vertical, 22)
                     } else {
-                        bookGrid
+                        bookGrid(visible)
                     }
-                    if !query.isEmpty { catalogSearch }
+                    if !lookup.query.isEmpty { catalogSearch(lookup) }
                     HStack(spacing: 6) {
                         Image(systemName: "iphone")
                         Text("Downloaded books are available offline.").accessibilityIdentifier("libraryOfflineFooter")
@@ -269,14 +369,28 @@ struct LibraryView: View {
                         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close") { bestsellerBook = nil } } }
                 }.environment(\.leafTheme, theme).tint(theme.accent)
             }
-            .task(id: query) {
-                catalogMatches = []
-                guard !query.trimmingCharacters(in: .whitespaces).isEmpty, visible.isEmpty else { return }
-                // Wait for a pause in typing before asking the catalog.
-                try? await Task.sleep(for: .milliseconds(600))
-                guard !Task.isCancelled else { return }
-                let matches = await catalog.searchPreview(query)
-                if !Task.isCancelled { catalogMatches = matches }
+            .task(id: lookup) {
+                guard !Task.isCancelled, lookup == catalogLookup(for: localMatches) else { return }
+                catalogPreview = nil
+                if let matches = await lookup.preview(using: catalog, current: { catalogLookup(for: localMatches) }) {
+                    catalogPreview = (lookup, matches)
+                }
+            }
+            .background {
+                if let sharingBook {
+                    LibraryBookSharePresenter(copy: sharingBook) { self.sharingBook = nil }
+                        .allowsHitTesting(false)
+                }
+            }
+            .alert("Couldn’t share book", isPresented: $showingShareError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Leaf couldn’t prepare the file for sharing. Try again.")
+            }
+            .alert("Download to share", isPresented: $showingShareUnavailable) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Sharing needs a local copy of the book. Open the book to download it, then try again.")
             }
             .sheet(item: $catalogBook) { book in
                 NavigationStack {
@@ -321,6 +435,11 @@ struct LibraryView: View {
             }
             // At the top: the floating Ask Leaf button rests above the tab bar and would cover Undo.
             .overlay(alignment: .top) { undoBar }
+            #if DEBUG
+            .overlay(alignment: .bottomLeading) {
+                if UITesting.flag(.bookSharePasteProbe) { LibrarySharePasteProbe() }
+            }
+            #endif
             .task(id: undo?.id) {
                 guard undo != nil else { return }
                 try? await Task.sleep(for: .seconds(ContinueReadingRules.undoSeconds))
@@ -342,7 +461,7 @@ struct LibraryView: View {
             } message: { _ in Text(LibraryBookRemoval.message(synced: sync.isConnected)) }
         }
         .modifier(TabChatHost(chat: chat, finishMovingIdentifier: "finishMovingLibraryChatButton", screen: {
-            ChatScreen.library({ visible }, list: {
+            ChatScreen.library({ visibleBooks(from: localMatches) }, list: {
                 [filter.rawValue, format?.label, query.isEmpty ? nil : "matching “\(query)”", "sorted by \(sort.rawValue.lowercased())"]
                     .compactMap { $0 }.joined(separator: " · ")
             })
@@ -545,11 +664,11 @@ struct LibraryView: View {
 
     private func selectGridSize(_ size: LibraryGridSize) {
         guard size != gridSize else { return }
-        pendingGridAnchor = visible.first { visibleBookIDs.contains($0.id) }?.id
+        pendingGridAnchor = visibleBooks(from: localMatches).first { visibleBookIDs.contains($0.id) }?.id
         savedGridSize = size
     }
 
-    private var bookGrid: some View {
+    private func bookGrid(_ visible: [Book]) -> some View {
         let trackVisibility = allowsGridSizes
         return LazyVGrid(columns: gridSize.columns(width: libraryWidth, textSize: gridTextSize),
                   alignment: .leading, spacing: gridSize.rowSpacing) {
@@ -643,7 +762,16 @@ struct LibraryView: View {
                 }
             }
             Button(book.isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: book.isFavorite ? "heart.slash" : "heart") { library.toggleFavorite(book.id) }
-            ShareLink(item: library.fileURL(book) ?? URL(fileURLWithPath: "/")) { Label("Share book", systemImage: "square.and.arrow.up") }
+            if let file = library.fileURL(book), let share = LibraryBookShare(book: book, file: file) {
+                Button("Share book", systemImage: "square.and.arrow.up") {
+                    guard sharingBook == nil else { return }
+                    do { sharingBook = try share.stage() }
+                    catch LibraryError.unavailable { showingShareUnavailable = true }
+                    catch { showingShareError = true }
+                }
+            } else {
+                Button("Download to share", systemImage: "square.and.arrow.up") { showingShareUnavailable = true }
+            }
             Button("Remove book", systemImage: "trash", role: .destructive) { requestRemoval(book) }
         }
     }
@@ -804,21 +932,25 @@ struct LibraryView: View {
             if !shelf.isEmpty { catalogRow(shelf, identifier: "discoverShelfBook") }
         }
     }
-    private var catalogSearch: some View {
+    private func catalogSearch(_ lookup: LibrarySearch) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Button { searchFocused = false; onSearchCatalog(query) } label: {
+            Button {
+                guard searchText == lookup.query else { return }
+                searchFocused = false
+                onSearchCatalog(lookup.query)
+            } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").font(.title3).foregroundStyle(theme.accent).frame(width: 42, height: 42)
                         .background(theme.accent.opacity(0.1), in: .rect(cornerRadius: 11))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Search Z-Library for “\(query)”").font(.headline).foregroundStyle(.primary).lineLimit(2)
+                        Text("Search Z-Library for “\(lookup.query)”").font(.headline).foregroundStyle(.primary).lineLimit(2)
                         Text("Find it and add it to your library").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(theme.surface, in: .rect(cornerRadius: 14)).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("librarySearchZLibrary")
-            if visible.isEmpty && !catalogMatches.isEmpty {
+            if lookup.canPreviewCatalog, let (request, catalogMatches) = catalogPreview, request == lookup, !catalogMatches.isEmpty {
                 Text("Matches on Z-Library").font(.subheadline).foregroundStyle(.secondary)
                 catalogRow(catalogMatches, identifier: "librarySearchMatch")
             }
