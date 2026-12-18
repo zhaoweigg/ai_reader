@@ -26,28 +26,49 @@ struct LibraryBookShare {
         return attributes[.type] as? FileAttributeType == .typeRegular
     }
 
+    @MainActor
     func stage(in root: URL = FileManager.default.temporaryDirectory) throws -> LibraryBookShareCopy {
         guard Self.isShareableFile(file) else { throw LibraryError.unavailable }
-        return try LibraryBookShareCopy(source: file, name: fileName, root: root)
+        let copy = try LibraryBookShareCopy(source: file, name: fileName, root: root)
+        LibraryBookShareCopy.discardClosedCopies(in: root)
+        return copy
     }
 }
 
+@MainActor
 final class LibraryBookShareCopy {
+    private static let directoryPrefix = "LeafBookShare-"
+    private static var openDirectories: Set<URL> = []
     let url: URL
     private let directory: URL
 
     fileprivate init(source: URL, name: String, root: URL) throws {
-        directory = root.appendingPathComponent("LeafBookShare-\(UUID())", isDirectory: true)
+        directory = root.appendingPathComponent(Self.directoryPrefix + UUID().uuidString, isDirectory: true)
         url = directory.appendingPathComponent(name, isDirectory: false)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         do {
             try FileManager.default.copyItem(at: source, to: url)
         } catch {
-            remove()
+            try? FileManager.default.removeItem(at: directory)
             throw error
         }
+        Self.openDirectories.insert(directory.standardizedFileURL)
     }
 
-    func remove() { try? FileManager.default.removeItem(at: directory) }
-    deinit { remove() }
+    // The pasteboard may still need the staged file after the share sheet closes.
+    func close() { Self.openDirectories.remove(directory.standardizedFileURL) }
+
+    static func discardClosedCopies(in root: URL = FileManager.default.temporaryDirectory) {
+        let files = FileManager.default
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
+        guard let entries = try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: Array(keys)) else { return }
+        for entry in entries {
+            let name = entry.lastPathComponent
+            guard name.hasPrefix(directoryPrefix), UUID(uuidString: String(name.dropFirst(directoryPrefix.count))) != nil,
+                  !openDirectories.contains(entry.standardizedFileURL),
+                  let info = try? entry.resourceValues(forKeys: keys),
+                  info.isDirectory == true, info.isSymbolicLink != true else { continue }
+            try? files.removeItem(at: entry)
+        }
+    }
 }

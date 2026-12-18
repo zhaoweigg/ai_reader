@@ -66,6 +66,7 @@ enum UITestFlag: String, CaseIterable {
     case chatSlowStart = "LEAF_UI_CHAT_SLOW_START"
     // Feature guide
     case featureGuideHost = "LEAF_UI_FEATURE_GUIDE_HOST"
+    case bookSharePasteProbe = "LEAF_UI_BOOK_SHARE_PASTE_PROBE"
     // Find cover: a Chinese TXT, 城南旧事, with no author, joins the samples
     case coverFixture = "LEAF_UI_COVER_FIXTURE"
     // Find cover: every site fails once, then answers on Retry

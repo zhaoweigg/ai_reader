@@ -1,5 +1,8 @@
 import Combine
 import SwiftUI
+#if DEBUG
+import UniformTypeIdentifiers
+#endif
 
 private struct LibraryGoalSetup: Identifiable {
     let year: Int
@@ -34,19 +37,68 @@ private struct LibraryBookSharePresenter: UIViewControllerRepresentable {
             super.viewDidAppear(animated)
             guard !didPresent else { return }
             didPresent = true
-            let activity = UIActivityViewController(activityItems: [copy.url], applicationActivities: nil)
+            let activity = BookActivityController(activityItems: [copy.url], applicationActivities: nil)
             if let popover = activity.popoverPresentationController {
                 popover.sourceView = view
                 popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
             }
-            activity.completionWithItemsHandler = { [copy, finished] _, _, _, _ in
-                copy.remove()
+            activity.didClose = { [copy, finished] in
+                copy.close()
                 finished()
             }
             present(activity, animated: true)
         }
     }
+
+    private final class BookActivityController: UIActivityViewController {
+        var didClose: (() -> Void)?
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            guard isBeingDismissed || presentingViewController == nil else { return }
+            let closed = didClose
+            didClose = nil
+            closed?()
+        }
+    }
 }
+
+#if DEBUG
+private struct LibrarySharePasteProbe: View {
+    @State private var result = ""
+
+    var body: some View {
+        VStack {
+            PasteButton(supportedContentTypes: [.epub, .fileURL]) { providers in
+                guard let provider = providers.first else { result = "No EPUB on the pasteboard"; return }
+                if provider.hasItemConformingToTypeIdentifier(UTType.epub.identifier) {
+                    _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.epub.identifier) { url, _ in
+                        compare(url)
+                    }
+                } else {
+                    provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                        let url = item as? URL ?? (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                        compare(url)
+                    }
+                }
+            }
+            .accessibilityIdentifier("sharePasteEPUB")
+            Text(result).accessibilityIdentifier("sharePasteResult")
+        }
+        .padding(8).background(.regularMaterial)
+    }
+
+    private nonisolated func compare(_ url: URL?) {
+        let scoped = url?.startAccessingSecurityScopedResource() == true
+        defer { if scoped { url?.stopAccessingSecurityScopedResource() } }
+        let pasted = url.flatMap { try? Data(contentsOf: $0) }
+        let sample = Bundle.main.url(forResource: "The Art of Noticing", withExtension: "epub", subdirectory: "Samples")
+            .flatMap { try? Data(contentsOf: $0) }
+        let matches = pasted != nil && pasted == sample
+        Task { @MainActor in result = matches ? "EPUB bytes match" : "EPUB bytes unavailable or different" }
+    }
+}
+#endif
 
 private enum LibrarySort: String, CaseIterable { case recent = "Recently opened", added = "Recently added", title = "Title", author = "Author" }
 
@@ -383,6 +435,11 @@ struct LibraryView: View {
             }
             // At the top: the floating Ask Leaf button rests above the tab bar and would cover Undo.
             .overlay(alignment: .top) { undoBar }
+            #if DEBUG
+            .overlay(alignment: .bottomLeading) {
+                if UITesting.flag(.bookSharePasteProbe) { LibrarySharePasteProbe() }
+            }
+            #endif
             .task(id: undo?.id) {
                 guard undo != nil else { return }
                 try? await Task.sleep(for: .seconds(ContinueReadingRules.undoSeconds))

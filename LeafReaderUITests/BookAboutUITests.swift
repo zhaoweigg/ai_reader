@@ -4,7 +4,8 @@ import XCTest
 /// were matched, and for a finished book a private verdict with one favorite passage.
 final class BookAboutUITests: XCTestCase {
     @MainActor private func launch(finishedFixture: Bool = false, reviewsFailure: Bool = false, largeType: Bool = false,
-                                   theme: String? = nil, testID: String = UUID().uuidString) -> XCUIApplication {
+                                   theme: String? = nil, testID: String = UUID().uuidString,
+                                   sharePasteProbe: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if largeType { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"] }
@@ -20,6 +21,7 @@ final class BookAboutUITests: XCTestCase {
             app.launchEnvironment["LEAF_UI_ABOUT_FINISHED"] = "1"
         }
         if reviewsFailure { app.launchEnvironment["LEAF_UI_BOOK_REVIEWS_FAILURE"] = "1" }
+        if sharePasteProbe { app.launchEnvironment["LEAF_UI_BOOK_SHARE_PASTE_PROBE"] = "1" }
         app.launch()
         XCTAssertTrue(app.buttons["openLibraryChat"].waitForExistence(timeout: 10))
         registerSceneGeometryCleanup(app: app)
@@ -196,7 +198,8 @@ final class BookAboutUITests: XCTestCase {
 
     @MainActor func testNativeEPUBShareActions() throws {
         continueAfterFailure = false
-        let app = launch()
+        let checksCopiedFile = ProcessInfo.processInfo.environment["LEAF_EXPECT_READABLE_BOOK_SHARE"] == "1"
+        let app = launch(sharePasteProbe: checksCopiedFile)
         let card = app.buttons["book-The Art of Noticing"]
         revealInLibrary(card, app: app, minimum: 90)
         pressVisibleCentre(of: card, in: app, duration: 1.2)
@@ -220,10 +223,30 @@ final class BookAboutUITests: XCTestCase {
         evidence.lifetime = .keepAlways
         add(evidence)
         capture("Native EPUB share sheet")
-        if ProcessInfo.processInfo.environment["LEAF_EXPECT_READABLE_BOOK_SHARE"] == "1" {
+        if checksCopiedFile {
             XCTAssertTrue(["The Art of Noticing", "The Art of Noticing.epub"].contains(caption.label))
             let mainActions: Set<String> = ["Copy", "Leaf", "More", "Save to Files", "Siri"]
             XCTAssertTrue(mainActions.isSubset(of: Set(actions)), "Missing share actions: \(mainActions.subtracting(actions))")
+
+            sheet.staticTexts["Save to Files"].tap()
+            let filesCancel = app.buttons["Cancel"].firstMatch
+            XCTAssertTrue(filesCancel.waitForExistence(timeout: 10))
+            filesCancel.tap()
+            XCTAssertTrue(sheet.waitForExistence(timeout: 8), "Cancelling Save to Files returns to the share sheet")
+            capture("EPUB share options after cancelling Save to Files")
+            let copy = sheet.cells.matching(NSPredicate(format: "label == %@", "Copy")).firstMatch
+            XCTAssertTrue(copy.waitForExistence(timeout: 5))
+            copy.tap()
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 8), "Copy closes the share sheet")
+
+            let paste = app.descendants(matching: .any)["sharePasteEPUB"].firstMatch
+            XCTAssertTrue(paste.waitForExistence(timeout: 5))
+            paste.tap()
+            let result = app.staticTexts["sharePasteResult"]
+            expectation(for: NSPredicate(format: "label == %@", "EPUB bytes match"), evaluatedWith: result)
+            waitForExpectations(timeout: 8)
+            capture("Pasted EPUB matches the original bytes")
+            return
         }
         let close = sheet.buttons["Close"]
         if close.exists { close.tap() }

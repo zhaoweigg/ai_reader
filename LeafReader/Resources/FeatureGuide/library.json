@@ -723,6 +723,10 @@
             {
               "label": "Favorites",
               "value": "Saved with the book."
+            },
+            {
+              "label": "Temporary share file",
+              "value": "Leaf keeps the staged file available after sharing, including for a copy on the clipboard. A later share or the next launch clears files from closed share sheets."
             }
           ],
           "since": [

@@ -21,7 +21,7 @@ final class LibraryTests: XCTestCase {
                        "For ZIP archives, choose an FB2 book with a .fb2.zip filename.")
     }
 
-    func testShareCopiesHaveActualFileTypesAndSafeNamesAndCleanUp() throws {
+    @MainActor func testShareCopiesHaveActualFileTypesAndSafeNamesAndCleanUp() throws {
         let root = try temporaryFolder()
         let bytes = Data("Local sharing fixture".utf8)
         for (suffix, format, type) in [
@@ -38,13 +38,37 @@ final class LibraryTests: XCTestCase {
             XCTAssertEqual(copy.url.lastPathComponent, "A tale 雨." + suffix)
             XCTAssertEqual(try copy.url.resourceValues(forKeys: [.contentTypeKey]).contentType, type)
             XCTAssertEqual(try Data(contentsOf: copy.url), bytes)
-            copy.remove()
+            copy.close()
+            XCTAssertEqual(try Data(contentsOf: copy.url), bytes, "A copy remains readable after the sheet closes")
+            LibraryBookShareCopy.discardClosedCopies(in: root)
             XCTAssertFalse(FileManager.default.fileExists(atPath: copy.url.deletingLastPathComponent().path))
             XCTAssertEqual(try Data(contentsOf: file), bytes)
             try FileManager.default.removeItem(at: file)
             XCTAssertThrowsError(try share.stage(in: root))
         }
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+
+    @MainActor func testNextShareCleansClosedCopiesAndKeepsOpenCopies() throws {
+        let root = try temporaryFolder()
+        let source = root.appendingPathComponent("sample.epub")
+        let bytes = Data("Local sharing fixture".utf8)
+        try bytes.write(to: source)
+        let book = Book(id: UUID(), title: "Sample", author: "Author",
+                        fileName: source.lastPathComponent, format: .epub, fingerprint: "fixture")
+        let share = try XCTUnwrap(LibraryBookShare(book: book, file: source))
+        let closed = try share.stage(in: root)
+        let open = try share.stage(in: root)
+        XCTAssertEqual(try Data(contentsOf: closed.url), bytes)
+        closed.close()
+        let next = try share.stage(in: root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: closed.url.path))
+        XCTAssertEqual(try Data(contentsOf: open.url), bytes)
+        XCTAssertEqual(try Data(contentsOf: next.url), bytes)
+        open.close()
+        next.close()
+        LibraryBookShareCopy.discardClosedCopies(in: root)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [source.lastPathComponent])
     }
 
     private func temporaryDirectory() throws -> URL {
