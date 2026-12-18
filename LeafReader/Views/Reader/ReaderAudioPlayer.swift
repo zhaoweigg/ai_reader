@@ -125,7 +125,7 @@ struct ReaderAudioPlayer: View {
                 Text("Paused at today's stop").font(.subheadline.weight(.semibold))
                     .accessibilityIdentifier("portionListenStatus")
                 Button(action: onKeepListening) {
-                    Text("Keep listening").font(.headline)
+                    Text("Keep listening").font(.headline).dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(theme.onAccent)
                         .background(theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -147,6 +147,7 @@ struct ReaderAudioPlayer: View {
                 if portion == .pauseThere {
                     Button("Pause there", action: onPauseThere)
                         .font(.caption.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         .buttonStyle(.bordered)
                         .frame(minHeight: 44)
                         .accessibilityHint("Listen pauses once at today's stop.")
@@ -175,7 +176,7 @@ struct ReaderAudioPlayer: View {
             Label(feedback.title, systemImage: feedback.saved ? "checkmark" : "exclamationmark.circle")
                 .font(.caption).foregroundStyle(feedback.saved ? theme.accent : theme.foreground)
                 .accessibilityIdentifier("spokenMarkFeedback")
-        } else if let passage = session.passage {
+        } else if let passage = session.passage, !(isLarge && portion != nil) { // Today's stop needs the room, and the book marks the line.
             Text(passage.text).font(.caption).lineLimit(1).foregroundStyle(.secondary).accessibilityIdentifier("spokenPassage")
             #if DEBUG
                 // Equal paragraphs still have distinct source locations.

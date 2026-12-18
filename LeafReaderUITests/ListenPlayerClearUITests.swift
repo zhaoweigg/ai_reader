@@ -4,8 +4,8 @@ import XCTest
 /// spoken line clear of everything that covers the page; and at every text size the player's
 /// buttons stay apart and its status has room.
 final class ListenPlayerClearUITests: XCTestCase {
-    private static let pages = 4, lines = 14
-    /// Four full pages. Each line is short, so the voice is at the foot of a page soon, even at 1×.
+    private static let pages = 16, lines = 14
+    /// Full pages, enough for the fastest voice. Each line is short, so the voice is at the foot of a page soon, even at 1×.
     private static let book = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 420, height: 595)).pdfData { context in
         for page in 1...pages {
             context.beginPage()
@@ -15,9 +15,9 @@ final class ListenPlayerClearUITests: XCTestCase {
             }
         }
     }
-    private static let stop = "book=Contents Location|plan=pages:2|from=pdf:0@0|stop=pdf:1@0.333333"
+    private static let stop = "book=Contents Location|plan=pages:2|from=pdf:0@0|stop=pdf:1@0.066667"
 
-    @MainActor private func launch(speed: String = "1", theme: String = "day", portion: Bool = false, follows: Bool = true, textSize: String? = nil) -> XCUIApplication {
+    @MainActor private func launch(speed: String = "1", theme: String = "day", portion: Bool = false, follows: Bool = true, textSize: String? = nil, title: String = "Contents Location") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.theme", theme, "-audio.speed.times", speed, "-audio.followsText", follows ? "YES" : "NO"]
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + textSize] }
@@ -35,7 +35,7 @@ final class ListenPlayerClearUITests: XCTestCase {
             if app.state == .runningForeground { self.setReaderOrientation(.portrait, app: app) }
             app.terminate()
         }
-        tapVisibleLibraryCard(app.buttons["book-Contents Location"], app: app)
+        tapVisibleLibraryCard(app.buttons["book-\(title)"], app: app)
         XCTAssertTrue(surface(app).waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Opening your book…"].waitForNonExistence(timeout: 60))
         return app
@@ -87,8 +87,8 @@ final class ListenPlayerClearUITests: XCTestCase {
     private func watch(_ what: String, _ app: XCUIApplication, seconds: TimeInterval, until done: () -> Bool = { false }) -> [String] {
         let clear = clearBook(app), deadline = Date().addingTimeInterval(seconds)
         var seen: [String] = [], worst = ""
-        while Date() < deadline, !done() {
-            guard let now = spoken(app) else { continue }
+        while Date() < deadline {
+            guard let now = spoken(app) else { if done() { break }; continue }
             if seen.last != now.text { seen.append(now.text) }
             if now.line.minY < clear.lowerBound - 1 || now.line.maxY > clear.upperBound + 1 {
                 // One reading can fall between the voice going on and the book following it.
@@ -97,6 +97,7 @@ final class ListenPlayerClearUITests: XCTestCase {
                     worst = "\(again.text) at \(again.line), clear \(clear)"
                 }
             }
+            if done() { break }
         }
         capture(what)
         XCTAssertFalse(seen.isEmpty, "\(what): a line is spoken")
@@ -146,7 +147,9 @@ final class ListenPlayerClearUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.6)
         listen(app)
         let seen = watch("\(place) last page", app, seconds: 60) { player(app).value as? String == "End of book" || (spoken(app)?.text.contains("line \(Self.lines),") ?? false) }
-        XCTAssertTrue(seen.contains { $0.contains("Page \(Self.pages), line \(Self.lines),") }, "The last line was spoken: \(seen)")
+        // At 4× a line is over sooner than it can be read here.
+        if slow { XCTAssertTrue(seen.contains { $0.contains("Page \(Self.pages), line \(Self.lines),") }, "The last line was spoken: \(seen)") }
+        setControls(true, app)
         XCTAssertFalse(app.staticTexts["readerProgressLabel"].label == "100%", "Listening to the end finishes nothing")
     }
 
@@ -240,5 +243,15 @@ final class ListenPlayerClearUITests: XCTestCase {
             }
         }
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(player), "\(what): the player is on the screen")
+    }
+
+    @MainActor func testProbeFirstPages() {
+        for title in ["Notes from the Coast", "Contents Location"] {
+            let app = launch(speed: "1", title: title)
+            listen(app)
+            for _ in 0..<6 { print("FIRST \(title): \(surface(app).value ?? "nothing")"); Thread.sleep(forTimeInterval: 0.5) }
+            capture("First page of \(title)")
+            app.terminate()
+        }
     }
 }

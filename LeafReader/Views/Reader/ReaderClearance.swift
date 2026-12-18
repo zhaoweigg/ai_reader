@@ -106,8 +106,9 @@ enum ReaderClearance {
     }
 
     /// `spoken`: what covers the book while Leaf reads aloud, so that Follow can bring the first
-    /// and the last line of the document into clear view.
-    func apply(_ height: CGFloat, to view: PDFView, portionCueHeight: CGFloat = 0, spoken: UIEdgeInsets = .zero) {
+    /// and the last line of the document into clear view. `startsAtTop`: PDFKit centres a document
+    /// shorter than the view, unless there is room enough to scroll.
+    func apply(_ height: CGFloat, to view: PDFView, portionCueHeight: CGFloat = 0, spoken: UIEdgeInsets = .zero, startsAtTop: Bool = false) {
         func find(_ parent: UIView) -> UIScrollView? {
             for child in parent.subviews {
                 if let scroll = child as? UIScrollView { return scroll }
@@ -145,6 +146,7 @@ enum ReaderClearance {
         if spoken.top > 0, let page = view.document?.page(at: 0), let (paper, ink) = printed(page) {
             above = max(0, bounded(spoken.top) - max(0, ink.minY - paper.minY))
         }
+        if startsAtTop { next = max(next, view.bounds.height - target.contentSize.height - top.native - above - bottom.native + 1) }
         let keptEnd = keepsEnd && bottom.amount > 0
         let newBottom = bottom.set(next, over: target.contentInset.bottom), newTop = top.set(above, over: target.contentInset.top)
         keepsEnd = height > 0 || portionCueHeight > 0

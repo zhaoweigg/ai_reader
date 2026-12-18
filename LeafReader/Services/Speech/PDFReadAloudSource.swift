@@ -7,17 +7,16 @@ import PDFKit
         if let pdfView {
             guard let passage, let cursor = PDFLocator.cursor(passage.locator),
                   let page = pdfView.document?.page(at: cursor.page), range.location != NSNotFound,
-                  let selection = page.selection(for: NSRange(location: cursor.offset + range.location, length: min(1, range.length))) else {
+                  let selection = PDFReadAloudSource.line(at: NSRange(location: cursor.offset + range.location, length: min(1, range.length)), on: page) else {
                 pdfView.highlightedSelections = nil
                 (pdfView as? ReaderPDFView)?.followSpoken(nil)
                 return
             }
-            selection.extendForLineBoundaries()
             selection.color = UIColor.systemYellow.withAlphaComponent(0.48)
             pdfView.highlightedSelections = [selection]
             let line = selection.bounds(for: page)
-            // A line break or a space can have no place on the page: the line before it is still the one to follow.
-            if follow, line.isEmpty || line.isInfinite || line.isNull { return }
+            // A space or a line break can have no place on the page: the line before it is still the one to follow.
+            if follow, !line.hasPlace { return }
             (pdfView as? ReaderPDFView)?.followSpoken(follow ? (line, page) : nil)
             return
         }
@@ -81,7 +80,23 @@ import PDFKit
     }
 }
 
+private extension CGRect {
+    var hasPlace: Bool { !isNull && !isInfinite && !isEmpty && [minX, minY, width, height].allSatisfy(\.isFinite) }
+}
+
 enum PDFReadAloudSource {
+    /// The printed line a character is on. PDFKit does not always extend a selection to its line,
+    /// and can then lose its place as well: the line is found at the character's own place instead.
+    @MainActor static func line(at character: NSRange, on page: PDFPage) -> PDFSelection? {
+        guard let selection = page.selection(for: character) else { return nil }
+        let own = character.length > 0 ? page.characterBounds(at: character.location) : .null
+        selection.extendForLineBoundaries()
+        let extended = selection.bounds(for: page)
+        if extended.hasPlace, extended.width > own.width * 1.5 || !own.hasPlace { return selection }
+        guard own.hasPlace else { return selection }
+        if let line = page.selectionForLine(at: CGPoint(x: own.midX, y: own.midY)), line.bounds(for: page).hasPlace { return line }
+        return extended.hasPlace ? selection : page.selection(for: own) ?? selection
+    }
     @MainActor static func passage(in document: PDFDocument, at position: String, stop: String? = nil) async throws -> ReadAloudPassage? {
         guard let start = PDFLocator.cursor(position), start.page < document.pageCount else { return nil }
         for index in start.page..<document.pageCount {
