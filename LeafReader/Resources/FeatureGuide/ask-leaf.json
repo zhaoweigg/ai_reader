@@ -464,7 +464,7 @@
           "default": [
             {
               "label": "Dictation language",
-              "value": "Automatic. It follows the book, then the phone. You can choose 普通话, 國語, 廣東話 or English."
+              "value": "Automatic: Chinese if the book’s title or the selected text is Chinese, otherwise the phone’s language. You can choose 普通话, 國語, 廣東話 or English."
             },
             {
               "label": "Permission",
@@ -517,7 +517,8 @@
           "speak",
           "speech to text",
           "talk",
-          "siri"
+          "siri",
+          "dictation language"
         ],
         "zh-Hans": [
           "语音输入",
@@ -527,7 +528,8 @@
           "语音转文字",
           "普通话",
           "粤语",
-          "国语"
+          "国语",
+          "听写语言"
         ]
       },
       "firstVersion": "1.20.0",

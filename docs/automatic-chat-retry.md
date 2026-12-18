@@ -26,9 +26,10 @@ Recovery reuses the original question, captured passage and transcript. A failed
 attempt's displayed text is withdrawn before the replacement starts; the existing
 assistant message ID is retained. Only a terminated model round commits tool calls.
 Completed local tool results stay in the transcript and are not executed again
-when the following model request fails. All current agent tools read local book
-or conversation data; this policy must be reviewed before adding tools with side
-effects. Drafts, new selections and reading position do not replace the snapshot.
+when the following model request fails. Every current agent tool only reads: some
+read books and chats on the device, others fetch lists and book details from
+Z-Library and the chart sites. This policy must be reviewed before adding tools
+with side effects. Drafts, new selections and reading position do not replace the snapshot.
 
 This deliberately starts a replacement inference, rather than resuming a remote
 stream. Its answer can differ, and the abandoned server request can still consume
@@ -37,10 +38,11 @@ OpenAI's [retry guidance](https://developers.openai.com/api/docs/guides/rate-lim
 distinguishes pre-stream HTTP retries from failures after output begins; the latter
 requires this explicit local replacement and tool-commit boundary.
 
-On-device debug traces include model round, attempt, start/completion/failure,
+Agent traces, kept on the device, include model round, attempt, start/completion/failure,
 backoff delay, before-output/stream stage, underlying URL error code and HTTP status
 when available. Stop preserves a stopped trace. Interrupted usage is not invented
-or counted as successfully reported tokens. Traces retain the existing opt-out.
+or counted as successfully reported tokens. Recording is on by default;
+**Settings › AI settings › Troubleshooting › Record agent traces** turns it off.
 
 Verification is intentionally scoped to deterministic recovery/agent tests,
 affected provider and manual-Retry regressions, and one actual-book UI scenario

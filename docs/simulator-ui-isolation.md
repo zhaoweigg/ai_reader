@@ -1,6 +1,6 @@
 # Concurrent simulator UI tests
 
-Leaf has five slots (A through E) with one exclusive job per device UUID and at most five jobs total. The canonical registry records the current devices and admission limit. The October 23, 2026 comparison passed the same reader workflows serially and concurrently on two devices. Five-way throughput and isolation have not been benchmarked. The coordinator released both experiment leases immediately after the paired jobs exited, then dispatched independent worker UI jobs on A and B. Reporting and PR work do not hold a simulator.
+Leaf runs simulator jobs in named slots, with one exclusive job per device UUID. The canonical registry records the current slots, devices and admission limit; slot E was retired in December 2026, which left A through D. The October 23, 2026 comparison passed the same reader workflows serially and concurrently on two devices. Five-way throughput and isolation have not been benchmarked. The coordinator released both experiment leases immediately after the paired jobs exited, then dispatched independent worker UI jobs on A and B. Reporting and PR work do not hold a simulator.
 
 ## What was established
 

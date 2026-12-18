@@ -2,8 +2,9 @@ import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
 /// Opt-in recorder for book scroll motion and reader touches, for behavior
-/// that only reproduces on a device. It stays off unless a launch with
-/// `LEAF_SCROLL_DIAGNOSTICS=1` enabled it for the next 24 hours, and it records
+/// that only reproduces on a device. It is off until enabled: a diagnostic launch
+/// (`LEAF_SCROLL_DIAGNOSTICS=1`) enables recording for 24 hours, and the switch in
+/// Settings › Diagnostics for up to a year or until it is turned off. It records
 /// offsets, states and timings only, never book text. Earlier launches' events
 /// are kept, so a relaunch does not erase what was just reproduced.
 @MainActor final class ReaderScrollDiagnostics: ObservableObject {
@@ -45,8 +46,8 @@ import UIKit.UIGestureRecognizerSubclass
         start(directory: directory, now: now)
     }
 
-    /// Settings › Diagnostics turns recording on without a special launch; it
-    /// then stays on until turned off there.
+    /// Settings › Diagnostics turns recording on without a special launch, for up
+    /// to a year or until it is turned off there.
     func setEnabled(_ enabled: Bool, now: Date = Date()) {
         guard let defaults, let directory else { return }
         if enabled {
