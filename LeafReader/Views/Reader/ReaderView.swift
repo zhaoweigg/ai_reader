@@ -289,7 +289,7 @@ struct ReaderContent: View {
             updateSpokenClearance()
         }
         .onPreferenceChange(ReaderControlHeights.self) { controlHeights = $0; updateSpokenClearance() }
-        .onPreferenceChange(ReaderReturnPillFrame.self) { returnPillFrame = $0 }
+        .onPreferenceChange(ReaderReturnPillFrame.self) { returnPillFrame = $0; updateSpokenClearance() }
         .onChange(of: chatIsPresented) { _, open in
             model.noteHistoryAskLeaf(open)
             if !open { model.setReadingClearance(0) }
@@ -487,9 +487,10 @@ struct ReaderContent: View {
     }
     /// A PDF is also covered from above: by the header, or by the player while Ask Leaf is open.
     private func updatePDFSpokenClearance() {
-        guard audio.isPresented else { model.spokenBottomClearance = 0; model.spokenTopClearance = 0; return }
+        guard audio.isPresented else { model.spokenPillClearance = 0; model.spokenBottomClearance = 0; model.spokenTopClearance = 0; return }
         // A sheet takes the player away for a while; the room it needs stays.
         guard let player = audioPlayerFrame else { return }
+        model.spokenPillClearance = ReaderClearance.height(book: bookViewportFrame, chat: returnPillFrame)
         // Where the player is now, not where it is going: Ask Leaf's frame can come before or after it.
         let isAbove = player.midY < bookViewportFrame.midY, header = showsControls ? controlHeights[.header, default: 0] + 8 : 0
         model.spokenBottomClearance = max(ReaderClearance.height(book: bookViewportFrame, chat: chatIsPresented ? chatFrame : nil),

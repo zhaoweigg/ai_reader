@@ -416,6 +416,34 @@ final class PDFListenFollowTests: XCTestCase {
         XCTAssertEqual(scroll.contentOffset.y, 0, accuracy: 0.5)
     }
 
+    /// The way-back pill above the player covers the last line of the document too. When it goes, the
+    /// book does not move, and the room for it goes once the book has left it.
+    func testFollowClearsTheWayBackPillAndNothingMovesWhenItGoes() async throws {
+        let rig = try await open()
+        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view)), height = rig.view.bounds.height
+        rig.model.spokenBottomClearance = 240
+        let lines = try lineStarts(rig, page: rig.last)
+        let last = try await speakLine(rig, page: rig.last, offset: lines[11])
+        XCTAssertLessThanOrEqual(last.maxY, height - 240 + 1)
+        let without = scroll.contentInset.bottom
+        // It comes up over the line being spoken.
+        rig.model.spokenPillClearance = 300
+        XCTAssertLessThanOrEqual(try spokenLine(rig).maxY, height - 300 + 1)
+        XCTAssertGreaterThan(scroll.contentInset.bottom, without)
+        let before = scroll.contentOffset
+        rig.model.spokenPillClearance = 0
+        rig.view.layoutIfNeeded(); try await settle(rig)
+        XCTAssertEqual(scroll.contentOffset, before, "The pill goes and the book stays")
+        try await speakLine(rig, page: rig.last, offset: lines[11] + 8)
+        XCTAssertEqual(scroll.contentOffset, before)
+        // The book moves on: no room is left for a pill that is not there.
+        try await speakLine(rig, page: 0, offset: try lineStarts(rig, page: 0)[0])
+        rig.view.setNeedsLayout(); rig.view.layoutIfNeeded()
+        XCTAssertEqual(scroll.contentInset.bottom, without, accuracy: 1)
+        try await settle(rig)
+        assertNothingRead(rig, "Follow")
+    }
+
     func testFollowKeepsTheZoomAndTheSidewaysPlace() async throws {
         let rig = try await open()
         let scroll = try XCTUnwrap(Self.scrollView(in: rig.view))

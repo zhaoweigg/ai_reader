@@ -823,15 +823,23 @@ final class ReaderPDFView: PDFView {
     }
     /// What covers the book from above and below while Leaf reads aloud.
     var spokenClearance: UIEdgeInsets = .zero {
-        didSet {
-            guard spokenClearance != oldValue else { return }
-            if spokenClearance == .zero { liftsShortDocument = false }
-            let wasClear = followedLine.map { spokenMove(to: $0.line, on: $0.page, clearing: oldValue) == nil } ?? false
-            applyPDFClearance()
-            // The player grew, or the controls or Ask Leaf came up: the line does not go behind them.
-            // A line the reader has scrolled away from stays where it is.
-            if wasClear, let followedLine { follow(followedLine.line, on: followedLine.page, byAsLittleAsPossible: true) }
-        }
+        didSet { if spokenClearance != oldValue { spokenCoverChanged(from: cover(oldValue, pill: spokenPill)) } }
+    }
+    /// How far up from below the way-back pill reaches, while it shows.
+    var spokenPill: CGFloat = 0 {
+        didSet { if spokenPill != oldValue { spokenCoverChanged(from: cover(spokenClearance, pill: oldValue)) } }
+    }
+    private var spokenCover: UIEdgeInsets { cover(spokenClearance, pill: spokenPill) }
+    private func cover(_ insets: UIEdgeInsets, pill: CGFloat) -> UIEdgeInsets {
+        UIEdgeInsets(top: insets.top, left: 0, bottom: max(insets.bottom, pill), right: 0)
+    }
+    private func spokenCoverChanged(from old: UIEdgeInsets) {
+        if spokenCover == .zero { liftsShortDocument = false }
+        let wasClear = followedLine.map { spokenMove(to: $0.line, on: $0.page, clearing: old) == nil } ?? false
+        applyPDFClearance()
+        // The player grew, or the pill, the controls or Ask Leaf came up: the line does not go behind them.
+        // A line the reader has scrolled away from stays where it is.
+        if wasClear, let followedLine { follow(followedLine.line, on: followedLine.page, byAsLittleAsPossible: true) }
     }
     /// The line being spoken, while the book follows it.
     private var followedLine: (line: CGRect, page: PDFPage)?
@@ -862,7 +870,7 @@ final class ReaderPDFView: PDFView {
     func followSpoken(_ spoken: (line: CGRect, page: PDFPage)?) {
         guard let (line, page) = spoken else { followedLine = nil; return }
         guard line.hasPlace else {
-            let paper = page.bounds(for: displayBox), clear = bounds.inset(by: spokenClearance)
+            let paper = page.bounds(for: displayBox), clear = bounds.inset(by: spokenCover)
             if !convert(paper, from: page).intersects(clear) {
                 followedLine = nil
                 follow(CGRect(x: paper.minX, y: paper.maxY - 1, width: paper.width, height: 1), on: page)
@@ -875,12 +883,12 @@ final class ReaderPDFView: PDFView {
     private func follow(_ line: CGRect, on page: PDFPage, byAsLittleAsPossible least: Bool = false) {
         guard let scroll = clearance.scroll else { return }
         func make(_ move: () -> Void) { if let moveForReader { moveForReader(move) } else { move() } }
-        if !liftsShortDocument, spokenClearance.bottom > 0, convert(line, from: page).maxY > bounds.maxY - spokenClearance.bottom + 1,
+        if !liftsShortDocument, spokenCover.bottom > 0, convert(line, from: page).maxY > bounds.maxY - spokenCover.bottom + 1,
            scroll.contentSize.height + scroll.adjustedContentInset.top + scroll.adjustedContentInset.bottom <= scroll.bounds.height {
             liftsShortDocument = true
             make { applyPDFClearance(); layoutIfNeeded() }
         }
-        guard let offset = spokenMove(to: line, on: page, clearing: spokenClearance, byAsLittleAsPossible: least) else { return }
+        guard let offset = spokenMove(to: line, on: page, clearing: spokenCover, byAsLittleAsPossible: least) else { return }
         make { scroll.setContentOffset(offset, animated: false) }
     }
     /// Where the book has to go for a line to be in clear view, or nil when it is, or when it can
@@ -985,7 +993,7 @@ final class ReaderPDFView: PDFView {
             height = max(height, bounds.maxY - pill.minY + ReaderPortionPDFCue.pillGap)
         }
         let before = scrollOffset
-        clearance.apply(height, to: self, portionCueHeight: cueHeight, spoken: spokenClearance, startsAtTop: liftsShortDocument)
+        clearance.apply(height, to: self, portionCueHeight: cueHeight, spoken: spokenClearance, pill: spokenPill, startsAtTop: liftsShortDocument)
         if before != nil, scrollOffset != before, !changingPDFLayout { moveForReader? {} }
     }
 

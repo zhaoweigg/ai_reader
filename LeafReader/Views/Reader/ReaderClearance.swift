@@ -88,6 +88,8 @@ enum ReaderClearance {
     private var top = Edge()
     /// The room was made for Ask Leaf or the portion cue: at the end of the document, the page stays at the end.
     private var keepsEnd = false
+    /// Of the room below, what only the way-back pill needs.
+    private var pillRoom: CGFloat = 0
 
     /// One edge of the scroll view: the inset PDFKit gave it, and what Leaf added.
     private struct Edge {
@@ -111,9 +113,10 @@ enum ReaderClearance {
     }
 
     /// `spoken`: what covers the book while Leaf reads aloud, so that Follow can bring the first
-    /// and the last line of the document into clear view. `startsAtTop`: PDFKit centres a document
+    /// and the last line of the document into clear view. `pill`: the same for the way-back pill
+    /// above the player, which goes away by itself; the book does not move then. `startsAtTop`: PDFKit centres a document
     /// shorter than the view, unless there is room enough to scroll.
-    func apply(_ height: CGFloat, to view: PDFView, portionCueHeight: CGFloat = 0, spoken: UIEdgeInsets = .zero, startsAtTop: Bool = false) {
+    func apply(_ height: CGFloat, to view: PDFView, portionCueHeight: CGFloat = 0, spoken: UIEdgeInsets = .zero, pill: CGFloat = 0, startsAtTop: Bool = false) {
         func find(_ parent: UIView) -> UIScrollView? {
             for child in parent.subviews {
                 if let scroll = child as? UIScrollView { return scroll }
@@ -122,7 +125,7 @@ enum ReaderClearance {
             return nil
         }
         guard let target = find(view) else { return }
-        if scroll !== target { scroll = target; bottom = Edge(); top = Edge(); keepsEnd = false }
+        if scroll !== target { scroll = target; bottom = Edge(); top = Edge(); keepsEnd = false; pillRoom = 0 }
         bottom.follow(target.contentInset.bottom); top.follow(target.contentInset.top)
         func bounded(_ height: CGFloat) -> CGFloat { min(max(0, view.bounds.height - 44), max(0, height.isFinite ? height : 0)) }
         /// A page's paper and its text, as they are on the screen.
@@ -149,6 +152,15 @@ enum ReaderClearance {
                 next = max(0, requested - max(0, paper.maxY - ink.maxY))
             }
         }
+        if pill > 0, let document = view.document, let page = document.page(at: document.pageCount - 1), let (paper, ink) = printed(page) {
+            pillRoom = max(0, bounded(pill) - max(0, paper.maxY - ink.maxY) - next)
+        } else if pillRoom > 0 {
+            // The room goes as soon as the book does not rest on it.
+            let safeArea = target.adjustedContentInset.bottom - target.contentInset.bottom
+            let used = target.contentOffset.y + target.bounds.height - target.contentSize.height - safeArea - bottom.native
+            pillRoom = spoken == .zero ? 0 : min(pillRoom, max(0, used - next))
+        }
+        next += pillRoom
         var above: CGFloat = 0
         if spoken.top > 0, let page = view.document?.page(at: 0), let (paper, ink) = printed(page) {
             above = max(0, bounded(spoken.top) - max(0, ink.minY - paper.minY))

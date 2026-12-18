@@ -128,8 +128,12 @@ final class ReaderModel: NSObject, ObservableObject {
     /// What covers the book from below, and for a PDF from above, while Leaf reads aloud.
     var spokenBottomClearance: CGFloat = 0 { didSet { applySpokenClearance() } }
     var spokenTopClearance: CGFloat = 0 { didSet { applySpokenClearance() } }
+    /// The same for the way-back pill over a PDF. It comes and goes by itself.
+    var spokenPillClearance: CGFloat = 0 { didSet { applySpokenClearance() } }
     private func applySpokenClearance() {
-        (pdfView as? ReaderPDFView)?.spokenClearance = UIEdgeInsets(top: spokenTopClearance, left: 0, bottom: spokenBottomClearance, right: 0)
+        guard let view = pdfView as? ReaderPDFView else { return }
+        view.spokenPill = spokenPillClearance
+        view.spokenClearance = UIEdgeInsets(top: spokenTopClearance, left: 0, bottom: spokenBottomClearance, right: 0)
     }
     private var searchGeneration = UUID().uuidString
     private var lastAutomaticRecovery: Date?
