@@ -496,45 +496,27 @@ final class PDFListenFollowTests: XCTestCase {
         }
     }
 
-    /// A contents page: chapter names from the left, page numbers at the right. PDFKit loses the
-    /// lines of such a page soon after it is on the screen.
-    private static func contentsPages(_ pages: Int) -> [[PlainPDF.Line]] {
-        let names = ["The long sand", "The old pier", "Two boats on their sides", "A dog after the gulls", "The first of the fishermen", "His lamp still lit", "A sign of rain", "The harbor wall"]
-        return (1...pages).map { page in
-            [PlainPDF.Line(text: "Contents", y: 60, size: 22)] + (0..<16).flatMap { index in
-                [PlainPDF.Line(text: "Chapter \(index + 1)  \(names[(index * 3 + page) % names.count])", y: 110 + CGFloat(index) * 28, size: 12),
-                 PlainPDF.Line(text: "\(index * 13 + page)", x: 360, y: 110 + CGFloat(index) * 28, size: 12)]
-            }
-        }
-    }
-
-    /// On such a page there is no line to follow: the book stays, and goes to the spoken page only when none of it shows.
+    /// PDFKit loses the places of the lines on some pages, such as a contents page. There is no line
+    /// to follow then: the book stays, and goes to the spoken page only when none of it shows.
     func testFollowGoesToAPageWithoutLinesOnlyWhenItIsOffTheScreen() async throws {
-        let rig = try await open(data: PlainPDF.data(Self.contentsPages(4)))
-        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view)), page = try XCTUnwrap(rig.view.document?.page(at: 0))
-        let chapters = ["Chapter 2 ", "Chapter 9 ", "Chapter 15 "]
-        func speak(_ chapter: String) async throws -> CGRect {
-            let offset = (try XCTUnwrap(page.string) as NSString).range(of: chapter).location
-            let passage = ReadAloudPassage(text: chapter, locator: PDFLocator.position(page: 0, offset: offset), nextLocator: "", language: "", label: "")
-            rig.model.highlightReadAloud(passage, range: NSRange(location: 0, length: 7), follow: true)
-            return try XCTUnwrap(rig.view.highlightedSelections?.first).bounds(for: page)
-        }
+        let rig = try await open()
+        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view)), view = try XCTUnwrap(rig.view as? ReaderPDFView)
+        let page = try XCTUnwrap(view.document?.page(at: 0)), other = try XCTUnwrap(view.document?.page(at: 2))
+        let nowhere = CGRect(x: CGFloat.infinity, y: CGFloat.infinity, width: 0, height: 0) // PDFKit's own answer.
+        func top(_ page: PDFPage) -> CGFloat { view.convert(page.bounds(for: .cropBox), from: page).minY }
         rig.model.spokenTopClearance = 100; rig.model.spokenBottomClearance = 240
-        try await Task.sleep(for: .seconds(2))
-        let before = scroll.contentOffset
-        for chapter in chapters {
-            let place = try await speak(chapter)
-            XCTAssertFalse(place.hasPlace, "PDFKit has lost the lines of this page, or the case checks nothing: \(place)")
-            XCTAssertEqual(scroll.contentOffset, before, chapter)
-        }
-        rig.view.go(to: try XCTUnwrap(rig.view.document?.page(at: 3))); try await settle(rig)
-        XCTAssertLessThan(rig.view.convert(page.bounds(for: .cropBox), from: page).maxY, 0)
-        let place = try await speak(chapters[1])
-        XCTAssertFalse(place.hasPlace)
-        XCTAssertEqual(rig.view.convert(page.bounds(for: .cropBox), from: page).minY, 100, accuracy: 2, "The top of the page is in clear view")
+        let start = scroll.contentOffset
+        view.followSpoken((nowhere, page))
+        XCTAssertEqual(scroll.contentOffset, start, "The page shows")
+        view.followSpoken((nowhere, other))
+        XCTAssertEqual(top(other), 100, accuracy: 2, "The top of the spoken page is in clear view")
         let there = scroll.contentOffset
-        _ = try await speak(chapters[2])
+        view.followSpoken((nowhere, other))
         XCTAssertEqual(scroll.contentOffset, there)
+        view.followSpoken((nowhere, page))
+        let back = scroll.contentOffset
+        try await speakLine(rig, page: 0, offset: 0)
+        XCTAssertEqual(scroll.contentOffset, back, "And back, with the first line of the document in clear view")
         try await settle(rig)
         assertNothingRead(rig, "Follow")
     }

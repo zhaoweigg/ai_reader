@@ -69,14 +69,20 @@ final class ListenPlayerClearUITests: XCTestCase {
     }
     /// The book between whatever is above it and whatever is below it.
     @MainActor private func clearBook(_ app: XCUIApplication) -> ClosedRange<CGFloat> {
-        let book = surface(app).frame, player = player(app).frame, chat = app.otherElements["readerChatPanel"]
+        // A page turned by Follow hides the controls, perhaps right now.
+        func frame(_ element: XCUIElement) -> CGRect? { element.exists ? (try? element.snapshot())?.frame : nil }
+        let book = surface(app).frame, player = player(app).frame, chat = frame(app.otherElements["readerChatPanel"])
         var top = book.minY, bottom = book.maxY
-        if app.buttons["closeBook"].exists { top = max(top, app.buttons["closeBook"].frame.maxY); bottom = min(bottom, app.sliders["readingProgress"].exists && !chat.exists ? app.sliders["readingProgress"].frame.minY : bottom) }
+        if let header = frame(app.buttons["closeBook"]) {
+            top = max(top, header.maxY)
+            if chat == nil, let footer = frame(app.sliders["readingProgress"]) { bottom = min(bottom, footer.minY) }
+        }
         if player.midY < book.midY { top = max(top, player.maxY) } else { bottom = min(bottom, player.minY) }
-        if chat.exists { bottom = min(bottom, chat.frame.minY) }
+        if let chat { bottom = min(bottom, chat.minY) }
         XCTAssertGreaterThan(bottom, top)
         return top...max(top, bottom)
     }
+    private func isClear(_ line: CGRect, _ clear: ClosedRange<CGFloat>) -> Bool { line.minY >= clear.lowerBound - 1 && line.maxY <= clear.upperBound + 1 }
     /// Watches the spoken line for a while, or until `done`; returns the lines seen.
     @MainActor @discardableResult
     private func watch(_ what: String, _ app: XCUIApplication, seconds: TimeInterval, until done: () -> Bool = { false }) -> [String] {
@@ -86,14 +92,17 @@ final class ListenPlayerClearUITests: XCTestCase {
             guard let now = spoken(app) else { if done() { break }; continue }
             if seen.last != now.text { seen.append(now.text) }
             if !Self.text.contains(where: { $0.contains(now.text) }) { partial = now.text }
-            if now.line.minY < clear.lowerBound - 1 || now.line.maxY > clear.upperBound + 1 {
-                // One reading can fall between the voice going on and the book following it.
+            if !isClear(now.line, clear) {
+                // One reading can fall between the voice going on and the book following it, and
+                // a page turned since hides the controls: look again at both.
                 Thread.sleep(forTimeInterval: 0.3)
-                if let again = spoken(app), again.text == now.text, again.line.minY < clear.lowerBound - 1 || again.line.maxY > clear.upperBound + 1 {
-                    worst = "\(again.text) at \(again.line), clear \(clear)"
-                }
+                let still = clearBook(app)
+                if let again = spoken(app), again.text == now.text, !isClear(again.line, still) { worst = "\(again.text) at \(again.line), clear \(still)" }
             }
-            if done() { break }
+            if done() {
+                if let last = spoken(app), seen.last != last.text { seen.append(last.text) }
+                break
+            }
         }
         capture(what)
         if seen.isEmpty { continueAfterFailure = false } // There is nothing to check in the rest of the case.
