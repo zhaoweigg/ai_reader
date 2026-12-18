@@ -138,7 +138,7 @@ private struct WebNovelRow: View {
         }
         .padding(.vertical, 14)
         .task(id: "\(novel.id):\(catalog.matchingContextID):\(catalog.connected)") {
-            if existing == nil { await matching.resolve(novel, catalog: catalog) }
+            if existing == nil { await matching.resolve(novel, catalog: catalog, automatic: true) }
         }
         .sheet(isPresented: $connection) { ZLibraryConnectionView() }
     }

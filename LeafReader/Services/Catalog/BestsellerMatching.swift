@@ -70,16 +70,16 @@ enum BestsellerMatchState: Equatable {
     func invalidate() {
         requests.values.forEach { $0.task.cancel() }; requests.removeAll(); states.removeAll(); context = nil
     }
-    func resolve(_ book: BestsellerBook, catalog: ZLibraryStore, force: Bool = false) async {
-        await resolve(CatalogMatchQuery(book), catalog: catalog, force: force)
+    func resolve(_ book: BestsellerBook, catalog: ZLibraryStore, force: Bool = false, automatic: Bool = false) async {
+        await resolve(CatalogMatchQuery(book), catalog: catalog, force: force, automatic: automatic)
     }
-    func resolve(_ novel: WebNovel, catalog: ZLibraryStore, force: Bool = false) async {
-        await resolve(CatalogMatchQuery(novel), catalog: catalog, force: force)
+    func resolve(_ novel: WebNovel, catalog: ZLibraryStore, force: Bool = false, automatic: Bool = false) async {
+        await resolve(CatalogMatchQuery(novel), catalog: catalog, force: force, automatic: automatic)
     }
-    func resolve(_ book: ListedBook, catalog: ZLibraryStore, force: Bool = false) async {
-        await resolve(CatalogMatchQuery(book), catalog: catalog, force: force)
+    func resolve(_ book: ListedBook, catalog: ZLibraryStore, force: Bool = false, automatic: Bool = false) async {
+        await resolve(CatalogMatchQuery(book), catalog: catalog, force: force, automatic: automatic)
     }
-    private func resolve(_ book: CatalogMatchQuery, catalog: ZLibraryStore, force: Bool) async {
+    private func resolve(_ book: CatalogMatchQuery, catalog: ZLibraryStore, force: Bool, automatic: Bool) async {
         if context != catalog.matchingContextID { invalidate(); context = catalog.matchingContextID }
         if !force, case .ready = states[book.id] { return }
         let key = book.id, reader = UUID(), token = catalog.matchingContextID
@@ -90,23 +90,24 @@ enum BestsellerMatchState: Equatable {
             let task = Task<[BestsellerEdition], Error> { [slots] in
                 try await slots.acquire(); defer { slots.release() }
                 try Task.checkCancellation()
-                var rows: [ZLibraryBook] = []
-                if let isbn = book.isbn { rows = try await catalog.matchingSearch(isbn) }
-                var ranked = book.rank(rows)
-                if ranked.isEmpty {
-                    rows += try await catalog.matchingSearch(book.search)
-                    ranked = book.rank(rows)
+                return try await ZLibraryRequestPriority.$automatic.withValue(automatic) {
+                    var rows: [ZLibraryBook] = []
+                    if let isbn = book.isbn { rows = try await catalog.matchingSearch(isbn) }
+                    var ranked = book.rank(rows)
+                    if ranked.isEmpty {
+                        rows += try await catalog.matchingSearch(book.search)
+                        ranked = book.rank(rows)
+                    }
+                    // A failed detail lookup remains a candidate to inspect/retry, never a quick Add.
+                    var result: [BestsellerEdition] = []
+                    for candidate in ranked.prefix(15) {
+                        try Task.checkCancellation()
+                        if candidate.book.fileExtension.isEmpty, let full = try? await catalog.details(candidate.book) {
+                            result.append(contentsOf: book.rank([full]))
+                        } else { result.append(candidate) }
+                    }
+                    return result
                 }
-                // Sparse search entries still use the existing selected-edition loader.
-                // A failed detail lookup remains a candidate to inspect/retry, never a quick Add.
-                var result: [BestsellerEdition] = []
-                for candidate in ranked.prefix(15) {
-                    try Task.checkCancellation()
-                    if candidate.book.fileExtension.isEmpty, let full = try? await catalog.details(candidate.book) {
-                        result.append(contentsOf: book.rank([full]))
-                    } else { result.append(candidate) }
-                }
-                return result
             }
             request = Request(id: id, task: task, readers: [reader]); requests[key] = request; states[key] = .loading
         }
@@ -127,6 +128,8 @@ enum BestsellerMatchState: Equatable {
     /// like a problem with the book or the reader's connection.
     nonisolated static func failure(_ error: Error) -> BestsellerMatchState {
         switch ZLibraryRequestFailure.issue(error) {
+        case .rateLimited(let message)?:
+            return .failed(message, reason: "Catalog requests paused")
         case .searchRefused?:
             return .failed("Z-Library is refusing searches right now. This is on its side; try again later.", reason: "Z-Library is refusing searches")
         case .accessCheck?, .challenge?:

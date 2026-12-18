@@ -198,6 +198,23 @@ private final class CatalogURLProtocol: URLProtocol {
         XCTAssertEqual(BestsellerMatching.failure(ZLibraryError.unreachable), .failed("Couldn’t reach Z-Library. Check your connection and try again.", reason: "Couldn’t reach Z-Library"))
         XCTAssertEqual(BestsellerMatching.failure(ZLibraryError.response), .failed("Z-Library editions could not be checked. Try again or search the catalog.", reason: "Could not check editions"))
     }
+    func testWebsiteSearchKeepsTheSharedRateLimitError() async {
+        let route = ZLibrarySearchRoute()
+        route.refused()
+        let issue = ZLibraryError.rateLimited("Wait for the catalog pause to end.")
+        let transport = CatalogTransport { _, _ in
+            throw ZLibraryRequestFailure(issue: issue, diagnostic: "GET /s/ · HTTP 429")
+        }
+        let client = ZLibraryClient(transport: transport, searchRoute: route)
+        do {
+            _ = try await client.search("dune", page: 1, origin: origin, session: session)
+            XCTFail("The website paused catalog searches")
+        } catch {
+            XCTAssertEqual(ZLibraryRequestFailure.issue(error), issue)
+            XCTAssertEqual(BestsellerMatching.failure(error), .failed(issue.localizedDescription, reason: "Catalog requests paused"))
+        }
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/s/dune"])
+    }
     func testMostPopularUsesGETAndParsesDeduplicatedEditionsWithoutSearch() async throws {
         let row: [String:Any] = ["id":12,"hash":"ab1234","title":"A book","author":"Author","extension":"EPUB","filesizeString":"1 MB","language":"English","cover":"https://images.example/cover.jpg"]
         let transport = CatalogTransport { [self] request,toFile in
@@ -302,6 +319,41 @@ private final class CatalogURLProtocol: URLProtocol {
         XCTAssertTrue(failing.shelf.isEmpty); XCTAssertNil(failing.error); XCTAssertNotNil(failing.shelfError)
         XCTAssertFalse(failing.shelfLoading)
         XCTAssertEqual(client.popularSessions.count, 2)
+    }
+    func testDiscoverReusesTheEntireRecommendationFeedLoadedAtLaunch() async throws {
+        let client = CatalogService(), (_, credentials, defaults) = store()
+        let saved = String(decoding: try JSONEncoder().encode(session), as: UTF8.self)
+        try credentials.write(saved, account: origin.url.absoluteString)
+        let rows = (0..<15).map { index in
+            ZLibraryBook(remoteID: String(index), hash: "fixture", title: "Book \(index)", author: "", fileExtension: "epub",
+                         size: "1 MB", language: "English", year: "2026", coverURL: nil)
+        }
+        client.recommendedBooks = rows
+        let reopened = ZLibraryStore(defaults: defaults, credentials: credentials, client: client)
+        await reopened.loadShelf()
+        await reopened.browse(.recommended)
+        XCTAssertEqual(reopened.shelf.count, 12)
+        XCTAssertEqual(reopened.books, rows)
+        XCTAssertEqual(client.recommendedSessions, [session])
+        XCTAssertEqual(client.profiles, 1, "Discover still verifies the saved account")
+    }
+
+    func testConcurrentLibraryAndDiscoverPopularShareAnInFlightLoad() async throws {
+        let client = CatalogService(), (store, _, _) = store(client)
+        client.popularBooks = [book]
+        client.suspendPopular = true
+        let library = Task { await store.loadShelf() }
+        try await eventually { client.popularContinuation != nil }
+        let pending = try XCTUnwrap(client.popularContinuation)
+        client.suspendPopular = false
+        let discover = Task { await store.loadPopular() }
+        try await eventually { store.loading || !store.books.isEmpty }
+        pending.resume(returning: [book])
+        await library.value
+        await discover.value
+        XCTAssertEqual(store.shelf, [book])
+        XCTAssertEqual(store.books, [book])
+        XCTAssertEqual(client.popularSessions.count, 1)
     }
     func testShelfContextChangesForReconnectAndOriginEvenWhenConnectedFlagIsUnchanged() async throws {
         let client = CatalogService(), (store, _, _) = store(client)

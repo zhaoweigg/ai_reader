@@ -184,7 +184,7 @@ private struct BookListRow: View {
         }
         .padding(.vertical, 14)
         .task(id: "\(book.id):\(catalog.matchingContextID):\(catalog.connected)") {
-            if !free, existing == nil { await matching.resolve(book, catalog: catalog) }
+            if !free, existing == nil { await matching.resolve(book, catalog: catalog, automatic: true) }
         }
         .sheet(isPresented: $connection) { ZLibraryConnectionView() }
     }

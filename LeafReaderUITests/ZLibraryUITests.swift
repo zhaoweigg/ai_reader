@@ -212,7 +212,10 @@ final class ZLibraryUITests: XCTestCase {
         revealCatalogElement(selected, app: app); selected.leafTapVisible(in: app)
         let details = app.navigationBars["Book details"]
         XCTAssertTrue(details.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["4.8 · 42 ratings"].waitForExistence(timeout: 5))
+        app.scrollViews["catalogDetailsScroll"].swipeUp()
+        let score = app.descendants(matching: .any).matching(identifier: "bookRating-zlibrary").firstMatch
+        XCTAssertTrue(score.waitForExistence(timeout: 5))
+        XCTAssertTrue(score.label.contains("Z-Library, 4.8, 42 ratings"), score.label)
         capture("Background-loaded edition opens with cached details")
         details.buttons["Z-Library"].leafTapVisible(in: app)
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: details); waitForExpectations(timeout: 8)

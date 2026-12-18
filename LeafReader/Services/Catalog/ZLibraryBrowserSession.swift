@@ -1,6 +1,33 @@
 import Foundation
 import WebKit
 
+/// Paces actual catalog attempts, including retries. Automatic enrichment leaves
+/// part of the rolling budget available for a reader's next request.
+struct ZLibraryRequestBudget {
+    var spacing: Duration = .seconds(1)
+    var automaticSpacing: Duration = .seconds(3)
+    var window: Duration = .seconds(60)
+    var capacity = 18
+    var automaticCapacity = 12
+    private var starts: [ContinuousClock.Instant] = []
+    private var lastAutomaticStart: ContinuousClock.Instant?
+
+    mutating func admit(at now: ContinuousClock.Instant, automatic: Bool) -> ContinuousClock.Instant {
+        let cutoff = now - window
+        starts.removeAll { $0 <= cutoff }
+        let limit = automatic ? automaticCapacity : capacity
+        let spaced = starts.last.map { $0 + spacing } ?? now
+        let room = starts.count >= limit ? starts[starts.count - limit] + window : now
+        let background = automatic ? lastAutomaticStart.map { $0 + automaticSpacing } ?? now : now
+        let next = max(now, spaced, room, background)
+        if next == now {
+            starts.append(now)
+            if automatic { lastAutomaticStart = now }
+        }
+        return next
+    }
+}
+
 // Sign-in and catalog JSON share one WebKit cookie jar and browser context.
 // A redirect is handed back to the visible website; it is never replayed here.
 @MainActor final class ZLibraryBrowserSession: NSObject, ZLibraryTransport, WKNavigationDelegate {
@@ -43,8 +70,13 @@ import WebKit
     // Leaf's own requests must not make things worse. A website that limits requests
     // (HTTP 429) refuses every further one and may count them: nothing is sent until the
     // pause is over. A failed access check is not repeated for every waiting request either.
-    private var limitedUntil: Date?
-    private var limitedAt: Date?
+    private struct RequestPause {
+        let id = UUID()
+        let since: Date
+        let until: Date
+    }
+    private var requestPause: RequestPause?
+    var requestBudget = ZLibraryRequestBudget()
     private var checkFailedAt: ContinuousClock.Instant?
     static let limitPause: ClosedRange<TimeInterval> = 120...900
     static let checkPause: Duration = .seconds(60)
@@ -213,9 +245,9 @@ import WebKit
     }
 
     func send(_ request: URLRequest, toFile: Bool, progress: @escaping @Sendable (Double?) -> Void) async throws -> ZLibraryPayload {
-        try await send(request, toFile: toFile, progress: progress, afresh: false)
+        try await send(request, toFile: toFile, progress: progress, recovery: nil)
     }
-    private func send(_ request: URLRequest, toFile: Bool, progress: @escaping @Sendable (Double?) -> Void, afresh: Bool) async throws -> ZLibraryPayload {
+    private func send(_ request: URLRequest, toFile: Bool, progress: @escaping @Sendable (Double?) -> Void, recovery: UUID?) async throws -> ZLibraryPayload {
         guard let url = request.url else { throw ZLibraryError.address }
         if toFile {
             var download = request
@@ -250,10 +282,7 @@ import WebKit
         let website = url.path.hasPrefix("/s/") && (request.httpMethod ?? "GET") == "GET"
         guard contains(url), url.path.hasPrefix("/eapi/") || website, ["GET", "POST"].contains(request.httpMethod ?? "GET") else { throw ZLibraryError.address }
         let attempt = "\(request.httpMethod ?? "GET") \(Self.diagnosticPath(url.path))"
-        if let until = limitedUntil, let since = limitedAt {
-            if until > now() { throw Self.limited(attempt, until: until, since: since, now: now(), sent: false) }
-            limitedUntil = nil; limitedAt = nil
-        }
+        try checkPause(attempt, recovery: recovery)
         if let failed = checkFailedAt {
             let waited = ContinuousClock.now - failed
             if waited < Self.checkPause {
@@ -274,14 +303,13 @@ import WebKit
         // stored, and it renders the page. Do the same with fixed bounds: one plain retry,
         // one retry after loading the website document, one delayed retry for its scripts.
         var retries = 0, reload = "not needed", attempts = 0
-        var result = try await repeatingDrops(arguments, attempts: &attempts)
+        var result = try await repeatingDrops(arguments, attempt: attempt, recovery: recovery, attempts: &attempts)
         while retries < Self.challengeRetries, Self.isAccessChallenge(result, website: website) {
             retries += 1
-            if retries == 2 { reload = try await reloadWebsite() ? "completed" : (presented ? "skipped" : "failed") }
+            if retries == 2 { reload = try await reloadWebsite(recovery: recovery) ? "completed" : (presented ? "skipped" : "failed") }
             if retries == 3 { try await Task.sleep(for: .seconds(3)) }
-            result = try await repeatingDrops(arguments, attempts: &attempts)
+            result = try await repeatingDrops(arguments, attempt: attempt, recovery: recovery, attempts: &attempts)
         }
-        await contextChanged?(nil)
         guard let result = result as? [String: Any], let kind = result["kind"] as? String else { throw ZLibraryError.response }
         let path = Self.diagnosticPath(url.path)
         if retries > 0 || attempts > 1 || kind != "response" {
@@ -294,6 +322,34 @@ import WebKit
             let said = status == 429 ? " · text (\(text.utf8.count) bytes): “\(ZLibraryWebsiteLog.words(text))”" : ""
             log.note("request \(path) · answer \(status) · \(ZLibraryWebsiteLog.answer(type: result["contentType"] as? String, length: nil, headers: result["headers"] as? [String: String] ?? [:])) · connection \(log.network)\(said)")
         }
+        if kind == "response", result["status"] as? Int == 429 {
+            let header = (result["retryAfter"] as? String)?.trimmingCharacters(in: .whitespaces)
+            let asked = header.flatMap(TimeInterval.init).flatMap { $0.isFinite ? $0 : nil } ?? 0
+            let duration = min(max(asked, Self.limitPause.lowerBound), Self.limitPause.upperBound)
+            let received = now()
+            let fresh = RequestPause(since: received, until: received.addingTimeInterval(duration))
+            let previous = requestPause.flatMap { $0.until > received ? $0 : nil }
+            let pause = previous.flatMap { $0.until > fresh.until ? $0 : nil } ?? fresh
+            requestPause = pause
+            await contextChanged?(nil)
+            // Leave the account's cookies intact. Only this recovery can pass the
+            // provisional pause, and it still spends the same request budget.
+            if previous == nil, recovery == nil, !presented, !Task.isCancelled, await startAfresh() {
+                do {
+                    let answer = try await send(request, toFile: toFile, progress: progress, recovery: pause.id)
+                    if requestPause?.id == pause.id { requestPause = nil }
+                    return answer
+                } catch {
+                    try Task.checkCancellation()
+                    if requestPause?.id != pause.id { throw error }
+                }
+            }
+            let active = requestPause ?? pause
+            let requestWait = asked > 0 ? "\(Int(min(asked, Double(Int32.max)))) s" : "no particular wait"
+            log.note("requests paused for \(max(0, Int(active.until.timeIntervalSince(received)))) s after HTTP 429 · the answer asked for \(requestWait)")
+            throw Self.limited(attempt, until: active.until, since: active.since, now: now(), sent: true)
+        }
+        await contextChanged?(nil)
         if kind == "redirect" {
             checkFailedAt = .now
             throw ZLibraryRequestFailure(issue: .accessCheck, diagnostic: "\(request.httpMethod ?? "GET") \(path) · browser redirect · retries: \(retries)/\(Self.challengeRetries) · website reload: \(reload) · website verification required")
@@ -304,17 +360,6 @@ import WebKit
                 background: UIApplication.shared.applicationState == .background))
         }
         if kind == "size" { throw ZLibraryError.response }
-        if kind == "response", result["status"] as? Int == 429 {
-            // Not under a website the reader is using: the sheet's own loads see to that.
-            if !afresh, !presented, await startAfresh() {
-                return try await send(request, toFile: toFile, progress: progress, afresh: true)
-            }
-            let asked = (result["retryAfter"] as? String).flatMap { TimeInterval($0.trimmingCharacters(in: .whitespaces)) } ?? 0
-            let pause = min(max(asked, Self.limitPause.lowerBound), Self.limitPause.upperBound)
-            limitedAt = now(); limitedUntil = now().addingTimeInterval(pause)
-            log.note("requests paused for \(Int(pause)) s after HTTP 429 · the answer asked for \(asked > 0 ? "\(Int(asked)) s" : "no particular wait")")
-            throw Self.limited(attempt, until: limitedUntil!, since: limitedAt!, now: now(), sent: true)
-        }
         guard kind == "response", let status = result["status"] as? Int,
               let text = result["text"] as? String, text.utf8.count <= 2 * 1024 * 1024,
               let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil,
@@ -329,21 +374,38 @@ import WebKit
         let clock = DateFormatter(); clock.dateStyle = .none; clock.timeStyle = .short
         let message = "Z-Library is limiting requests from this account or connection. Leaf will not ask again before \(clock.string(from: until)): asking sooner keeps the limit in place."
         let detail = sent ? "HTTP 429" : "not sent · HTTP 429 received \(Int(now.timeIntervalSince(since))) s ago"
-        return ZLibraryRequestFailure(issue: .service(message), diagnostic: "\(attempt) · \(detail) · requests paused for \(max(0, Int(until.timeIntervalSince(now)))) s more")
+        return ZLibraryRequestFailure(issue: .rateLimited(message), diagnostic: "\(attempt) · \(detail) · requests paused for \(max(0, Int(until.timeIntervalSince(now)))) s more")
     }
     static let challengeRetries = 3
+    private func checkPause(_ attempt: String, recovery: UUID?) throws {
+        guard let pause = requestPause else { return }
+        let current = now()
+        guard pause.until > current else { requestPause = nil; return }
+        if pause.id != recovery { throw Self.limited(attempt, until: pause.until, since: pause.since, now: current, sent: false) }
+    }
+    private func admit(_ attempt: String, recovery: UUID?) async throws {
+        let clock = ContinuousClock()
+        while true {
+            try Task.checkCancellation()
+            try checkPause(attempt, recovery: recovery)
+            let now = clock.now
+            let next = requestBudget.admit(at: now, automatic: ZLibraryRequestPriority.automatic)
+            if next == now { return }
+            try await clock.sleep(until: next)
+        }
+    }
     /// Pauses before repeating a request that got no response at all. Every catalog request
     /// only reads: book/search is the one POST, so repeating one changes nothing.
     static let networkRetryDelays: [Double] = [0.6, 1.5]
-    private func repeatingDrops(_ arguments: [String: Any], attempts: inout Int) async throws -> Any? {
+    private func repeatingDrops(_ arguments: [String: Any], attempt: String, recovery: UUID?, attempts: inout Int) async throws -> Any? {
         attempts += 1
-        var result = try await fetch(arguments)
+        var result = try await fetch(arguments, attempt: attempt, recovery: recovery)
         for delay in Self.networkRetryDelays where Self.isDropped(result) {
             try await Task.sleep(for: .seconds(delay))
             // The document may have gone with the connection, for example after the app was suspended.
             try await prepare()
             attempts += 1
-            result = try await fetch(arguments)
+            result = try await fetch(arguments, attempt: attempt, recovery: recovery)
         }
         return result
     }
@@ -355,25 +417,33 @@ import WebKit
         let online = (result["online"] as? Bool).map { $0 ? "yes" : "no" } ?? "unknown"
         return "\(attempt) · no response · attempts: \(attempts) · error: \(name) · browser online: \(online) · app: \(background ? "background" : "foreground")"
     }
-    private func fetch(_ arguments: [String: Any]) async throws -> Any? {
-        try Task.checkCancellation()
+    private func fetch(_ arguments: [String: Any], attempt: String, recovery: UUID?) async throws -> Any? {
+        try await admit(attempt, recovery: recovery)
         let id = UUID().uuidString
         var arguments = arguments; arguments["id"] = id
+        let started = Date()
+        let result: Any?
         do {
-            let result = try await withTaskCancellationHandler {
+            result = try await withTaskCancellationHandler {
                 try await webView.callAsyncJavaScript(Self.fetchScript, arguments: arguments, in: nil, contentWorld: .defaultClient)
             } onCancel: { [weak self] in
                 Task { @MainActor in
                     _ = try? await self?.webView.callAsyncJavaScript("globalThis.leafCatalogRequests?.get(id)?.abort();", arguments: ["id": id], in: nil, contentWorld: .defaultClient)
                 }
             }
-            try Task.checkCancellation()
-            return result
         } catch {
             // The script itself was lost, for example when its page was replaced or its process ended.
+            log.note("catalog \(attempt) · \(Task.isCancelled ? "cancelled" : "browser gave no response")", at: started)
             try Task.checkCancellation()
             return ["kind": "network", "error": "web view"]
         }
+        let reply = result as? [String: Any]
+        let code = reply?["status"] as? Int
+        let status = code.map { "HTTP \($0)" } ?? (reply?["kind"] as? String ?? "unreadable result")
+        log.note("catalog \(attempt) · \(status)", at: started)
+        // A limit returned just as the view disappeared still applies to other callers.
+        if code != 429 { try Task.checkCancellation() }
+        return result
     }
     // A redirect, or a recognized access-check page in place of JSON. Other HTML (for
     // example a sign-in page) is not retried: reloading the website cannot change it.
@@ -382,15 +452,18 @@ import WebKit
         if kind == "redirect" { return true }
         guard kind == "response", let status = result["status"] as? Int, let text = result["text"] as? String else { return false }
         // Ordinary website pages may load the check's own scripts; only a refused page counts.
-        if website && (200...299).contains(status) { return false }
+        if status == 429 || (website && (200...299).contains(status)) { return false }
         let body = text.prefix(4096).lowercased()
         return status == 517 || body.contains("diamwall") || body.contains("/cdn-cgi/challenge") || body.contains("__cf_chl")
     }
     // Load the same document the Open website sheet shows, without presenting it.
-    private func reloadWebsite() async throws -> Bool {
+    private func reloadWebsite(recovery: UUID?) async throws -> Bool {
         guard !presented else { return false }
         for round in 0..<2 {
+            try await admit("GET / (access check)", recovery: recovery)
+            guard !presented else { return false }
             neutralDocument = false; ready = false; navigationFailed = false; held = false; lastFailure = nil
+            log.note("catalog GET / (access check) · sent")
             webView.load(URLRequest(url: origin))
             let deadline = ContinuousClock.now + .seconds(15)
             while !ready && !navigationFailed && ContinuousClock.now < deadline {
@@ -602,6 +675,7 @@ import WebKit
         guard canStartAfresh else { log.note("HTTP 429 again after starting afresh"); return false }
         let store = webView.configuration.websiteDataStore.httpCookieStore
         let left = await websiteCookies().filter { !Self.accountCookies.contains($0.name) }
+        guard canStartAfresh else { return false }
         guard !left.isEmpty else { log.note("HTTP 429 · Leaf’s browser holds nothing of the website but the account’s cookies"); return false }
         afreshAt = .now
         log.note("HTTP 429 · starting afresh · dropped what the website left in Leaf’s browser: \(Self.cookieSummary(left)) · the account’s cookies stay")
@@ -676,7 +750,12 @@ import WebKit
         const response = await fetch(target, {method, headers, body: method === 'POST' ? body : undefined,
             credentials: 'same-origin', mode: 'same-origin', redirect: 'manual', cache: 'no-store', signal: controller.signal});
         if (response.type === 'opaqueredirect' || response.status === 0) return {kind: 'redirect'};
-        if (Number(response.headers.get('Content-Length')) > 2097152) { await response.body?.cancel(); return {kind: 'size'}; }
+        const answered = {};
+        if (response.status >= 400) for (const [name, value] of response.headers) answered[name] = String(value).slice(0, 80);
+        const metadata = {status: response.status, contentType: response.headers.get('Content-Type') || '',
+            retryAfter: response.headers.get('Retry-After') || '', headers: answered};
+        const tooLarge = () => ({...metadata, kind: response.status === 429 ? 'response' : 'size', text: ''});
+        if (Number(response.headers.get('Content-Length')) > 2097152) { await response.body?.cancel(); return tooLarge(); }
         const reader = response.body?.getReader(), decoder = new TextDecoder();
         let size = 0, text = '';
         if (reader) {
@@ -684,16 +763,12 @@ import WebKit
                 const {done, value} = await reader.read();
                 if (done) break;
                 size += value.byteLength;
-                if (size > 2097152) { await reader.cancel(); return {kind: 'size'}; }
+                if (size > 2097152) { await reader.cancel(); return tooLarge(); }
                 text += decoder.decode(value, {stream: true});
             }
             text += decoder.decode();
         }
-        // `headers` is the request's: the answer's need a name of their own.
-        const answered = {};
-        if (response.status >= 400) for (const [name, value] of response.headers) answered[name] = String(value).slice(0, 80);
-        return {kind: 'response', status: response.status, contentType: response.headers.get('Content-Type') || '',
-            retryAfter: response.headers.get('Retry-After') || '', headers: answered, text};
+        return {...metadata, kind: 'response', text};
     } catch (error) {
         return controller.signal.aborted ? {kind: 'timeout'} : {kind: 'network', error: String(error?.name || 'Error').slice(0, 40), online: navigator.onLine};
     }

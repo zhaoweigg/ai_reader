@@ -122,7 +122,7 @@ private struct BestsellerCard: View {
             }
         }
         .task(id: "\(book.id):\(catalog.matchingContextID):\(catalog.connected)") {
-            if existing == nil { await matching.resolve(book, catalog: catalog) }
+            if existing == nil { await matching.resolve(book, catalog: catalog, automatic: true) }
         }
         .sheet(isPresented: $connection) { ZLibraryConnectionView() }
     }
