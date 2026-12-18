@@ -7,7 +7,7 @@ import XCTest
 /// The text PDF sample pauses at the end of its stop page.
 ///
 /// Leaf's speaking pace is fixed at 1 character a second for the run, so "5 min of listening"
-/// is about 300 characters: some 20 seconds of real speech at 1×.
+/// is about 300 characters, some 20 seconds of real speech at 1×; at 2.5× it is 750 in the same time.
 final class TodaysPortionListenUITests: XCTestCase {
     /// The end of the third sentence of The Art of Noticing's first paragraph.
     static let readingStop = "stop=epubcfi(/6/2!/4/4/1:161)@0.02|from=epubcfi(/6/2!/4/4/1:0)@0"
@@ -24,7 +24,7 @@ final class TodaysPortionListenUITests: XCTestCase {
     @MainActor private func launch(_ setup: Setup) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.scrolling", setup.flow == "Scroll" ? "YES" : "NO", "-reader.theme", setup.theme,
-                               "-reader.fontSize", "19", "-audio.speed.system", setup.speed, "-audio.followsText", "YES"]
+                               "-reader.fontSize", "19", "-audio.speed.times", setup.speed, "-audio.followsText", "YES"]
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_PORTION_PROBE"] = "1"
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
@@ -151,7 +151,7 @@ final class TodaysPortionListenUITests: XCTestCase {
     // MARK: Set while listening, the pause, Keep listening
 
     @MainActor func testSetWhileListeningPausesOnceAndKeepListeningCarriesOnInPagesNight() { verifySetWhileListening(Setup(flow: "Pages", theme: "night")) }
-    @MainActor func testSetWhileListeningPausesOnceAndKeepListeningCarriesOnInScroll() { verifySetWhileListening(Setup(flow: "Scroll")) }
+    @MainActor func testSetWhileListeningPausesOnceAndKeepListeningCarriesOnInScroll() { verifySetWhileListening(Setup(flow: "Scroll", speed: "2.5")) }
 
     @MainActor private func verifySetWhileListening(_ setup: Setup) {
         continueAfterFailure = false
@@ -170,7 +170,7 @@ final class TodaysPortionListenUITests: XCTestCase {
         XCTAssertTrue(header.waitForExistence(timeout: 15), "The preview: \(element("portionPreviewError", app).label)")
         waitFor("About 4 or 5 min of listening: \(header.label)", timeout: 10) { ["About 4 min of listening", "About 5 min of listening"].contains(header.label) }
         XCTAssertTrue(element("portionPreviewFrom", app).label.contains("the sentence being read"), element("portionPreviewFrom", app).label)
-        XCTAssertTrue(element("portionPreviewSpeed", app).label.contains("1× speed"), element("portionPreviewSpeed", app).label)
+        XCTAssertTrue(element("portionPreviewSpeed", app).label.contains("\(setup.speed)× speed"), element("portionPreviewSpeed", app).label)
         XCTAssertTrue(element("portionPaceNote", app).label.contains("speaking pace"))
         XCTAssertFalse(app.segmentedControls["portionStart"].exists, "While Listen plays, the portion starts at the spoken sentence")
         let pauses = app.switches["portionListenPauses"].exists ? app.switches["portionListenPauses"] : element("portionListenPauses", app)
@@ -213,7 +213,7 @@ final class TodaysPortionListenUITests: XCTestCase {
 
     @MainActor func testAStopSetWhileReadingPausesOnlyAfterPauseThereInScroll() {
         continueAfterFailure = false
-        let app = launch(Setup(flow: "Scroll", fixture: Self.readingStop, speed: "0.5"))
+        let app = launch(Setup(flow: "Scroll", fixture: Self.readingStop, speed: "0.75"))
         openBook(app)
         XCTAssertTrue(waitProbe(app) { $0["painted"] == "1" }, "The stop set while reading is painted: \(probe(app))")
         listenFromPage(app)
@@ -245,7 +245,7 @@ final class TodaysPortionListenUITests: XCTestCase {
 
     @MainActor func testAStopFromAnotherDeviceNeverPausesInPages() {
         continueAfterFailure = false
-        let app = launch(Setup(flow: "Pages", otherDevice: "book=The Art of Noticing|" + Self.readingStop, speed: "0.5"))
+        let app = launch(Setup(flow: "Pages", otherDevice: "book=The Art of Noticing|" + Self.readingStop, speed: "0.75"))
         // Not the featured book: that is the synced sample the fixture's other device opened.
         openBook(app, title: "The Art of Noticing")
         showControls(app)
@@ -325,7 +325,7 @@ final class TodaysPortionListenUITests: XCTestCase {
 
     @MainActor func testSetWhileListeningPausesAtTheEndOfTheStopPageAndKeepListeningCarriesOnInPDF() {
         continueAfterFailure = false
-        let app = launch(Setup(speed: "0.5"))
+        let app = launch(Setup(speed: "0.75"))
         openPDF(app)
         listenFromPage(app)
         showControls(app)
@@ -377,7 +377,7 @@ final class TodaysPortionListenUITests: XCTestCase {
 
     @MainActor func testAStopSetWhileReadingPausesOnlyAfterPauseThereInPDF() {
         continueAfterFailure = false
-        let app = launch(Setup(fixture: Self.pdfStop, speed: "0.5"))
+        let app = launch(Setup(fixture: Self.pdfStop, speed: "0.75"))
         openPDF(app)
         XCTAssertTrue(waitProbe(app) { $0["painted"] == "1" }, "The stop on page 2 is painted: \(probe(app))")
         listenFromPage(app)
@@ -398,7 +398,7 @@ final class TodaysPortionListenUITests: XCTestCase {
 
     @MainActor func testAStopFromAnotherDeviceNeverPausesInPDF() {
         continueAfterFailure = false
-        let app = launch(Setup(otherDevice: Self.pdfStop, speed: "0.5"))
+        let app = launch(Setup(otherDevice: Self.pdfStop, speed: "0.75"))
         // Not the featured book: that is the synced sample the fixture's other device opened.
         openPDF(app)
         XCTAssertTrue(waitProbe(app, timeout: 20) { $0["painted"] == "1" }, "The other device's stop arrives and is painted: \(probe(app))")

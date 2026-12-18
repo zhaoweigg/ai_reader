@@ -37,7 +37,10 @@ struct ReadAloudPassage: Codable, Equatable {
 /// learned from actual speech so the Lock Screen's chapter times stay honest.
 /// Chinese, Japanese and Korean read far fewer units per second than Latin text.
 struct ReadAloudPace: Equatable {
-    static let defaultsKey = "audio.pace"
+    static let defaultsKey = "audio.paceAtNormalSpeed"
+    /// Learned before 1.80.0 by dividing by speeds that were not true. Nothing tells which ones, so it
+    /// cannot be corrected; the pace is learned again from the first stretch of listening.
+    static let oldDefaultsKey = "audio.pace"
     static let defaults: [String: Double] = ["cjk": 4.5, "latin": 16]
     private(set) var rates: [String: Double]
 
@@ -238,12 +241,14 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     var reportsWordRanges = true
     private let requiresHighQuality: Bool
     private let installedVoices: () -> [AppleReadingVoice]
+    private let voiceCheck: ListenVoiceCheck?
     var finished: (() -> Void)?
     var progressed: ((NSRange) -> Void)?
     // Direct speaker adapters can exercise system timing with simulator voices.
     // Production always uses the strict downloaded-quality policy.
-    init(requiresHighQuality: Bool = false, installedVoices: @escaping () -> [AppleReadingVoice] = { AppleVoiceCatalog.installed }) {
-        self.requiresHighQuality = requiresHighQuality; self.installedVoices = installedVoices
+    init(requiresHighQuality: Bool = false, installedVoices: @escaping () -> [AppleReadingVoice] = { AppleVoiceCatalog.installed },
+         voiceCheck: ListenVoiceCheck? = nil) {
+        self.requiresHighQuality = requiresHighQuality; self.installedVoices = installedVoices; self.voiceCheck = voiceCheck
         super.init()
     }
     func speak(_ text: String, language: String, voice: String, speed: Double) throws {
@@ -267,8 +272,8 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         if detected == "zh-Hans" { detected = "zh-CN" }
         if detected == "zh-Hant" { detected = "zh-TW" }
         let selected = try selectedVoice(identifier: voice, detectedLanguage: detected, sourceLanguage: language)
-        let rate = min(AVSpeechUtteranceMaximumSpeechRate,
-            max(AVSpeechUtteranceMinimumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(speed)))
+        let rate = voiceCheck?.rate(for: speed, voice: selected.identifier) ?? ListenSpeed.rate(for: speed)
+        voiceCheck?.lastUsed = selected.identifier
         // A passage with no letters or digits yields no chunks; speak it whole.
         var chunks = ReadAloudSentenceSplitter.split(text)
         if chunks.isEmpty { chunks = [ReadAloudSentence(text: text, range: NSRange(location: 0, length: (text as NSString).length))] }
@@ -352,12 +357,14 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             restartVoice()
         } else if isForeground, let passage, let spokenRange { highlight?(passage, spokenRange, followsText) }
     } }
+    /// Set only when the reader picks a speed: that is what saves it, and what syncs.
     @Published var speed: Double { didSet {
-        defaults.set(speed, forKey: "audio.speed.system")
+        defaults.set(speed, forKey: ListenSpeed.key)
+        guard speed != oldValue else { return }
         restartVoice()
         publishNowPlaying()
     } }
-    @Published var voice: String { didSet { defaults.set(voice, forKey: "audio.voice"); restartVoice() } }
+    @Published var voice: String { didSet { defaults.set(voice, forKey: "audio.voice"); restartVoice(); checkVoice() } }
     var source: ((String?, String?) async throws -> ReadAloudPassage?)?
     var stopLocator: String? { didSet { updateStop(previous: oldValue ?? observedStopLocator) } }
     var observedStopLocator: String? { didSet { updateStop(previous: stopLocator ?? oldValue) } }
@@ -370,6 +377,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     /// Narration was sent somewhere else: a new start, or a skip to the next or the previous passage.
     var onJump: (() -> Void)?
     private let speaker: any ReadAloudSpeaking
+    private let voiceCheck: ListenVoiceCheck
     private let defaults: UserDefaults
     private let bookmarkURL: URL?
     private var loadTask: Task<Void, Never>?
@@ -419,24 +427,20 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
               state == .paused || (state == .playing && lastSpokenPosition.passage.locator == passage?.locator) else { return nil }
         return lastSpokenPosition
     }
-    var speedLabel: String { String(format: "%g×", speed) }
+    var speedLabel: String { ListenSpeed.label(speed) }
 
-    private static func savedSpeed(defaults: UserDefaults) -> Double {
-        let saved = defaults.double(forKey: "audio.speed.system")
-        if saved.isFinite && (0.5...2).contains(saved) { return saved }
-        // Keep a speed chosen before the engines had their own. With none chosen, saving 1 would
-        // look like a new choice to sync, and reset the speed on the other devices.
-        let legacy = defaults.double(forKey: "audio.speed")
-        guard legacy.isFinite, (0.5...2).contains(legacy) else { return 1 }
-        defaults.set(legacy, forKey: "audio.speed.system")
-        return legacy
+    /// Measures the voice Listen will use, while Listen is not in use; see `ListenVoiceCheck`.
+    func checkVoice() {
+        guard [.idle, .finished, .failed].contains(state), isForeground else { return }
+        voiceCheck.start(chosen: voice)
     }
 
     init(bookmarkURL: URL? = nil, defaults: UserDefaults = .standard, speaker: (any ReadAloudSpeaking)? = nil,
-         nowPlaying: (any ReadAloudNowPlayingPresenting)? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+         nowPlaying: (any ReadAloudNowPlayingPresenting)? = nil, voiceCheck: ListenVoiceCheck? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.bookmarkURL = bookmarkURL; self.defaults = defaults
         self.nowPlaying = nowPlaying ?? SystemNowPlayingPresenter()
         self.clock = clock
+        defaults.removeObject(forKey: ReadAloudPace.oldDefaultsKey)
         pace = ReadAloudPace(stored: defaults.dictionary(forKey: ReadAloudPace.defaultsKey) as? [String: Double])
         var highQuality = true
         var fixtureSpeaker: (any ReadAloudSpeaking)?
@@ -448,8 +452,10 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             else if UITesting.flag(.appleSpeech) { highQuality = false }
         }
         #endif
-        self.speaker = speaker ?? fixtureSpeaker ?? SystemReadAloudSpeaker(requiresHighQuality: highQuality)
-        speed = Self.savedSpeed(defaults: defaults)
+        let voiceCheck = voiceCheck ?? ListenVoiceCheck(defaults: defaults)
+        self.voiceCheck = voiceCheck
+        self.speaker = speaker ?? fixtureSpeaker ?? SystemReadAloudSpeaker(requiresHighQuality: highQuality, voiceCheck: voiceCheck)
+        speed = ListenSpeed.saved(in: defaults)
         for key in ["audio.engine", "audio.kokoroVoice", "audio.speed.kokoro"] { defaults.removeObject(forKey: key) }
         let savedVoice = defaults.string(forKey: "audio.voice") ?? ""
         // Known legacy compact choices can migrate. An absent download may
@@ -508,10 +514,10 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             }
         }
         notificationTokens.append(NotificationCenter.default.addObserver(forName: ChatDictationSession.willRecord, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pause() }
+            MainActor.assumeIsolated { self?.voiceCheck.cancel(); self?.pause() }
         })
         notificationTokens.append(NotificationCenter.default.addObserver(forName: VoiceNoteSession.willActivate, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pause() }
+            MainActor.assumeIsolated { self?.voiceCheck.cancel(); self?.pause() }
         })
         notificationTokens.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] notification in
             guard (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue else { return }
@@ -531,6 +537,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         isForeground = active
         if !active {
             revealTask?.cancel(); revealTask = nil
+            voiceCheck.cancel()
             saveBookmark()
         } else if let passage, let spokenRange {
             if let highlight { highlight(passage, spokenRange, followsText) }
@@ -541,6 +548,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     }
 
     func start(at locator: String? = nil, offset: Int = 0) {
+        voiceCheck.cancel()
         onJump?()
         cancelWork(); history = []; passage = nil; self.offset = max(0, offset)
         #if DEBUG
@@ -617,9 +625,11 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         defaults.set(pace.rates, forKey: ReadAloudPace.defaultsKey)
     }
     func stop() {
+        let wasOpen = isPresented
         saveBookmark(); cancelWork(); state = .idle; isPresented = false
         passage = nil; error = nil
         ReadAloudAudioSession.deactivate()
+        if wasOpen { checkVoice() }
     }
     private func cancelWork() {
         learnPace()
@@ -661,6 +671,7 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
                     clearSource?()
                     ReadAloudAudioSession.deactivate()
                     if let bookmarkURL { try? FileManager.default.removeItem(at: bookmarkURL) }
+                    checkVoice()
                     return
                 }
                 guard !next.text.isEmpty, next.locator != next.nextLocator else { throw ReadAloudError.noText }

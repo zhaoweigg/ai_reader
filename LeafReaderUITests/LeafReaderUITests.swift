@@ -1935,7 +1935,7 @@ final class LeafReaderUITests: XCTestCase {
         continueAfterFailure = false
         // The third sentence ends at offset 161 in the first paragraph of the sample.
         let app = launchApp(appleSpeech: true, backgroundAudio: true, audioStop: "epubcfi(/6/2!/4/4/1:161)",
-                            extraArguments: ["-audio.speed.system", "0.75", "-audio.followsText", "NO"])
+                            extraArguments: ["-audio.speed.times", "0.75", "-audio.followsText", "NO"])
         tapVisibleLibraryCard(app.buttons["featuredBook"], app: app)
         waitForBook(app); showReaderControls(app)
         app.buttons["Listen"].tap(); app.buttons["listenFromPage"].tap()
@@ -1981,19 +1981,19 @@ final class LeafReaderUITests: XCTestCase {
         expectation(for: NSPredicate(format: "value == %@", "Listening"), evaluatedWith: player)
         waitForExpectations(timeout: 15)
         if flow != "PDF" {
-            // The sample PDF has four one-sentence pages. At 2× choosing the speed outlasts most of them,
+            // The sample PDF has four one-sentence pages. At 4× choosing the speed outlasts most of them,
             // so it stays at 1×, where three pages start after Home and the book still ends in time.
-            // The speed menu animates in; a tap on 2× before it settles leaves the menu open, and
+            // The speed menu animates in; a tap on 4× before it settles leaves the menu open, and
             // on return it covers the player, so the pause tap only closes it.
             app.buttons["playbackSpeed"].tap()
-            let doubleSpeed = app.buttons["2×"]
-            XCTAssertTrue(doubleSpeed.waitForExistence(timeout: 5))
-            for _ in 0..<3 where doubleSpeed.exists {
+            let fastest = app.buttons["4×"]
+            XCTAssertTrue(fastest.waitForExistence(timeout: 5))
+            for _ in 0..<3 where fastest.exists {
                 Thread.sleep(forTimeInterval: 0.5)
-                tapVisibleCentre(of: doubleSpeed, in: app)
-                _ = doubleSpeed.waitForNonExistence(timeout: 3)
+                tapVisibleCentre(of: fastest, in: app)
+                _ = fastest.waitForNonExistence(timeout: 3)
             }
-            XCTAssertFalse(doubleSpeed.exists, "Choosing a speed closes the menu")
+            XCTAssertFalse(fastest.exists, "Choosing a speed closes the menu")
         }
         capture(flow + " narration before background")
         let backgroundedAt = ProcessInfo.processInfo.systemUptime
@@ -2948,7 +2948,7 @@ final class LeafReaderUITests: XCTestCase {
         }
         let followingOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: follow)
         XCTAssertEqual(XCTWaiter.wait(for: [followingOff], timeout: 5), .completed, follow.debugDescription)
-        speed.adjust(toNormalizedSliderPosition: 0)
+        slideSpeed(to: "0.75×", app: app)
         capture(flow + " listening settings with following off")
         for _ in 0..<4 where !fromPage.isHittable { app.swipeDown() }
         fromPage.tap()
@@ -3064,8 +3064,8 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertFalse(app.segmentedControls["listeningEngine"].exists)
         XCTAssertFalse(app.buttons["kokoroDownload"].exists); XCTAssertFalse(app.buttons["kokoroRemove"].exists)
         XCTAssertFalse(app.staticTexts["Natural voice"].exists)
-        app.sliders["listeningSpeedSlider"].adjust(toNormalizedSliderPosition: 0.5)
-        XCTAssertEqual(app.staticTexts["listeningSpeedValue"].label, "1.25×")
+        XCTAssertEqual(app.staticTexts["listeningSpeedValue"].label, "1×")
+        for speed in ["4×", "0.75×", "1.75×"] { slideSpeed(to: speed, app: app) }
         capture(flow + " Apple-only voice settings portrait")
         orient(.landscapeLeft)
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
@@ -3076,7 +3076,14 @@ final class LeafReaderUITests: XCTestCase {
         let pause = app.buttons["audioPlayPause"]
         expectation(for: NSPredicate(format: "label == %@", "Pause listening"), evaluatedWith: pause); waitForExpectations(timeout: 15)
         pause.tap(); XCTAssertEqual(pause.label, "Resume listening")
-        app.buttons["playbackSpeed"].tap(); app.buttons["1.5×"].tap()
+        app.buttons["playbackSpeed"].tap()
+        XCTAssertTrue(app.buttons["4×"].waitForExistence(timeout: 5))
+        for speed in Self.speeds { XCTAssertTrue(app.buttons[speed].exists, speed) }
+        XCTAssertFalse(app.buttons["0.5×"].exists)
+        Thread.sleep(forTimeInterval: 0.5)
+        capture(flow + " every speed in the player's menu")
+        app.buttons["4×"].tap()
+        XCTAssertEqual(app.buttons["playbackSpeed"].value as? String, "4×")
         XCTAssertEqual(pause.label, "Resume listening", "Changing speed must keep paused audio paused")
         capture(flow + " Apple playback paused speed retained")
         let passage = app.staticTexts["spokenPassage"]
@@ -3106,12 +3113,69 @@ final class LeafReaderUITests: XCTestCase {
         showReaderControls(app); app.buttons["closeBook"].tap()
         app.buttons["featuredBook"].tap(); showReaderControls(app); app.buttons["Listen"].tap()
         XCTAssertTrue(app.buttons["resumeSavedListening"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["listeningSpeedValue"].label, "1.5×")
+        XCTAssertEqual(app.staticTexts["listeningSpeedValue"].label, "4×")
         XCTAssertFalse(app.segmentedControls["listeningEngine"].exists)
         capture(flow + " Apple saved listening cursor and speed after reopening")
         app.buttons["resumeSavedListening"].tap()
         expectation(for: NSPredicate(format: "label == %@", "Pause listening"), evaluatedWith: pause); waitForExpectations(timeout: 15)
-        pause.tap(); app.buttons["stopListening"].tap()
+        // At 4× the spoken words still move on, and the book shows where they are.
+        let spoken = app.buttons["listeningSettings"], first = spoken.value as? String
+        expectation(for: NSPredicate { _, _ in (spoken.value as? String).map { !$0.isEmpty && $0 != first } ?? false }, evaluatedWith: app); waitForExpectations(timeout: 15)
+        pause.tap(); Thread.sleep(forTimeInterval: 1) // Follow may still be moving the page.
+        capture(flow + " highlight while listening at 4×"); app.buttons["stopListening"].tap()
+
+        app.terminate(); app.launch(); orient(.portrait)
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15)); app.buttons["featuredBook"].tap()
+        showReaderControls(app); app.buttons["Listen"].tap()
+        XCTAssertTrue(app.sliders["listeningSpeedSlider"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["listeningSpeedValue"].label, "4×", "The chosen speed survives a relaunch")
+        XCTAssertEqual(app.sliders["listeningSpeedSlider"].value as? String, "4×", "VoiceOver reads the speed, not a place on the slider")
+    }
+    private static let speeds = ["0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×", "2.5×", "3×", "4×"]
+    /// Drags the slider's knob to a speed. `adjust` cannot: the slider reads as a speed, not a percentage.
+    @MainActor private func slideSpeed(to speed: String, app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let slider = app.sliders["listeningSpeedSlider"], value = app.staticTexts["listeningSpeedValue"]
+        func knob(_ speed: String) -> XCUICoordinate {
+            let place = CGFloat(Self.speeds.firstIndex(of: speed) ?? 0) / CGFloat(Self.speeds.count - 1), frame = slider.frame, inset: CGFloat = 16
+            return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.minX + inset + (frame.width - inset * 2) * place, dy: frame.midY))
+        }
+        for _ in 0..<3 where value.label != speed {
+            knob(value.label).press(forDuration: 0.1, thenDragTo: knob(speed), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertEqual(value.label, speed, file: file, line: line)
+        XCTAssertEqual(slider.value as? String, speed, file: file, line: line)
+    }
+    /// The largest text size, Night, Scroll: every speed can be reached in the menu and on the slider.
+    @MainActor func testListenSpeedsFitTheLargestTextSize() {
+        continueAfterFailure = false
+        let app = launchApp(appleSpeech: true, extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+                                                                "-reader.scrolling", "YES", "-reader.theme", "night"])
+        tapVisibleLibraryCard(app.buttons["featuredBook"], app: app); waitForBook(app)
+        showReaderControls(app); app.buttons["Listen"].tap()
+        XCTAssertTrue(app.buttons["listenFromPage"].waitForExistence(timeout: 5)); app.buttons["listenFromPage"].tap()
+        let pause = app.buttons["audioPlayPause"]
+        expectation(for: NSPredicate(format: "label == %@", "Pause listening"), evaluatedWith: pause); waitForExpectations(timeout: 15)
+        pause.tap()
+        let oneLine = app.buttons["playbackSpeed"].frame.height
+        for speed in ["4×", "0.75×", "1.75×"] {
+            app.buttons["playbackSpeed"].tap()
+            // The menu shows a few speeds and scrolls: the slowest are next to the player, and the rest are above.
+            XCTAssertTrue(app.buttons["1×"].waitForExistence(timeout: 5)); Thread.sleep(forTimeInterval: 0.5)
+            let choice = app.buttons[speed]
+            for _ in 0..<4 where !choice.exists || !choice.isHittable { app.swipeDown(velocity: .slow); Thread.sleep(forTimeInterval: 0.5) }
+            capture("Largest text, speed menu at \(speed)")
+            choice.tap()
+            expectation(for: NSPredicate(format: "value == %@", speed), evaluatedWith: app.buttons["playbackSpeed"]); waitForExpectations(timeout: 5)
+            Thread.sleep(forTimeInterval: 0.5)
+            capture("Largest text, player at " + speed.replacingOccurrences(of: ".", with: ","))
+            XCTAssertLessThanOrEqual(app.buttons["playbackSpeed"].frame.height, oneLine + 1, "\(speed) stays on one line")
+        }
+        app.buttons["listeningSettings"].tap()
+        let slider = app.sliders["listeningSpeedSlider"]
+        for _ in 0..<8 where !slider.exists || !slider.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(slider.isHittable)
+        slideSpeed(to: "4×", app: app)
+        capture("Largest text, speed in the sheet")
     }
     @MainActor func testMissingAppleVoiceKeepsCursorInPages() { verifyMissingAppleVoice("Pages") }
     @MainActor func testFailedPlayerOffersRetryWithSilentFixture() {

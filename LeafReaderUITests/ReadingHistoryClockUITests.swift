@@ -21,7 +21,7 @@ final class ReadingHistoryClockUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.scrolling", setup.flow == "Scroll" ? "YES" : "NO", "-reader.fontSize", "19",
-                               "-audio.speed.system", setup.speed, "-audio.followsText", "YES"]
+                               "-audio.speed.times", setup.speed, "-audio.followsText", "YES"]
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
@@ -387,7 +387,7 @@ final class ReadingHistoryClockUITests: XCTestCase {
     }
 
     @MainActor func testListeningOverThreePassagesIsOneSpanCloseToWallTime() {
-        let app = launch(Setup(book: nil, speech: true, speed: "2"))
+        let app = launch(Setup(book: nil, speech: true, speed: "4"))
         openBook(app, title: "The Art of Noticing")
         showControls(app)
         app.buttons["Listen"].tap()

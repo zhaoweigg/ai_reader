@@ -175,23 +175,8 @@ import UIKit
             defaults.set(1.75, forKey: "audio.speed.kokoro")
             defaults.set(0.75, forKey: "audio.speed.system")
             let migrated = ReadAloudSession(defaults: defaults, speaker: RecordingSpeaker())
-            XCTAssertEqual(migrated.speed, 0.75)
+            XCTAssertEqual(migrated.speed, 1)
             for key in ["audio.engine", "audio.kokoroVoice", "audio.speed.kokoro"] { XCTAssertNil(defaults.object(forKey: key)) }
-        }
-    }
-    func testLegacySharedSpeedMigratesOnlyWhenAppleSpeedIsMissingOrInvalid() {
-        for legacy in [0.5, 1.25, 2.0] {
-            let (_, _, _, defaults) = setup()
-            defaults.removeObject(forKey: "audio.speed.system"); defaults.set(legacy, forKey: "audio.speed")
-            let migrated = ReadAloudSession(defaults: defaults, speaker: RecordingSpeaker())
-            XCTAssertEqual(migrated.speed, legacy)
-            migrated.speed = 1.5
-            XCTAssertEqual(ReadAloudSession(defaults: defaults, speaker: RecordingSpeaker()).speed, 1.5)
-        }
-        for invalid in [0.0, 3.0, Double.infinity, Double.nan] {
-            let (_, _, _, defaults) = setup()
-            defaults.set(invalid, forKey: "audio.speed.system"); defaults.set(invalid, forKey: "audio.speed")
-            XCTAssertEqual(ReadAloudSession(defaults: defaults, speaker: RecordingSpeaker()).speed, 1)
         }
     }
     func testSpeedChangeRestartsOnceAtTheCursorAndDoesNotUnpause() async throws {
@@ -204,6 +189,8 @@ import UIKit
         session.speed = 0.75
         XCTAssertEqual(speaker.spoken.count, count + 1)
         XCTAssertEqual(speaker.spoken.last, "beta gamma"); XCTAssertEqual(speaker.speeds.last, 0.75)
+        session.speed = 0.75
+        XCTAssertEqual(speaker.spoken.count, count + 1, "Picking the same speed does not break off the sentence")
         speaker.progressed?(NSRange(location: 5, length: 1))
         session.pause(); session.speed = 1.5
         XCTAssertEqual(session.state, .paused); XCTAssertEqual(speaker.spoken.count, count + 1)
