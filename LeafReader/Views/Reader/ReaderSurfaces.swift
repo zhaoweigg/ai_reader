@@ -291,7 +291,7 @@ struct PDFBookSurface: UIViewRepresentable {
         coordinator.onReaderTap = nil
         (view as? ReaderPDFView)?.selectionHooks = ReaderSelectionHooks()
         (view as? ReaderPDFView)?.afterInitialLayout = nil
-        (view as? ReaderPDFView)?.followLink = nil
+        (view as? ReaderPDFView)?.moveForReader = nil
         view.document = nil
         if coordinator.model.pdfView === view { coordinator.model.pdfView = nil }
     }

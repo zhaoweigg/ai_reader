@@ -288,7 +288,7 @@ struct ReaderContent: View {
             audioPlayerFrame = frame
             updateSpokenClearance()
         }
-        .onPreferenceChange(ReaderControlHeights.self) { controlHeights = $0 }
+        .onPreferenceChange(ReaderControlHeights.self) { controlHeights = $0; updateSpokenClearance() }
         .onPreferenceChange(ReaderReturnPillFrame.self) { returnPillFrame = $0 }
         .onChange(of: chatIsPresented) { _, open in
             model.noteHistoryAskLeaf(open)
@@ -479,10 +479,22 @@ struct ReaderContent: View {
         updateSpokenClearance()
     }
     private func updateSpokenClearance() {
+        if book.format == .pdf { updatePDFSpokenClearance(); return }
         // Chat docks at the bottom; with chat closed the listening bar docks
         // there instead. Its measured top includes controls and rotation.
         model.spokenBottomClearance = ReaderClearance.height(book: bookViewportFrame,
             chat: chatIsPresented ? chatFrame : audioPlayerFrame)
+    }
+    /// A PDF is also covered from above: by the header, or by the player while Ask Leaf is open.
+    private func updatePDFSpokenClearance() {
+        guard audio.isPresented else { model.spokenBottomClearance = 0; model.spokenTopClearance = 0; return }
+        // A sheet takes the player away for a while; the room it needs stays.
+        guard let player = audioPlayerFrame else { return }
+        // Where the player is now, not where it is going: Ask Leaf's frame can come before or after it.
+        let isAbove = player.midY < bookViewportFrame.midY, header = showsControls ? controlHeights[.header, default: 0] + 8 : 0
+        model.spokenBottomClearance = max(ReaderClearance.height(book: bookViewportFrame, chat: chatIsPresented ? chatFrame : nil),
+                                          isAbove ? 0 : ReaderClearance.height(book: bookViewportFrame, chat: player))
+        model.spokenTopClearance = isAbove ? max(header, player.maxY - bookViewportFrame.minY + 12) : header
     }
     private var askLeafStatistics: AskLeafCounter.Source {
         let progress = model.isReady && !model.isLocked && model.error == nil && !model.locator.isEmpty ? model.fraction : nil

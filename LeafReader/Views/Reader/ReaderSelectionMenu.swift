@@ -821,6 +821,19 @@ final class ReaderPDFView: PDFView {
     var readingClearance: CGFloat = 0 {
         didSet { applyPDFClearance() }
     }
+    /// What covers the book from above and below while Leaf reads aloud.
+    var spokenClearance: UIEdgeInsets = .zero {
+        didSet {
+            guard spokenClearance != oldValue else { return }
+            let wasClear = followedLine.map { spokenMove(to: $0.line, on: $0.page, clearing: oldValue) == nil } ?? false
+            applyPDFClearance()
+            // The player grew, or the controls or Ask Leaf came up: the line does not go behind them.
+            // A line the reader has scrolled away from stays where it is.
+            if wasClear, let followedLine { follow(followedLine.line, on: followedLine.page, byAsLittleAsPossible: true) }
+        }
+    }
+    /// The line being spoken, while the book follows it.
+    private var followedLine: (line: CGRect, page: PDFPage)?
     private let portionCue = ReaderPortionPDFCue()
     private var portionCuePage: Int?
     private var portionReturnPill: CGRect?
@@ -833,14 +846,61 @@ final class ReaderPDFView: PDFView {
     private let selectionMenu = ReaderSelectionMenuPresenter()
     var selectionHooks = ReaderSelectionHooks()
     var afterInitialLayout: (() -> Void)?
-    /// Makes the move a link to another page asks for. PDFKit performs the link's action itself.
-    var followLink: ((() -> Void) -> Void)?
+    /// Makes a move that is not the reader turning a page: a link to another page, whose action
+    /// PDFKit performs itself, the spoken line, or room made or taken back at either end.
+    var moveForReader: ((() -> Void) -> Void)?
     override func perform(_ action: PDFAction) {
-        guard action is PDFActionGoTo, let followLink else { super.perform(action); return }
-        followLink { super.perform(action) }
+        guard action is PDFActionGoTo, let moveForReader else { super.perform(action); return }
+        moveForReader { super.perform(action) }
+    }
+    /// Keeps the line being spoken clear of whatever covers the book. Nil when nothing is followed.
+    func followSpoken(_ spoken: (line: CGRect, page: PDFPage)?) {
+        followedLine = spoken
+        if let spoken { follow(spoken.line, on: spoken.page) }
+    }
+    private func follow(_ line: CGRect, on page: PDFPage, byAsLittleAsPossible least: Bool = false) {
+        guard let scroll = clearance.scroll,
+              let offset = spokenMove(to: line, on: page, clearing: spokenClearance, byAsLittleAsPossible: least) else { return }
+        let move = { scroll.setContentOffset(offset, animated: false) }
+        if let moveForReader { moveForReader(move) } else { move() }
+    }
+    /// Where the book has to go for a line to be in clear view, or nil when it is, or when it can
+    /// go no further. The line goes to the top of the clear view, as the next ones are below it.
+    /// The zoom stays, and so does the sideways place unless none of the line shows.
+    private func spokenMove(to line: CGRect, on page: PDFPage, clearing cover: UIEdgeInsets, byAsLittleAsPossible least: Bool = false) -> CGPoint? {
+        guard let scroll = clearance.scroll else { return nil }
+        let edge: CGFloat = 8
+        let shown = convert(line, from: page), top = bounds.minY + max(edge, cover.top), bottom = bounds.maxY - max(edge, cover.bottom)
+        var offset = scroll.contentOffset
+        if shown.minY < top - 1 || shown.maxY > bottom + 1 {
+            let range = PDFReadingClearance.range(of: scroll)
+            let distance = least && shown.minY >= top ? min(shown.maxY - bottom, shown.minY - top) : shown.minY - top
+            offset.y = min(max(offset.y + distance, range.lowerBound), range.upperBound)
+        }
+        if shown.maxX <= bounds.minX || shown.minX >= bounds.maxX {
+            offset.x = min(max(offset.x + shown.minX - edge, 0), max(0, scroll.contentSize.width - scroll.bounds.width))
+        }
+        return abs(offset.y - scroll.contentOffset.y) > 0.5 || abs(offset.x - scroll.contentOffset.x) > 0.5 ? offset : nil
     }
     var isHandlingNativeSelectionGesture: Bool { selectionMenu.isHandlingNativeSelectionGesture }
     var scrollOffset: CGPoint? { clearance.scroll?.contentOffset }
+    #if DEBUG
+    /// Where the spoken line is in the window right now, for UI tests.
+    override var accessibilityValue: String? {
+        get {
+            guard UITesting.isActive else { return super.accessibilityValue }
+            var report: [String: Any] = ["scale": scaleFactor]
+            if let offset = scrollOffset { report["offset"] = [offset.x, offset.y] }
+            if let selection = highlightedSelections?.first, let page = selection.pages.first {
+                let line = convert(convert(selection.bounds(for: page), from: page), to: nil)
+                report["line"] = [line.minX, line.minY, line.width, line.height]
+                report["text"] = selection.string ?? ""
+            }
+            return (try? JSONSerialization.data(withJSONObject: report)).map { String(decoding: $0, as: UTF8.self) }
+        }
+        set { super.accessibilityValue = newValue }
+    }
+    #endif
     func earlierMentionsPosition() -> EarlierMentionsPosition? {
         guard let scroll = clearance.scroll, let destination = currentDestination else { return nil }
         return EarlierMentionsPosition(destination: destination, offset: scroll.contentOffset,
@@ -901,7 +961,9 @@ final class ReaderPDFView: PDFView {
            bounds.maxX - pill.maxX < portionCue.minimumWidth + ReaderPortionPDFCue.pillGap {
             height = max(height, bounds.maxY - pill.minY + ReaderPortionPDFCue.pillGap)
         }
-        clearance.apply(height, to: self, portionCueHeight: cueHeight)
+        let before = scrollOffset
+        clearance.apply(height, to: self, portionCueHeight: cueHeight, spoken: spokenClearance)
+        if before != nil, scrollOffset != before, !changingPDFLayout { moveForReader? {} }
     }
 
     private func setPortionPageMargins(_ margins: UIEdgeInsets) {

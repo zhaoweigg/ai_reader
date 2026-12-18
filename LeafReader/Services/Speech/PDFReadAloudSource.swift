@@ -9,15 +9,13 @@ import PDFKit
                   let page = pdfView.document?.page(at: cursor.page), range.location != NSNotFound,
                   let selection = page.selection(for: NSRange(location: cursor.offset + range.location, length: min(1, range.length))) else {
                 pdfView.highlightedSelections = nil
+                (pdfView as? ReaderPDFView)?.followSpoken(nil)
                 return
             }
             selection.extendForLineBoundaries()
             selection.color = UIColor.systemYellow.withAlphaComponent(0.48)
             pdfView.highlightedSelections = [selection]
-            let bounds = selection.bounds(for: page)
-            if follow, !pdfView.bounds.insetBy(dx: 0, dy: 8).contains(pdfView.convert(bounds, from: page)) {
-                movePDF(pdfView) { pdfView.go(to: bounds, on: page) }
-            }
+            (pdfView as? ReaderPDFView)?.followSpoken(follow ? (selection.bounds(for: page), page) : nil)
             return
         }
         guard let webView else { spokenHighlightLocator = nil; spokenHighlightView = nil; return }

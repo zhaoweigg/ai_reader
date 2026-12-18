@@ -355,30 +355,117 @@ final class PDFListenFollowTests: XCTestCase {
         }
     }
 
-    func testProbe() async throws {
+    /// With Ask Leaf open the player is at the top, and the first line of the document comes out
+    /// from under it, as the last one comes out from behind Ask Leaf.
+    func testFollowClearsWhatCoversTheBookFromAboveToo() async throws {
         let rig = try await open()
         let scroll = try XCTUnwrap(Self.scrollView(in: rig.view))
-        func state(_ what: String) { print("PROBE \(what): offset \(scroll.contentOffset) inset \(scroll.contentInset) adj \(scroll.adjustedContentInset) size \(scroll.contentSize) bounds \(scroll.bounds.size) scale \(rig.view.scaleFactor) view \(rig.view.bounds)") }
-        state("open")
-        for offset in try lineStarts(rig, page: 0) { let l = try await speakLine(rig, page: 0, offset: offset); state("1x p0 \(offset) line \(l)") }
-        for offset in try lineStarts(rig, page: 3) { let l = try await speakLine(rig, page: 3, offset: offset); state("1x p3 \(offset) line \(l)") }
-        rig.view.scaleFactor = rig.view.scaleFactor * 2.5
-        rig.view.layoutIfNeeded(); state("zoom")
-        for x: CGFloat in [0, 200, 580] {
-            scroll.contentOffset.x = x; state("x \(x)")
-            for offset in try lineStarts(rig, page: 1).prefix(4) { let l = try await speakLine(rig, page: 1, offset: offset); state("2.5x p1 \(offset) line \(l)") }
+        let top: CGFloat = 170, bottom: CGFloat = 330
+        rig.model.spokenBottomClearance = bottom
+        rig.model.spokenTopClearance = top
+        func assertClear(_ line: CGRect, _ what: String, at: UInt = #line) {
+            XCTAssertGreaterThanOrEqual(line.minY, top - 1, what, line: at)
+            XCTAssertLessThanOrEqual(line.maxY, rig.view.bounds.height - bottom + 1, what, line: at)
         }
-        rig.view.autoScales = true; rig.view.layoutIfNeeded(); try await settle(rig); state("back")
-        scroll.contentInset.top = 150; state("top inset set")
-        scroll.contentOffset.y = -150; state("moved up"); try await settle(rig); state("settled")
-        rig.view.scaleFactor *= 1.5; try await settle(rig); state("scaled")
+        for page in 0...rig.last {
+            for offset in try lineStarts(rig, page: page) {
+                assertClear(try await speakLine(rig, page: page, offset: offset), "page \(page + 1), character \(offset)")
+            }
+        }
+        let first = try await speakLine(rig, page: 0, offset: 0)
+        assertClear(first, "the first line again")
+        XCTAssertLessThan(scroll.contentOffset.y, 0, "There is room above the first page for it")
+        // The voice moved the book, all the way to the last page and back: nothing was read.
+        try await settle(rig)
+        assertNothingRead(rig, "Follow")
+        // Listen stops: the room goes, and the page is as it was.
+        rig.model.highlightReadAloud(nil, range: NSRange(location: NSNotFound, length: 0), follow: false)
+        rig.model.spokenTopClearance = 0; rig.model.spokenBottomClearance = 0
+        try await settle(rig)
+        XCTAssertEqual(scroll.contentInset, .zero)
+        XCTAssertGreaterThanOrEqual(scroll.contentOffset.y, 0)
+        assertNothingRead(rig, "stopping Listen")
+    }
+
+    /// What comes up over the spoken line moves the book by just enough, and only if the reader
+    /// was looking at that line. Going away again, it moves nothing.
+    func testFollowKeepsTheSpokenLineInViewWhenThePlayerGrows() async throws {
+        let rig = try await open()
+        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view))
+        rig.model.spokenBottomClearance = 130
+        let lines = try lineStarts(rig, page: 1)
+        try await speakLine(rig, page: 1, offset: lines[0])
+        let low = try await speakLine(rig, page: 1, offset: lines[10])
+        XCTAssertGreaterThan(low.maxY, rig.view.bounds.height - 260, "Low on the page")
+        let before = scroll.contentOffset.y
+        rig.model.spokenBottomClearance = 260
+        XCTAssertEqual(try spokenLine(rig).maxY, rig.view.bounds.height - 260, accuracy: 1.5)
+        let moved = scroll.contentOffset.y
+        XCTAssertGreaterThan(moved, before)
+        rig.model.spokenBottomClearance = 130
+        XCTAssertEqual(scroll.contentOffset.y, moved, accuracy: 0.5)
+        // The reader looks at another place: it stays there until the voice goes on.
+        scroll.contentOffset.y = 0
+        rig.model.spokenBottomClearance = 260
+        XCTAssertEqual(scroll.contentOffset.y, 0, accuracy: 0.5)
+    }
+
+    func testFollowKeepsTheZoomAndTheSidewaysPlace() async throws {
+        let rig = try await open()
+        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view))
+        rig.model.spokenBottomClearance = 240
+        rig.view.scaleFactor *= 2.5
+        rig.view.layoutIfNeeded()
+        let scale = rig.view.scaleFactor
+        scroll.contentOffset.x = 200
+        for page in [0, rig.last] {
+            for offset in try lineStarts(rig, page: page) {
+                let line = try await speakLine(rig, page: page, offset: offset)
+                XCTAssertGreaterThanOrEqual(line.minY, -1)
+                XCTAssertLessThanOrEqual(line.maxY, rig.view.bounds.height - 240 + 1, "page \(page + 1), character \(offset)")
+                XCTAssertEqual(scroll.contentOffset.x, 200, accuracy: 0.5)
+            }
+        }
+        XCTAssertEqual(rig.view.scaleFactor, scale, accuracy: 0.001)
+        // Nothing of the line shows, as when the voice goes on to the next column: then it is brought in.
+        scroll.contentOffset.x = scroll.contentSize.width - scroll.bounds.width
+        let start = try lineStarts(rig, page: 1)[3]
+        rig.model.highlightReadAloud(nil, range: NSRange(location: NSNotFound, length: 0), follow: false)
+        let line = try await speakLine(rig, page: 1, offset: start)
+        XCTAssertGreaterThan(line.intersection(rig.view.bounds).width, 0)
+        XCTAssertEqual(rig.view.scaleFactor, scale, accuracy: 0.001)
+    }
+
+    func testWithFollowOffTheBookStaysWhereItIs() async throws {
+        let rig = try await open()
+        let scroll = try XCTUnwrap(Self.scrollView(in: rig.view))
+        let before = scroll.contentOffset
+        rig.model.spokenBottomClearance = 240
+        for page in [0, 1, rig.last] {
+            for offset in try lineStarts(rig, page: page) {
+                try await speakLine(rig, page: page, offset: offset, follow: false)
+                XCTAssertEqual(scroll.contentOffset, before)
+            }
+        }
+        rig.model.spokenTopClearance = 170; rig.model.spokenBottomClearance = 330
+        XCTAssertEqual(scroll.contentOffset, before)
+        rig.model.spokenTopClearance = 0; rig.model.spokenBottomClearance = 0
+        XCTAssertEqual(scroll.contentOffset, before)
+    }
+
+    func testProbeShortDocuments() async throws {
         for (pages, size) in [(1, CGSize(width: 420, height: 300)), (1, CGSize(width: 420, height: 595)), (2, CGSize(width: 595, height: 200))] {
-            let small = try await open(pages: pages, size: size)
-            let inner = try XCTUnwrap(Self.scrollView(in: small.view)); try await settle(small)
-            let page = try XCTUnwrap(small.view.document?.page(at: 0))
-            print("PROBE small \(pages) \(size): offset \(inner.contentOffset) inset \(inner.contentInset) size \(inner.contentSize) bounds \(inner.bounds.size) paper \(small.view.convert(page.bounds(for: .cropBox), from: page))")
-            inner.contentInset.top += 150; inner.contentInset.bottom += 100; try await settle(small)
-            print("PROBE small after: offset \(inner.contentOffset) inset \(inner.contentInset) paper \(small.view.convert(page.bounds(for: .cropBox), from: page))")
+            let rig = try await open(pages: pages, size: size)
+            let scroll = try XCTUnwrap(Self.scrollView(in: rig.view)); try await settle(rig)
+            let page = try XCTUnwrap(rig.view.document?.page(at: pages - 1)), text = try XCTUnwrap(page.string) as NSString
+            func state(_ what: String) { print("PROBE \(pages) \(size) \(what): offset \(scroll.contentOffset) inset \(scroll.contentInset) size \(scroll.contentSize) paper \(rig.view.convert(page.bounds(for: .cropBox), from: page))") }
+            state("open")
+            for bottom: CGFloat in [130, 240, 300, 400] {
+                rig.model.spokenBottomClearance = bottom; try await settle(rig)
+                let line = try await speakLine(rig, page: pages - 1, offset: text.length - 20); try await settle(rig)
+                state("bottom \(bottom): clear to \(658 - bottom), was \(line.maxY), now \(try spokenLine(rig).maxY)")
+            }
+            for extra: CGFloat in [360, 376, 380, 390] { scroll.contentInset.bottom = extra; rig.view.layoutIfNeeded(); state("raw inset \(extra)") }
         }
     }
 }

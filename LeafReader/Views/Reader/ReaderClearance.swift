@@ -79,11 +79,35 @@ enum ReaderClearance {
 /// page bounds, so highlights, selected ranges and saved PDF locations stay valid.
 @MainActor final class PDFReadingClearance {
     private(set) weak var scroll: UIScrollView?
-    private var baselineBottom: CGFloat = 0
-    private var appliedBottom: CGFloat?
-    private var amount: CGFloat = 0
+    private var bottom = Edge()
+    private var top = Edge()
+    /// The room was made for Ask Leaf or the portion cue: at the end of the document, the page stays at the end.
+    private var keepsEnd = false
 
-    func apply(_ height: CGFloat, to view: PDFView, portionCueHeight: CGFloat = 0) {
+    /// One edge of the scroll view: the inset PDFKit gave it, and what Leaf added.
+    private struct Edge {
+        private var baseline: CGFloat = 0
+        private var applied: CGFloat?
+        private(set) var amount: CGFloat = 0
+
+        mutating func follow(_ inset: CGFloat) {
+            // PDFKit may recenter a short page after zoom or rotation.
+            if applied.map({ abs(inset - $0) > 0.5 }) ?? true { baseline = inset }
+        }
+        /// The inset to set, or nil when it is already right.
+        mutating func set(_ next: CGFloat, over inset: CGFloat) -> CGFloat? {
+            guard next > 0 || amount > 0 else { return nil }
+            let value = baseline + next
+            guard applied == nil || abs(inset - value) > 0.5 else { return nil }
+            amount = next; applied = value
+            return value
+        }
+        var native: CGFloat { baseline }
+    }
+
+    /// `spoken`: what covers the book while Leaf reads aloud, so that Follow can bring the first
+    /// and the last line of the document into clear view.
+    func apply(_ height: CGFloat, to view: PDFView, portionCueHeight: CGFloat = 0, spoken: UIEdgeInsets = .zero) {
         func find(_ parent: UIView) -> UIScrollView? {
             for child in parent.subviews {
                 if let scroll = child as? UIScrollView { return scroll }
@@ -92,13 +116,16 @@ enum ReaderClearance {
             return nil
         }
         guard let target = find(view) else { return }
-        if scroll !== target {
-            scroll = target; baselineBottom = target.contentInset.bottom; appliedBottom = nil; amount = 0
-        } else if let appliedBottom, abs(target.contentInset.bottom - appliedBottom) > 0.5 {
-            // PDFKit may recenter a short page after zoom or rotation.
-            baselineBottom = target.contentInset.bottom
+        if scroll !== target { scroll = target; bottom = Edge(); top = Edge(); keepsEnd = false }
+        bottom.follow(target.contentInset.bottom); top.follow(target.contentInset.top)
+        func bounded(_ height: CGFloat) -> CGFloat { min(max(0, view.bounds.height - 44), max(0, height.isFinite ? height : 0)) }
+        /// A page's paper and its text, as they are on the screen.
+        func printed(_ page: PDFPage) -> (paper: CGRect, ink: CGRect)? {
+            guard let text = page.string, !text.isEmpty,
+                  let selection = page.selection(for: NSRange(location: 0, length: text.utf16.count)) else { return nil }
+            return (view.convert(page.bounds(for: view.displayBox), from: page), view.convert(selection.bounds(for: page), from: page))
         }
-        let requested = min(max(0, view.bounds.height - 44), max(0, height.isFinite ? height : 0))
+        let requested = bounded(max(height, spoken.bottom))
         var next = requested
         if requested > 0 || portionCueHeight > 0, let document = view.document,
            let page = document.page(at: document.pageCount - 1) {
@@ -108,27 +135,33 @@ enum ReaderClearance {
                 let paper = view.convert(page.bounds(for: view.displayBox), from: page)
                 let bottom = view.convert(CGPoint(x: paper.midX, y: paper.maxY), to: target).y
                 let safeArea = target.adjustedContentInset.bottom - target.contentInset.bottom
-                let trailing = target.contentSize.height + baselineBottom + safeArea - bottom
+                let trailing = target.contentSize.height + self.bottom.native + safeArea - bottom
                 next += max(0, portionCueHeight - trailing)
-            } else if requested > 0, let text = page.string, !text.isEmpty,
-                      let selection = page.selection(for: NSRange(location: 0, length: text.utf16.count)) {
-                let paper = view.convert(page.bounds(for: view.displayBox), from: page)
-                let ink = view.convert(selection.bounds(for: page), from: page)
+            } else if requested > 0, let (paper, ink) = printed(page) {
                 next = max(0, requested - max(0, paper.maxY - ink.maxY))
             }
         }
-        guard next > 0 || amount > 0 else { return }
-        let bottom = baselineBottom + next
-        guard appliedBottom == nil || abs(target.contentInset.bottom - bottom) > 0.5 else { return }
-        let oldMaximum = max(-target.adjustedContentInset.top,
-            target.contentSize.height + target.adjustedContentInset.bottom - target.bounds.height)
-        let followsEnd = amount > 0 && abs(target.contentOffset.y - oldMaximum) < 3
-        var inset = target.contentInset; inset.bottom = bottom
-        amount = next; appliedBottom = bottom
+        var above: CGFloat = 0
+        if spoken.top > 0, let page = view.document?.page(at: 0), let (paper, ink) = printed(page) {
+            above = max(0, bounded(spoken.top) - max(0, ink.minY - paper.minY))
+        }
+        let keptEnd = keepsEnd && bottom.amount > 0
+        let newBottom = bottom.set(next, over: target.contentInset.bottom), newTop = top.set(above, over: target.contentInset.top)
+        keepsEnd = height > 0 || portionCueHeight > 0
+        guard newBottom != nil || newTop != nil else { return }
+        let followsEnd = newBottom != nil && keptEnd && abs(target.contentOffset.y - Self.range(of: target).upperBound) < 3
+        let offset = target.contentOffset
+        var inset = target.contentInset
+        if let newBottom { inset.bottom = newBottom }
+        if let newTop { inset.top = newTop }
         target.contentInset = inset
-        let maximum = max(-target.adjustedContentInset.top,
-            target.contentSize.height + target.adjustedContentInset.bottom - target.bounds.height)
-        let y = followsEnd ? maximum : min(target.contentOffset.y, maximum)
-        if abs(y - target.contentOffset.y) > 0.5 { target.setContentOffset(CGPoint(x: target.contentOffset.x, y: y), animated: false) }
+        let range = Self.range(of: target)
+        let y = followsEnd ? range.upperBound : min(max(offset.y, range.lowerBound), range.upperBound)
+        if abs(y - target.contentOffset.y) > 0.5 { target.setContentOffset(CGPoint(x: offset.x, y: y), animated: false) }
+    }
+    /// How far the scroll view goes up and down.
+    static func range(of scroll: UIScrollView) -> ClosedRange<CGFloat> {
+        let top = -scroll.adjustedContentInset.top
+        return top...max(top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
     }
 }
