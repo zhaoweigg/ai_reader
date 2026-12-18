@@ -303,7 +303,7 @@ final class BookAboutUITests: XCTestCase {
         reveal(unavailable, app: app)
         XCTAssertEqual(unavailable.label, "Open Library didn’t answer this time.")
         let retry = app.buttons["retryAboutScores"]
-        reveal(retry, app: app); tapVisibleCentre(of: retry, in: app)
+        reveal(retry, app: app); retry.leafTapVisible(in: app)
         let rating = app.descendants(matching: .any)["bookRating-openLibrary"]
         XCTAssertTrue(rating.waitForExistence(timeout: 10)); reveal(rating, app: app)
         closeAbout(app)
@@ -313,6 +313,7 @@ final class BookAboutUITests: XCTestCase {
         app.leafChooseDiscoverList("indie")
         let row = app.buttons["bestsellerBook-indie-nonfiction-1"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); revealOnDiscover(row, app: app); row.leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["bestsellerDetailTitle"].waitForExistence(timeout: 8))
         XCTAssertEqual(app.staticTexts["bestsellerDetailTitle"].label, "The Keeper's Log")
         let failed = app.staticTexts["bookReviewsUnavailable"]
         revealOnDiscover(failed, app: app)

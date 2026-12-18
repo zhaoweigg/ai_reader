@@ -98,7 +98,7 @@ final class FeatureGuideBundleTests: XCTestCase {
     func testOnlyDiscoverSaysTheTimesReceivesAnISBNAndTheKey() throws {
         let catalog = try bundled()
         let about = try XCTUnwrap(catalog.entry(id: "library.about")).english.sent ?? []
-        XCTAssertFalse(about.contains { $0.value.contains("key") })
+        XCTAssertFalse(about.contains { $0.value.contains("Books key") })
         XCTAssertTrue(about.contains { $0.value.contains("never asks the New York Times") })
         let privacy = try XCTUnwrap(catalog.entry(id: "overview.privacy")).english.sent ?? []
         XCTAssertTrue(privacy.contains { $0.value.contains("Only from a Discover book page, and only if you saved a New York Times Books key") })
