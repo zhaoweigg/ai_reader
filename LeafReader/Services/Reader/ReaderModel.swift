@@ -118,6 +118,9 @@ final class ReaderModel: NSObject, ObservableObject {
     var spokenHighlightLocator: String?
     /// Set before a PDF jump, so the page change it causes is not counted as reading.
     var pdfJumpPending = false
+    /// Where Follow, or a link in the PDF, last left it. PDFKit can report the page later, and more
+    /// than once for one move; a change of page found at this very spot is not a page the reader turned.
+    var pdfMovedOffset: CGPoint?
     /// The first unread PDF page for this sitting, seeded from the library's saved place.
     var pdfPortionReadingIndex = 0
     var spokenHighlightView: ObjectIdentifier?
@@ -578,6 +581,10 @@ final class ReaderModel: NSObject, ObservableObject {
         renderedPDFAnnotations = []; renderedPDFPages = []; renderedPDFValues = []
         pdfView = view
         (view as? ReaderPDFView)?.readingClearance = readingClearance
+        (view as? ReaderPDFView)?.followLink = { [weak self, weak view] move in
+            guard let self, let view else { return }
+            self.movePDF(view, move)
+        }
         initialPDFPage = nil
         pdfSelectionObserver = NotificationCenter.default.addObserver(forName: .PDFViewSelectionChanged, object: view, queue: .main) { [weak self, weak view] _ in
             Task { @MainActor [weak self, weak view] in
@@ -636,6 +643,11 @@ final class ReaderModel: NSObject, ObservableObject {
     func notePDFJump(to page: PDFPage) {
         if pdfView?.currentPage !== page { pdfJumpPending = true }
     }
+    /// Moves the PDF for the narration or a link, and remembers where that left it.
+    func movePDF(_ view: PDFView, _ move: () -> Void) {
+        move()
+        pdfMovedOffset = (view as? ReaderPDFView)?.scrollOffset
+    }
     private func navigatePDF(_ target: String) {
         guard let cursor = PDFLocator.cursor(target), let pdfView, let page = pdfView.document?.page(at: cursor.page) else { return }
         initialPDFPage = nil
@@ -661,8 +673,11 @@ final class ReaderModel: NSObject, ObservableObject {
         chapterTitle = "Page \(index + 1) of \(doc.pageCount)"
         updatePDFPortionStop(at: index)
         if !isPreview { library.setPosition(bookID, locator: locator, fraction: fraction) }
+        // Follow going to the spoken line, or a link to another page, is a jump, as in an EPUB.
+        let moved = turned && pdfMovedOffset != nil && pdfMovedOffset == (view as? ReaderPDFView)?.scrollOffset
+        if turned, !moved { pdfMovedOffset = nil }
         // A swipe to another page is reading; reaching the last page that way finishes the book.
-        if pdfJumpPending { pdfJumpPending = false; notePlaceJump() }
+        if pdfJumpPending || moved { pdfJumpPending = false; notePlaceJump() }
         else if turned, !isPreview, countsAsReading {
             notePDFPortionReading(pageIndex: index, from: previous)
             let atEnd = index == doc.pageCount - 1, finishing = atEnd && book?.isFinished == false

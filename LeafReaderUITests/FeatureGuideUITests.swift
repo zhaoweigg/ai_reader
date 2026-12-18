@@ -255,6 +255,24 @@ final class FeatureGuideUITests: XCTestCase {
         }
     }
 
+    func testLinksGuideEntrySaysWhereAWebsiteOpens() throws {
+        let app = try launch(shipped: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        for query in ["浏览器", "website"] {
+            field.tap()
+            field.typeText(query + "\n")
+            let result = element("guide-result-reader.links", in: app)
+            scrollTo(result, in: app)
+            result.tap()
+            XCTAssertEqual(element("guide-entry-title", in: app).label, "Links")
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "except in a PDF, where it opens in your browser")).firstMatch.exists)
+            readThrough("reader.links-\(query)", in: app)
+            back(app)
+            element("guide-search-reset", in: app).tap()
+        }
+    }
+
     /// Opens More detail when the entry has it, and keeps a screenshot of each screenful.
     private func readThrough(_ name: String, in app: XCUIApplication) {
         let detail = app.buttons.containing(.staticText, identifier: "More detail").firstMatch

@@ -530,6 +530,7 @@ Leaf has no server. These are the services it contacts, when, and what each one 
 | **Find cover**, after you tap **Search online** | Open Library, 豆瓣 or 微信读书 | the ISBN or the title; Open Library may also get the author |
 | A cover picture loads | the picture's host: `images.penguinrandomhouse.com` (NYT and Indie, by ISBN), `covers.openlibrary.org`, `bookcover.yuewen.com`, `doubanio.com` and `douban.com`, `gutenberg.org` or its mirror `gutenberg.pglaf.org`, `mzstatic.com`, 微信读书's image hosts under `weread.qq.com`, `myqcloud.com`, `qqmail.com` and `qpic.cn`, and the hosts Z-Library names | the picture's address |
 | You download a book | Z-Library with your account, or Project Gutenberg | the book asked for |
+| You tap a link to a website in a PDF | that website, in your browser. In any other book the link does nothing | what your browser sends when it opens the address |
 | You connect an account or check a key | Z-Library's website, OpenAI's sign-in page, or the service the key is for | what you type on that page, or the key |
 | You ask Ask Leaf | the AI provider you set up, which also runs any web search | see [What is sent, and when](#what-is-sent-and-when) |
 | You dictate a question | Apple, only when the phone cannot recognise that language itself | the speech |

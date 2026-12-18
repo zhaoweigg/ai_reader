@@ -833,7 +833,14 @@ final class ReaderPDFView: PDFView {
     private let selectionMenu = ReaderSelectionMenuPresenter()
     var selectionHooks = ReaderSelectionHooks()
     var afterInitialLayout: (() -> Void)?
+    /// Makes the move a link to another page asks for. PDFKit performs the link's action itself.
+    var followLink: ((() -> Void) -> Void)?
+    override func perform(_ action: PDFAction) {
+        guard action is PDFActionGoTo, let followLink else { super.perform(action); return }
+        followLink { super.perform(action) }
+    }
     var isHandlingNativeSelectionGesture: Bool { selectionMenu.isHandlingNativeSelectionGesture }
+    var scrollOffset: CGPoint? { clearance.scroll?.contentOffset }
     func earlierMentionsPosition() -> EarlierMentionsPosition? {
         guard let scroll = clearance.scroll, let destination = currentDestination else { return nil }
         return EarlierMentionsPosition(destination: destination, offset: scroll.contentOffset,

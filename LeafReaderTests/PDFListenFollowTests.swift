@@ -164,6 +164,23 @@ final class PDFListenFollowTests: XCTestCase {
         XCTAssertEqual(rig.clock.confirmations, 2)
     }
 
+    /// A link is a jump, as in an EPUB: following one to the last page finishes nothing.
+    func testALinkToTheLastPageIsNotReading() async throws {
+        let rig = try await open()
+        let page = try XCTUnwrap(rig.view.document?.page(at: rig.last))
+        rig.view.perform(PDFActionGoTo(destination: PDFDestination(page: page, at: CGPoint(x: 0, y: 595))))
+        try await waitUntil("the link's page is shown") { rig.shownPage == rig.last }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(rig.isFinished, false)
+        XCTAssertEqual(rig.clock.confirmations, 0)
+        XCTAssertTrue(rig.history.finishes.isEmpty)
+        // Reading on from there counts.
+        try await swipe(rig, to: rig.last - 1)
+        XCTAssertEqual(rig.clock.confirmations, 1)
+        try await swipe(rig, to: rig.last)
+        XCTAssertEqual(rig.isFinished, true)
+    }
+
     func testAPageSwipedToWhileTheVoiceSpeaksIsStillReading() async throws {
         let rig = try await open()
         try await start(rig)

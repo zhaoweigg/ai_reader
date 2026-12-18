@@ -1,6 +1,5 @@
 import XCTest
 import Speech
-import PDFKit
 
 final class LeafReaderUITests: XCTestCase {
     private var geometryApp: XCUIApplication?
@@ -3102,59 +3101,68 @@ final class LeafReaderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["audioPlayPause"].isEnabled)
         capture("Listen started on a PDF with no readable text")
     }
-    /// A PDF's own links: one to another of its pages, one to an address that cannot exist.
-    @MainActor func testLinksInsideAPDF() throws {
+    /// A PDF's own links: to other pages, in the two forms PDF files use, and to an address that
+    /// cannot exist. The file is written out here because iOS loses a link's page when it writes a PDF.
+    @MainActor func testLinksInsideAPDF() {
         continueAfterFailure = false
-        let labels = ["Go to the third page", "Visit the test website"]
-        let drawn = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { context in
-            context.beginPage()
-            for (index, label) in labels.enumerated() {
-                (label as NSString).draw(at: CGPoint(x: 180, y: 300 + index * 120), withAttributes: [.font: UIFont.systemFont(ofSize: 25)])
+        func page(_ lines: [(text: String, link: String?)]) -> [String] {
+            var content = "", annotations = ""
+            for (index, line) in lines.enumerated() {
+                let y = 470 - index * 120
+                content += "BT /F1 25 Tf 180 \(y) Td (\(line.text)) Tj ET "
+                guard let link = line.link else { continue }
+                annotations += "<< /Type /Annot /Subtype /Link /Rect [170 \(y - 18) 470 \(y + 32)] /Border [0 0 0] \(link) >> "
             }
-            for line in ["Second page", "The third page"] {
-                context.beginPage()
-                (line as NSString).draw(at: CGPoint(x: 180, y: 300), withAttributes: [.font: UIFont.systemFont(ofSize: 25)])
-            }
+            let links = annotations.isEmpty ? "" : " /Annots [\(annotations)]"
+            return ["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents CONTENT 0 R\(links) >>",
+                    "<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream"]
         }
-        let document = try XCTUnwrap(PDFDocument(data: drawn)), first = try XCTUnwrap(document.page(at: 0))
-        for (index, _) in labels.enumerated() {
-            let link = PDFAnnotation(bounds: CGRect(x: 170, y: 792 - 340 - CGFloat(index) * 120, width: 300, height: 50), forType: .link, withProperties: nil)
-            if index == 0 { link.action = PDFActionGoTo(destination: PDFDestination(page: try XCTUnwrap(document.page(at: 2)), at: CGPoint(x: 0, y: 792))) }
-            else { link.url = URL(string: "https://leaf-test.invalid/") }
-            first.addAnnotation(link)
+        // Objects 4, 6 and 8 are the pages, each followed by its content.
+        let pages = [page([("Go to the third page", "/Dest [8 0 R /XYZ 0 792 0]"),
+                           ("Visit the test website", "/A << /S /URI /URI (https://leaf-test.invalid/) >>")]),
+                     page([("Second page", nil)]),
+                     page([("Back to the first page", "/A << /S /GoTo /D [4 0 R /XYZ 0 792 0] >>")])]
+        var objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Count 3 /Kids [4 0 R 6 0 R 8 0 R] >>",
+                       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+        for (index, page) in pages.enumerated() { objects += [page[0].replacingOccurrences(of: "CONTENT", with: "\(5 + index * 2)"), page[1]] }
+        var file = "%PDF-1.4\n", table = "0000000000 65535 f \n"
+        for (index, object) in objects.enumerated() {
+            table += String(format: "%010d 00000 n \n", file.utf8.count)
+            file += "\(index + 1) 0 obj\n\(object)\nendobj\n"
         }
-        let app = launchApp(contentsPDF: try XCTUnwrap(document.dataRepresentation()))
+        let start = file.utf8.count
+        file += "xref\n0 \(objects.count + 1)\n\(table)trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(start)\n%%EOF\n"
+
+        let app = launchApp(contentsPDF: Data(file.utf8))
         tapVisibleLibraryCard(app.buttons["book-Contents Location"], app: app)
         showReaderControls(app)
-        XCTAssertTrue(app.staticTexts["readerChapterTitle"].label.contains("Page 1 of 3"))
-        let surface = readingSurface(app)
+        let title = app.staticTexts["readerChapterTitle"]
+        XCTAssertEqual(title.label, "Page 1 of 3")
         func tapLink(_ label: String) {
-            let text = surface.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
-            XCTAssertTrue(text.waitForExistence(timeout: 8), surface.debugDescription)
-            let frame = text.frame
+            let link = readingSurface(app).links[label].firstMatch
+            XCTAssertTrue(link.waitForExistence(timeout: 8))
+            let frame = link.frame
             app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY)).tap()
         }
-        capture("PDF with a page link and a web link")
+        func follow(_ label: String, to page: String) {
+            tapLink(label)
+            Thread.sleep(forTimeInterval: 2)
+            capture("After the link: " + label)
+            showReaderControls(app)
+            XCTAssertEqual(title.label, page)
+        }
+        follow("Go to the third page", to: "Page 3 of 3")
+        // 99% at the last page of a book that is not finished, 100% once it is.
+        XCTAssertEqual(app.staticTexts["readerProgressLabel"].label, "99%", "A link to the last page does not finish the book")
+        follow("Back to the first page", to: "Page 1 of 3")
+        XCTAssertFalse(app.buttons["returnToReading"].exists)
+        // The guide says that a website opens in the browser, from a PDF only.
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        tapLink(labels[1])
-        Thread.sleep(forTimeInterval: 4)
-        capture("After tapping the web link")
-        let seen = "Leaf state \(app.state.rawValue), Safari state \(safari.state.rawValue) (4 is in front)"
-        let note = XCTAttachment(string: seen); note.name = "Web link in a PDF"; note.lifetime = .keepAlways; add(note)
-        print("PDF-LINK web: \(seen)")
-        if app.state != .runningForeground { safari.terminate(); app.activate() }
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        showReaderControls(app)
-        print("PDF-LINK after web: \(app.staticTexts["readerChapterTitle"].label)")
-        tapLink(labels[0])
-        Thread.sleep(forTimeInterval: 2)
-        capture("After tapping the page link")
-        showReaderControls(app)
-        capture("Controls after the page link")
-        print("PDF-LINK page: \(app.staticTexts["readerChapterTitle"].label), way back \(app.buttons["returnToReading"].exists)")
-        XCTAssertTrue(app.staticTexts["readerChapterTitle"].label.contains("Page 3 of 3"), app.staticTexts["readerChapterTitle"].label)
-        XCTAssertEqual(seen, "Leaf state 4, Safari state 1 (4 is in front)", "The guide says the reader never opens the web")
+        tapLink("Visit the test website")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        capture("After the link: a website")
+        safari.terminate()
     }
     @MainActor func testMissingAppleVoiceKeepsCursorInScroll() { verifyMissingAppleVoice("Scroll") }
     @MainActor func testMissingAppleVoiceKeepsCursorInPDF() { verifyMissingAppleVoice("PDF") }

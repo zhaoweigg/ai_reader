@@ -1066,7 +1066,7 @@
         "en": {
           "title": "Links",
           "summary": [
-            "A link to another place in the book is followed. A link to a website does nothing."
+            "A link to another place in the book is followed. A link to a website does nothing, except in a PDF, where it opens in your browser."
           ],
           "where": [
             {
@@ -1083,7 +1083,7 @@
           "limits": [
             {
               "label": "Websites",
-              "value": "The reader never opens the web."
+              "value": "In a PDF, your browser opens the address. In any other book, nothing opens."
             },
             {
               "label": "No way back",
@@ -1093,7 +1093,7 @@
           "kept": [
             {
               "label": "Nothing",
-              "value": "No address is opened, sent or saved."
+              "value": "Leaf does not save the address."
             }
           ],
           "since": [
@@ -1112,13 +1112,15 @@
           "website",
           "url",
           "cross reference",
-          "browser"
+          "browser",
+          "safari"
         ],
         "zh-Hans": [
           "链接",
           "超链接",
           "网址",
           "网页",
+          "浏览器",
           "跳转"
         ]
       },
