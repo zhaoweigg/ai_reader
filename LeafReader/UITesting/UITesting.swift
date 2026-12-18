@@ -204,7 +204,8 @@ enum UITestValue: String, CaseIterable {
     case recapClock = "LEAF_UI_RECAP_CLOCK"
     // Set reading goal (UITestGoalFixture): "2027-02-11" makes noon of that day today for the goal store
     case goalClock = "LEAF_UI_GOAL_CLOCK"
-    // Set reading goal: "december", "feb", "june" or "closed", the goal and Library of plan section 3.8
+    // Set reading goal: "december", "feb", "june" or "closed", the goal and Library of plan section 3.8;
+    // "newer", a goal file this Leaf cannot read
     case goalFixture = "LEAF_UI_GOAL_FIXTURE"
     // Set reading goal, with the sync fixture: "takeOff", "erase" or "target", the goal file another
     // device left in the folder; ",background" leaves it when Leaf first goes to the background

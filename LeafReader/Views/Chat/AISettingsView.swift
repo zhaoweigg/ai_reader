@@ -106,6 +106,7 @@ struct AISettingsView: View {
         }.leafFormStyle()
         .toolbarBackground(theme.canvas, for: .navigationBar)
         .navigationTitle("AI settings").navigationBarTitleDisplayMode(.inline)
+        .guideHelp(.ai)
         .onAppear { configuration = settings.configuration; refreshKey() }
         // Settings synced from another device replace what is shown, unless the reader has unsaved changes here.
         .onChange(of: settings.configuration) { old, new in if configuration == old { configuration = new; refreshKey() } }

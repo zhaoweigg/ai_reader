@@ -10,6 +10,7 @@ struct ReadingHistorySettingsView: View {
 
     var body: some View {
         ReadingHistorySettingsPage(history: history, bookCard: { history.cards[$0] })
+            .guideHelp(.history)
     }
 }
 

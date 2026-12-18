@@ -2,6 +2,92 @@
   "area": "settings",
   "entries": [
     {
+      "id": "settings.guide",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "Leaf guide",
+          "summary": [
+            "Look up what a feature does, where to find it, how it starts out, and what it sends or keeps.",
+            "You can search in English or Chinese."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Leaf guide."
+            },
+            {
+              "label": "On a page",
+              "value": "The ? at the top of iCloud, Where I read, Reading history and AI settings shows that page’s entry without leaving the page. VoiceOver reads the first one as “Help with iCloud”."
+            }
+          ],
+          "default": [
+            {
+              "label": "The first screen",
+              "value": "Search the guide, the three newest features under New in Leaf, then every area."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Language",
+              "value": "The entries are in English."
+            },
+            {
+              "label": "Open",
+              "value": "Only an entry about a page in Settings can open it. For the rest, follow the path it gives."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "The guide comes with the app and works without a connection. Leaf does not keep what you search for or read in it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "The first one with Leaf guide in Settings."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Leaf guide",
+        "Search the guide",
+        "New in Leaf",
+        "Help with iCloud"
+      ],
+      "searchWords": {
+        "en": [
+          "help",
+          "guide",
+          "manual",
+          "instructions",
+          "how to",
+          "what's new",
+          "new features",
+          "question mark"
+        ],
+        "zh-Hans": [
+          "帮助",
+          "指南",
+          "使用说明",
+          "说明书",
+          "手册",
+          "教程",
+          "新功能",
+          "怎么用",
+          "问号"
+        ]
+      },
+      "firstVersion": null,
+      "related": [
+        "overview.features",
+        "overview.privacy",
+        "settings.about"
+      ]
+    },
+    {
       "id": "settings.theme",
       "area": "settings",
       "copy": {

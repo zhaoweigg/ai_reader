@@ -15,6 +15,7 @@ struct FeatureGuideHome: View {
 
     init(
         catalog: FeatureGuideCatalog,
+        search: FeatureGuideSearch,
         path: Binding<NavigationPath>,
         availableDestinations: Set<FeatureGuideDestination> = Set(FeatureGuideDestination.allCases),
         onOpen: @escaping (FeatureGuideDestination) -> Void
@@ -23,10 +24,7 @@ struct FeatureGuideHome: View {
         _path = path
         self.availableDestinations = availableDestinations
         self.onOpen = onOpen
-        search = FeatureGuideSearch(
-            entries: catalog.entries,
-            areaNames: Dictionary(uniqueKeysWithValues: catalog.orderedAreas.map { ($0.id, $0.name) })
-        )
+        self.search = search
     }
 
     var body: some View {

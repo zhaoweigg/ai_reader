@@ -16,6 +16,7 @@ import UIKit
 /// | `feb` | 2027, target 12, pace from 1 Jan. Counted: The Glass Orchard 11 Feb; 城南旧事 29 Jan, being read again; Night Ferry 6 Jan by hand, not in the Library. Waiting: 平凡的世界, finished 2 Feb with no record | The Glass Orchard, 城南旧事, 平凡的世界 | 2027-02-11 |
 /// | `june` | as `feb`, with 平凡的世界 counted too: four | as `feb` | 2027-06-20 |
 /// | `closed` | as `june`, with five more books finished and since removed: nine | as `feb` | 2028-01-01 |
+/// | `newer` | a file a newer Leaf wrote, so goals are unavailable | the samples | the real one |
 ///
 /// `LEAF_UI_GOAL_OTHER_DEVICE`, with the sync fixture: the `feb` goal as another device left it
 /// in the sync folder, after one change: `takeOff` (The Glass Orchard taken off), `erase` (the
@@ -145,6 +146,13 @@ enum UITestGoalFixture {
                              createdBy: settingDevice, target: GoalStamped(value: 12, revision: 1, at: created, device: settingDevice),
                              finishes: finishes, corrections: [], off: [:])
         return BooksGoalFile(schema: BooksGoalFile.currentSchema, goals: [goal], erased: [:])
+    }
+
+    /// Before the store reads its folder.
+    static func writeNewer(to directory: URL) {
+        guard fixture == "newer" else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? Data("{\"schema\": \(BooksGoalFile.currentSchema + 1)}".utf8).write(to: directory.appendingPathComponent("books.json"))
     }
 
     @MainActor static func seed(_ store: ReadingGoalStore, library: LibraryStore) {

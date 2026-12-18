@@ -39,6 +39,8 @@ mindmap
       Library, reading positions, notes, chats, settings
 ```
 
+For what each feature does, open Settings → Leaf guide. You can search in English or Chinese.
+
 ## Run
 
 Open `LeafReader.xcodeproj`, select the **LeafReader** scheme and an iPhone or iPad simulator, and press Run. There are no package-manager dependencies. Device signing is set up for one Personal Team and its bundle identifier; with another account, choose your own team and a unique identifier under Signing & Capabilities.

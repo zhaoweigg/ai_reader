@@ -32,12 +32,10 @@ final class FeatureGuideBundleTests: XCTestCase {
 
     func testChineseWordsFindTheirFeature() throws {
         let catalog = try bundled()
-        let search = FeatureGuideSearch(
-            entries: catalog.entries,
-            areaNames: Dictionary(uniqueKeysWithValues: catalog.orderedAreas.map { ($0.id, $0.name) })
-        )
+        let search = try XCTUnwrap(FeatureGuideSearch.bundled)
         XCTAssertEqual(search.results(for: "朗读").first?.id, "listen.start")
         XCTAssertEqual(search.results(for: "阅读时间").first?.id, "history.recording")
+        XCTAssertTrue(search.results(for: "指南").map(\.id).contains("settings.guide"))
         let han = #"\p{Han}"#
         for entry in catalog.entries {
             XCTAssertTrue(entry.searchWords["zh-Hans"]?.contains { $0.range(of: han, options: .regularExpression) != nil } == true, entry.id)

@@ -77,6 +77,7 @@ struct ICloudSyncView: View {
             }
         }
         .leafFormStyle().navigationTitle("iCloud").navigationBarTitleDisplayMode(.inline)
+        .guideHelp(.iCloud)
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { sync.choose(url) }
         }

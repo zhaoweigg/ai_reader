@@ -40,6 +40,7 @@ struct ReadingPlacesSettingsView: View {
         }
         .scrollContentBackground(.hidden).background(theme.background)
         .navigationTitle("Where I read").navigationBarTitleDisplayMode(.inline)
+        .guideHelp(.places)
         #if DEBUG
         .overlay(alignment: .topLeading) { if UITesting.flag(.placesProbe) { ReadingPlacesProbe() } }
         #endif

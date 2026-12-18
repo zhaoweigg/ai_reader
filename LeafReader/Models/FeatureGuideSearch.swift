@@ -3,6 +3,14 @@ import Foundation
 struct FeatureGuideSearch {
     private let documents: [Document]
 
+    /// The shipped guide’s index, made once.
+    static let bundled = (try? FeatureGuideCatalog.bundled.get()).map(FeatureGuideSearch.init(catalog:))
+
+    init(catalog: FeatureGuideCatalog) {
+        self.init(entries: catalog.entries,
+                  areaNames: Dictionary(uniqueKeysWithValues: catalog.orderedAreas.map { ($0.id, $0.name) }))
+    }
+
     init(entries: [FeatureGuideEntry], areaNames: [String: String]) {
         documents = entries.enumerated().map { position, entry in
             let copy = entry.english

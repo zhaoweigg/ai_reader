@@ -136,6 +136,8 @@ targets:
       - path: LeafReaderTests/Fixtures/FeatureGuide
         type: folder
         buildPhase: resources
+      - path: docs/feature-guide/controls.json
+        buildPhase: resources
     dependencies:
       - target: LeafReader
 schemes:

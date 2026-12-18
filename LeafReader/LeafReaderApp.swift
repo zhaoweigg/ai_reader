@@ -172,6 +172,7 @@ struct LeafReaderApp: App {
         #if DEBUG
         if UITestGoalFixture.isActive { goalCalendar = ReadingGoalStore.gregorian(.current) }
         if let clock = UITestGoalFixture.clock(calendar: goalCalendar) { goalNow = clock }
+        UITestGoalFixture.writeNewer(to: ReadingGoalStore.directory(in: root))
         #endif
         let goalStore = ReadingGoalStore(directory: ReadingGoalStore.directory(in: root), defaults: defaults, calendar: goalCalendar, now: goalNow)
         #if DEBUG
