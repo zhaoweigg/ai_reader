@@ -12,7 +12,7 @@ struct UITestBookReviewClient: BookReviewServing {
     }
     private static let attempts = Attempts()
 
-    func reviews(_ query: BookReviewQuery, nytKey: String?) async -> BookReviews {
+    func reviews(_ query: BookReviewQuery) async -> BookReviews {
         try? await Task.sleep(for: .milliseconds(500))
         var result = BookReviews(fetchedAt: Date())
         if let listed = query.listed { result.ratings.append(listed) }
@@ -41,13 +41,18 @@ struct UITestBookReviewClient: BookReviewServing {
                                                  distribution: [0.55, 0.28, 0.1, 0.05, 0.02], notes: ["3,410 want to read"],
                                                  url: URL(string: "https://openlibrary.org/works/OL1000001W")))
             }
-            if !query.isbns.isEmpty {
-                result.critics = [CriticReview(outlet: BookReviewSite.nyt.title, byline: "By A. Fixture", published: "2026-05-04",
-                                               summary: "A quiet, generous novel about paying attention.",
-                                               url: URL(string: "https://www.nytimes.com/2026/05/04/books/review/fixture.html")!)]
-            }
         }
         return result
+    }
+
+    /// The key book pages find in UI tests, so that Discover asks this client for critics.
+    static let nytKey = "ui-test-nyt-key"
+    func critics(_ query: BookReviewQuery, nytKey: String) async throws -> [CriticReview] {
+        try? await Task.sleep(for: .milliseconds(500))
+        if UITesting.flag(.bookReviewsFailure), Self.attempts.firstFailure("nyt|" + query.key) { throw BookReviewError.unavailable }
+        return [CriticReview(outlet: BookReviewSite.nyt.title, byline: "By A. Fixture", published: "2026-05-04",
+                             summary: "A quiet, generous novel about paying attention.",
+                             url: URL(string: "https://www.nytimes.com/2026/05/04/books/review/fixture.html")!)]
     }
 
     /// Library samples no review site has a match for.

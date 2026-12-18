@@ -35,10 +35,17 @@ final class DiscoveryRequestTests: XCTestCase {
         let reviews = BookReviewClient(session: session)
         let isbn = "9780593135204"
 
-        _ = await reviews.reviews(BookReviewQuery(title: "Fixture", author: "Example Author", isbns: [isbn]), nytKey: "fixture-key")
-        let english = DiscoveryRequestProtocol.takeRequests()
-        XCTAssertEqual(Set(english.compactMap { $0.url?.host }), ["openlibrary.org", "book.douban.com", "api.nytimes.com"])
-        XCTAssertEqual(english.count, 3)
+        // The lookup both book pages share never goes to The New York Times.
+        let fixture = BookReviewQuery(title: "Fixture", author: "Example Author", isbns: [isbn])
+        _ = await reviews.reviews(fixture)
+        let sites = DiscoveryRequestProtocol.takeRequests()
+        XCTAssertEqual(Set(sites.compactMap { $0.url?.host }), ["openlibrary.org", "book.douban.com"])
+        XCTAssertEqual(sites.count, 2)
+        // Discover's own question goes there alone.
+        _ = try? await reviews.critics(fixture, nytKey: "fixture-key")
+        let times = DiscoveryRequestProtocol.takeRequests()
+        XCTAssertEqual(times.compactMap { $0.url?.host }, ["api.nytimes.com"])
+        let english = sites + times
         let openLibrary = english.first { $0.url?.host == "openlibrary.org" }
         let nyt = english.first { $0.url?.host == "api.nytimes.com" }
         XCTAssertEqual(fields(openLibrary)["isbn"], isbn)
@@ -46,21 +53,22 @@ final class DiscoveryRequestTests: XCTestCase {
         XCTAssertEqual(fields(nyt), ["isbn": isbn, "api-key": "fixture-key"])
         XCTAssertTrue(english.contains { $0.url?.path == "/isbn/\(isbn)" })
 
-        _ = await reviews.reviews(BookReviewQuery(title: "Fixture", author: "Example Author"), nytKey: nil)
+        _ = await reviews.reviews(BookReviewQuery(title: "Fixture", author: "Example Author"))
         let titleSearch = DiscoveryRequestProtocol.takeRequests()
         XCTAssertEqual(titleSearch.count, 1)
         XCTAssertEqual(fields(titleSearch.first)["title"], "Fixture")
         XCTAssertEqual(fields(titleSearch.first)["author"], "Example Author")
 
         let chinese = BookReviewQuery(title: "示例", author: "作者", isbns: [isbn])
-        _ = await reviews.reviews(chinese, nytKey: "fixture-key")
+        _ = await reviews.reviews(chinese)
+        _ = try? await reviews.critics(chinese, nytKey: "fixture-key")
         let chineseRequests = DiscoveryRequestProtocol.takeRequests()
         XCTAssertEqual(Set(chineseRequests.compactMap { $0.url?.host }), ["book.douban.com", "weread.qq.com"])
         XCTAssertEqual(chineseRequests.count, 3)
         XCTAssertEqual(fields(chineseRequests.first { $0.url?.host == "weread.qq.com" }), ["keyword": "示例"])
         XCTAssertEqual(fields(chineseRequests.first { $0.url?.path == "/j/subject_suggest" }), ["q": "示例"])
         let chartRating = BookRating(site: .weread, score: "90%", stars: 4.5, count: "200 ratings")
-        _ = await reviews.reviews(BookReviewQuery(title: chinese.title, author: chinese.author, listed: chartRating), nytKey: nil)
+        _ = await reviews.reviews(BookReviewQuery(title: chinese.title, author: chinese.author, listed: chartRating))
         let chartRequests = DiscoveryRequestProtocol.takeRequests()
         XCTAssertEqual(chartRequests.compactMap { $0.url?.host }, ["book.douban.com"])
 

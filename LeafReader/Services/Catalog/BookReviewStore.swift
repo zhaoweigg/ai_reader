@@ -108,9 +108,9 @@ struct MoreReaderReviews: Equatable {
     }
 
     func reviews(for query: BookReviewQuery) -> BookReviews? { entries[query.key] }
-    func isLoading(_ query: BookReviewQuery) -> Bool { loading.contains(query.key) }
+    func isLoading(_ query: BookReviewQuery, on page: BookReviewPage) -> Bool { loading.contains(query.key) }
 
-    func load(_ query: BookReviewQuery, force: Bool = false) async {
+    func load(_ query: BookReviewQuery, on page: BookReviewPage, force: Bool = false) async {
         let key = query.key
         if let running = requests[key] { await running.value; return }
         if !force, var saved = entries[key] {
@@ -124,10 +124,13 @@ struct MoreReaderReviews: Equatable {
                 return
             }
         }
-        let service = service, key2 = nytKey()
+        let service = service, key2 = (nytKey() ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         loading.insert(key)
         let task = Task { [weak self] in
-            var result = await service.reviews(query, nytKey: key2)
+            var result = await service.reviews(query)
+            if query.suitsNYT, !key2.isEmpty {
+                do { result.critics = try await service.critics(query, nytKey: key2) } catch { result.unavailable.append(.nyt) }
+            }
             guard let self, !Task.isCancelled else { return }
             // Kept for a week (or an hour) from when this store asked, by its own clock.
             result.fetchedAt = self.now()

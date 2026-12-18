@@ -9,12 +9,13 @@ private struct ReviewCredentials: ChatCredentialStore {
 /// Answers each lookup with the next result it was given, and counts them.
 private actor ScriptedReviews: BookReviewServing {
     private var results: [BookReviews]
-    private(set) var calls: [(BookReviewQuery, String?)] = []
+    private(set) var calls: [BookReviewQuery] = []
     init(_ results: [BookReviews]) { self.results = results }
-    func reviews(_ query: BookReviewQuery, nytKey: String?) async -> BookReviews {
-        calls.append((query, nytKey))
+    func reviews(_ query: BookReviewQuery) async -> BookReviews {
+        calls.append(query)
         return results.count > 1 ? results.removeFirst() : results[0]
     }
+    func critics(_ query: BookReviewQuery, nytKey: String) async throws -> [CriticReview] { [] }
 }
 
 /// 豆瓣's feed in pages, failing where asked, and recording where each request started.
@@ -23,10 +24,30 @@ private actor PagedReviews: BookReviewServing {
     private(set) var starts: [Int] = []
     let entry: BookReviews
     init(_ entry: BookReviews, pages: [Result<ReaderReviewPage, BookReviewError>]) { self.entry = entry; self.pages = pages }
-    func reviews(_ query: BookReviewQuery, nytKey: String?) async -> BookReviews { entry }
+    func reviews(_ query: BookReviewQuery) async -> BookReviews { entry }
+    func critics(_ query: BookReviewQuery, nytKey: String) async throws -> [CriticReview] { [] }
     func moreReaderReviews(_ site: BookReviewSite, url: URL, start: Int) async throws -> ReaderReviewPage {
         starts.append(start)
         return try pages.removeFirst().get()
+    }
+}
+
+/// The sites and The New York Times, recording who is asked; either can be held or fail.
+@MainActor private final class RecordingReviews: BookReviewServing {
+    var asked: [String] = []
+    var sites = BookReviews(ratings: [BookRating(site: .openLibrary, score: "4.5", stars: 4.5, count: "201 ratings")], fetchedAt: .distantPast)
+    var links: Result<[CriticReview], BookReviewError> = .success([])
+    private var held: Set<String> = []
+    func hold(_ who: String) { held.insert(who) }
+    func release(_ who: String) { held.remove(who) }
+    private func wait(_ who: String) async { while held.contains(who) { try? await Task.sleep(for: .milliseconds(5)) } }
+    func reviews(_ query: BookReviewQuery) async -> BookReviews {
+        asked.append("sites"); await wait("sites")
+        return sites
+    }
+    func critics(_ query: BookReviewQuery, nytKey: String) async throws -> [CriticReview] {
+        asked.append("Times \(query.isbns.first ?? "no ISBN") \(nytKey)"); await wait("Times")
+        return try links.get()
     }
 }
 
@@ -127,7 +148,7 @@ private actor PagedReviews: BookReviewServing {
         ])
         let store = BookReviewStore(defaults: defaults(), service: service)
         let query = BookReviewQuery(title: "三体", author: "刘慈欣")
-        await store.load(query)
+        await store.load(query, on: .discover)
         XCTAssertTrue(store.hasMoreReaderReviews(query))
         await store.loadMoreReaderReviews(query)
         XCTAssertEqual(store.more[query.key]?.error, "豆瓣读书 didn’t answer. Try again."); XCTAssertEqual(store.more[query.key]?.reviews, [])
@@ -143,7 +164,7 @@ private actor PagedReviews: BookReviewServing {
         // A book page with every review already shown offers none.
         let complete = BookReviewStore(defaults: defaults(), service: PagedReviews(BookReviews(readerReviews: shown, readerReviewsSite: .douban,
             readerReviewsURL: entry.readerReviewsURL, readerReviewsTotal: 2, fetchedAt: Date()), pages: []))
-        await complete.load(query)
+        await complete.load(query, on: .discover)
         XCTAssertFalse(complete.hasMoreReaderReviews(query))
     }
 
@@ -200,26 +221,26 @@ private actor PagedReviews: BookReviewServing {
         let failed = BookReviews(unavailable: [.douban], fetchedAt: start)
         let service = ScriptedReviews([full, failed, full])
         let defaults = defaults()
-        let store = BookReviewStore(defaults: defaults, service: service, nytKey: { "nyt-key" }, now: { clock })
+        let store = BookReviewStore(defaults: defaults, service: service, now: { clock })
         let query = BookReviewQuery(title: "三体", author: "刘慈欣")
-        await store.load(query)
+        await store.load(query, on: .discover)
         XCTAssertEqual(store.reviews(for: query)?.ratings, [douban])
         var calls = await service.calls
-        XCTAssertEqual(calls.count, 1); XCTAssertEqual(calls[0].1, "nyt-key")
-        clock = start.addingTimeInterval(6 * 86_400); await store.load(query)
+        XCTAssertEqual(calls.count, 1)
+        clock = start.addingTimeInterval(6 * 86_400); await store.load(query, on: .discover)
         calls = await service.calls; XCTAssertEqual(calls.count, 1, "A week is kept")
         // Asked again; 豆瓣 does not answer, so what it said before stays, marked for retry.
-        await store.load(query, force: true)
+        await store.load(query, on: .discover, force: true)
         XCTAssertEqual(store.reviews(for: query)?.ratings, [douban]); XCTAssertEqual(store.reviews(for: query)?.readerReviews, [review])
         XCTAssertEqual(store.reviews(for: query)?.unavailable, [.douban])
-        clock = clock.addingTimeInterval(30 * 60); await store.load(query)
+        clock = clock.addingTimeInterval(30 * 60); await store.load(query, on: .discover)
         calls = await service.calls; XCTAssertEqual(calls.count, 2, "Not again within the hour")
-        clock = clock.addingTimeInterval(31 * 60); await store.load(query)
+        clock = clock.addingTimeInterval(31 * 60); await store.load(query, on: .discover)
         calls = await service.calls; XCTAssertEqual(calls.count, 3)
         XCTAssertEqual(store.reviews(for: query)?.unavailable, [])
         // A newer score on the list replaces the one kept, without asking the sites.
         let listed = WeReadRatings.rating(permille: 912, count: 9, verdict: nil, url: nil)!
-        await store.load(BookReviewQuery(title: "三体", author: "刘慈欣", listed: listed))
+        await store.load(BookReviewQuery(title: "三体", author: "刘慈欣", listed: listed), on: .discover)
         XCTAssertEqual(store.reviews(for: query)?.ratings.first, listed)
         calls = await service.calls; XCTAssertEqual(calls.count, 3)
         // Kept across launches.
@@ -232,7 +253,7 @@ private actor PagedReviews: BookReviewServing {
         let settings = AISettingsStore(defaults: defaults, credentials: ReviewCredentials(), providerOverride: provider)
         let store = BookReviewStore(defaults: defaults, service: ScriptedReviews([BookReviews(fetchedAt: Date())]))
         let query = BookReviewQuery(title: "Project Hail Mary", author: "Andy Weir", isbns: ["9780593135204"])
-        await store.load(query)
+        await store.load(query, on: .discover)
         await store.summarize(query, settings: settings)
         let summary = try XCTUnwrap(store.summary(for: query))
         XCTAssertTrue(summary.searchedWeb); XCTAssertTrue(summary.text.hasPrefix("**Liked:** the science."))
@@ -248,5 +269,171 @@ private actor PagedReviews: BookReviewServing {
         let other = BookReviewQuery(title: "Dune", author: "Frank Herbert")
         await store.summarize(other, settings: unset)
         XCTAssertNil(store.summary(for: other)); XCTAssertNotNil(store.summaryErrors[other.key])
+    }
+
+    // MARK: About this book and The New York Times
+
+    private let hailMary = BookReviewQuery(title: "Project Hail Mary", author: "Andy Weir", isbns: ["9780593135204"])
+    private let askedTimes = "Times 9780593135204 nyt-key"
+    private func link(_ name: String) -> CriticReview {
+        CriticReview(outlet: BookReviewSite.nyt.title, byline: "By Critic", published: "2021-05-04", summary: name,
+                     url: URL(string: "https://www.nytimes.com/2021/05/04/books/review/\(name).html")!)
+    }
+    private let day: TimeInterval = 86_400
+
+    func testAboutThisBookNeverAsksTheTimes() async {
+        var clock = Date(timeIntervalSince1970: 1_800_000_000)
+        let service = RecordingReviews(); service.links = .success([link("a")])
+        service.sites.unavailable = [.douban]
+        let store = BookReviewStore(defaults: defaults(), service: service, nytKey: { "nyt-key" }, now: { clock })
+        await store.load(hailMary, on: .about)
+        XCTAssertEqual(service.asked, ["sites"], "Opening it")
+        await store.load(hailMary, on: .about, force: true)
+        XCTAssertEqual(service.asked, ["sites", "sites"], "Try again")
+        clock = clock.addingTimeInterval(8 * day); await store.load(hailMary, on: .about)
+        XCTAssertEqual(service.asked, ["sites", "sites", "sites"], "After the week")
+        XCTAssertEqual(store.reviews(for: hailMary)?.ratings.map(\.score), ["4.5"])
+    }
+
+    func testDiscoverAfterAboutAsksOnlyTheTimesAndAboutAfterDiscoverAsksNobody() async {
+        let service = RecordingReviews(); service.links = .success([link("a")])
+        let kept = defaults()
+        var store = BookReviewStore(defaults: kept, service: service, nytKey: { "nyt-key" })
+        await store.load(hailMary, on: .about)
+        // Also when Leaf was closed in between.
+        store = BookReviewStore(defaults: kept, service: service, nytKey: { "nyt-key" })
+        await store.load(hailMary, on: .discover)
+        XCTAssertEqual(service.asked, ["sites", askedTimes])
+        XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")]); XCTAssertEqual(store.reviews(for: hailMary)?.ratings.count, 1)
+        await store.load(hailMary, on: .discover); await store.load(hailMary, on: .about)
+        XCTAssertEqual(service.asked.count, 2, "Both are kept a week")
+        XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")])
+
+        service.asked = []
+        let other = BookReviewStore(defaults: defaults(), service: service, nytKey: { "nyt-key" })
+        await other.load(hailMary, on: .discover); await other.load(hailMary, on: .about)
+        XCTAssertEqual(service.asked.sorted(), [askedTimes, "sites"])
+        XCTAssertEqual(other.reviews(for: hailMary)?.critics, [link("a")])
+    }
+
+    func testDiscoverHasItsLinksWhenBothPagesAskAtTheSameTime() async throws {
+        let service = RecordingReviews(); service.links = .success([link("a")])
+        service.hold("sites")
+        let store = BookReviewStore(defaults: defaults(), service: service, nytKey: { "nyt-key" })
+        let about = Task { await store.load(hailMary, on: .about) }
+        try await eventually { service.asked == ["sites"] }
+        // Two Discover pages of the book, opened while About this book waits.
+        let first = Task { await store.load(hailMary, on: .discover) }, second = Task { await store.load(hailMary, on: .discover) }
+        try await Task.sleep(for: .milliseconds(50))
+        service.release("sites")
+        await about.value; await first.value; await second.value
+        XCTAssertEqual(service.asked, ["sites", askedTimes]); XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")])
+        XCTAssertEqual(store.reviews(for: hailMary)?.ratings.count, 1)
+        XCTAssertFalse(store.isLoading(hailMary, on: .about)); XCTAssertFalse(store.isLoading(hailMary, on: .discover))
+    }
+
+    func testAboutDoesNotWaitForTheTimesDiscoverIsAsking() async throws {
+        let service = RecordingReviews(); service.links = .success([link("a")])
+        service.hold("Times")
+        let store = BookReviewStore(defaults: defaults(), service: service, nytKey: { "nyt-key" })
+        let discover = Task { await store.load(hailMary, on: .discover) }
+        try await eventually { service.asked.contains(askedTimes) }
+        let about = expectation(description: "About this book has its scores")
+        Task { await store.load(hailMary, on: .about); about.fulfill() }
+        await fulfillment(of: [about], timeout: 2)
+        XCTAssertEqual(store.reviews(for: hailMary)?.ratings.count, 1)
+        XCTAssertFalse(store.isLoading(hailMary, on: .about)); XCTAssertTrue(store.isLoading(hailMary, on: .discover))
+        // Its Try again meanwhile asks the sites, and neither answer loses the other's part.
+        service.sites.ratings = [BookRating(site: .douban, score: "8.9", stars: 4.45, count: "10 ratings")]
+        await store.load(hailMary, on: .about, force: true)
+        service.release("Times"); await discover.value
+        XCTAssertEqual(service.asked.sorted(), [askedTimes, "sites", "sites"])
+        XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")]); XCTAssertEqual(store.reviews(for: hailMary)?.ratings.map(\.site), [.douban])
+        XCTAssertFalse(store.isLoading(hailMary, on: .discover))
+    }
+
+    func testAnEntryAboutRefreshesKeepsDiscoversLinksForTheirOwnWeek() async {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var clock = start
+        let service = RecordingReviews(); service.links = .success([link("a")])
+        let store = BookReviewStore(defaults: defaults(), service: service, nytKey: { "nyt-key" }, now: { clock })
+        await store.load(hailMary, on: .discover)
+        clock = start.addingTimeInterval(5 * day); await store.load(hailMary, on: .about, force: true)
+        clock = start.addingTimeInterval(6 * day); service.asked = []; await store.load(hailMary, on: .discover)
+        XCTAssertEqual(service.asked, [], "The links have a day left"); XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")])
+        // The links' week ends before that of the scores: only the Times is asked.
+        clock = start.addingTimeInterval(8 * day); service.links = .success([link("b")])
+        await store.load(hailMary, on: .about); XCTAssertEqual(service.asked, [])
+        await store.load(hailMary, on: .discover)
+        XCTAssertEqual(service.asked, [askedTimes]); XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("b")])
+        // Both weeks are over: About this book looks the scores up and leaves the links for Discover.
+        clock = start.addingTimeInterval(20 * day); service.asked = []
+        await store.load(hailMary, on: .about)
+        XCTAssertEqual(service.asked, ["sites"]); XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("b")])
+        await store.load(hailMary, on: .discover); XCTAssertEqual(service.asked, ["sites", askedTimes])
+    }
+
+    func testATimesFailureIsDiscoversAloneAndOnlyTheTimesIsAskedAgain() async {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var clock = start
+        let service = RecordingReviews(); service.links = .failure(.unavailable)
+        let store = BookReviewStore(defaults: defaults(), service: service, nytKey: { "nyt-key" }, now: { clock })
+        await store.load(hailMary, on: .discover)
+        XCTAssertEqual(store.reviews(for: hailMary)?.unavailable(on: .discover), [.nyt]); XCTAssertEqual(store.reviews(for: hailMary)?.unavailable(on: .about), [])
+        service.asked = []
+        clock = start.addingTimeInterval(2 * 3_600); await store.load(hailMary, on: .about)
+        clock = start.addingTimeInterval(6 * day); await store.load(hailMary, on: .about)
+        XCTAssertEqual(service.asked, [], "About this book keeps its week")
+        // Discover asks the Times again after an hour, and at once with Try again.
+        await store.load(hailMary, on: .discover); XCTAssertEqual(service.asked, [askedTimes])
+        await store.load(hailMary, on: .discover); XCTAssertEqual(service.asked, [askedTimes], "Not again within the hour")
+        // About this book's own lookup does not make Discover forget that the Times failed.
+        await store.load(hailMary, on: .about, force: true); XCTAssertEqual(store.reviews(for: hailMary)?.unavailable(on: .discover), [.nyt])
+        service.asked = []; service.links = .success([link("a")])
+        await store.load(hailMary, on: .discover, force: true)
+        XCTAssertEqual(service.asked, [askedTimes]); XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")])
+        XCTAssertEqual(store.reviews(for: hailMary)?.unavailable, [])
+        // A failure later keeps the links it gave before.
+        clock = start.addingTimeInterval(30 * day); service.links = .failure(.unavailable)
+        await store.load(hailMary, on: .discover)
+        XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")]); XCTAssertEqual(store.reviews(for: hailMary)?.unavailable, [.nyt])
+    }
+
+    func testAnEntryFromAnOlderVersionStillLoadsAndCountsAsMadeWithTheTimes() async throws {
+        let saved = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        var clock = saved.addingTimeInterval(day)
+        // As 1.79.0 saved it.
+        let json = #"{"entries":{"isbn:9780593135204":{"ratings":[{"site":"openLibrary","score":"4.5","count":"201 ratings","notes":[]}],"readerReviews":[],"critics":[{"outlet":"The New York Times","byline":"","published":"2021-05-04","summary":"","url":"https://www.nytimes.com/old.html"}],"unavailable":[],"fetchedAt":800000000}},"summaries":{}}"#
+        let defaults = defaults(); defaults.set(Data(json.utf8), forKey: BookReviewStore.cacheKey)
+        let service = RecordingReviews(); service.links = .success([link("a")])
+        let store = BookReviewStore(defaults: defaults, service: service, nytKey: { "nyt-key" }, now: { clock })
+        XCTAssertEqual(store.reviews(for: hailMary)?.critics.count, 1)
+        await store.load(hailMary, on: .about); await store.load(hailMary, on: .discover)
+        XCTAssertEqual(service.asked, [], "Its week is not over")
+        clock = saved.addingTimeInterval(8 * day); await store.load(hailMary, on: .about)
+        XCTAssertEqual(service.asked, ["sites"]); XCTAssertEqual(store.reviews(for: hailMary)?.critics.first?.url.lastPathComponent, "old.html")
+        await store.load(hailMary, on: .discover)
+        XCTAssertEqual(service.asked, ["sites", askedTimes]); XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")])
+    }
+
+    func testTheTimesIsAskedOnlyWithAKeyAnISBNAndABookThatIsNotChinese() async {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var clock = start, key: String? = nil
+        let service = RecordingReviews(); service.links = .success([link("a")])
+        let store = BookReviewStore(defaults: defaults(), service: service, nytKey: { key }, now: { clock })
+        await store.load(hailMary, on: .discover); key = "  "; await store.load(hailMary, on: .discover)
+        XCTAssertEqual(service.asked, ["sites"])
+        // A key saved later brings the links to a book already looked up.
+        key = " nyt-key\n"; await store.load(hailMary, on: .discover)
+        XCTAssertEqual(service.asked, ["sites", askedTimes])
+        await store.load(BookReviewQuery(title: "三体", author: "刘慈欣", isbns: ["9787536692930"]), on: .discover)
+        await store.load(BookReviewQuery(title: "Dune", author: "Frank Herbert"), on: .discover)
+        XCTAssertEqual(service.asked, ["sites", askedTimes, "sites", "sites"])
+        // Without the key, the links go when their week is over, though About this book has new scores.
+        key = nil; service.asked = []
+        clock = start.addingTimeInterval(6 * day); await store.load(hailMary, on: .about, force: true); await store.load(hailMary, on: .discover)
+        XCTAssertEqual(store.reviews(for: hailMary)?.critics, [link("a")])
+        clock = start.addingTimeInterval(8 * day); await store.load(hailMary, on: .discover)
+        XCTAssertEqual(service.asked, ["sites"]); XCTAssertEqual(store.reviews(for: hailMary)?.critics, [])
     }
 }

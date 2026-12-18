@@ -27,17 +27,17 @@ struct BookReviewsSection: View {
         }
         .padding(Self.padding).frame(maxWidth: .infinity, alignment: .leading).background(theme.surface, in: .rect(cornerRadius: 18))
         .accessibilityElement(children: .contain).accessibilityIdentifier("bookReviewsSection")
-        .task(id: ready ? query.key : "") { if ready { await reviews.load(query) } }
+        .task(id: ready ? query.key : "") { if ready { await reviews.load(query, on: .discover) } }
     }
 
     @ViewBuilder private var status: some View {
-        if reviews.isLoading(query) && (entry == nil || entry?.unavailable.isEmpty == false) {
+        if reviews.isLoading(query, on: .discover) && (entry.map { !$0.unavailable.isEmpty || onlyListed($0) } ?? true) {
             ProgressView("Looking for ratings and reviews…").font(.subheadline).accessibilityIdentifier("bookReviewsLoading")
         } else if let entry, !entry.unavailable.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(ListFormatter.localizedString(byJoining: entry.unavailable.map(\.title))) didn’t answer this time.")
                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("bookReviewsUnavailable")
-                Button("Try again") { Task { await reviews.load(query, force: true) } }
+                Button("Try again") { Task { await reviews.load(query, on: .discover, force: true) } }
                     .font(.footnote.weight(.semibold)).accessibilityIdentifier("retryBookReviews")
             }
         } else if let entry, onlyListed(entry) {

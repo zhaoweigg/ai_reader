@@ -214,6 +214,7 @@ struct BookAboutView: View {
     private func scoresSection(_ book: Book) -> some View {
         let query = query(book)
         let entry = detailsSettled ? reviews.reviews(for: query) : nil
+        let unavailable = entry?.unavailable(on: .about) ?? []
         return VStack(alignment: .leading, spacing: 10) {
             Text("Scores").font(.headline).accessibilityAddTraits(.isHeader)
             note("Leaf automatically looks up ratings using this book’s ISBN or its title and author. Sources include Open Library, 豆瓣 and 微信读书.")
@@ -221,26 +222,26 @@ struct BookAboutView: View {
             if let entry, !entry.ratings.isEmpty {
                 BookRatingCards(ratings: entry.ratings, edge: 16)
             }
-            if !detailsSettled || reviews.isLoading(query) && (entry == nil || entry?.unavailable.isEmpty == false) {
+            if !detailsSettled || reviews.isLoading(query, on: .about) && (entry == nil || !unavailable.isEmpty) {
                 ProgressView("Looking for scores…").font(.subheadline).accessibilityIdentifier("aboutScoresLoading")
             } else if let entry {
-                if !entry.unavailable.isEmpty {
+                if !unavailable.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        note("\(ListFormatter.localizedString(byJoining: entry.unavailable.map(\.title))) didn’t answer this time.")
+                        note("\(ListFormatter.localizedString(byJoining: unavailable.map(\.title))) didn’t answer this time.")
                             .accessibilityIdentifier("aboutScoresUnavailable")
-                        Button("Try again") { Task { await reviews.load(query, force: true) } }
+                        Button("Try again") { Task { await reviews.load(query, on: .about, force: true) } }
                             .font(.footnote.weight(.semibold)).accessibilityIdentifier("retryAboutScores")
                     }
                 } else if entry.ratings.isEmpty {
                     note(query.isbns.isEmpty ? "No site has scores for this title and author." : "No site has scores for this edition.")
                         .accessibilityIdentifier("aboutScoresEmpty")
                 }
-                if !entry.ratings.isEmpty || !entry.unavailable.isEmpty { matchNote(query) }
+                if !entry.ratings.isEmpty || !unavailable.isEmpty { matchNote(query) }
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(theme.surface, in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .contain)
-        .task(id: detailsSettled ? query.key : "") { if detailsSettled { await reviews.load(query) } }
+        .task(id: detailsSettled ? query.key : "") { if detailsSettled { await reviews.load(query, on: .about) } }
     }
 
     /// How the scores were matched to this book, so a title match is not taken for this edition.

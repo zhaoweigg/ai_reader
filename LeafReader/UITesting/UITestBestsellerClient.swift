@@ -17,8 +17,9 @@ actor UITestBestsellerClient: BestsellerServing {
         }
     }
     nonisolated static func samples(_ genre: BestsellerGenre = .nonfiction) -> [BestsellerBook] {
+        let first = UITesting.flag(.bestsellersAboutBook) ? ("The Keeper's Log", "Leaf Fixtures", "9780306406157") : ("Simply Ina", "Ina Garten", "9780593234174")
         let rows: [(String, String, String)] = genre == .nonfiction ? [
-            ("Simply Ina", "Ina Garten", "9780593234174"), ("The American Way of Killing", "Malcolm Gladwell", "9780316603782"),
+            first, ("The American Way of Killing", "Malcolm Gladwell", "9780316603782"),
             ("Blockers", "Michael Lewis", "9781324131656"), ("Abandoning a Cat", "Haruki Murakami", "9798217208692"),
             ("The Rush", "Nathaniel Philbrick", "9780525562238"), ("Sleeping Beauties", "David Byrne", "9780593655276")
         ] : [

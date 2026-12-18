@@ -5,7 +5,7 @@ import XCTest
 final class BookAboutUITests: XCTestCase {
     @MainActor private func launch(finishedFixture: Bool = false, reviewsFailure: Bool = false, largeType: Bool = false,
                                    theme: String? = nil, testID: String = UUID().uuidString,
-                                   sharePasteProbe: Bool = false) -> XCUIApplication {
+                                   sharePasteProbe: Bool = false, onDiscover: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if largeType { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"] }
@@ -21,6 +21,10 @@ final class BookAboutUITests: XCTestCase {
             app.launchEnvironment["LEAF_UI_ABOUT_FINISHED"] = "1"
         }
         if reviewsFailure { app.launchEnvironment["LEAF_UI_BOOK_REVIEWS_FAILURE"] = "1" }
+        if onDiscover {
+            app.launchEnvironment["LEAF_UI_BESTSELLERS_MOCK"] = "1"
+            app.launchEnvironment["LEAF_UI_BESTSELLERS_ABOUT_BOOK"] = "1"
+        }
         if sharePasteProbe { app.launchEnvironment["LEAF_UI_BOOK_SHARE_PASTE_PROBE"] = "1" }
         app.launch()
         XCTAssertTrue(app.buttons["openLibraryChat"].waitForExistence(timeout: 10))
@@ -59,6 +63,17 @@ final class BookAboutUITests: XCTestCase {
             let start = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)), withVelocity: .default, thenHoldForDuration: 0.1)
         }
+    }
+
+    /// Scrolls Discover, or a book page on it, until `element` is clear of the bars.
+    @MainActor private func revealOnDiscover(_ element: XCUIElement, app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "Missing \(element.identifier)")
+        for _ in 0..<10 {
+            let middle = element.frame.midY, viewport = app.leafContentViewport
+            if middle > viewport.minY + 12, middle < viewport.maxY - 12 { return }
+            app.leafDragContent(up: middle >= viewport.maxY - 12, in: app.scrollViews.containing(.any, identifier: element.identifier).firstMatch)
+        }
+        XCTFail("\(element.identifier) at \(element.frame) is not in view \(app.leafContentViewport)")
     }
 
     @MainActor func testAboutAFinishedBookShowsItsDescriptionAndScoresAndKeepsAPrivateVerdict() {
@@ -276,6 +291,51 @@ final class BookAboutUITests: XCTestCase {
         let rating = app.descendants(matching: .any)["bookRating-openLibrary"]
         reveal(rating, app: app)
         capture("About rating after retry, large text, Night")
+    }
+
+    /// The same book on both pages: only Discover asks The New York Times, so only Discover
+    /// can say that it did not answer, and Discover still has its links when About came first.
+    @MainActor func testTheTimesIsDiscoversAloneForABookOpenedOnBothPages() {
+        continueAfterFailure = false
+        let app = launch(finishedFixture: true, reviewsFailure: true, onDiscover: true)
+        openAbout("The Keeper's Log", app: app)
+        let unavailable = app.staticTexts["aboutScoresUnavailable"]
+        reveal(unavailable, app: app)
+        XCTAssertEqual(unavailable.label, "Open Library didn’t answer this time.")
+        let retry = app.buttons["retryAboutScores"]
+        reveal(retry, app: app); tapVisibleCentre(of: retry, in: app)
+        let rating = app.descendants(matching: .any)["bookRating-openLibrary"]
+        XCTAssertTrue(rating.waitForExistence(timeout: 10)); reveal(rating, app: app)
+        closeAbout(app)
+
+        // Discover shows the kept score and asks the Times, which fails the first time.
+        app.selectTab("Discover")
+        app.leafChooseDiscoverList("indie")
+        let row = app.buttons["bestsellerBook-indie-nonfiction-1"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); revealOnDiscover(row, app: app); row.leafTapVisible(in: app)
+        XCTAssertEqual(app.staticTexts["bestsellerDetailTitle"].label, "The Keeper's Log")
+        let failed = app.staticTexts["bookReviewsUnavailable"]
+        revealOnDiscover(failed, app: app)
+        XCTAssertEqual(failed.label, "The New York Times didn’t answer this time.")
+        XCTAssertTrue(app.descendants(matching: .any)["bookRating-openLibrary"].exists)
+        capture("Discover page: the Times did not answer")
+
+        // About this book says nothing of it.
+        app.selectTab("Library")
+        openAbout("The Keeper's Log", app: app)
+        reveal(rating, app: app); reveal(app.descendants(matching: .any)["aboutScoresMatch"], app: app)
+        XCTAssertFalse(unavailable.exists); XCTAssertFalse(retry.exists)
+        capture("About this book: no word of the Times")
+        closeAbout(app)
+
+        // Try again on Discover brings the link.
+        app.selectTab("Discover")
+        let again = app.buttons["retryBookReviews"]
+        revealOnDiscover(again, app: app); again.leafTapVisible(in: app)
+        let critic = app.descendants(matching: .any).matching(identifier: "bookCriticReview-0").firstMatch
+        XCTAssertTrue(critic.waitForExistence(timeout: 10)); revealOnDiscover(critic, app: app)
+        XCTAssertTrue(critic.label.contains("The New York Times"), critic.label)
+        capture("Discover page: the Times link")
     }
 
     @MainActor func testAboutSaysWhatIsMissingAndOffersNoVerdictBeforeTheEndAtLargeTextInNight() {
