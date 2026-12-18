@@ -292,6 +292,7 @@ struct PDFBookSurface: UIViewRepresentable {
         (view as? ReaderPDFView)?.selectionHooks = ReaderSelectionHooks()
         (view as? ReaderPDFView)?.afterInitialLayout = nil
         (view as? ReaderPDFView)?.moveForReader = nil
+        (view as? ReaderPDFView)?.stopReadingPictures()
         view.document = nil
         if coordinator.model.pdfView === view { coordinator.model.pdfView = nil }
     }
@@ -307,6 +308,7 @@ struct PDFBookSurface: UIViewRepresentable {
             // A PDF can become ready synchronously. Publish that state after SwiftUI
             // has installed the surface and the reader's readiness observers.
             openTask = Task { @MainActor [weak self, weak view] in
+                await PDFPictureReader.check()
                 guard !Task.isCancelled, let self, let view else { return }
                 self.model.configurePDF(view, url: url)
             }
@@ -357,6 +359,7 @@ struct PDFBookSurface: UIViewRepresentable {
                         guard let self, let view, self.model.pdfView === view else { return }
                         self.model.synchronizeAnnotations()
                         (view as? ReaderPDFView)?.positionPortionCue()
+                        (view as? ReaderPDFView)?.readPictures()
                     }
                 })
             }

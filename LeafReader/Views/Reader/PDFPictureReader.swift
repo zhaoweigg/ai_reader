@@ -1,0 +1,105 @@
+import PDFKit
+import UIKit
+
+/// Keeps the lines of a PDF's pages, and still lets iOS read the pages that are only pictures.
+///
+/// PDFKit looks at every page it shows, for two things: text in a picture of a page, and tables.
+/// Where it finds a table, such as a contents page, it lays the text of that page out again, and
+/// the letters of the table lose their line and place until the file is opened again: a held row
+/// then selects pages of text, and Listen marks one letter. PDFView starts this when it hears its
+/// own `PDFViewVisiblePagesChanged`, so `ReaderPDFView` stops listening to that. Pages that are
+/// only pictures are then read here, one at a time, by a view that is never on the screen.
+///
+/// Apple does not document any of this. `PDFPageLinesTests` fails when a new iOS does it another
+/// way, and `works()` asks the iOS that Leaf runs on before a PDF is opened this way.
+@MainActor final class PDFPictureReader {
+    private lazy var view = Self.makeView()
+    private var looked: Set<Int> = []
+    private var reading: Task<Void, Never>?
+
+    static func makeView() -> PDFView {
+        let view = PDFView(frame: CGRect(x: 0, y: 0, width: 200, height: 280))
+        view.displayMode = .singlePage
+        view.autoScales = true
+        return view
+    }
+
+    /// Reads the pages that show and are only pictures. Each page is looked at once.
+    func look(at book: PDFView) {
+        guard reading == nil else { return }
+        reading = Task { [weak self, weak book] in
+            while !Task.isCancelled, let book, let page = self?.next(in: book) {
+                if !page.hasText, let view = self?.view { _ = await Self.read(page, in: view) }
+            }
+            if !Task.isCancelled { self?.reading = nil }
+        }
+    }
+    func stop() { reading?.cancel() }
+
+    private func next(in book: PDFView) -> PDFPage? {
+        guard let document = book.document else { return nil }
+        return book.visiblePages.first { looked.insert(document.index(for: $0)).inserted }
+    }
+
+    /// The view gets a copy of the page in a document of its own, so it shows no other page of the
+    /// book. The copy and the page share their text: what iOS reads on one is there on the other.
+    private static func read(_ page: PDFPage, in view: PDFView, seconds: Double = 3) async -> Bool {
+        guard let copy = page.copy() as? PDFPage else { return false }
+        let alone = PDFDocument()
+        alone.insert(copy, at: 0)
+        view.document = alone
+        view.layoutIfNeeded()
+        defer { view.document = nil }
+        let end = ContinuousClock.now + .seconds(seconds)
+        while !page.hasText, ContinuousClock.now < end {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
+        }
+        return page.hasText
+    }
+
+    // MARK: Whether this iOS does it this way
+
+    private static let key = "pdf.readsPicturesOn"
+    private static var asking: Task<Void, Never>?
+    /// This iOS has shown that a page that is only a picture gets its text from here.
+    static var works: Bool { UserDefaults.standard.string(forKey: key) == ProcessInfo.processInfo.operatingSystemVersionString }
+
+    /// Asks once for each version of iOS, with a page made here, and waits a moment for the answer.
+    /// Until the answer is yes, PDFs open the way iOS does it by itself.
+    static func check() async {
+        guard !works else { return }
+        let question = asking ?? Task {
+            if let page = PDFDocument(data: picture())?.page(at: 0), await read(page, in: makeView(), seconds: 10) {
+                UserDefaults.standard.set(ProcessInfo.processInfo.operatingSystemVersionString, forKey: key)
+            }
+            asking = nil
+        }
+        asking = question
+        let end = ContinuousClock.now + .seconds(3)
+        while asking != nil, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+    private static func picture() -> Data {
+        let paper = CGRect(x: 0, y: 0, width: 420, height: 595)
+        let image = UIGraphicsImageRenderer(bounds: paper).image { context in
+            UIColor.white.setFill(); context.fill(paper)
+            for line in 0..<8 {
+                ("The quiet harbor in the morning" as NSString).draw(at: CGPoint(x: 40, y: 60 + CGFloat(line) * 40),
+                    withAttributes: [.font: UIFont.systemFont(ofSize: 20), .foregroundColor: UIColor.black])
+            }
+        }
+        return UIGraphicsPDFRenderer(bounds: paper).pdfData { $0.beginPage(); image.draw(in: paper) }
+    }
+}
+
+extension PDFPage {
+    /// A page that is only a picture has no text until iOS has read it.
+    var hasText: Bool { numberOfCharacters > 0 && string?.contains { !$0.isWhitespace } == true }
+}
+
+extension PDFDocument {
+    /// Looks at a few pages: the one the book opens at, the first, the middle and the last. A book
+    /// that is only scans has no text on any of them.
+    func hasText(openingAt index: Int) -> Bool {
+        [index, 0, pageCount / 2, pageCount - 1].contains { (0..<pageCount).contains($0) && page(at: $0)?.hasText == true }
+    }
+}
