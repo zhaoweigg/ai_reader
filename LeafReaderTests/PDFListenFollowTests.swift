@@ -742,4 +742,93 @@ final class PDFListenFollowTests: XCTestCase {
             picture.name = "Highlight of the first order, \(name)"; picture.lifetime = .keepAlways; add(picture)
         }
     }
+
+    private static func scan(_ seed: Int) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 840, height: 1190)).image { context in
+            UIColor.white.setFill(); context.fill(CGRect(x: 0, y: 0, width: 840, height: 1190))
+            for (index, line) in PlainPDF.prose(page: seed, lines: 12, width: 34).enumerated() {
+                (line as NSString).draw(at: CGPoint(x: 80, y: 100 + CGFloat(index) * 60), withAttributes: [.font: UIFont.systemFont(ofSize: 34)]) }
+        }
+    }
+    /// Page 1 and 3 are scans, page 2 and 4 contents pages.
+    private static func mixed() -> Data {
+        UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 420, height: 595)).pdfData { context in
+            for page in 1...4 {
+                context.beginPage()
+                if page % 2 == 1 { scan(page).draw(in: CGRect(x: 0, y: 0, width: 420, height: 595)); continue }
+                ("Contents" as NSString).draw(at: CGPoint(x: 40, y: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 22)])
+                for index in 0..<16 {
+                    ("Chapter \(index + 1)  The long sand" as NSString).draw(at: CGPoint(x: 40, y: 98 + CGFloat(index) * 28), withAttributes: [.font: UIFont.systemFont(ofSize: 12)])
+                    ("\(index * 13 + page)" as NSString).draw(at: CGPoint(x: 360, y: 98 + CGFloat(index) * 28), withAttributes: [.font: UIFont.systemFont(ofSize: 12)])
+                }
+            }
+        }
+    }
+    private static func unhook(_ view: PDFView) { NotificationCenter.default.removeObserver(view, name: .PDFViewVisiblePagesChanged, object: view) }
+
+    /// The view asks for the analysis through its own notice. Without that, what is kept and what is lost?
+    func testProbeUnhook() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func file(_ name: String, _ data: Data) throws -> URL { let url = folder.appendingPathComponent(name + ".pdf"); try data.write(to: url); return url }
+        func state(_ document: PDFDocument) -> String { (0..<min(4, document.pageCount)).map { index in document.page(at: index).map { "p\(index + 1) \($0.numberOfCharacters) letters, lost \(Self.lost($0))" } ?? "" }.joined(separator: "; ") }
+
+        // The order of the letters, on the pages of the earlier notes.
+        let names = ["The long sand", "The old pier", "Two boats on their sides", "A dog after the gulls", "The first of the fishermen", "His lamp still lit", "A sign of rain", "The harbor wall"]
+        let earlier = (1...4).map { page in [PlainPDF.Line(text: "Contents", y: 60, size: 22)] + (0..<16).flatMap { index in
+            [PlainPDF.Line(text: "Chapter \(index + 1)  \(names[(index * 3 + page) % names.count])", y: 110 + CGFloat(index) * 28, size: 12),
+             PlainPDF.Line(text: "\(index * 13 + page)", x: 360, y: 110 + CGFloat(index) * 28, size: 12)] } }
+        let alike = (1...3).map { page in (1...14).map { "Page \(page), line \($0), by the sea." } }
+        for (name, data) in [("earlier contents", PlainPDF.data(earlier)), ("lines alike", PlainPDF.data(alike, fontSize: 20, top: 44, spacing: 40))] {
+            let url = try file(name, data), document = try XCTUnwrap(PDFDocument(url: url)), unseen = try XCTUnwrap(PDFDocument(url: url))
+            let first = document.page(at: 0)?.string ?? "", view = try plain(document)
+            try await Task.sleep(for: .seconds(3))
+            let page = try XCTUnwrap(document.page(at: 0)), copy = try XCTUnwrap(unseen.page(at: 0)), now = page.string ?? ""
+            print("ORDER \(name): lost \(Self.lost(page)); text as before \(now == first), as a copy's \(now == copy.string), later copy's as before \(copy.string == first)")
+            if now != first { print("ORDER \(name) before <<\(first.prefix(220).replacingOccurrences(of: "\n", with: "|"))>> after <<\(now.prefix(220).replacingOccurrences(of: "\n", with: "|"))>>") }
+            var wrong = 0, moved = 0, sample = ""
+            for index in 0..<(now as NSString).length {
+                let range = NSRange(location: index, length: 1), here = page.selection(for: range)?.string, there = copy.selection(for: range)?.string
+                if here != there { wrong += 1; if sample.isEmpty { sample = "\(index): '\(here ?? "nil")' for '\(there ?? "nil")'" } }
+                if abs(page.characterBounds(at: index).midX - copy.characterBounds(at: index).midX) > 1 { moved += 1 }
+            }
+            let some = NSRange(location: 160, length: 24)
+            print("ORDER \(name): letters that differ from a copy's \(wrong) \(sample), characterBounds that differ \(moved); 160+24 is '\(page.selection(for: some)?.string ?? "nil")' shown, '\(copy.selection(for: some)?.string ?? "nil")' in a copy, '\((now as NSString).substring(with: some))' in the text")
+            withExtendedLifetime(view) {}
+        }
+
+        // Without the notice.
+        for (name, data) in [("contents", Self.contents()), ("mixed", Self.mixed())] {
+            for off in [false, true] {
+                let document = try XCTUnwrap(PDFDocument(url: file(name + (off ? "1" : "0"), data))), view = try plain(document) { if off { Self.unhook($0) } }
+                try await Task.sleep(for: .seconds(3))
+                print("UNHOOK \(name), \(off ? "without" : "with") the notice, page 1 shown: \(state(document))")
+                if let last = document.page(at: 2) { view.go(to: last) }
+                try await Task.sleep(for: .seconds(3))
+                print("UNHOOK \(name), \(off ? "without" : "with") the notice, page 3 shown: \(state(document))")
+                if off, let page = document.page(at: name == "contents" ? 0 : 1) {
+                    let at = CGPoint(x: 110, y: 595 - 110 + 4)
+                    print("UNHOOK \(name): word at a point '\(page.selectionForWord(at: at)?.string ?? "nil")', line '\(page.selectionForLine(at: at)?.string ?? "nil")'")
+                }
+            }
+        }
+        // A scan read on its own, by a view that is not on the screen and shows that page alone.
+        for way in ["same document", "page copied"] {
+            let document = try XCTUnwrap(PDFDocument(url: file("helped " + way, Self.mixed()))), view = try plain(document) { Self.unhook($0) }
+            try await Task.sleep(for: .seconds(1))
+            let offset = view.currentDestination?.point, helper = PDFView(frame: CGRect(x: 0, y: 0, width: 200, height: 280))
+            helper.displayMode = .singlePage; helper.autoScales = true
+            if way == "same document" { helper.document = document; if let page = document.page(at: 0) { helper.go(to: page) } }
+            else if let copy = document.page(at: 0)?.copy() as? PDFPage { let alone = PDFDocument(); alone.insert(copy, at: 0); helper.document = alone }
+            helper.layoutIfNeeded()
+            let start = Date(); while (document.page(at: 0)?.numberOfCharacters ?? 0) == 0, Date().timeIntervalSince(start) < 4 { try await Task.sleep(for: .milliseconds(50)) }
+            print("HELPER \(way): after \(Int(Date().timeIntervalSince(start) * 1000)) ms \(state(document)); the helper's own \(helper.document?.page(at: 0)?.numberOfCharacters ?? -1); view at \(String(describing: offset)) then \(String(describing: view.currentDestination?.point)), visible \(view.visiblePages.map { document.index(for: $0) })")
+            helper.document = nil
+            try await Task.sleep(for: .milliseconds(500))
+            print("HELPER \(way), put away: \(state(document)); visible \(view.visiblePages.map { document.index(for: $0) })")
+            let picture = XCTAttachment(image: UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: true) })
+            picture.name = "After the helper, \(way)"; picture.lifetime = .keepAlways; add(picture)
+        }
+    }
 }
