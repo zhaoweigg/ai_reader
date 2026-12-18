@@ -125,7 +125,16 @@ final class ReaderModel: NSObject, ObservableObject {
     /// The first unread PDF page for this sitting, seeded from the library's saved place.
     var pdfPortionReadingIndex = 0
     var spokenHighlightView: ObjectIdentifier?
-    var spokenBottomClearance: CGFloat = 0
+    /// What covers the book from below, and for a PDF from above, while Leaf reads aloud.
+    var spokenBottomClearance: CGFloat = 0 { didSet { applySpokenClearance() } }
+    var spokenTopClearance: CGFloat = 0 { didSet { applySpokenClearance() } }
+    /// The same for the way-back pill over a PDF. It comes and goes by itself.
+    var spokenPillClearance: CGFloat = 0 { didSet { applySpokenClearance() } }
+    private func applySpokenClearance() {
+        guard let view = pdfView as? ReaderPDFView else { return }
+        view.spokenPill = spokenPillClearance
+        view.spokenClearance = UIEdgeInsets(top: spokenTopClearance, left: 0, bottom: spokenBottomClearance, right: 0)
+    }
     private var searchGeneration = UUID().uuidString
     private var lastAutomaticRecovery: Date?
     private var memoryWarningObserver: NSObjectProtocol?
@@ -584,7 +593,8 @@ final class ReaderModel: NSObject, ObservableObject {
         renderedPDFAnnotations = []; renderedPDFPages = []; renderedPDFValues = []
         pdfView = view
         (view as? ReaderPDFView)?.readingClearance = readingClearance
-        (view as? ReaderPDFView)?.followLink = { [weak self, weak view] move in
+        applySpokenClearance()
+        (view as? ReaderPDFView)?.moveForReader = { [weak self, weak view] move in
             guard let self, let view else { return }
             self.movePDF(view, move)
         }

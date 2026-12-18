@@ -18,39 +18,18 @@ struct ReaderAudioPlayer: View {
         let saved: Bool
     }
     @State private var markFeedback: MarkFeedback?
+    @Environment(\.verticalSizeClass) private var height
+    private var isLarge: Bool { textSize.isAccessibilitySize }
+    private var isShort: Bool { height == .compact }
     var body: some View {
         VStack(spacing: 8) {
             if let portion { portionRow(portion) }
-            HStack(spacing: 4) {
-                Button(action: onSettings) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "headphones").foregroundStyle(theme.accent)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(status).font(.caption.weight(.semibold)).lineLimit(session.state == .failed ? 2 : 1).minimumScaleFactor(0.75)
-                            Text(session.passage?.label ?? "Read aloud").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Listening settings").accessibilityValue(session.spokenText).accessibilityIdentifier("listeningSettings")
-                Menu {
-                    ForEach(ListenSpeed.offered, id: \.self) { speed in
-                        Button(ListenSpeed.label(speed)) { session.speed = speed }
-                    }
-                } label: { Text(session.speedLabel).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5).frame(minWidth: 38, minHeight: 44) }
-                    .accessibilityLabel("Playback speed").accessibilityValue(session.speedLabel).accessibilityIdentifier("playbackSpeed")
-                Button { session.previous() } label: { Image(systemName: "backward.end.fill").frame(width: 36, height: 44) }
-                    .disabled(!session.canGoBack).accessibilityLabel("Previous passage").accessibilityIdentifier("audioPrevious")
-                Button { session.togglePlayback() } label: {
-                    if session.state == .loading { ProgressView().frame(width: 40, height: 44) }
-                    else { Image(systemName: session.isPlaying ? "pause.fill" : "play.fill").font(.title3).frame(width: 40, height: 44) }
-                }.disabled(!session.canTogglePlayback)
-                    .accessibilityLabel(session.isPlaying ? "Pause listening" : "Resume listening").accessibilityIdentifier("audioPlayPause")
-                Button { session.next() } label: { Image(systemName: "forward.end.fill").frame(width: 36, height: 44) }
-                    .disabled(session.passage == nil || session.state == .finished || session.state == .loading)
-                    .accessibilityLabel("Next passage").accessibilityIdentifier("audioNext")
-                if !textSize.isAccessibilitySize { markButton }
-                Button { session.stop() } label: { Image(systemName: "xmark").frame(width: 32, height: 44) }
-                    .accessibilityLabel("Stop listening").accessibilityIdentifier("stopListening")
+            // At the accessibility text sizes the status has a row of its own, beside the buttons in landscape.
+            if isLarge, !isShort {
+                settingsButton
+                HStack(spacing: 4) { controls }
+            } else {
+                HStack(spacing: 4) { settingsButton; controls }
             }
             #if DEBUG
             if UITesting.flag(.nowPlaying) {
@@ -62,14 +41,7 @@ struct ReaderAudioPlayer: View {
                     .accessibilityIdentifier("nowPlayingRemotePlay")
             }
             #endif
-            if textSize.isAccessibilitySize {
-                HStack(spacing: 8) {
-                    caption.frame(maxWidth: .infinity, alignment: .leading)
-                    markButton
-                }
-            } else {
-                caption.frame(maxWidth: .infinity, alignment: .leading)
-            }
+            caption.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
@@ -85,6 +57,65 @@ struct ReaderAudioPlayer: View {
             markFeedback = nil
         }
     }
+    private var settingsButton: some View {
+        Button(action: onSettings) {
+            HStack(spacing: 8) {
+                Image(systemName: "headphones").dynamicTypeSize(...Self.largestSymbol).foregroundStyle(theme.accent)
+                if isLarge {
+                    HStack(spacing: 8) {
+                        statusText.layoutPriority(1)
+                        passageLabel
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 2) { statusText; passageLabel }
+                }
+                Spacer(minLength: 0)
+            }.frame(minHeight: isLarge ? 44 : nil).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("Listening settings").accessibilityValue(session.spokenText).accessibilityIdentifier("listeningSettings")
+    }
+    private var statusText: some View {
+        Text(status).font(.caption.weight(.semibold)).lineLimit(session.state == .failed ? 2 : 1).minimumScaleFactor(0.75)
+    }
+    private var passageLabel: some View {
+        Text(session.passage?.label ?? "Read aloud").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+    }
+    @ViewBuilder private var controls: some View {
+        Menu {
+            ForEach(ListenSpeed.offered, id: \.self) { speed in
+                Button(ListenSpeed.label(speed)) { session.speed = speed }
+            }
+        } label: { Text(session.speedLabel).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5).frame(minWidth: isLarge ? 44 : 38, minHeight: 44) }
+            .layoutPriority(isLarge ? 1 : 0)
+            .accessibilityLabel("Playback speed").accessibilityValue(session.speedLabel).accessibilityIdentifier("playbackSpeed")
+        Button { session.previous() } label: { symbol("backward.end.fill", width: 36) }
+            .disabled(!session.canGoBack).accessibilityLabel("Previous passage").accessibilityIdentifier("audioPrevious")
+        Button { session.togglePlayback() } label: {
+            if session.state == .loading { sized(ProgressView(), width: 40) }
+            else { symbol(session.isPlaying ? "pause.fill" : "play.fill", width: 40, font: .title3) }
+        }.disabled(!session.canTogglePlayback)
+            .accessibilityLabel(session.isPlaying ? "Pause listening" : "Resume listening").accessibilityIdentifier("audioPlayPause")
+        Button { session.next() } label: { symbol("forward.end.fill", width: 36) }
+            .disabled(session.passage == nil || session.state == .finished || session.state == .loading)
+            .accessibilityLabel("Next passage").accessibilityIdentifier("audioNext")
+        Button(action: mark) { symbol("highlighter", width: 44) }
+            .disabled(session.markPosition == nil)
+            .accessibilityLabel("Mark this sentence")
+            .accessibilityHint("Saves a highlight in Saved, under Highlights & notes, and in the Bookmarks tab.")
+            .accessibilityIdentifier("markSpokenSentence")
+        Button { session.stop() } label: { symbol("xmark", width: 32) }
+            .accessibilityLabel("Stop listening").accessibilityIdentifier("stopListening")
+    }
+    /// Symbols stop growing here, so that they stay apart in their 44 points.
+    private static let largestSymbol = DynamicTypeSize.accessibility1
+    private func symbol(_ name: String, width: CGFloat, font: Font? = nil) -> some View {
+        sized(Image(systemName: name).font(font).dynamicTypeSize(...Self.largestSymbol), width: width)
+    }
+    /// A button's room: its own width, or at the accessibility sizes at least 44 points and an equal share of the row.
+    private func sized(_ content: some View, width: CGFloat) -> some View {
+        content
+            .frame(minWidth: isLarge ? 44 : width, maxWidth: !isLarge ? width : isShort ? 52 : .infinity, minHeight: 44, maxHeight: 44)
+            .contentShape(Rectangle())
+    }
     /// Today's stop in the player: paused there with Keep listening; still to come, with
     /// "Pause there" unless the pause was chosen here; or past it. Nothing is spoken about it.
     @ViewBuilder private func portionRow(_ portion: ReaderPortionListen.Status) -> some View {
@@ -94,7 +125,7 @@ struct ReaderAudioPlayer: View {
                 Text("Paused at today's stop").font(.subheadline.weight(.semibold))
                     .accessibilityIdentifier("portionListenStatus")
                 Button(action: onKeepListening) {
-                    Text("Keep listening").font(.headline)
+                    Text("Keep listening").font(.headline).dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(theme.onAccent)
                         .background(theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -103,15 +134,20 @@ struct ReaderAudioPlayer: View {
                 .accessibilityIdentifier("portionKeepListening")
             }
         case .willPause, .pauseThere, .past:
-            HStack(spacing: 8) {
-                Image(systemName: portion == .past ? "checkmark" : "pause.circle")
-                    .foregroundStyle(theme.accent).accessibilityHidden(true)
-                Text(portionText(portion)).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-                    .accessibilityIdentifier("portionListenStatus")
-                Spacer(minLength: 0)
+            let stacks = isLarge && !isShort
+            let row = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            row {
+                HStack(spacing: 8) {
+                    Image(systemName: portion == .past ? "checkmark" : "pause.circle").dynamicTypeSize(...Self.largestSymbol)
+                        .foregroundStyle(theme.accent).accessibilityHidden(true)
+                    Text(portionText(portion)).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                        .accessibilityIdentifier("portionListenStatus")
+                    Spacer(minLength: 0)
+                }
                 if portion == .pauseThere {
                     Button("Pause there", action: onPauseThere)
                         .font(.caption.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         .buttonStyle(.bordered)
                         .frame(minHeight: 44)
                         .accessibilityHint("Listen pauses once at today's stop.")
@@ -128,13 +164,6 @@ struct ReaderAudioPlayer: View {
         case .past: return session.isPlaying ? "Listening · past today's stop" : "Past today's stop"
         }
     }
-    private var markButton: some View {
-        Button(action: mark) { Image(systemName: "highlighter").frame(width: 44, height: 44) }
-            .disabled(session.markPosition == nil)
-            .accessibilityLabel("Mark this sentence")
-            .accessibilityHint("Saves a highlight in Saved, under Highlights & notes, and in the Bookmarks tab.")
-            .accessibilityIdentifier("markSpokenSentence")
-    }
     @ViewBuilder private var caption: some View {
         if let error = session.error {
             VStack(alignment: .leading, spacing: 3) {
@@ -142,12 +171,12 @@ struct ReaderAudioPlayer: View {
                 if session.state == .failed, session.passage == nil {
                     Text("Go to a readable passage and start Listen again.")
                 }
-            }.font(.caption)
+            }.font(.caption).dynamicTypeSize(...DynamicTypeSize.accessibility2) // Whole sentences: the book and the buttons need room too.
         } else if let feedback = markFeedback {
             Label(feedback.title, systemImage: feedback.saved ? "checkmark" : "exclamationmark.circle")
                 .font(.caption).foregroundStyle(feedback.saved ? theme.accent : theme.foreground)
                 .accessibilityIdentifier("spokenMarkFeedback")
-        } else if let passage = session.passage {
+        } else if let passage = session.passage, !(isLarge && portion != nil) { // Today's stop needs the room, and the book marks the line.
             Text(passage.text).font(.caption).lineLimit(1).foregroundStyle(.secondary).accessibilityIdentifier("spokenPassage")
             #if DEBUG
                 // Equal paragraphs still have distinct source locations.
