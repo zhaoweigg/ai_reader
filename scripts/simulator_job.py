@@ -3,8 +3,9 @@
 
 The coordinator assigns leases separately. This runner never writes ownership.
 The shared preference lock protects the read/modify/write across independent jobs.
-Every job's guest audio goes to a muted host output that is not the Mac's default,
-so nothing plays out loud; see `silence_audio`.
+Nothing plays out loud: a job's guest audio goes to a muted host output that is not
+the Mac's default, or, when there is none, audio cases run only on a build that has
+proved its own voice silent; see `silence_audio`.
 """
 import argparse
 import contextlib
@@ -104,17 +105,32 @@ def clipboard_probe_token(spec):
 # output, and restores both at the end. Jobs on several slots share one muted
 # output through a holder count in build/simulator-audio.json next to the
 # registry: the first holder records the original mute, the last one restores it.
+#
+# When no such output exists, nothing on the Mac is touched. An audio case then
+# runs only if Leaf itself is silent in test runs: the source under test has the
+# rule at every place that makes sound, and the built app has just passed
+# SILENCE_PROOF on the leased device. Those cases render speech to memory and
+# play nothing. Anything missing, skipped or failed refuses the job.
 
 APP_BUNDLE = "com.weizhao.leafreader"
 AUDIO_TOOL_SOURCE = Path(__file__).resolve().with_name("simulator_audio.m")
 # Cases that play speech or sound. Class- or target-level identifiers may
 # contain one, so they count as audio too.
-AUDIO_CASE = re.compile(r"Listen|Narrat|Speech|Speak|Voice|Kokoro|NowPlaying|Audio|Sound", re.IGNORECASE)
+AUDIO_CASE = re.compile(r"Listen|Narrat|Speech|Speak|Spoken|Voice|Kokoro|NowPlaying|Player|ReaderControlFrames|Audio|Sound",
+                        re.IGNORECASE)
 SIM_DEFAULT_ROUTE = "__sim__hostUseSystemDefaultDeviceUID"
+SILENCE_RULE = "LeafReader/UITesting/SilentTestAudio.swift"
+SILENCE_PROOF = ["LeafReaderTests/SilentTestAudioTests/" + name for name in (
+    "testListenRendersOnlySilenceInEnglish", "testListenRendersOnlySilenceInChinese",
+    "testVoiceNotesPlayAtVolumeZero", "testTheRuleHoldsInUnitAndUITestsAndNowhereElse")]
+# What the app may make sound with, if it goes through the rule; everything else is unknown to it.
+RULED_SOUND = re.compile(r"\b(?:AVSpeechUtterance|AVAudioPlayer)(?:\.init)?\(")
+OTHER_SOUND = re.compile(r"\b(?:AVPlayer|AVQueuePlayer|AVPlayerItem|AVAudioPlayerNode|AVMIDIPlayer|AVAudioUnitSampler|"
+                         r"AudioServicesPlay\w+|AudioQueueStart|UNNotificationSound|NSSpeechSynthesizer)\b")
 
 
 class AudioRefused(RuntimeError):
-    """An audio case would be audible: no silent, non-default output exists."""
+    """An audio case could be audible: no silent, non-default output, and no proof that Leaf is silent."""
 
 
 def audio_tool():
@@ -204,8 +220,11 @@ def prune_holders(state, outputs):
         record["holders"] = {key: value for key, value in record.get("holders", {}).items()
                              if process_alive(value.get("pid", 0))}
         if not record["holders"]:
-            if uid in present and present[uid].get("mute") is not record.get("original_mute"):
-                set_host_mute(uid, bool(record.get("original_mute")))
+            original = bool(record.get("original_mute"))
+            # An output that has become the Mac's default is never muted, not even to restore it.
+            now_default = uid in present and (present[uid].get("default") or present[uid].get("system_default"))
+            if uid in present and present[uid].get("mute") is not original and not (original and now_default):
+                set_host_mute(uid, original)
             del state["outputs"][uid]
 
 
@@ -254,17 +273,119 @@ def boot_device(device):
     return state
 
 
+def silent_rule_problem(worktree):
+    """Why the source under test may be audible, or None. The lease guard has already
+    proved that the tracked files equal the leased head."""
+    root = Path(worktree)
+    def code(path):  # a commented-out call is not a call
+        text = re.sub(r"/\*.*?\*/", "", (root / path).read_text(encoding="utf-8"), flags=re.DOTALL)
+        return re.sub(r"(?m)(?<!:)//.*$", "", text)
+    listed = subprocess.check_output(["git", "ls-files", "-z", "--", "LeafReader", "LeafReaderTests", "LeafReaderUITests"],
+                                     cwd=root, text=True).split("\0")
+    files = [name for name in listed if name.endswith(".swift")]
+    if SILENCE_RULE not in files:
+        return "this source has no silent test rule (%s)" % SILENCE_RULE
+    ruled = 0
+    for name in files:
+        text = code(name)
+        if name != SILENCE_RULE and OTHER_SOUND.search(text):
+            return "%s makes sound in a way the silent test rule does not cover" % name
+        if name.startswith("LeafReader/"):
+            makers = len(RULED_SOUND.findall(text))
+            ruled += makers
+            if makers > text.count("SilentTestAudio.apply(to:"):
+                return "%s makes sound without the silent test rule" % name
+        elif re.search(r"[sS]ynthesizer\w*(?:\(\))?[?!]?\.speak\(", text) or ("AVAudioPlayer(" in text and ".play()" in text):
+            return "%s plays sound itself, without the silent test rule" % name
+        if name.startswith("LeafReaderUITests/") and "XCUIApplication()" in text and '"--ui-testing"' not in text:
+            return "%s launches Leaf without --ui-testing" % name
+    return None if ruled else "found none of Leaf's sound, so this check is out of date"
+
+
+def xcodebuild_command(spec, result_bundle, tests):
+    command = ["xcodebuild", "test-without-building", "-project", "LeafReader.xcodeproj",
+               "-scheme", "LeafReader", "-destination", "platform=iOS Simulator,id=" + spec["device_uuid"],
+               "-derivedDataPath", spec["derived_data"], "-parallel-testing-enabled", "NO",
+               "-resultBundlePath", str(result_bundle)]
+    return command + ["-only-testing:" + identifier for identifier in tests]
+
+
+def passed_cases(result_bundle):
+    """Target/Class/method of every case that passed, from the result bundle itself."""
+    found = set()
+    def walk(nodes, target):
+        for node in nodes:
+            inside = node["name"] if str(node.get("nodeType", "")).endswith("test bundle") else target
+            if node.get("nodeType") == "Test Case" and node.get("result") == "Passed":
+                found.add("%s/%s" % (inside, node["nodeIdentifier"].removesuffix("()")))
+            walk(node.get("children", []), inside)
+    output = subprocess.check_output(["xcrun", "xcresulttool", "get", "test-results", "tests",
+                                      "--path", str(result_bundle)], text=True, timeout=60)
+    walk(json.loads(output)["testNodes"], None)
+    return found
+
+
+def run_bounded(command, cwd, log, timeout):
+    """The command's exit code, or None after a timeout. Never leaves it running, also on an interrupt."""
+    with open(log, "w") as stream:
+        process = subprocess.Popen(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            return process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return None
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=20)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait(timeout=10)
+
+
+def prove_silent_voice(spec, metadata, evidence):
+    """Run SILENCE_PROOF from the job's own build on its own device, or refuse the job."""
+    worktree = Path(spec["worktree"])
+    result = (worktree / spec["result_bundle"]).with_suffix(".silence.xcresult")
+    log = (worktree / spec["log"]).with_suffix(".silence.log")
+    if result.exists():
+        raise RuntimeError("Silence proof already exists; refusing to overwrite evidence")
+    proof = {"tests": SILENCE_PROOF, "result_bundle": str(result), "log": str(log), "started_at": stamp()}
+    metadata["audio"]["silence_proof"] = proof
+    atomic_json(evidence, metadata)
+    proof["exit"] = run_bounded(xcodebuild_command(spec, result, SILENCE_PROOF), worktree, log, 300)
+    try:
+        proof["passed"] = sorted(passed_cases(result) & set(SILENCE_PROOF))
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        proof["passed"], proof["read_error"] = [], repr(error)
+    proof["finished_at"] = stamp()
+    atomic_json(evidence, metadata)
+    if proof["exit"] != 0 or proof["passed"] != sorted(SILENCE_PROOF):
+        raise AudioRefused("The build under test did not prove its voice silent (exit %s, %d of %d cases passed; see %s). "
+                           "Not running; tell the coordinator."
+                           % (proof["exit"], len(proof["passed"]), len(SILENCE_PROOF), log))
+
+
 def silence_audio(spec, metadata, evidence):
-    """Route the leased device to a muted non-default output. Returns the restore record or None."""
+    """Keep this job silent. Evidence `audio.silenced_by` says how:
+
+    muted_output     the device is routed to a muted non-default output; returns the restore record
+    leaf_test_volume no such output: Leaf plays at volume 0 in tests, proved on this build; returns None
+    """
     holder = spec["lease_id"]
     target, outputs = acquire_silent_output(spec, holder)
     metadata["audio"] = {"host_outputs_before": outputs}
     if target is None:
-        metadata["audio"]["silenced"] = False
+        metadata["audio"].update(silenced=False, silenced_by=None)
         atomic_json(evidence, metadata)
         if job_has_audio_cases(spec):
-            raise AudioRefused("No host output other than the Mac's default can be muted, so an audio case "
-                               "would be audible. Not running; tell the coordinator.")
+            problem = silent_rule_problem(spec["worktree"])
+            if problem:
+                raise AudioRefused("No host output other than the Mac's default can be muted, and %s, so an audio "
+                                   "case could be audible. Not running; tell the coordinator." % problem)
+            prove_silent_voice(spec, metadata, evidence)
+            metadata["audio"].update(silenced=True, silenced_by="leaf_test_volume")
+            atomic_json(evidence, metadata)
         return None
     record = {"output": target["uid"], "output_name": target["name"], "holder": holder}
     metadata["audio"].update(record)
@@ -278,7 +399,7 @@ def silence_audio(spec, metadata, evidence):
         if after.get("output") != target["uid"]:
             raise RuntimeError("Guest audio route did not take: %r" % after)
         record["route_set"] = True
-        metadata["audio"].update(record, silenced=True)
+        metadata["audio"].update(record, silenced=True, silenced_by="muted_output")
         atomic_json(evidence, metadata)
         return record
     except BaseException:
@@ -359,11 +480,7 @@ def main():
     env = os.environ.copy()
     for key, value in spec.get("test_runner_env", {}).items():
         env["TEST_RUNNER_" + key] = value
-    command = ["xcodebuild", "test-without-building", "-project", "LeafReader.xcodeproj",
-               "-scheme", "LeafReader", "-destination", "platform=iOS Simulator,id=" + spec["device_uuid"],
-               "-derivedDataPath", spec["derived_data"], "-parallel-testing-enabled", "NO",
-               "-resultBundlePath", spec["result_bundle"]]
-    command += ["-only-testing:" + identifier for identifier in spec["tests"]]
+    command = xcodebuild_command(spec, spec["result_bundle"], spec["tests"])
     original = None
     original_clipboard = None
     process = None

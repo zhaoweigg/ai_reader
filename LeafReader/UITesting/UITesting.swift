@@ -4,7 +4,8 @@ import Foundation
 /// Launch context for XCUITest runs. Every value is inert unless the app was
 /// launched with `--ui-testing`; Release builds contain none of this.
 enum UITesting {
-    static let isActive = ProcessInfo.processInfo.arguments.contains("--ui-testing")
+    static let launchArgument = "--ui-testing"
+    static let isActive = ProcessInfo.processInfo.arguments.contains(launchArgument)
     /// Per-launch identifier that isolates defaults, Keychain and files between parallel test jobs.
     static var testID: UUID? { environment("LEAF_UI_TEST_ID").flatMap(UUID.init(uuidString:)) }
     /// A launch environment value, only while UI testing.

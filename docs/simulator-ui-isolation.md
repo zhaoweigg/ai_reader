@@ -76,7 +76,7 @@ This runner does not acquire or release ownership. Invoke it from the coordinato
 
 ### Silent audio
 
-Every job is silent. The Mac's default output is often the owner's headphones, and a simulator's audio follows that default unless it is routed elsewhere. Before launching, the runner:
+Every audio job is silent. The Mac's default output is often the owner's headphones, and a simulator's audio follows that default unless it is routed elsewhere. Before launching, the runner:
 
 1. Picks a host output that can be muted and is neither the Mac's default output nor its alert output, preferring the built-in Speakers. Displays without a mute control never qualify.
 2. Mutes it and registers the job as a holder in `build/simulator-audio.json` next to the registry, under `build/simulator-audio.lock`. The first holder records the output's original mute; jobs on other slots share the same muted output. Holders whose runner process has died are dropped, and an output nobody holds gets its original mute back.
@@ -84,7 +84,18 @@ Every job is silent. The Mac's default output is often the owner's headphones, a
 
 While xcodebuild runs, a watcher checks every 2 s. If the muted output becomes the Mac's default or alert output it is unmuted at once; if it is unmuted, disappears, or the device's route moves, the runner stops the app and xcodebuild. At the end the route goes back to its saved value (after the lease guard) and the job leaves the holder list; the last holder restores the original mute. The evidence JSON records `audio`: the outputs before and after, the chosen output, the route before and after, and any guard trip.
 
-When no qualifying output exists (for example the Speakers are the default because headphones disconnected), a job with an audio case is refused before launch with an `AUDIO_REFUSED` event and exit 1: tell the coordinator instead of running it. A case counts as audio when its name matches Listen, narration, speech, voice, Kokoro, Now Playing, audio or sound, or when the job names a whole class or target. A spec can declare `"audio": true` or `false` to override. Jobs without audio cases still run, unrouted, with `audio.silenced` false.
+`audio.silenced_by` in the evidence says which way kept the job silent: `muted_output` for the route and mute above, or `leaf_test_volume` for the fallback below.
+
+When no qualifying output exists (for example the Speakers are the default because headphones disconnected), the runner changes nothing on the Mac: no mute, volume, default output or route. Leaf's own sound is off in test runs instead. `LeafReader/UITesting/SilentTestAudio.swift` sets every Listen utterance and every voice-note player to volume 0 when Leaf runs UI or unit tests; timing and callbacks stay. It is compiled in DEBUG builds only. A job with an audio case then runs only after two checks:
+
+1. The source under test has that rule, and each place in the app that makes an utterance or an audio player applies it. A source without the rule, a sound API the rule does not cover, a test that plays sound itself, or a UI test that launches Leaf without `--ui-testing` refuses the job.
+2. The job's own build passes the four `SilentTestAudioTests` on the leased device. They render the utterances Listen would play to memory, find only zero samples in English and Chinese, and play nothing themselves. `audio.silence_proof` records the exit code, the cases that passed and the result bundle (`<result>.silence.xcresult`). The proof adds one short xcodebuild run before the job's START.
+
+Anything missing, skipped, failed or timed out ends in an `AUDIO_REFUSED` event and exit 1: tell the coordinator instead of running it. So do heads from before the rule. Do not route to a display instead: its output disappears when it sleeps. At volume 0 nobody hears the speech, so such a run shows timing, highlights and position, never how Listen sounds.
+
+When you add a place that makes sound, pass it through `SilentTestAudio.apply` and extend `SilentTestAudioTests`.
+
+A case counts as audio when its name matches Listen, narration, speech, spoken, voice, Kokoro, player, Now Playing, reader control frames, audio or sound, or when the job names a whole class or target. A spec can declare `"audio": true` or `false` to override; declare `true` for a case that uses Listen under another name. Jobs without audio cases still run, unrouted, with `audio.silenced` false.
 
 Only the controlled isolation experiment sets `"clipboard_probe": true` and provides `test_runner_env` with `LEAF_ISOLATION_SLOT`, a shared unique `LEAF_ISOLATION_RUN`, and (for paired runs) `LEAF_ISOLATION_BARRIER`. Ordinary Copy tests leave this option false; their clipboard is not seeded or required to remain unchanged. The clipboard probe restores text only and should run on disposable test simulators, not a clipboard holding non-text data.
 
