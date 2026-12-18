@@ -235,14 +235,45 @@ private actor ListPages: BookListServing {
         let reopened = BookListStore(defaults: d, service: service)
         XCTAssertEqual(reopened.source, .gutenberg)
         await reopened.load()
-        XCTAssertEqual(reopened.books.count, 8)
+        XCTAssertEqual(reopened.books.count, 3)
         let after = await service.offsets
         XCTAssertEqual(after.count, 3)
+        await reopened.loadMore()
+        XCTAssertEqual(reopened.books.map(\.bookID), ["1", "2", "3", "5", "6"])
 
         // A failure keeps the list shown and says why.
         await service.setFailing(true)
         await reopened.load(force: true)
-        XCTAssertEqual(reopened.books.count, 8); XCTAssertEqual(reopened.error, BookListFeedError.maintenance.errorDescription)
+        XCTAssertEqual(reopened.books.count, 5); XCTAssertEqual(reopened.error, BookListFeedError.maintenance.errorDescription)
+    }
+
+    func testBothPaginatedSourcesReloadTheFirstCursorAndKeepLegacyRowsOffline() async throws {
+        for source in [BookListSource.douban, .gutenberg] {
+            let d = defaults(), service = ListPages(), old = BookListStore(defaults: d, service: service)
+            old.show(source)
+            let page = try await service.list(old.selection, offset: 0)
+            d.set(try JSONEncoder().encode([page]), forKey: "booklists.cache.v1")
+            await service.setFailing(true)
+            let offline = BookListStore(defaults: d, service: service)
+            XCTAssertEqual(offline.books, page.books)
+            XCTAssertFalse(offline.canLoadMore)
+            await offline.load()
+            XCTAssertEqual(offline.books, page.books)
+            XCTAssertNotNil(offline.error)
+            await service.setFailing(false)
+            await offline.load()
+            await offline.loadMore()
+            let reopened = BookListStore(defaults: d, service: service)
+            XCTAssertTrue(reopened.canLoadMore)
+            XCTAssertEqual(reopened.selected?.next, 4)
+            XCTAssertEqual(reopened.books.map(\.bookID), ["1", "2", "3"])
+            await reopened.loadMore()
+            await reopened.loadMore()
+            XCTAssertEqual(reopened.books.map(\.bookID), ["1", "2", "3", "5", "6", "9", "10", "11"])
+            XCTAssertFalse(reopened.canLoadMore)
+            let offsets = await service.offsets
+            XCTAssertEqual(offsets, [0, 0, 0, 4, 4, 8])
+        }
     }
 
     func testEachSourceKeepsItsListAndPrizesNeedNoRequest() async {

@@ -35,6 +35,7 @@ enum UITestFlag: String, CaseIterable {
     // Bestsellers
     case bestsellersDisconnected = "LEAF_UI_BESTSELLERS_DISCONNECTED"
     case bestsellersDownloadFailure = "LEAF_UI_BESTSELLERS_DOWNLOAD_FAILURE"
+    case bestsellersEditionCounts = "LEAF_UI_BESTSELLERS_EDITION_COUNTS"
     case bestsellersFeedFailure = "LEAF_UI_BESTSELLERS_FEED_FAILURE"
     case bestsellersMock = "LEAF_UI_BESTSELLERS_MOCK"
     case bestsellersQuota = "LEAF_UI_BESTSELLERS_QUOTA"

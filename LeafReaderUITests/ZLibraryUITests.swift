@@ -997,6 +997,89 @@ final class ZLibraryUITests: XCTestCase {
         expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["Check connection"]); waitForExpectations(timeout: 10)
         return app
     }
+    @MainActor func testWebsiteAddressReceiptAndLogBeforeConnectionCheck() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_ZLIB_MOCK": "1",
+                                 "LEAF_UI_ZLIB_WEBSITE_FIXTURE": "1"]
+        app.launch()
+        openDiscover(app)
+        app.buttons["Z-Library connection"].tap()
+        let address = app.textFields["zlibraryAddress"]
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        address.tap()
+        address.typeText(".test")
+        let save = app.buttons["Save website address"]
+        save.leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["Website address saved"].waitForExistence(timeout: 8))
+        capture("Website address save receipt")
+        address.tap()
+        address.typeText("/invalid")
+        save.leafTapVisible(in: app)
+        XCTAssertTrue(app.staticTexts["Enter an HTTPS website address without a path, port, or sign-in details."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Website address saved"].exists)
+        capture("Invalid website address and validation message")
+
+        app.buttons["Close connection"].tap()
+        app.buttons["Z-Library connection"].tap()
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        XCTAssertEqual(address.value as? String, "https://catalog.example.test")
+        let signIn = app.buttons["zlibrarySignIn"]
+        signIn.leafTapVisible(in: app)
+        XCTAssertTrue(app.webViews.staticTexts["Offline connection fixture"].waitForExistence(timeout: 10))
+        let log = app.buttons["zlibraryWebsiteLog"]
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        capture("Connection website with Website log available before a check")
+        log.tap()
+        XCTAssertTrue(app.staticTexts["zlibraryWebsiteLogText"].waitForExistence(timeout: 5))
+        capture("Website log opened without checking the connection")
+    }
+
+    @MainActor private func revealLibraryCatalogControl(_ control: XCUIElement, near fraction: CGFloat = 0.35,
+                                                         app: XCUIApplication) {
+        XCTAssertTrue(control.waitForExistence(timeout: 10))
+        let target = app.frame.height * fraction
+        for _ in 0..<12 {
+            let distance = target - control.frame.midY
+            if abs(distance) < 45, visibleFrame(of: control, in: app).height >= 25 { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.51, dy: distance < 0 ? 0.50 : 0.28))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: max(-175, min(175, distance)))),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+    }
+
+    @MainActor private func revealLibraryCatalogShelf(_ app: XCUIApplication) {
+        revealLibraryCatalogControl(app.staticTexts["discoverShelfTitle"], app: app)
+    }
+
+    @MainActor func testLibraryDetailAddsFromColdSavedAccount() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"]
+        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_ZLIB_MOCK": "1",
+                                 "LEAF_UI_BESTSELLERS_MOCK": "1", "LEAF_UI_ZLIB_SHELF": "1",
+                                 "LEAF_UI_BESTSELLERS_SLOW_DOWNLOAD": "1"]
+        app.launch()
+        revealLibraryCatalogShelf(app)
+        XCTAssertEqual(app.staticTexts["discoverShelfTitle"].label, "Recommended for you")
+        let shelfBook = app.buttons["discoverShelfBook-best-nonfiction6"]
+        XCTAssertTrue(shelfBook.waitForExistence(timeout: 10))
+        tapVisibleCentre(of: shelfBook, in: app)
+        let add = app.buttons["catalogAddBook"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertEqual(add.label, "Add to library")
+        capture("Library catalog detail before saved-account verification")
+        add.tap()
+        let notice = app.staticTexts["Keep this page open while the book downloads."]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        capture("Library catalog detail during download")
+        // The detail sheet covers the Library tab bar behind it.
+        XCTAssertTrue(app.frame.contains(notice.frame), "The download notice is in the sheet")
+        XCTAssertGreaterThanOrEqual(notice.frame.minY, add.frame.maxY - 1)
+        XCTAssertTrue(app.buttons["catalogViewLibrary"].waitForExistence(timeout: 30))
+    }
+
     // The phone showed a blank sheet, "The website stopped responding" and a disabled Check
     // connection: the page's process had ended and nothing loaded the website again.
     @MainActor func testWebsiteSheetLoadsAgainAfterItsPageStopsAndReloadStartsOver() {
@@ -1340,6 +1423,24 @@ final class ZLibraryUITests: XCTestCase {
         XCTAssertTrue(app.textFields["zlibraryAddress"].waitForExistence(timeout: 5))
         capture("Dusk catalog connection")
     }
+    @MainActor func testLibraryManualCatalogSearchStillWorksWithAnOwnedMatch() {
+        continueAfterFailure = false
+        let app = launch(shelf: true)
+        let search = app.textFields["librarySearch"]
+        revealLibraryCatalogControl(search, app: app)
+        tapVisibleCentre(of: search, in: app)
+        search.typeText("The Art of Noticing")
+        let manual = app.buttons["librarySearchZLibrary"]
+        XCTAssertTrue(manual.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["librarySearchMatch-sample"].exists)
+        revealLibraryCatalogControl(manual, near: 0.33, app: app)
+        capture("Library manual Z-Library search remains available for an owned title")
+        tapVisibleCentre(of: manual, in: app)
+        XCTAssertTrue(app.staticTexts["Search results"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["zlibrarySearchField"].value as? String, "The Art of Noticing")
+        XCTAssertTrue(app.buttons["catalogBook-sample"].waitForExistence(timeout: 10))
+    }
+
     @MainActor func testLibraryShelfSeeAllSearchFallbackRecommendationsAndRelaunch() {
         continueAfterFailure = false
         let app = launch(sceneGeometry: true, shelf: true)
@@ -1347,6 +1448,7 @@ final class ZLibraryUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         XCTAssertEqual(title.label, "Popular on Z-Library")
         let popular = app.buttons["discoverShelfBook-sample2"]
+        revealLibraryCatalogShelf(app)
         XCTAssertTrue(popular.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["addFromZLibrary"].exists)
         XCTAssertTrue(app.buttons["importBooks"].label.contains("Import"))
@@ -1365,8 +1467,9 @@ final class ZLibraryUITests: XCTestCase {
         capture("See all opens Discover popular")
         app.selectTab("Library")
         let field = app.textFields["librarySearch"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText("Coast tides")
+        revealLibraryCatalogControl(field, app: app)
+        tapVisibleCentre(of: field, in: app)
+        field.typeText("Coast tides")
         // Typing keeps the field on screen; the shelves stay above it.
         assertOnScreen(field, in: app, "The library search field stays on screen while typing")
         XCTAssertGreaterThan(field.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)

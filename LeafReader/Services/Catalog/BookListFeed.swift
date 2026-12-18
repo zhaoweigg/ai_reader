@@ -88,6 +88,7 @@ enum BookListChart: String, CaseIterable, Codable, Identifiable {
     }
     /// Prize lists are carried in the app; they change once a year.
     var isBundled: Bool { source == .prizes }
+    var isPageable: Bool { source == .douban || source == .gutenberg }
 }
 
 /// The Apple Books stores Leaf offers. Apple publishes no chart for the China store.
@@ -230,7 +231,7 @@ protocol BookListServing {
 /// Reads one public list page. No account, no cookies kept.
 struct BookListClient: BookListServing {
     var session: URLSession = URLSession(configuration: .ephemeral)
-    static let userAgent = "LeafReader/1.47 (book discovery)"
+    static let userAgent = "LeafReader (book discovery)"
 
     func list(_ selection: BookListSelection, offset: Int) async throws -> BookList {
         if selection.chart.isBundled { return PrizeWinners.list(selection) }

@@ -165,6 +165,17 @@ final class BestsellerUITests: XCTestCase {
         app.leafChooseDiscoverList("nyt")
         XCTAssertTrue(app.buttons["bestsellerBook-nyt-nonfiction-1"].waitForExistence(timeout: 10))
     }
+    @MainActor func testBestsellerCardsUseSingularAndPluralEditionCounts() {
+        let app = launch(["EDITION_COUNTS"]); open(app)
+        let singular = app.staticTexts["1 possible edition"]
+        reveal(singular, app: app)
+        XCTAssertTrue(singular.exists)
+        let plural = app.staticTexts["2 possible editions"]
+        reveal(plural, app: app)
+        XCTAssertTrue(plural.exists)
+        capture("Bestsellers list with one and two possible editions")
+    }
+
     @MainActor func testQuickAddAndCrossSourceOwnershipAvoidDuplicateImports() {
         let app = launch(); open(app)
         let add = app.buttons["bestsellerAdd-indie-nonfiction-1"]; waitEnabled(add); add.leafTapVisible(in: app)
@@ -630,6 +641,35 @@ final class BestsellerUITests: XCTestCase {
         XCTAssertTrue(kept.label.contains("Liked: the steady pace")); XCTAssertTrue(app.buttons["refreshBookReviewSummary"].exists)
     }
 
+    @MainActor func testWeReadTopCaptionAndPublicListPagingAfterRestart() {
+        let novels = launch(webNovels: true); openWebNovels(novels)
+        novels.leafChooseDiscoverList("weread")
+        let charts = novels.segmentedControls["webNovelChartPicker"]
+        XCTAssertTrue(charts.buttons["总榜"].waitForExistence(timeout: 5))
+        charts.buttons["总榜"].leafTapVisible(in: novels)
+        XCTAssertTrue(novels.staticTexts["Up to 100 books"].exists)
+        capture("微信读书 总榜 displays its cap")
+        novels.terminate()
+
+        let lists = launch(bookLists: true)
+        for (source, fourth) in [("douban", "雾中灯塔"), ("gutenberg", "The Quiet Harbour")] {
+            openDiscover(lists)
+            lists.leafChooseDiscoverList(source)
+            let more = lists.buttons["bookListLoadMore"]
+            reveal(more, app: lists)
+            more.leafTapVisible(in: lists)
+            listRow(4, has: fourth, app: lists)
+            lists.terminate()
+            lists.launch()
+            lists.selectTab("Discover")
+            lists.leafChooseDiscoverList(source)
+            reveal(more, app: lists)
+            capture("\(source) cached first page can load more after restart")
+            more.leafTapVisible(in: lists)
+            listRow(4, has: fourth, app: lists)
+        }
+    }
+
     @MainActor func testWeReadPageShowsItsRateDoubanReviewsTriesAgainAndSummarizesInChinese() {
         let app = launch(webNovels: true, reviewsFailure: true); openWebNovels(app)
         app.leafChooseDiscoverList("weread")
@@ -665,6 +705,11 @@ final class BestsellerUITests: XCTestCase {
         XCTAssertFalse(app.buttons["moreReaderReviews"].exists, "Every review is shown")
         XCTAssertFalse(element("readerReviewsLimit", app).exists)
         XCTAssertTrue(app.buttons["allReaderReviews"].exists || app.links["allReaderReviews"].exists)
+        let disclosure = app.staticTexts["bookReviewSummaryDisclosure"]
+        reveal(disclosure, app: app)
+        XCTAssertTrue(disclosure.label.contains("first ISBN and displayed scores and rating counts"))
+        XCTAssertTrue(disclosure.label.contains("general knowledge"))
+        capture("Discover review summary and its disclosure")
         summarize(has: "好评：", app: app)
         capture("微信读书 page Ask Leaf summary in Chinese")
     }

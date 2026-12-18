@@ -132,7 +132,7 @@ private struct BestsellerCard: View {
         case .connectionRequired:
             Button("Connect") { connection = true }.buttonStyle(.bordered).font(.caption).accessibilityIdentifier("bestsellerConnect-" + identifier)
         case .ready(let editions):
-            Text(editions.isEmpty ? "No match yet" : "\(editions.count) possible editions").font(.caption).foregroundStyle(.secondary)
+            Text(editions.isEmpty ? "No match yet" : editions.count == 1 ? "1 possible edition" : "\(editions.count) possible editions").font(.caption).foregroundStyle(.secondary)
             NavigationLink { BestsellerBookView(book: book, close: close) } label: { Text(editions.isEmpty ? "Find" : "Choose").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered).font(.caption).accessibilityIdentifier("bestsellerChoose-" + identifier)
         case .failed(_, let reason):

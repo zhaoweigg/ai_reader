@@ -262,6 +262,15 @@ final class SeriesBrowseUITests: XCTestCase {
         assertReader("A Second Field Guide", in: app)
     }
 
+    @MainActor func testMissingSeriesVolumeNamesThisDevice() {
+        let app = launch("missing", largest: true)
+        openSeries(app)
+        let missing = app.staticTexts["The file isn’t on this device."].firstMatch
+        reveal(missing, in: app)
+        XCTAssertTrue(missing.exists)
+        capture("Series with a volume missing on this device")
+    }
+
     // MARK: The Series list's options button
 
     /// The options button and its menu, the editor it opens, and the page's own Edit, in one appearance.

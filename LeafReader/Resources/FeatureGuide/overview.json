@@ -186,7 +186,7 @@
           "sent": [
             {
               "label": "Sent from the start",
-              "value": "The Library and Discover ask book sites for their lists, and a Library search that shows no book goes to Z-Library. Nothing goes to an AI until you set one up."
+              "value": "The Library and Discover ask book sites for their lists. Library search asks Z-Library automatically only when no book in your whole Library matches. About this book looks up ratings automatically."
             }
           ],
           "kept": [
@@ -222,7 +222,9 @@
           "what is enabled",
           "turned on",
           "first time",
-          "new install"
+          "new install",
+          "automatic ratings",
+          "whole library search"
         ],
         "zh-Hans": [
           "默认设置",
@@ -230,7 +232,9 @@
           "默认关闭",
           "初始设置",
           "哪些是开的",
-          "开关"
+          "开关",
+          "自动查评分",
+          "全书库搜索"
         ]
       },
       "firstVersion": null,
@@ -371,11 +375,11 @@
             },
             {
               "label": "A Library search",
-              "value": "If no book shows under the tab and format you have chosen, the words you typed go to Z-Library after a short pause."
+              "value": "A search with no match in the whole Library sends the typed words to Z-Library automatically after a short pause. You can also send the words by tapping Search Z-Library."
             },
             {
               "label": "About this book, and a Discover book page",
-              "value": "The book’s ISBN, or its title and author, goes to Open Library, 豆瓣 or 微信读书. With your own NYT key, Discover also asks the New York Times."
+              "value": "Leaf looks up ratings automatically. Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs, or a title keyword for a Chinese query when an ISBN match is unavailable. 微信读书 receives a title keyword for a Chinese query whose list entry has no 微信读书 score. For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
             },
             {
               "label": "Find cover",
@@ -396,6 +400,14 @@
             {
               "label": "Dictation",
               "value": "Your speech goes to Apple, only if the phone cannot recognize it itself."
+            },
+            {
+              "label": "Summarize reviews with Ask Leaf",
+              "value": "Your AI provider receives the title, author and, when available, the first ISBN and the displayed scores and rating counts."
+            },
+            {
+              "label": "Discover book covers",
+              "value": "NYT and Indie send the ISBN to images.penguinrandomhouse.com to fetch a cover. Other covers can load from covers.openlibrary.org, bookcover.yuewen.com, doubanio.com and douban.com, gutenberg.org, mzstatic.com, 微信读书 hosts such as cdn.weread.qq.com, myqcloud.com, qqmail.com and qpic.cn, and hosts supplied by Z-Library."
             }
           ],
           "kept": [
@@ -435,7 +447,10 @@
           "tracking",
           "security",
           "offline",
-          "private"
+          "private",
+          "review data",
+          "library search privacy",
+          "cover hosts"
         ],
         "zh-Hans": [
           "隐私",
@@ -447,7 +462,10 @@
           "跟踪",
           "上传",
           "私密",
-          "离开设备"
+          "离开设备",
+          "书评数据",
+          "书库搜索隐私",
+          "封面图片网站"
         ]
       },
       "firstVersion": null,

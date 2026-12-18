@@ -218,7 +218,7 @@ final class TodaysPortionUITests: XCTestCase {
         XCTAssertTrue(element("portionPreviewTo", app).label.hasPrefix("To, about "))
         XCTAssertEqual(app.staticTexts["portionPreviewNote"].label, "Stops at the end of a paragraph. For today only. Keep reading if you like.")
         XCTAssertEqual(app.staticTexts["portionPaceNote"].label, "Based on 30 words a minute")
-        XCTAssertTrue(element("portionSyncStatus", app).label.contains("On this iPhone"))
+        XCTAssertTrue(element("portionSyncStatus", app).label.contains("On this device"))
         capture("\(name) 2 the sheet, minutes")
         app.buttons["portionMinutes-5"].tap(); waitForPreview(app, about: 5)
         app.buttons["portionMinutes-10"].tap(); XCTAssertEqual(waitForPreview(app, about: 10), estimate)
@@ -521,7 +521,7 @@ final class TodaysPortionUITests: XCTestCase {
         for _ in 0..<3 { field.typeText(XCUIKeyboardKey.delete.rawValue) }
         field.typeText("4")
         let estimate = waitForPreview(app, about: 4)
-        XCTAssertTrue(element("portionSyncStatus", app).label.contains("On this iPhone"))
+        XCTAssertTrue(element("portionSyncStatus", app).label.contains("On this device"))
         markStop(app)
         XCTAssertEqual(lineText(app), "Today · about \(estimate) min to your stop")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")

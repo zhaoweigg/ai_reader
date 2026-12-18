@@ -34,8 +34,9 @@ actor UITestBestsellerClient: BestsellerServing {
     }
     nonisolated static func editions(_ entry: BestsellerBook) -> [ZLibraryBook] {
         let number = entry.genre.rawValue + String(entry.rank)
+        let singlePossible = UITesting.flag(.bestsellersEditionCounts) && entry.title == "Simply Ina"
         let first = ZLibraryBook(remoteID: "best-" + number, hash: "fixture" + number, title: entry.title, author: entry.author,
-                                 fileExtension: "txt", size: "18 KB", language: "English", year: "2026", coverURL: nil,
+                                 fileExtension: singlePossible ? "djvu" : "txt", size: "18 KB", language: "English", year: "2026", coverURL: nil,
                                  summary: entry.summary, isbns: entry.isbns)
         if entry.title == "The American Way of Killing" || entry.title == "A Court of Splintered Harmony" {
             return [first, ZLibraryBook(remoteID: first.remoteID + "-other", hash: first.hash + "other", title: first.title, author: first.author,

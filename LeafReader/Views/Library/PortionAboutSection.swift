@@ -107,7 +107,7 @@ struct PortionAboutSection: View {
         switch sync.portionSyncStatus {
         case .connected: String(localized: "Syncs with your Leaf folder in iCloud Drive")
         case .waiting: String(localized: "Changes waiting to sync")
-        case .local: String(localized: "On this iPhone")
+        case .local: String(localized: "On this device")
         }
     }
 

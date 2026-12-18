@@ -200,7 +200,7 @@ enum CoverMatching {
 /// The open sites, asked the way Scores asks them, with the same honest user agent.
 struct CoverSearchClient: CoverSearching {
     var session: URLSession = URLSession(configuration: .ephemeral)
-    static let userAgent = "LeafReader/1.66 (book covers)"
+    static let userAgent = "LeafReader (book covers)"
     /// The largest image downloaded for a cover.
     static let maximumImageBytes = 8 * 1024 * 1024
 

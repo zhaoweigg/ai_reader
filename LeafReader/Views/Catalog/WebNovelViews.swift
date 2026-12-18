@@ -43,7 +43,7 @@ struct WebNovelCharts: View {
             }.pickerStyle(.segmented).id(novels.source).accessibilityIdentifier("webNovelChartPicker")
             HStack(spacing: 12) {
                 if novels.source == .qidian { categoryMenu }
-                else { Text(novels.chart == .top ? "TOP 200" : novels.chart.title).font(.caption).foregroundStyle(.secondary) }
+                else { Text(novels.chart == .top ? "Up to 100 books" : novels.chart.title).font(.caption).foregroundStyle(.secondary) }
                 Spacer(minLength: 0)
                 if let list = novels.selected {
                     Text(list.published.isEmpty ? "Retrieved \(list.fetchedAt.formatted(date: .abbreviated, time: .omitted))" : list.published)

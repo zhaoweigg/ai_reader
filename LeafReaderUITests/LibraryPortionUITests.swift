@@ -112,8 +112,10 @@ final class LibraryPortionUITests: XCTestCase {
         hasLabel("20 Dec · On track", element("aboutPortionDate", in: app))
         hasLabel("To 54%", element("aboutPortionToday", in: app))
         hasLabel("3 days", element("aboutPortionLeft", in: app))
-        hasLabel("On this iPhone", element("aboutPortionSync", in: app))
-        capture("Local date plan, portrait")
+        let localStatus = element("aboutPortionSync", in: app)
+        hasLabel("On this device", localStatus)
+        reveal(localStatus, in: app)
+        capture("Local date plan on this device, portrait")
     }
 
     @MainActor func testPDFStopShelfAcrossOrientations() {
@@ -250,6 +252,11 @@ final class LibraryPortionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["aboutPortionChangeDate"].exists)
         XCTAssertTrue(app.buttons["aboutPortionDownload"].exists)
         capture("iCloud-only date plan")
+        let description = app.staticTexts["aboutDescriptionMissing"]
+        XCTAssertTrue(description.label.contains("not on this device yet"))
+        for _ in 0..<4 where !description.isHittable { app.scrollViews["bookAbout"].swipeDown() }
+        capture("About a book in iCloud Drive")
+
         endPlan(app)
         app.terminate()
 

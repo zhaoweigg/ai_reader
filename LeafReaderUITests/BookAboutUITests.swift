@@ -144,6 +144,114 @@ final class BookAboutUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["verdictPassage"].exists)
     }
 
+    /// Bring Library controls into reach without overshooting the header or lazy grid.
+    @MainActor private func revealInLibrary(_ element: XCUIElement, app: XCUIApplication, minimum: CGFloat = 28) {
+        for _ in 0..<10 {
+            if element.exists, visibleFrame(of: element, in: app).height >= minimum { return }
+            let above = element.exists && element.frame.midY < app.frame.height * 0.3
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.54, dy: above ? 0.28 : 0.56))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: above ? 145 : -145)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+    }
+
+    @MainActor func testLibraryHiddenMatchCountAndShare() {
+        continueAfterFailure = false
+        let app = launch()
+        let tabs = app.segmentedControls["libraryFilter"]
+        let favorites = tabs.buttons["Favorites"]
+        revealInLibrary(favorites, app: app)
+        tapVisibleCentre(of: favorites, in: app)
+        let search = app.textFields["librarySearch"]
+        revealInLibrary(search, app: app)
+        tapVisibleCentre(of: search, in: app)
+        search.typeText("The Art of Noticing")
+        let hidden = app.staticTexts["libraryHiddenMatch"]
+        XCTAssertTrue(hidden.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["librarySearchZLibrary"].exists)
+        XCTAssertFalse(app.buttons["librarySearchMatch-sample"].exists)
+        let count = app.descendants(matching: .any)["libraryBookCount"].firstMatch
+        XCTAssertEqual(count.label, "0 books shown")
+        revealInLibrary(hidden, app: app)
+        capture("Library search with a match hidden by Favorites")
+        let all = tabs.buttons["All books"]
+        revealInLibrary(all, app: app)
+        tapVisibleCentre(of: all, in: app)
+        XCTAssertTrue(hidden.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(count.label, "1 book shown")
+        let card = app.buttons["book-The Art of Noticing"]
+        revealInLibrary(card, app: app, minimum: 90)
+        pressVisibleCentre(of: card, in: app, duration: 1.2)
+        let share = app.buttons["Share book"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        share.tap()
+        let sheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 8), "Share opens the system share sheet")
+        let caption = sheet.otherElements["LP.CaptionBar.TopCaption"]
+        XCTAssertTrue(caption.waitForExistence(timeout: 5))
+        XCTAssertEqual(caption.label, "The Art of Noticing.epub")
+        capture("Library system share sheet with the book’s filename")
+    }
+
+    @MainActor func testNativeEPUBShareActions() throws {
+        continueAfterFailure = false
+        let app = launch()
+        let card = app.buttons["book-The Art of Noticing"]
+        revealInLibrary(card, app: app, minimum: 90)
+        pressVisibleCentre(of: card, in: app, duration: 1.2)
+        let share = app.buttons["Share book"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        share.tap()
+        let sheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 8))
+        XCTAssertTrue(sheet.staticTexts["Save to Files"].waitForExistence(timeout: 5))
+        let caption = sheet.otherElements["LP.CaptionBar.TopCaption"]
+        XCTAssertTrue(caption.waitForExistence(timeout: 5))
+        if ProcessInfo.processInfo.environment["LEAF_EXPECT_READABLE_BOOK_SHARE"] == "1" {
+            XCTAssertEqual(caption.label, "The Art of Noticing.epub")
+        }
+        let controls = sheet.cells.allElementsBoundByIndex + sheet.buttons.allElementsBoundByIndex
+        let actions = Set(controls.map(\.label).filter { !$0.isEmpty }).sorted()
+        let details: [String: Any] = [
+            "caption": caption.label, "actions": actions,
+            "sheetTop": sheet.frame.minY, "sheetHeight": sheet.frame.height, "windowHeight": app.frame.height,
+        ]
+        let evidence = XCTAttachment(data: try JSONSerialization.data(withJSONObject: details, options: [.prettyPrinted, .sortedKeys]),
+                                     uniformTypeIdentifier: "public.json")
+        evidence.name = "Native EPUB share actions"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+        capture("Native EPUB share sheet")
+        let close = sheet.buttons["Close"]
+        if close.exists { close.tap() }
+        else {
+            sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
+        }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
+    }
+
+    @MainActor func testAutomaticLookupDisclosureWithAFailedRatingAtLargeText() {
+        continueAfterFailure = false
+        let app = launch(reviewsFailure: true, largeType: true, theme: "night")
+        let card = app.buttons["book-The Art of Noticing"]
+        revealInLibrary(card, app: app, minimum: 90)
+        openAbout("The Art of Noticing", app: app)
+        let disclosure = app.staticTexts["aboutScoresDisclosure"]
+        reveal(disclosure, app: app)
+        XCTAssertTrue(disclosure.label.contains("Open Library, 豆瓣 and 微信读书"))
+        capture("About automatic score lookup disclosure, large text, Night")
+        let unavailable = app.staticTexts["aboutScoresUnavailable"]
+        reveal(unavailable, app: app)
+        XCTAssertEqual(unavailable.label, "Open Library didn’t answer this time.")
+        let retry = app.buttons["retryAboutScores"]
+        reveal(retry, app: app)
+        tapVisibleCentre(of: retry, in: app)
+        let rating = app.descendants(matching: .any)["bookRating-openLibrary"]
+        reveal(rating, app: app)
+        capture("About rating after retry, large text, Night")
+    }
+
     @MainActor func testAboutSaysWhatIsMissingAndOffersNoVerdictBeforeTheEndAtLargeTextInNight() {
         continueAfterFailure = false
         let app = launch(reviewsFailure: true, largeType: true, theme: "night")

@@ -117,7 +117,24 @@ final class ZLibraryStore: ObservableObject {
     private let credentials: any ChatCredentialStore
     private let clientOverride: (any ZLibraryServing)?
     private var client: any ZLibraryServing { clientOverride ?? ZLibraryClient(transport: websiteBrowser) }
-    private var session: ZLibrarySession?
+    @Published private var session: ZLibrarySession?
+    @Published private var savedSessionRejected = false
+    private var changingAddress = false
+
+    /// A saved session can be tried on Add, but is only connected after a valid profile.
+    var canTryAdd: Bool { !changingAddress && session != nil && !savedSessionRejected }
+
+    private func rejectSession() {
+        connected = false
+        savedSessionRejected = true
+    }
+
+    private func acceptProfile(_ profile: ZLibraryProfile) {
+        savedSessionRejected = false
+        connected = true
+        accountName = profile.name
+        remaining = profile.remaining
+    }
     private var generation = UUID()
     private struct FeedKey: Hashable {
         let feed: ZLibraryFeed
@@ -238,11 +255,18 @@ final class ZLibraryStore: ObservableObject {
     func changeAddress(_ address: String) async throws {
         let next = try ZLibraryOrigin(address)
         guard next != origin else { return }
+        guard !changingAddress else { throw ZLibraryError.busy }
+        let saved = try savedSession(for: next)
+        changingAddress = true
+        defer { changingAddress = false }
         try await disconnect()
+        // Discard any anonymous work started during website data removal.
+        resetCatalog()
         signInData = nil
         origin = next; defaults.set(next.url.absoluteString, forKey: "zlibrary.origin")
-        session = try savedSession(for: next)
-        websiteUserAgent = session?.userAgent
+        session = saved
+        accountName = saved == nil ? "" : "Saved account"
+        websiteUserAgent = saved?.userAgent
     }
     func clearWebsite() async {
         browserSession?.invalidate(); browserSession = nil
@@ -254,11 +278,11 @@ final class ZLibraryStore: ObservableObject {
     func disconnect() async throws {
         try credentials.write(nil, account: origin.url.absoluteString)
         resetCatalog(); activeQuery = ""
-        session = nil; connected = false; accountName = ""; remaining = nil; connectionError = nil
+        session = nil; connected = false; savedSessionRejected = false; accountName = ""; remaining = nil; connectionError = nil
         await clearWebsite()
     }
     func connect(_ candidate: ZLibrarySession) async -> Bool {
-        guard !verifying, candidate.valid else { return false }
+        guard !changingAddress, !verifying, candidate.valid else { return false }
         verifying = true; connectionError = nil
         let token = generation, source = origin
         defer { if token == generation { verifying = false } }
@@ -270,7 +294,7 @@ final class ZLibraryStore: ObservableObject {
             catch { throw ZLibraryError.service("Leaf could not save the Z-Library session in Keychain. Your existing connection was kept.") }
             // Discard responses started with the old account (including anonymous feed loads).
             resetCatalog()
-            session = candidate; connected = true; accountName = profile.name; remaining = profile.remaining
+            session = candidate; acceptProfile(profile)
             return true
         } catch {
             if token == generation && !Task.isCancelled && !Self.isCancellation(error) { connectionError = error.localizedDescription }
@@ -361,14 +385,14 @@ final class ZLibraryStore: ObservableObject {
             if !connected {
                 let profile = try await client.profile(origin: source, session: saved)
                 try Task.checkCancellation(); guard token == generation else { throw CancellationError() }
-                connected = true; accountName = profile.name; remaining = profile.remaining
+                acceptProfile(profile)
             }
             let page = try await client.search(String(query.prefix(500)), page: 1, order: .bestMatch, origin: source, session: saved)
             try Task.checkCancellation(); guard token == generation, connected else { throw CancellationError() }
             return page.books
         } catch {
             guard token == generation else { throw CancellationError() }
-            if ZLibraryRequestFailure.issue(error) == .signInRequired { connected = false }
+            if ZLibraryRequestFailure.issue(error) == .signInRequired { rejectSession() }
             throw error
         }
     }
@@ -484,7 +508,7 @@ final class ZLibraryStore: ObservableObject {
                 self.shelfGeneration = nil
                 switch ZLibraryRequestFailure.issue(error) {
                 case .signInRequired?:
-                    self.connected = false
+                    self.rejectSession()
                     self.shelfError = "Reconnect Z-Library in Discover to refresh recommendations."
                 case .rateLimited(let message)?:
                     self.shelfError = message
@@ -515,14 +539,14 @@ final class ZLibraryStore: ObservableObject {
     }
     /// First-page matches for a library search. Discover still performs its own
     /// search, so it verifies the account and keeps its pagination state.
-    func searchPreview(_ query: String) async -> [ZLibraryBook] {
+    func searchPreview(_ query: String, shouldSend: @MainActor () -> Bool = { true }) async -> [ZLibraryBook] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard discoversFromLibrary, !query.isEmpty else { return [] }
+        guard discoversFromLibrary, !query.isEmpty, shouldSend() else { return [] }
         if let listed = snapshots[CatalogKey(query, searchOrder, feed: feed)] { return listed.books }
         let token = generation, source = origin, order = searchOrder
         do {
             try await prepareCatalogWebsiteContext(request: UUID())
-            try Task.checkCancellation(); guard token == generation else { return [] }
+            try Task.checkCancellation(); guard token == generation, shouldSend() else { return [] }
             let page = try await ZLibraryRequestPriority.$automatic.withValue(true) {
                 try await client.search(query, page: 1, order: order, origin: source, session: session)
             }
@@ -646,7 +670,7 @@ final class ZLibraryStore: ObservableObject {
             if let saved, !connected {
                 let profile = try await client.profile(origin: source, session: saved)
                 try Task.checkCancellation(); guard token == generation && request == catalogRequest else { return }
-                connected = true; accountName = profile.name; remaining = profile.remaining
+                acceptProfile(profile)
             }
             let result: [ZLibraryBook], more: Bool
             traceCatalogLoad("request \(query.isEmpty ? feed.rawValue : "search")", request: request)
@@ -680,7 +704,7 @@ final class ZLibraryStore: ObservableObject {
             if token == generation && request == catalogRequest && !Task.isCancelled && !Self.isCancellation(error) {
                 let issue = ZLibraryRequestFailure.issue(error)
                 if issue == .signInRequired {
-                    connected = false
+                    rejectSession()
                     recommendationConnectionRequired = query.isEmpty && feed == .recommended
                 }
                 websiteAccessNeeded = issue == .challenge || issue == .accessCheck
@@ -827,22 +851,26 @@ final class ZLibraryStore: ObservableObject {
             return resolved
         } catch {
             guard token == generation else { throw CancellationError() }
-            if ZLibraryRequestFailure.issue(error) == .signInRequired { connected = false }
+            if ZLibraryRequestFailure.issue(error) == .signInRequired { rejectSession() }
             throw error
         }
     }
     func add(_ book: ZLibraryBook, library: LibraryStore) {
-        guard downloadTask == nil, let session, connected else { importError = ZLibraryError.signInRequired.localizedDescription; return }
+        guard downloadTask == nil, canTryAdd else { importError = ZLibraryError.signInRequired.localizedDescription; return }
         downloadingID = book.id; progress = nil; importError = nil; importedID = nil
         let token = generation, source = origin
         downloadTask = Task { [weak self] in
             guard let self else { return }
             defer { if token == self.generation { self.downloadingID = nil; self.progress = nil; self.downloadTask = nil } }
             do {
-                // Quota and session are checked at the point of download, not inferred from cached UI.
+                if !connected { try await prepareCatalogWebsiteContext(request: UUID()) }
+                try Task.checkCancellation()
+                guard token == generation, let session else { return }
+                // The existing quota check also verifies a saved session on a cold launch.
                 let profile = try await client.profile(origin: source, session: session)
-                guard token == self.generation else { return }
-                self.remaining = profile.remaining
+                try Task.checkCancellation()
+                guard token == generation else { return }
+                acceptProfile(profile)
                 if profile.remaining == 0 { throw ZLibraryError.service("Your Z-Library download allowance is used up. Try again when it resets.") }
                 let file = try await client.download(book, origin: source, session: session, progress: { [weak self] value in
                     Task { @MainActor in if token == self?.generation && self?.downloadingID == book.id { self?.progress = value } }
@@ -855,8 +883,10 @@ final class ZLibraryStore: ObservableObject {
                 if let remaining = self.remaining { self.remaining = max(0, remaining - 1) }
             } catch {
                 if token == self.generation && !Task.isCancelled && !Self.isCancellation(error) {
-                    if ZLibraryRequestFailure.issue(error) == .signInRequired { self.connected = false }
-                    self.importError = error.localizedDescription
+                    if ZLibraryRequestFailure.issue(error) == .signInRequired { self.rejectSession() }
+                    self.importError = (error as? URLError)?.code == .timedOut
+                        ? "The download timed out. Try adding the book again."
+                        : error.localizedDescription
                 }
             }
         }

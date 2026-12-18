@@ -1,7 +1,52 @@
 import XCTest
+import UniformTypeIdentifiers
 @testable import LeafReader
 
 final class LibraryTests: XCTestCase {
+    func testShareUsesSafeTitleAndActualExtensionAndRequiresARegularLocalFile() throws {
+        let root = try temporaryFolder()
+        let file = root.appendingPathComponent("opaque-id.fb2.zip")
+        let book = Book(id: UUID(), title: "../A: tale / 雨", author: "Author",
+                        fileName: file.lastPathComponent, format: .fbz, fingerprint: "fixture")
+        XCTAssertNil(LibraryBookShare(book: book, file: file))
+        XCTAssertNil(LibraryBookShare(book: book, file: URL(fileURLWithPath: "/")))
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        XCTAssertNil(LibraryBookShare(book: book, file: file))
+        try FileManager.default.removeItem(at: file)
+        try Data("fixture".utf8).write(to: file)
+        let share = try XCTUnwrap(LibraryBookShare(book: book, file: file))
+        XCTAssertEqual(share.fileName, "A tale 雨.fb2.zip")
+        XCTAssertEqual(try Data(contentsOf: share.file), Data("fixture".utf8))
+        XCTAssertEqual(LibraryError.unsupported("some book.zip").localizedDescription,
+                       "For ZIP archives, choose an FB2 book with a .fb2.zip filename.")
+    }
+
+    func testShareCopiesHaveActualFileTypesAndSafeNamesAndCleanUp() throws {
+        let root = try temporaryFolder()
+        let bytes = Data("Local sharing fixture".utf8)
+        for (suffix, format, type) in [
+            ("epub", BookFormat.epub, UTType.epub),
+            ("pdf", .pdf, .pdf),
+            ("fb2.zip", .fbz, .zip)
+        ] {
+            let file = root.appendingPathComponent("opaque-id." + suffix)
+            try bytes.write(to: file)
+            let book = Book(id: UUID(), title: "A tale: 雨", author: "Author",
+                            fileName: file.lastPathComponent, format: format, fingerprint: "fixture")
+            let share = try XCTUnwrap(LibraryBookShare(book: book, file: file))
+            let copy = try share.stage(in: root)
+            XCTAssertEqual(copy.url.lastPathComponent, "A tale 雨." + suffix)
+            XCTAssertEqual(try copy.url.resourceValues(forKeys: [.contentTypeKey]).contentType, type)
+            XCTAssertEqual(try Data(contentsOf: copy.url), bytes)
+            copy.remove()
+            XCTAssertFalse(FileManager.default.fileExists(atPath: copy.url.deletingLastPathComponent().path))
+            XCTAssertEqual(try Data(contentsOf: file), bytes)
+            try FileManager.default.removeItem(at: file)
+            XCTAssertThrowsError(try share.stage(in: root))
+        }
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+
     private func temporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
