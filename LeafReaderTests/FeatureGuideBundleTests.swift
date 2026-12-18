@@ -26,8 +26,8 @@ final class FeatureGuideBundleTests: XCTestCase {
 
     func testNewInLeafShowsTheLatestFeatures() throws {
         let new = try bundled().newEntries
-        XCTAssertEqual(new.map(\.id), ["goals.reminder", "goals.weekly", "goals.books"])
-        XCTAssertEqual(new.map(\.english.title), ["Reminder", "Time each week", "Books in a year"])
+        XCTAssertEqual(new.map(\.id), ["settings.guide", "goals.reminder", "goals.weekly"])
+        XCTAssertEqual(new.map(\.english.title), ["Leaf guide", "Reminder", "Time each week"])
     }
 
     func testChineseWordsFindTheirFeature() throws {
@@ -72,9 +72,14 @@ final class FeatureGuideBundleTests: XCTestCase {
     func testPrivacyPageListsWhatIsSentApartFromWhatIsKept() throws {
         let copy = try XCTUnwrap(bundled().entry(id: "overview.privacy")).english
         XCTAssertEqual(copy.sent?.first?.label, "Ask Leaf")
-        XCTAssertEqual(copy.kept.map(\.label), ["Stays here", "Keys and sign-ins", "Agent traces"])
+        XCTAssertEqual(copy.kept.map(\.label), ["Stays here", "Keys and sign-ins", "Agent traces", "Where I read"])
+        // Two rows say in one sentence what is kept here and what sync copies.
+        let keptAndCopied = ["ask-leaf.sent", "basics.languages"]
         for entry in try bundled().entries {
-            XCTAssertFalse(entry.english.kept.contains { $0.value.contains("AI provider you set up") || $0.value.contains("when iCloud sync is on") }, entry.id)
+            XCTAssertFalse(entry.english.kept.contains { $0.value.contains("AI provider you set up") }, entry.id)
+            XCTAssertEqual(entry.english.kept.contains { $0.value.contains("when iCloud sync is on") }, keptAndCopied.contains(entry.id), entry.id)
+            // What also goes to iCloud Drive or into a backup is not on this device only.
+            XCTAssertFalse(entry.english.kept.contains { $0.label == "On this device only" && !$0.value.contains("Keychain") }, entry.id)
         }
     }
 
