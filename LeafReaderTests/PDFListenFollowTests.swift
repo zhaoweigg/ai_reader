@@ -682,4 +682,64 @@ final class PDFListenFollowTests: XCTestCase {
         }
         print("SCAN the same both times: \(texts[0] == texts[1])")
     }
+
+    /// On a page that has lost its lines: what each way of asking PDFKit answers, beside a copy never shown.
+    func testProbeOrder() async throws {
+        let table = (1...2).map { page in (0..<14).flatMap { row in
+            [PlainPDF.Line(text: ["Lantern", "Rope", "Anchor", "Net", "Oar", "Sail", "Lamp oil", "Salt", "Bread", "Paint", "Nails", "Canvas", "Tar", "Twine"][row], x: 40, y: 80 + CGFloat(row) * 30, size: 12),
+             PlainPDF.Line(text: "\(row * 3 + page) pieces", x: 180, y: 80 + CGFloat(row) * 30, size: 12),
+             PlainPDF.Line(text: "\(row * 7 + 2) pounds", x: 310, y: 80 + CGFloat(row) * 30, size: 12)] } }
+        for (name, data, word) in [("contents", Self.contents(), "Blue doors"), ("table", PlainPDF.data(table), "Canvas")] {
+            let rig = try await open(data: data)
+            try await Task.sleep(for: .seconds(4))
+            let document = try XCTUnwrap(rig.view.document), page = try XCTUnwrap(document.page(at: 0))
+            let unseen = try XCTUnwrap(PDFDocument(url: XCTUnwrap(document.documentURL))), copy = try XCTUnwrap(unseen.page(at: 0))
+            let text = (page.string ?? "") as NSString, first = (copy.string ?? "") as NSString
+            print("WAYS \(name): lost \(Self.lost(page)), text the same \(text == first), length \(text.length)")
+            func show(_ rect: CGRect) -> String { rect.minX.isFinite ? "\(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height))" : "no place" }
+            func clean(_ string: String?) -> String { (string ?? "nil").replacingOccurrences(of: "\n", with: "|") }
+            func tell(_ what: String, _ selection: PDFSelection?, _ on: PDFPage) {
+                guard let selection else { print("WAYS \(name), \(what): none"); return }
+                let own = (on.string ?? "") as NSString
+                let ranges = (0..<selection.numberOfTextRanges(on: on)).map { selection.range(at: $0, on: on) }
+                let means = ranges.map { NSMaxRange($0) <= own.length ? clean(own.substring(with: $0)) : "out of range" }
+                print("WAYS \(name), \(what): text <<\(clean(selection.string).prefix(90))>> ranges \(ranges.map { "\($0.location)+\($0.length)" }.prefix(6)) which are <<\(means.prefix(6).joined(separator: "><").prefix(120))>> place \(show(selection.bounds(for: on))) by line \(selection.selectionsByLine().prefix(4).map { "'" + clean($0.string).prefix(34) + "' " + show($0.bounds(for: on)) })")
+            }
+            var letter = 0, number = 0, all = 0, own = 0
+            for index in 0..<text.length where !text.substring(with: NSRange(location: index, length: 1)).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                all += 1
+                let here = page.selection(for: NSRange(location: index, length: 1)), there = copy.selection(for: NSRange(location: index, length: 1))
+                if here?.string == there?.string { letter += 1 }
+                if let here, here.numberOfTextRanges(on: page) > 0, here.range(at: 0, on: page).location == index { number += 1 }
+                let a = page.characterBounds(at: index), b = copy.characterBounds(at: index)
+                if abs(a.midX - b.midX) < 1, abs(a.midY - b.midY) < 1 { own += 1 }
+            }
+            print("WAYS \(name): of \(all) letters, same letter \(letter), same number \(number), same characterBounds \(own)")
+            let range = first.range(of: word), line = first.lineRange(for: range)
+            for (whose, on) in [("copy", copy), ("shown", page)] { tell("\(whose) word by number", on.selection(for: range), on); tell("\(whose) line by number", on.selection(for: line), on) }
+            let place = try XCTUnwrap(copy.selection(for: range)).bounds(for: copy), row = try XCTUnwrap(copy.selection(for: line)).bounds(for: copy)
+            let middle = CGPoint(x: place.midX, y: place.midY)
+            for (whose, on) in [("copy", copy), ("shown", page)] {
+                tell("\(whose) word by rectangle", on.selection(for: place), on); tell("\(whose) line by rectangle", on.selection(for: row), on)
+                tell("\(whose) word at point", on.selectionForWord(at: middle), on); tell("\(whose) line at point", on.selectionForLine(at: middle), on)
+                tell("\(whose) dragged along the row", on.selection(from: CGPoint(x: row.minX + 1, y: row.midY), to: CGPoint(x: row.maxX - 1, y: row.midY)), on)
+                tell("\(whose) dragged over three rows", on.selection(from: CGPoint(x: row.minX + 1, y: row.midY), to: CGPoint(x: place.maxX, y: row.midY - 58)), on)
+                print("WAYS \(name), \(whose) index at point \(on.characterIndex(at: middle)), by number \(range.location)")
+            }
+            for (whose, doc, on) in [("copy", unseen, copy), ("shown", document, page)] { tell("\(whose) found", doc.findString(word, withOptions: [.caseInsensitive]).first, on) }
+            // What Leaf makes of a selection there, and where its position lands.
+            rig.view.setCurrentSelection(page.selectionForWord(at: middle), animate: false)
+            let context = rig.model.selectedReadingContext(), saved = rig.model.selectedAnnotationSelection()
+            print("WAYS \(name), Leaf: text <<\(clean(context?.text))>> at \(context?.locator ?? "nil"), before <<\(clean(context?.precedingText).suffix(40))>> after <<\(clean(context?.followingText).prefix(40))>>; highlight <<\(clean(saved?.text))>> \(saved?.pdfRanges.map { "\($0.location)+\($0.length)" } ?? []), right is \(range.location)+\(range.length); listen from \(rig.model.listeningSelectionPosition() ?? "nil"); top of the screen \(rig.model.visiblePDFListeningPosition())")
+            print("WAYS \(name), room: whole text \(show(page.selection(for: NSRange(location: 0, length: text.length))?.bounds(for: page) ?? .null)), copy \(show(copy.selection(for: NSRange(location: 0, length: text.length))?.bounds(for: copy) ?? .null))")
+            rig.view.clearSelection()
+            // A highlight with the numbers of the first order, as one saved before the change.
+            try rig.library.saveAnnotation(BookAnnotation(text: first.substring(with: line), locator: PDFLocator.page(0), chapter: "Page 1", fraction: 0, pdfRanges: [PDFAnnotationRange(page: 0, location: line.location, length: line.length - 1)]), bookID: rig.book.id)
+            rig.model.synchronizeAnnotations()
+            try await Task.sleep(for: .seconds(1))
+            print("WAYS \(name), highlight of the first order: drawn at \(page.annotations.map { show($0.bounds) }), its line is at \(show(row))")
+            let picture = XCTAttachment(image: UIGraphicsImageRenderer(bounds: rig.view.bounds).image { _ in rig.view.drawHierarchy(in: rig.view.bounds, afterScreenUpdates: true) })
+            picture.name = "Highlight of the first order, \(name)"; picture.lifetime = .keepAlways; add(picture)
+        }
+    }
 }
