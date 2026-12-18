@@ -1,0 +1,339 @@
+{
+  "area": "basics",
+  "entries": [
+    {
+      "id": "basics.languages",
+      "area": "basics",
+      "copy": {
+        "en": {
+          "title": "Languages",
+          "summary": [
+            "Leaf follows the phone’s language. There is no language setting inside Leaf.",
+            "English is complete. Simplified Chinese covers only some screens."
+          ],
+          "where": [
+            {
+              "label": "Change it",
+              "value": "iPhone Settings. Leaf shows what it has in that language."
+            }
+          ],
+          "default": [
+            {
+              "label": "This guide",
+              "value": "English, with Chinese search words."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Simplified Chinese",
+              "value": "The Series screens, the Library’s cover-size menu, the books goal, Reading places and some common buttons. The rest shows in English."
+            },
+            {
+              "label": "Where I read",
+              "value": "English, Simplified Chinese or Traditional Chinese, place names included."
+            },
+            {
+              "label": "Books",
+              "value": "Can be in any language, whatever language Leaf is in."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "Leaf does not keep or send your language."
+            }
+          ],
+          "since": [
+            {
+              "label": "1.24.0",
+              "value": "The Chinese typefaces."
+            },
+            {
+              "label": "1.61.0",
+              "value": "Where I read in Chinese."
+            },
+            {
+              "label": "1.63.0",
+              "value": "Simplified Chinese for Series."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "Made for Chinese books",
+              "values": [
+                {
+                  "label": "Typefaces",
+                  "value": "霞鹜文楷, 思源宋体, 霞鹜新致宋 and 霞鹜新晰黑."
+                },
+                {
+                  "label": "Scroll",
+                  "value": "The line between chapters reads 下一章."
+                },
+                {
+                  "label": "Translate",
+                  "value": "Chinese into English, anything else into Simplified Chinese."
+                },
+                {
+                  "label": "Quick prompts",
+                  "value": "Ask in Chinese when the passage is Chinese."
+                },
+                {
+                  "label": "Dictation",
+                  "value": "普通话, 國語, 廣東話 or English."
+                },
+                {
+                  "label": "Today's portion",
+                  "value": "Counts Chinese and Japanese text in characters a minute."
+                },
+                {
+                  "label": "Discover",
+                  "value": "The 起点, 微信读书 and 豆瓣 lists, and 茅盾文学奖."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "language",
+          "chinese",
+          "english",
+          "translate app",
+          "interface language",
+          "simplified",
+          "traditional",
+          "localisation"
+        ],
+        "zh-Hans": [
+          "语言",
+          "中文",
+          "中文界面",
+          "英文",
+          "简体中文",
+          "繁体中文",
+          "切换语言",
+          "界面语言",
+          "汉化"
+        ]
+      },
+      "firstVersion": null,
+      "related": [
+        "settings.absent",
+        "ask-leaf.prompts",
+        "reader.appearance"
+      ]
+    },
+    {
+      "id": "basics.permissions",
+      "area": "basics",
+      "copy": {
+        "en": {
+          "title": "Permissions",
+          "summary": [
+            "Leaf asks for a permission only when a feature first needs it."
+          ],
+          "where": [
+            {
+              "label": "Change one",
+              "value": "iPhone Settings › Leaf."
+            }
+          ],
+          "default": [
+            {
+              "label": "At the start",
+              "value": "Leaf asks for nothing."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Never asked",
+              "value": "Camera, contacts, tracking, or your location in the background."
+            },
+            {
+              "label": "Cover from your photos",
+              "value": "Uses the system picker, so it needs no permission."
+            },
+            {
+              "label": "In the background",
+              "value": "Leaf can keep Listen playing and finish a reply that is already under way. It does nothing else there."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your voice",
+              "value": "Goes to Apple only if you dictate a question and the phone cannot recognize the speech itself."
+            },
+            {
+              "label": "Your places",
+              "value": "A recovery copy goes to your own iCloud Drive, unless you turn it off."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Location, While Using the App",
+              "value": "Asked when you turn on Remember where I read. Leaf keeps the rounded area on this device."
+            },
+            {
+              "label": "Microphone",
+              "value": "Asked when you record a voice note or dictate a question."
+            },
+            {
+              "label": "Speech recognition",
+              "value": "Asked when you dictate a question."
+            },
+            {
+              "label": "Photos, adding only",
+              "value": "Asked when you save a picture Ask Leaf drew."
+            },
+            {
+              "label": "Notifications",
+              "value": "Asked when you first turn on Remind me to read. Alerts only: no sound and no badge."
+            }
+          ],
+          "since": [
+            {
+              "label": "1.20.0",
+              "value": "Microphone and speech recognition."
+            },
+            {
+              "label": "1.31.0",
+              "value": "Adding to Photos."
+            },
+            {
+              "label": "1.61.0",
+              "value": "Location."
+            },
+            {
+              "label": "1.78.0",
+              "value": "Notifications."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Remember where I read",
+        "Remind me to read"
+      ],
+      "searchWords": {
+        "en": [
+          "permission",
+          "microphone",
+          "location",
+          "notifications",
+          "photos",
+          "speech recognition",
+          "allow",
+          "denied",
+          "privacy"
+        ],
+        "zh-Hans": [
+          "权限",
+          "麦克风",
+          "位置权限",
+          "通知权限",
+          "照片",
+          "语音识别",
+          "允许",
+          "拒绝",
+          "隐私"
+        ]
+      },
+      "firstVersion": null,
+      "related": [
+        "overview.privacy",
+        "places.setup",
+        "voice.recording",
+        "goals.reminder"
+      ]
+    },
+    {
+      "id": "basics.devices",
+      "area": "basics",
+      "copy": {
+        "en": {
+          "title": "Devices and files",
+          "summary": [
+            "Leaf works on iPhone and iPad with iOS 17 or later.",
+            "A downloaded book can be read and listened to without a connection."
+          ],
+          "where": [
+            {
+              "label": "The tabs",
+              "value": "Library, Discover, Bookmarks and Settings, at the bottom."
+            },
+            {
+              "label": "Leaf’s folder",
+              "value": "Files › On My iPhone › Leaf."
+            },
+            {
+              "label": "From another app",
+              "value": "Open a book file there and choose Leaf."
+            }
+          ],
+          "default": [
+            {
+              "label": "No account",
+              "value": "Leaf needs none."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Sideways",
+              "value": "iPhone works upright and sideways, but not upside down."
+            },
+            {
+              "label": "On iPad",
+              "value": "Library covers are always large."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Your books and everything you add to them."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "ipad",
+          "iphone",
+          "ios version",
+          "offline",
+          "tabs",
+          "rotate",
+          "landscape",
+          "requirements",
+          "airplane mode"
+        ],
+        "zh-Hans": [
+          "设备",
+          "苹果平板",
+          "系统要求",
+          "离线",
+          "断网",
+          "横屏",
+          "旋转",
+          "标签页",
+          "飞行模式"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "library.adding",
+        "overview.features",
+        "sync.turn-on"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,604 @@
+{
+  "area": "settings",
+  "entries": [
+    {
+      "id": "settings.theme",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "App theme",
+          "summary": [
+            "Choose the colors for the whole app: Library, menus and reading pages."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › App theme."
+            },
+            {
+              "label": "Also",
+              "value": "Reader › Appearance › Themes, and the small palette button on the Ask Leaf button."
+            }
+          ],
+          "default": [
+            {
+              "label": "App theme",
+              "value": "Day."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Dark themes",
+              "value": "Night, Dusk and Black."
+            },
+            {
+              "label": "Follow the phone",
+              "value": "Leaf does not switch themes with the phone’s light and dark setting."
+            },
+            {
+              "label": "PDFs and comics",
+              "value": "Keep their own colors."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "One choice",
+              "value": "On this device."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0, for reading pages"
+            },
+            {
+              "label": "1.9.0",
+              "value": "The whole app."
+            },
+            {
+              "label": "1.26.0",
+              "value": "Black."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "App theme",
+        "Appearance",
+        "Themes",
+        "Day",
+        "Night",
+        "Dusk",
+        "Black"
+      ],
+      "searchWords": {
+        "en": [
+          "theme",
+          "dark mode",
+          "light mode",
+          "colour",
+          "night",
+          "black",
+          "automatic dark mode",
+          "system appearance"
+        ],
+        "zh-Hans": [
+          "主题",
+          "深色模式",
+          "夜间模式",
+          "浅色",
+          "颜色",
+          "黑色",
+          "跟随系统",
+          "自动切换"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "reader.themes",
+        "settings.presets"
+      ]
+    },
+    {
+      "id": "settings.presets",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "Reading presets",
+          "summary": [
+            "Set the text size, spacing and margins in one tap: Compact, Standard or Large.",
+            "Your page color and typeface stay the same."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading presets."
+            },
+            {
+              "label": "In a book",
+              "value": "Reader › Appearance › Themes › Reading presets."
+            }
+          ],
+          "default": [
+            {
+              "label": "Preset",
+              "value": "Standard."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Every book",
+              "value": "A preset applies to all books at once, and replaces sizes you had set by hand."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The sizes it sets."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.4"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What each one sets",
+              "values": [
+                {
+                  "label": "Compact",
+                  "value": "17 pt text, 1.35 line spacing, 12 pt side margins."
+                },
+                {
+                  "label": "Standard",
+                  "value": "19 pt text, 1.65 line spacing, 20 pt side margins."
+                },
+                {
+                  "label": "Large",
+                  "value": "24 pt text, 1.8 line spacing, 20 pt side margins."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading presets",
+        "Compact",
+        "Standard",
+        "Large",
+        "Appearance",
+        "Themes"
+      ],
+      "searchWords": {
+        "en": [
+          "preset",
+          "compact",
+          "large text",
+          "standard",
+          "quick setup",
+          "reset text size",
+          "bigger"
+        ],
+        "zh-Hans": [
+          "预设",
+          "紧凑",
+          "标准",
+          "大字",
+          "快速设置",
+          "恢复默认字号",
+          "排版"
+        ]
+      },
+      "firstVersion": "1.0.4",
+      "related": [
+        "reader.appearance",
+        "settings.theme"
+      ]
+    },
+    {
+      "id": "settings.floating-button",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "Floating button settings",
+          "summary": [
+            "Set how see-through the Ask Leaf button is, with a preview of a page behind it."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading companion › Floating button."
+            },
+            {
+              "label": "From a chat",
+              "value": "Ask Leaf › … › Floating button."
+            }
+          ],
+          "default": [
+            {
+              "label": "Transparency",
+              "value": "88%. From 20% to 95%. Reset transparency brings it back."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Reduce Transparency",
+              "value": "With this iPhone setting on, the button is solid whatever you choose here."
+            },
+            {
+              "label": "Moving the button",
+              "value": "Is done on the button itself: touch and hold, then drag."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "Transparency, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Where the button sits."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.9.10"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading companion",
+        "Floating button",
+        "Transparency",
+        "Reset transparency"
+      ],
+      "searchWords": {
+        "en": [
+          "floating button",
+          "transparency",
+          "opacity",
+          "see through",
+          "button settings",
+          "solid"
+        ],
+        "zh-Hans": [
+          "悬浮按钮",
+          "透明度",
+          "按钮设置",
+          "不透明",
+          "看不清按钮"
+        ]
+      },
+      "firstVersion": "1.9.10",
+      "destination": "floatingButton",
+      "related": [
+        "ask-leaf.button",
+        "ask-leaf.panel"
+      ]
+    },
+    {
+      "id": "settings.diagnostics",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "Diagnostics",
+          "summary": [
+            "Three tools for tracking down problems. None of them sends anything by itself."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Diagnostics."
+            },
+            {
+              "label": "Website log",
+              "value": "Z-Library website log shows what Leaf’s Z-Library browser did since Leaf was opened. Copy or share it when you report a problem."
+            },
+            {
+              "label": "Test the connection",
+              "value": "In the same log. It loads the Z-Library website’s front page up to four ways and says what it got."
+            }
+          ],
+          "default": [
+            {
+              "label": "Record reader touches",
+              "value": "Off. The other two only show what Leaf already has."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Record reader touches",
+              "value": "Records scroll positions and touch timings, never the book’s text. It stays on until you turn it off, or for a year at most."
+            },
+            {
+              "label": "The website log",
+              "value": "Covers only the time since Leaf was opened."
+            }
+          ],
+          "sent": [
+            {
+              "label": "A recording or log",
+              "value": "Leaves the phone only if you share it."
+            }
+          ],
+          "kept": [
+            {
+              "label": "What the website log holds",
+              "value": "No cookie values, account details or page addresses."
+            },
+            {
+              "label": "On this device only",
+              "value": "All three."
+            },
+            {
+              "label": "The touch recording",
+              "value": "A file in Leaf’s folder, which the Files app shows. Share recording and Clear recording are beside the switch."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.22.2, with Record reader touches"
+            },
+            {
+              "label": "1.47.9",
+              "value": "Z-Library website log."
+            },
+            {
+              "label": "1.47.10",
+              "value": "Test the connection."
+            },
+            {
+              "label": "1.64.2",
+              "value": "Where I read: visits kept apart."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "The top line of the website log shows Leaf’s version and build."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Diagnostics",
+        "Z-Library website log",
+        "Test the connection",
+        "Record reader touches",
+        "Where I read: visits kept apart",
+        "Share recording",
+        "Clear recording"
+      ],
+      "searchWords": {
+        "en": [
+          "diagnostics",
+          "troubleshooting",
+          "log",
+          "website log",
+          "z-library problem",
+          "bug report",
+          "record touches",
+          "test connection",
+          "build number"
+        ],
+        "zh-Hans": [
+          "诊断",
+          "日志",
+          "网站日志",
+          "排查问题",
+          "Z-Library 打不开",
+          "测试连接",
+          "反馈问题",
+          "版本号"
+        ]
+      },
+      "firstVersion": "1.22.2",
+      "destination": "websiteLog",
+      "related": [
+        "reader.touch-recording",
+        "discover.zlibrary",
+        "places.kept-apart"
+      ]
+    },
+    {
+      "id": "settings.about",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "About Leaf",
+          "summary": [
+            "The last part of Settings shows Leaf’s version and the licenses of what it is built with."
+          ],
+          "where": [
+            {
+              "label": "Version",
+              "value": "Settings › the last row."
+            },
+            {
+              "label": "Licenses",
+              "value": "Settings › Open-source acknowledgments."
+            }
+          ],
+          "default": [
+            {
+              "label": "The line above them",
+              "value": "“Books stay on this device”, or “Books sync through your iCloud Drive” when sync is on."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Build number",
+              "value": "Only the first line of the Z-Library website log shows it."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "This part only shows information."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "The acknowledgments cover GeoNames for place names, the book engine (foliate-js, zip.js and fflate) and the four Chinese typefaces."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Open-source acknowledgments",
+        "Books stay on this device",
+        "Books sync through your iCloud Drive",
+        "Z-Library website log"
+      ],
+      "searchWords": {
+        "en": [
+          "version",
+          "about",
+          "licence",
+          "license",
+          "acknowledgments",
+          "open source",
+          "which version",
+          "update"
+        ],
+        "zh-Hans": [
+          "版本",
+          "关于",
+          "许可",
+          "开源",
+          "致谢",
+          "哪个版本",
+          "更新"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "settings.diagnostics",
+        "basics.devices"
+      ]
+    },
+    {
+      "id": "settings.absent",
+      "area": "settings",
+      "copy": {
+        "en": {
+          "title": "What Settings does not have",
+          "summary": [
+            "Some things people look for in Settings are somewhere else, or not in Leaf."
+          ],
+          "where": [
+            {
+              "label": "Reminders",
+              "value": "Leaf’s only notification is for your reading goal: Settings › Reading goals › Reminder."
+            },
+            {
+              "label": "Sign-ins",
+              "value": "Only the optional ones: your AI provider under AI settings, and Z-Library on Discover."
+            }
+          ],
+          "default": [
+            {
+              "label": "Language",
+              "value": "Leaf follows the phone’s language. There is no setting for it."
+            }
+          ],
+          "limits": [
+            {
+              "label": "A Leaf account",
+              "value": "There is none."
+            },
+            {
+              "label": "Backup",
+              "value": "Leaf has no backup or restore of its own for the whole library."
+            },
+            {
+              "label": "Themes",
+              "value": "There is no “follow the system” choice."
+            },
+            {
+              "label": "Brightness",
+              "value": "Leaf has no control of its own. It uses the phone’s brightness."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "These are things Leaf does not do."
+            }
+          ],
+          "since": [
+            {
+              "label": "This page",
+              "value": "Describes Leaf as it is now."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading goals",
+        "Reminder",
+        "AI settings"
+      ],
+      "searchWords": {
+        "en": [
+          "missing",
+          "where is",
+          "language setting",
+          "account",
+          "login",
+          "notifications",
+          "backup",
+          "restore",
+          "not found",
+          "brightness"
+        ],
+        "zh-Hans": [
+          "找不到",
+          "语言设置",
+          "账号",
+          "登录",
+          "通知设置",
+          "没有备份",
+          "没有这个设置",
+          "亮度",
+          "屏幕亮度"
+        ]
+      },
+      "firstVersion": null,
+      "related": [
+        "basics.languages",
+        "sync.backup",
+        "goals.reminder",
+        "settings.theme"
+      ]
+    }
+  ]
+}

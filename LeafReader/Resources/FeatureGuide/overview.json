@@ -1,0 +1,461 @@
+{
+  "area": "overview",
+  "entries": [
+    {
+      "id": "overview.features",
+      "area": "overview",
+      "copy": {
+        "en": {
+          "title": "What Leaf can do",
+          "summary": [
+            "Leaf is a reading app for iPhone and iPad. Books live on the device, and it has no account and no server of its own."
+          ],
+          "where": [
+            {
+              "label": "Library",
+              "value": "Your books, with your goal, Reading places, Series and Reading statistics at the top."
+            },
+            {
+              "label": "In a book",
+              "value": "Tap the page for Contents, Saved, Listen and Appearance. Touch and hold text to highlight, note, translate or ask."
+            },
+            {
+              "label": "Discover",
+              "value": "Eleven book lists and a search."
+            },
+            {
+              "label": "Bookmarks",
+              "value": "Every bookmark, highlight and note, across all books."
+            },
+            {
+              "label": "Settings",
+              "value": "Theme and text, sync, Where I read, reading history, goals and AI settings."
+            }
+          ],
+          "default": [
+            {
+              "label": "Offline",
+              "value": "A downloaded book can be read and listened to without a connection."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Needs setting up",
+              "value": "Ask Leaf, Z-Library and sync. Everything else works at once."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "Your books and notes, unless you turn on iCloud sync."
+            }
+          ],
+          "since": [
+            {
+              "label": "This guide",
+              "value": "Describes the version of Leaf you are using."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "The features, in one line each",
+              "values": [
+                {
+                  "label": "Library",
+                  "value": "Import 13 file types, Continue reading, Finished, Series, About this book with scores and your verdict, Find cover."
+                },
+                {
+                  "label": "The reader",
+                  "value": "Seven themes and seven typefaces, Pages or Scroll, search, the way back after a jump, footnotes, earlier mentions of a name."
+                },
+                {
+                  "label": "Bookmarks, highlights and notes",
+                  "value": "Four colors, written notes, voice notes, and export."
+                },
+                {
+                  "label": "Listen",
+                  "value": "Reads aloud with Apple voices, follows the text, and plays with the screen locked."
+                },
+                {
+                  "label": "Ask Leaf",
+                  "value": "A chat about your book with your own AI provider. Also recaps, translation and comparing two books."
+                },
+                {
+                  "label": "Discover",
+                  "value": "Z-Library, NYT, Indie, 起点, 微信读书, 豆瓣, Gutenberg, Apple Books, Prize winners and Open Library."
+                },
+                {
+                  "label": "Where I read",
+                  "value": "Remembers the rough area you read each part of a book in, and shows it on maps."
+                },
+                {
+                  "label": "Today's portion",
+                  "value": "A place to stop for today, by minutes, pages or a finish date."
+                },
+                {
+                  "label": "Reading statistics",
+                  "value": "This week’s reading and listening time."
+                },
+                {
+                  "label": "Reading goals",
+                  "value": "Books in a year, with an optional reminder, and time each week."
+                },
+                {
+                  "label": "Sync",
+                  "value": "Through a folder you choose in iCloud Drive."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "overview",
+          "features",
+          "what can leaf do",
+          "help",
+          "guide",
+          "introduction",
+          "start",
+          "how to use",
+          "manual"
+        ],
+        "zh-Hans": [
+          "功能",
+          "概览",
+          "介绍",
+          "帮助",
+          "使用说明",
+          "入门",
+          "怎么用",
+          "指南",
+          "说明书"
+        ]
+      },
+      "firstVersion": null,
+      "related": [
+        "overview.setup",
+        "overview.defaults",
+        "overview.privacy",
+        "basics.devices"
+      ]
+    },
+    {
+      "id": "overview.defaults",
+      "area": "overview",
+      "copy": {
+        "en": {
+          "title": "What is on and off when Leaf is new",
+          "summary": [
+            "Everything that records where or how long you read is off until you turn it on.",
+            "A few things are on from the start, but some matter only after you set something up."
+          ],
+          "where": [
+            {
+              "label": "Change them",
+              "value": "Each feature’s own page in this guide says where its switch is."
+            }
+          ],
+          "default": [
+            {
+              "label": "Off until you turn it on",
+              "value": "iCloud sync, Where I read, Reading history, Reading goals and the goal reminder, Today's portion, Bold text, and Record reader touches."
+            },
+            {
+              "label": "On from the start",
+              "value": "Ask Leaf: Include current passage, web search and Record agent traces. Listen: Follow the spoken passage. Show pace, for goals and for Today's portion."
+            },
+            {
+              "label": "On, once there is something to use it",
+              "value": "Where I read: Keep a recovery copy. iCloud: Keep books on this device."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Ask Leaf’s switches",
+              "value": "Do nothing until you set up an AI provider."
+            },
+            {
+              "label": "Discover lists in the Library",
+              "value": "Load by themselves. There is no switch."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Sent from the start",
+              "value": "The Library and Discover ask book sites for their lists, and a Library search that shows no book goes to Z-Library. Nothing goes to an AI until you set one up."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Your changes",
+              "value": "Saved on this device. Most settings also travel with iCloud sync."
+            }
+          ],
+          "since": [
+            {
+              "label": "This page",
+              "value": "Describes the version of Leaf you are using."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Include current passage",
+        "Record agent traces",
+        "Follow the spoken passage",
+        "Show pace",
+        "Keep a recovery copy",
+        "Keep books on this device",
+        "Record reader touches",
+        "Bold text"
+      ],
+      "searchWords": {
+        "en": [
+          "defaults",
+          "on",
+          "off",
+          "default settings",
+          "what is enabled",
+          "turned on",
+          "first time",
+          "new install"
+        ],
+        "zh-Hans": [
+          "默认设置",
+          "默认开启",
+          "默认关闭",
+          "初始设置",
+          "哪些是开的",
+          "开关"
+        ]
+      },
+      "firstVersion": null,
+      "related": [
+        "overview.privacy",
+        "overview.setup",
+        "ai.settings"
+      ]
+    },
+    {
+      "id": "overview.setup",
+      "area": "overview",
+      "copy": {
+        "en": {
+          "title": "What needs something from you",
+          "summary": [
+            "Most of Leaf works at once. Four things need an account, a key, a folder or a permission."
+          ],
+          "where": [
+            {
+              "label": "Ask Leaf",
+              "value": "Settings › AI settings. It needs an API key or a ChatGPT sign-in."
+            },
+            {
+              "label": "Books from Discover",
+              "value": "Discover › the person button. It needs a Z-Library account, except for Project Gutenberg books."
+            },
+            {
+              "label": "Sync",
+              "value": "Settings › iCloud. It needs a folder in iCloud Drive."
+            },
+            {
+              "label": "The goal reminder",
+              "value": "Settings › Reading goals › Reminder. It needs you to allow notifications."
+            }
+          ],
+          "default": [
+            {
+              "label": "Everything else",
+              "value": "Needs nothing set up, apart from a permission when a feature first uses it. Listen needs a downloaded Enhanced or Premium Apple voice."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Offline",
+              "value": "Reading and listening to a downloaded book need no connection."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Keys and sign-ins",
+              "value": "Stay in the iPhone’s Keychain, on this device only."
+            }
+          ],
+          "since": [
+            {
+              "label": "This page",
+              "value": "Describes the version of Leaf you are using."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "AI settings",
+        "iCloud",
+        "Reading goals",
+        "Reminder"
+      ],
+      "searchWords": {
+        "en": [
+          "set up",
+          "getting started",
+          "account",
+          "api key",
+          "sign in",
+          "first steps",
+          "requirements",
+          "voice download"
+        ],
+        "zh-Hans": [
+          "设置",
+          "开始使用",
+          "账号",
+          "密钥",
+          "登录",
+          "第一步",
+          "需要什么",
+          "下载语音"
+        ]
+      },
+      "firstVersion": null,
+      "related": [
+        "ask-leaf.provider",
+        "discover.zlibrary",
+        "sync.turn-on",
+        "listen.voice",
+        "goals.reminder"
+      ]
+    },
+    {
+      "id": "overview.privacy",
+      "area": "overview",
+      "copy": {
+        "en": {
+          "title": "What leaves the device",
+          "summary": [
+            "Reading and listening to a downloaded book send nothing. Leaf has no server of its own.",
+            "These are the times something leaves the phone, what goes, and to whom."
+          ],
+          "where": [
+            {
+              "label": "Control it",
+              "value": "Each feature’s own page says what can be turned off."
+            }
+          ],
+          "default": [
+            {
+              "label": "Before you set anything up",
+              "value": "Only the requests to book sites below: lists, scores, covers and Library searches."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Offline",
+              "value": "A downloaded book opens without a connection."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Ask Leaf",
+              "value": "Your question, the passage and the book’s details go to the AI provider you set up. Translate, a quick prompt, Recap the last scene and Summarize reviews with Ask Leaf send as soon as you tap."
+            },
+            {
+              "label": "Library and Discover",
+              "value": "Ask Z-Library and the list sites for lists as soon as they are on screen. With a Z-Library account, each chart book in view is looked up there too. Searches and downloads on Discover go to Z-Library, or to Project Gutenberg for its free books."
+            },
+            {
+              "label": "A Library search",
+              "value": "If no book shows under the tab and format you have chosen, the words you typed go to Z-Library after a short pause."
+            },
+            {
+              "label": "About this book, and a Discover book page",
+              "value": "The book’s ISBN, or its title and author, goes to Open Library, 豆瓣 or 微信读书. With your own NYT key, Discover also asks the New York Times."
+            },
+            {
+              "label": "Find cover",
+              "value": "The ISBN, or the title and author, only when you tap Search online."
+            },
+            {
+              "label": "A reading map",
+              "value": "Apple sees the area the map shows while it loads."
+            },
+            {
+              "label": "Sync, when on",
+              "value": "Your books, reading positions, bookmarks, highlights, notes, voice notes, chats, plans, the books goal and settings go to your own iCloud Drive folder."
+            },
+            {
+              "label": "Where I read, when on",
+              "value": "A recovery copy of your places goes to your own iCloud Drive folder, unless you turn that off."
+            },
+            {
+              "label": "Dictation",
+              "value": "Your speech goes to Apple, only if the phone cannot recognize it itself."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Stays here",
+              "value": "Reading history, the weekly goal and the reminder are not sent anywhere. They can be part of the phone’s backup."
+            },
+            {
+              "label": "Keys and sign-ins",
+              "value": "Stay in the iPhone’s Keychain and go only to the service they belong to."
+            }
+          ],
+          "since": [
+            {
+              "label": "This page",
+              "value": "Describes the version of Leaf you are using."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Translate",
+        "Recap the last scene",
+        "Summarize reviews with Ask Leaf",
+        "Search online",
+        "About this book",
+        "Find cover"
+      ],
+      "searchWords": {
+        "en": [
+          "privacy",
+          "data",
+          "what is sent",
+          "internet",
+          "network",
+          "who sees my data",
+          "tracking",
+          "security",
+          "offline",
+          "private"
+        ],
+        "zh-Hans": [
+          "隐私",
+          "数据",
+          "发送什么",
+          "联网",
+          "谁能看到我的数据",
+          "安全",
+          "跟踪",
+          "上传",
+          "私密",
+          "离开设备"
+        ]
+      },
+      "firstVersion": null,
+      "related": [
+        "ask-leaf.sent",
+        "discover.sent",
+        "sync.items",
+        "places.kept",
+        "library.search"
+      ]
+    }
+  ]
+}

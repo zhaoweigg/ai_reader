@@ -1,0 +1,1353 @@
+{
+  "area": "places",
+  "entries": [
+    {
+      "id": "places.setup",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Where I read",
+          "summary": [
+            "Leaf can note the rough area you are in while you read or listen, then show each book’s chapters on a map.",
+            "It is off until you turn it on. Leaf never asks for your location before that."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading places › Where I read › Remember where I read."
+            },
+            {
+              "label": "Also",
+              "value": "Library › Reading places › the gear button."
+            }
+          ],
+          "default": [
+            {
+              "label": "Remember where I read",
+              "value": "Off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Permission",
+              "value": "Turning it on asks the iPhone for your location While Using the App. Leaf never uses it in the background."
+            },
+            {
+              "label": "Approximate location",
+              "value": "Works too. Places are then as large as a city or region."
+            },
+            {
+              "label": "Turning it off",
+              "value": "Stops new entries. Places already recorded stay."
+            }
+          ],
+          "sent": [
+            {
+              "label": "A private copy in your iCloud Drive",
+              "value": "Once there are places to save, Leaf also keeps a recovery copy in your own iCloud Drive folder, unless you turn that off. It starts on."
+            },
+            {
+              "label": "Nobody else",
+              "value": "Leaf sends your places to no one else. Ask Leaf cannot read them."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Your places, and this switch. They do not sync."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading places",
+        "Where I read",
+        "Remember where I read"
+      ],
+      "searchWords": {
+        "en": [
+          "where i read",
+          "location",
+          "map",
+          "places",
+          "gps",
+          "track",
+          "travel",
+          "reading map",
+          "turn on"
+        ],
+        "zh-Hans": [
+          "阅读地点",
+          "位置",
+          "地图",
+          "定位",
+          "在哪里读",
+          "地点记录",
+          "旅行",
+          "开启"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "destination": "places",
+      "related": [
+        "places.recorded",
+        "places.recovery",
+        "places.kept",
+        "places.book"
+      ]
+    },
+    {
+      "id": "places.settings",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Where I read settings",
+          "summary": [
+            "Choose how precise places are, pause recording, and manage the recovery copy and hidden places."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading places › Where I read."
+            }
+          ],
+          "default": [
+            {
+              "label": "How precise",
+              "value": "Neighbourhood, about 1 km."
+            },
+            {
+              "label": "Pause on this device",
+              "value": "Off. It stays paused until you resume."
+            },
+            {
+              "label": "Keep a recovery copy",
+              "value": "On."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Nearby spot",
+              "value": "About 150 m, which tells cafés apart. A change applies to places from now on."
+            },
+            {
+              "label": "Hidden places",
+              "value": "Lists places you hid. Reveal place brings one back."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Recovery copy",
+              "value": "Goes to your own iCloud Drive while Keep a recovery copy is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Only the rounded area",
+              "value": "Leaf never keeps the exact spot."
+            },
+            {
+              "label": "Delete all reading places",
+              "value": "Empties the record after asking. Your books, highlights and notes stay."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading places",
+        "Where I read",
+        "How precise",
+        "Neighbourhood",
+        "Nearby spot",
+        "Pause on this device",
+        "Keep a recovery copy",
+        "Hidden places",
+        "Reveal place",
+        "Delete all reading places"
+      ],
+      "searchWords": {
+        "en": [
+          "precision",
+          "accuracy",
+          "pause location",
+          "hidden places",
+          "delete places",
+          "neighbourhood",
+          "settings"
+        ],
+        "zh-Hans": [
+          "精确度",
+          "定位精度",
+          "暂停记录",
+          "隐藏的地点",
+          "删除地点",
+          "删除所有地点",
+          "设置"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "destination": "places",
+      "related": [
+        "places.setup",
+        "places.recovery",
+        "places.library"
+      ]
+    },
+    {
+      "id": "places.recorded",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "What Where I read records",
+          "summary": [
+            "The rough area, the day, and which part of the book you read or listened to there.",
+            "It never records your exact position, the time of day, a route or any of the book’s text."
+          ],
+          "where": [
+            {
+              "label": "When it records",
+              "value": "Only with the switch on, pause off, location allowed, and Leaf open in front of you."
+            }
+          ],
+          "default": [
+            {
+              "label": "What counts",
+              "value": "Turning pages, scrolling, and sentences spoken by Listen."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Jumps",
+              "value": "The slider, Contents, search and links do not count. Reading on from where you land starts a new stretch."
+            },
+            {
+              "label": "Listening with the phone locked",
+              "value": "Is recorded as Listened, with no place."
+            },
+            {
+              "label": "Highlights",
+              "value": "The ones you make on this device join the visit."
+            },
+            {
+              "label": "Finished here",
+              "value": "Added when you reach the end of the book by reading. Leaf checks your location on that last page."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Recovery copy",
+              "value": "The same record, in your own iCloud Drive, while Keep a recovery copy is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The area’s center and size, the local day and the part of the book."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Listened",
+        "Keep a recovery copy"
+      ],
+      "searchWords": {
+        "en": [
+          "what is recorded",
+          "privacy",
+          "location data",
+          "exact location",
+          "time",
+          "route",
+          "visits"
+        ],
+        "zh-Hans": [
+          "记录什么",
+          "隐私",
+          "位置数据",
+          "精确位置",
+          "时间",
+          "路线",
+          "读了哪一段"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "places.checks",
+        "places.kept",
+        "places.no-place"
+      ]
+    },
+    {
+      "id": "places.checks",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Location checks",
+          "summary": [
+            "Leaf asks the iPhone for your location now and then while you read, not all the time."
+          ],
+          "where": [
+            {
+              "label": "When",
+              "value": "At the first page of a sitting, again after about two minutes if you kept reading, then at most every ten minutes, and on the book’s last page."
+            }
+          ],
+          "default": [
+            {
+              "label": "Most often",
+              "value": "Never more than five times in half an hour."
+            }
+          ],
+          "limits": [
+            {
+              "label": "A recent check",
+              "value": "One made less than a minute ago can be used again instead of asking."
+            },
+            {
+              "label": "Moving about",
+              "value": "What you read after a check belongs to that place, until a later check somewhere else or the end of the sitting."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Rounded at once",
+              "value": "Leaf keeps the rounded area on this device, never the exact spot. Nobody is sent your location."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "location check",
+          "gps",
+          "battery",
+          "how often",
+          "arrow",
+          "location icon",
+          "frequency"
+        ],
+        "zh-Hans": [
+          "定位频率",
+          "多久定位一次",
+          "电量",
+          "耗电",
+          "位置图标",
+          "定位箭头"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "places.recorded",
+        "places.joining"
+      ]
+    },
+    {
+      "id": "places.no-place",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Reading with no place",
+          "summary": [
+            "Some reading has no place, for example what you read before a sitting’s first location check."
+          ],
+          "where": [
+            {
+              "label": "How it looks",
+              "value": "Hatched tiles on the book’s page, marked Read or listened · no place."
+            }
+          ],
+          "default": [
+            {
+              "label": "Listening with the phone locked",
+              "value": "Has no place, because Leaf does not use your location in the background."
+            }
+          ],
+          "limits": [
+            {
+              "label": "An earlier visit",
+              "value": "If the first check matches a visit from the same day at the same place, the pages before it join that visit."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The day and the part of the book, without an area."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Read or listened · no place"
+      ],
+      "searchWords": {
+        "en": [
+          "no place",
+          "missing place",
+          "unknown place",
+          "hatched",
+          "striped",
+          "phone locked",
+          "why no location"
+        ],
+        "zh-Hans": [
+          "没有地点",
+          "无地点",
+          "缺少位置",
+          "斜线",
+          "条纹",
+          "为什么没有位置"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "places.book",
+        "places.joining",
+        "places.checks"
+      ]
+    },
+    {
+      "id": "places.joining",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "When visits are joined",
+          "summary": [
+            "If you pick a book up again near the same passage, in the same place, on the same day, Leaf shows one visit."
+          ],
+          "where": [
+            {
+              "label": "A sitting ends",
+              "value": "When you switch book, stop for more than five minutes, close the reader, start or pause Listen, or leave Leaf."
+            }
+          ],
+          "default": [
+            {
+              "label": "Joined by itself",
+              "value": "There is no setting."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Kept apart",
+              "value": "A visit somewhere else in between, a place you named differently, or a jump to a distant part of the book."
+            },
+            {
+              "label": "Reading and listening",
+              "value": "Stay separate."
+            },
+            {
+              "label": "The same place",
+              "value": "Areas that touch, or that lie in the same named town."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Joining changes how visits are listed. It sends nothing."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            },
+            {
+              "label": "1.64.2",
+              "value": "One visit for each book, place, day and part of the book."
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "searchWords": {
+        "en": [
+          "merge",
+          "join",
+          "duplicate visits",
+          "same place",
+          "separate visits",
+          "combine",
+          "sitting"
+        ],
+        "zh-Hans": [
+          "合并",
+          "重复记录",
+          "同一地点",
+          "同一天",
+          "分开",
+          "连在一起"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "places.kept-apart",
+        "places.visit"
+      ]
+    },
+    {
+      "id": "places.book",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "A book’s places",
+          "summary": [
+            "A map of where you read this book, a row of chapter tiles and a list of visits."
+          ],
+          "where": [
+            {
+              "label": "In the reader",
+              "value": "Tap the page › Places."
+            },
+            {
+              "label": "In the Library",
+              "value": "Touch and hold a book › Where I read. Also in About this book."
+            },
+            {
+              "label": "Narrow it down",
+              "value": "Tap a pin or a tile. Show all clears it."
+            }
+          ],
+          "default": [
+            {
+              "label": "Places in the reader",
+              "value": "Shown only when Remember where I read is on and the book has visits."
+            }
+          ],
+          "limits": [
+            {
+              "label": "PDF",
+              "value": "The tiles are pages instead of chapters."
+            },
+            {
+              "label": "Delete",
+              "value": "The … button › Delete this book’s reading places."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The visits, and which part of the book each one covers."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            },
+            {
+              "label": "1.62.1",
+              "value": "Places in the reader’s bottom row."
+            },
+            {
+              "label": "1.65.1",
+              "value": "Where I read in the Library’s book menu."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What the tiles mean",
+              "values": [
+                {
+                  "label": "Filled",
+                  "value": "Read at a known place."
+                },
+                {
+                  "label": "Hatched",
+                  "value": "Read or listened with no place."
+                },
+                {
+                  "label": "Pale",
+                  "value": "No record."
+                },
+                {
+                  "label": "▲ you are here",
+                  "value": "Your saved place in the book."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Places",
+        "Where I read",
+        "About this book",
+        "Show all",
+        "Remember where I read"
+      ],
+      "searchWords": {
+        "en": [
+          "book map",
+          "chapters on map",
+          "pins",
+          "tiles",
+          "visits",
+          "where did i read this"
+        ],
+        "zh-Hans": [
+          "这本书在哪读",
+          "书的地图",
+          "章节地图",
+          "图钉",
+          "阅读轨迹",
+          "访问记录"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "places.visit",
+        "places.library",
+        "reader.controls"
+      ]
+    },
+    {
+      "id": "places.visit",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "A visit",
+          "summary": [
+            "One stretch of reading or listening at a place: the day, the part of the book and the highlights you made there."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "A book’s places › tap a visit."
+            },
+            {
+              "label": "Look at the page",
+              "value": "Preview passage opens that page without moving your place."
+            },
+            {
+              "label": "Go back there",
+              "value": "Read from here opens the book at the start of the visit and offers the way back."
+            }
+          ],
+          "default": [
+            {
+              "label": "Your own place",
+              "value": "Stays where it was until you choose Read from here."
+            }
+          ],
+          "limits": [
+            {
+              "label": "In a preview",
+              "value": "Only looking. One exception: selecting text there and tapping Highlight does save a highlight."
+            },
+            {
+              "label": "Book removed",
+              "value": "The visit stays, but the passage cannot be shown."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Rename place",
+              "value": "Your own name shows on the map. It stays on this device, and in the recovery copy."
+            },
+            {
+              "label": "Delete this visit",
+              "value": "Removes it for good. The book and its highlights stay."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "Rename place and Delete this visit are under the … button."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Preview passage",
+        "Read from here",
+        "Rename place",
+        "Delete this visit",
+        "Highlight"
+      ],
+      "searchWords": {
+        "en": [
+          "visit",
+          "preview",
+          "read from here",
+          "rename place",
+          "delete visit",
+          "highlights made here"
+        ],
+        "zh-Hans": [
+          "阅读记录",
+          "一次阅读",
+          "预览",
+          "从这里读",
+          "重命名地点",
+          "删除记录"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "reader.way-back",
+        "places.joining",
+        "places.book"
+      ]
+    },
+    {
+      "id": "places.library",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Reading places in the Library",
+          "summary": [
+            "Every place across all your books, as a map or a list."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › Reading places."
+            },
+            {
+              "label": "A place",
+              "value": "Tap a pin or a row to see the books you read there. Tap a book to open its page on that place."
+            },
+            {
+              "label": "Look for one",
+              "value": "Search places, or choose a year."
+            }
+          ],
+          "default": [
+            {
+              "label": "Year",
+              "value": "All time."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Search",
+              "value": "Finds place names, not book titles."
+            },
+            {
+              "label": "Hide place",
+              "value": "Does not ask first. Undo it under Hidden places in the Where I read settings."
+            },
+            {
+              "label": "Delete place",
+              "value": "Erases the place and its visits, after asking."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Every place and visit. They do not sync."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "Map and Places list switch between the two views. The … button on a place holds Rename place, Hide place and Delete place."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading places",
+        "Search places",
+        "All time",
+        "Hide place",
+        "Hidden places",
+        "Delete place",
+        "Rename place",
+        "Map",
+        "Places list"
+      ],
+      "searchWords": {
+        "en": [
+          "all places",
+          "map of reading",
+          "year",
+          "search places",
+          "hide place",
+          "countries",
+          "cities"
+        ],
+        "zh-Hans": [
+          "所有地点",
+          "阅读地图",
+          "年份",
+          "搜索地点",
+          "隐藏地点",
+          "城市",
+          "国家"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "library.tiles",
+        "places.book",
+        "places.settings"
+      ]
+    },
+    {
+      "id": "places.maps",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Maps and place names",
+          "summary": [
+            "Maps are Apple Maps. Place names come from a list built into Leaf and are looked up on the phone.",
+            "Apple sees the area a map shows while it loads. Leaf sends Apple none of your places."
+          ],
+          "where": [
+            {
+              "label": "On a map",
+              "value": "Zoom in, Zoom out and Fit all places are the buttons at its side."
+            }
+          ],
+          "default": [
+            {
+              "label": "Names",
+              "value": "A neighbourhood and town, such as “Capitol Hill, Seattle”."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Connection",
+              "value": "Maps need one. The names do not."
+            },
+            {
+              "label": "Language",
+              "value": "English, Simplified Chinese or Traditional Chinese, following the phone."
+            },
+            {
+              "label": "Your position",
+              "value": "Is not shown on the map."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
+            },
+            {
+              "label": "Not sent",
+              "value": "No location leaves the phone to find a name."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In Leaf",
+              "value": "The list of place names is part of the app."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            },
+            {
+              "label": "1.62.0",
+              "value": "Apple Maps."
+            },
+            {
+              "label": "1.63.1",
+              "value": "Names of towns and neighbourhoods."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Zoom in",
+        "Zoom out",
+        "Fit all places"
+      ],
+      "searchWords": {
+        "en": [
+          "apple maps",
+          "map",
+          "place names",
+          "zoom",
+          "town",
+          "neighbourhood",
+          "offline map",
+          "geonames"
+        ],
+        "zh-Hans": [
+          "苹果地图",
+          "地图",
+          "地名",
+          "放大地图",
+          "城镇",
+          "街区",
+          "离线"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "places.library",
+        "places.kept"
+      ]
+    },
+    {
+      "id": "places.privacy-cover",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "When your screen is shared",
+          "summary": [
+            "Screens that show your reading places are covered while your screen is recorded, mirrored or shared.",
+            "They are also covered in the app switcher, on a call and when the phone is locked."
+          ],
+          "where": [
+            {
+              "label": "Show them anyway",
+              "value": "Reveal reading places, while the screen is shared."
+            }
+          ],
+          "default": [
+            {
+              "label": "Always on",
+              "value": "There is no setting."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Not covered",
+              "value": "The Where I read settings, and the list of visits kept apart."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing",
+              "value": "The cover only hides what is on the screen."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "The cover says “Reading places hidden”."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reveal reading places"
+      ],
+      "searchWords": {
+        "en": [
+          "screen sharing",
+          "recording",
+          "screenshot",
+          "mirror",
+          "hidden",
+          "cover",
+          "app switcher",
+          "privacy screen"
+        ],
+        "zh-Hans": [
+          "屏幕共享",
+          "录屏",
+          "投屏",
+          "隐藏",
+          "遮挡",
+          "后台预览",
+          "隐私"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "places.kept",
+        "overview.privacy"
+      ]
+    },
+    {
+      "id": "places.recovery",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "The recovery copy of your places",
+          "summary": [
+            "Leaf keeps a private copy of this device’s reading places in your own iCloud Drive, in case you lose the phone.",
+            "It is not sync. You bring it back yourself."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading places › Where I read › Keep a recovery copy."
+            },
+            {
+              "label": "Bring it back",
+              "value": "Restore a recovery copy… on the same screen."
+            }
+          ],
+          "default": [
+            {
+              "label": "Keep a recovery copy",
+              "value": "On. It uses your iCloud sync folder without asking again, or a folder you choose. Until there is one, nothing is saved."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The folder",
+              "value": "Must be in iCloud Drive and not shared."
+            },
+            {
+              "label": "Restoring",
+              "value": "Replaces the reading places on this device. It does not turn on location."
+            },
+            {
+              "label": "Turning it off",
+              "value": "Asks first, then deletes the copy from iCloud Drive. If the folder cannot be reached, try again later."
+            }
+          ],
+          "sent": [
+            {
+              "label": "What is in the copy",
+              "value": "Each area’s center and size, place names, book titles and authors, and the visits. Leaf does not encrypt the file."
+            },
+            {
+              "label": "Where it goes",
+              "value": "Only to your own iCloud Drive folder."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device",
+              "value": "The record the copy is made from. It does not sync."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            },
+            {
+              "label": "1.61.1",
+              "value": "On to start with."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading places",
+        "Where I read",
+        "Keep a recovery copy",
+        "Restore a recovery copy…"
+      ],
+      "searchWords": {
+        "en": [
+          "recovery",
+          "backup",
+          "restore places",
+          "lost phone",
+          "icloud copy",
+          "new phone",
+          "encrypted"
+        ],
+        "zh-Hans": [
+          "恢复副本",
+          "地点备份",
+          "恢复地点",
+          "手机丢失",
+          "换手机",
+          "云盘副本",
+          "加密"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "sync.backup",
+        "places.setup",
+        "sync.icloud"
+      ]
+    },
+    {
+      "id": "places.kept",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "What is kept of your places",
+          "summary": [
+            "Your places are on this device. They do not sync and are kept out of the phone’s backup.",
+            "The only other copy is the recovery copy in your own iCloud Drive, while that switch is on."
+          ],
+          "where": [
+            {
+              "label": "Delete everything",
+              "value": "Settings › Reading places › Where I read › Delete all reading places."
+            }
+          ],
+          "default": [
+            {
+              "label": "Recovery copy",
+              "value": "On, once there are places to save and a folder to use."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Two devices",
+              "value": "Each keeps its own places. They are never merged."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Recovery copy",
+              "value": "Goes to your own iCloud Drive while Keep a recovery copy is on."
+            },
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
+            },
+            {
+              "label": "Nobody else",
+              "value": "Nobody can read them through Leaf. Ask Leaf cannot read them, and they are not in anything you share or export."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the phone’s backup",
+              "value": "Only the switches, such as Remember where I read and How precise."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading places",
+        "Where I read",
+        "Delete all reading places",
+        "Remember where I read",
+        "How precise"
+      ],
+      "searchWords": {
+        "en": [
+          "privacy",
+          "location data",
+          "stored",
+          "backup",
+          "sync places",
+          "who can see",
+          "delete location"
+        ],
+        "zh-Hans": [
+          "隐私",
+          "位置数据",
+          "保存在哪里",
+          "位置备份",
+          "位置同步",
+          "谁能看到",
+          "删除位置"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "overview.privacy",
+        "places.recovery",
+        "places.recorded"
+      ]
+    },
+    {
+      "id": "places.remove-book",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Removing a book that has places",
+          "summary": [
+            "When you remove a book with reading places, Leaf asks whether to remove them too."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › touch and hold a book › Remove book."
+            }
+          ],
+          "default": [
+            {
+              "label": "Also remove where I read it",
+              "value": "On."
+            }
+          ],
+          "limits": [
+            {
+              "label": "If you turn it off",
+              "value": "The visits stay under their places. Read from here no longer works without the book."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "With sync on, removing a book here does not remove the places another device recorded."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.61.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Remove book",
+        "Also remove where I read it",
+        "Read from here"
+      ],
+      "searchWords": {
+        "en": [
+          "remove book",
+          "delete book",
+          "keep places",
+          "erase visits"
+        ],
+        "zh-Hans": [
+          "删除书籍",
+          "移除图书",
+          "保留地点",
+          "删除阅读地点"
+        ]
+      },
+      "firstVersion": "1.61.0",
+      "related": [
+        "library.removing",
+        "sync.remove-book",
+        "places.kept"
+      ]
+    },
+    {
+      "id": "places.kept-apart",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Visits kept apart",
+          "summary": [
+            "Shows visits from one day at one place that Leaf did not join, and the reason for each."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Diagnostics › Where I read: visits kept apart."
+            }
+          ],
+          "default": [
+            {
+              "label": "The list",
+              "value": "Empty when nothing was kept apart."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Reading only",
+              "value": "It explains. There is nothing to change here."
+            },
+            {
+              "label": "Screen sharing",
+              "value": "This page is not covered while your screen is shared."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "It reads your places record and sends nothing."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.64.2"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Diagnostics",
+        "Where I read: visits kept apart"
+      ],
+      "searchWords": {
+        "en": [
+          "visits kept apart",
+          "why two visits",
+          "duplicates",
+          "diagnostics",
+          "not merged"
+        ],
+        "zh-Hans": [
+          "分开的记录",
+          "为什么有两条",
+          "重复",
+          "诊断",
+          "没有合并"
+        ]
+      },
+      "firstVersion": "1.64.2",
+      "destination": "visitsKeptApart",
+      "related": [
+        "places.joining",
+        "settings.diagnostics"
+      ]
+    }
+  ]
+}

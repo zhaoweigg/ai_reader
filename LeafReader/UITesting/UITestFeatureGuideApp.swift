@@ -35,8 +35,11 @@ struct UITestFeatureGuideApp: App {
     }
 
     private static func loadFixtures() throws -> FeatureGuideCatalog {
-        guard let payload = UITesting.environment("LEAF_UI_GUIDE_FIXTURES"),
-              let data = Data(base64Encoded: payload),
+        // Without fixtures the host shows the guide that ships in the app.
+        guard let payload = UITesting.environment("LEAF_UI_GUIDE_FIXTURES") else {
+            return try FeatureGuideCatalog.bundled.get()
+        }
+        guard let data = Data(base64Encoded: payload),
               let versionString = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               let version = FeatureGuideVersion(versionString) else { throw CocoaError(.fileReadCorruptFile) }
         let files = try JSONDecoder().decode([String: Data].self, from: data)

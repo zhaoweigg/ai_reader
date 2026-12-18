@@ -1,0 +1,196 @@
+{
+  "controls": [
+    {
+      "entryID": "sync.icloud",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "iCloud",
+      "accessibilityID": "openICloudSync",
+      "destination": "iCloud"
+    },
+    {
+      "entryID": "places.setup",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "Where I read",
+      "accessibilityID": "openReadingPlaces",
+      "destination": "places"
+    },
+    {
+      "entryID": "history.recording",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "Reading history",
+      "accessibilityID": "openReadingHistory",
+      "destination": "history"
+    },
+    {
+      "entryID": "goals.set",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "Reading goals",
+      "accessibilityID": "openReadingGoals",
+      "destination": "goals"
+    },
+    {
+      "entryID": "settings.floating-button",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "Floating button",
+      "accessibilityID": "openChatButtonSettings",
+      "destination": "floatingButton"
+    },
+    {
+      "entryID": "ai.settings",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "AI settings",
+      "accessibilityID": "openAISettings",
+      "destination": "ai"
+    },
+    {
+      "entryID": "discover.nyt-key",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "NYT Books connection",
+      "accessibilityID": "openNYTBooksConnection",
+      "destination": "nyt"
+    },
+    {
+      "entryID": "settings.diagnostics",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "Z-Library website log",
+      "accessibilityID": "zlibraryWebsiteLogSettings",
+      "destination": "websiteLog"
+    },
+    {
+      "entryID": "places.kept-apart",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "Where I read: visits kept apart",
+      "accessibilityID": "placesKeptApartSettings",
+      "destination": "visitsKeptApart"
+    },
+    {
+      "entryID": "reader.touch-recording",
+      "source": "LeafReader/Views/Settings/SettingsView.swift",
+      "page": "SettingsView",
+      "label": "Record reader touches",
+      "accessibilityID": "diagnosticsRecording",
+      "destination": null
+    },
+    {
+      "entryID": "sync.turn-on",
+      "source": "LeafReader/Views/Settings/ICloudSyncView.swift",
+      "page": "ICloudSyncView",
+      "label": "Choose iCloud Drive Folder…",
+      "accessibilityID": "syncChooseFolder",
+      "destination": null
+    },
+    {
+      "entryID": "sync.when",
+      "source": "LeafReader/Views/Settings/ICloudSyncView.swift",
+      "page": "ICloudSyncView",
+      "label": "Sync Now",
+      "accessibilityID": "syncNow",
+      "destination": null
+    },
+    {
+      "entryID": "sync.stop",
+      "source": "LeafReader/Views/Settings/ICloudSyncView.swift",
+      "page": "ICloudSyncView",
+      "label": "Stop Syncing",
+      "accessibilityID": "syncStop",
+      "destination": null
+    },
+    {
+      "entryID": "places.setup",
+      "source": "LeafReader/Views/Settings/ReadingPlacesSettingsView.swift",
+      "page": "ReadingPlacesSettingsView",
+      "label": "Remember where I read",
+      "accessibilityID": "placesEnabled",
+      "destination": null
+    },
+    {
+      "entryID": "places.recovery",
+      "source": "LeafReader/Views/ReadingPlaces/ReadingPlacesPrivacySettings.swift",
+      "page": "ReadingPlacesPrivacySettings",
+      "label": "Keep a recovery copy",
+      "accessibilityID": "readingPlacesRecoveryToggle",
+      "destination": null
+    },
+    {
+      "entryID": "history.recording",
+      "source": "LeafReader/Views/Settings/ReadingHistorySettingsView.swift",
+      "page": "ReadingHistorySettingsPage",
+      "label": "Keep reading history",
+      "accessibilityID": "historyEnabled",
+      "destination": null
+    },
+    {
+      "entryID": "goals.reminder",
+      "source": "LeafReader/Views/Goals/GoalReminderView.swift",
+      "page": "GoalReminderView",
+      "label": "Remind me to read",
+      "accessibilityID": "goalReminderToggle",
+      "destination": null
+    },
+    {
+      "entryID": "ask-leaf.sent",
+      "source": "LeafReader/Views/Chat/AISettingsView.swift",
+      "page": "AISettingsView",
+      "label": "Include current passage",
+      "accessibilityID": "aiSharePage",
+      "destination": null
+    },
+    {
+      "entryID": "ask-leaf.traces",
+      "source": "LeafReader/Views/Chat/AgentTraceViews.swift",
+      "page": "AgentTroubleshootingSection",
+      "label": "Record agent traces",
+      "accessibilityID": "recordAgentTraces",
+      "destination": null
+    },
+    {
+      "entryID": "ai.settings",
+      "source": "LeafReader/Views/Chat/AISettingsView.swift",
+      "page": "AISettingsView",
+      "label": "Save AI settings",
+      "accessibilityID": "saveAISettings",
+      "destination": null
+    },
+    {
+      "entryID": "listen.start",
+      "source": "LeafReader/Views/Reader/ReaderAudioPlayer.swift",
+      "page": "ReaderAudioSettings",
+      "label": "Listen from this page",
+      "accessibilityID": "listenFromPage",
+      "destination": null
+    },
+    {
+      "entryID": "listen.follow",
+      "source": "LeafReader/Views/Reader/ReaderAudioPlayer.swift",
+      "page": "ReaderAudioSettings",
+      "label": "Follow the spoken passage",
+      "accessibilityID": "followSpokenText",
+      "destination": null
+    },
+    {
+      "entryID": "history.statistics",
+      "source": "LeafReader/Views/Library/LibraryView.swift",
+      "page": "LibraryView",
+      "label": "Reading statistics",
+      "accessibilityID": "openReadingStatistics",
+      "destination": null
+    },
+    {
+      "entryID": "places.library",
+      "source": "LeafReader/Views/Library/LibraryView.swift",
+      "page": "LibraryView",
+      "label": "Reading places",
+      "accessibilityID": "openReadingPlaces",
+      "destination": null
+    }
+  ]
+}

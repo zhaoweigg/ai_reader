@@ -91,6 +91,10 @@ struct FeatureGuideEntryPage: View {
                     Divider().padding(.horizontal, 16)
                     section("Limits", lines: entry.english.limits)
                     Divider().padding(.horizontal, 16)
+                    if let sent = entry.english.sent {
+                        section("Sent", lines: sent)
+                        Divider().padding(.horizontal, 16)
+                    }
                     section("Kept", lines: entry.english.kept)
                     Divider().padding(.horizontal, 16)
                     section("Since", lines: entry.english.since)

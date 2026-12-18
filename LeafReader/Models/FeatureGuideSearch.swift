@@ -6,7 +6,7 @@ struct FeatureGuideSearch {
     init(entries: [FeatureGuideEntry], areaNames: [String: String]) {
         documents = entries.enumerated().map { position, entry in
             let copy = entry.english
-            let lines = copy.where + copy.default + copy.limits + copy.kept + copy.since
+            let lines = copy.where + copy.default + copy.limits + (copy.sent ?? []) + copy.kept + copy.since
             let detail = (copy.moreDetail ?? []).flatMap { block -> [String] in
                 switch block {
                 case .paragraph(let text):
@@ -73,6 +73,8 @@ struct FeatureGuideSearch {
     private static func normalize(_ text: String) -> String {
         text.precomposedStringWithCompatibilityMapping
             .folding(options: [.caseInsensitive], locale: searchLocale)
+            // The iPhone keyboard types a curly apostrophe; some control labels have a straight one.
+            .replacingOccurrences(of: "’", with: "'")
             .split(whereSeparator: \.isWhitespace)
             .joined(separator: " ")
     }

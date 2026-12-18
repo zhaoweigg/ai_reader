@@ -28,14 +28,16 @@
               "value": "Uses local fixture data."
             }
           ],
+          "sent": [
+            {
+              "label": "Synthetic transfer",
+              "value": "With the fixture switch on, the sample record is copied to the test storage folder."
+            }
+          ],
           "kept": [
             {
               "label": "Synthetic record",
               "value": "A sample record stays on the device when the fixture switch is off."
-            },
-            {
-              "label": "Synthetic transfer",
-              "value": "With the fixture switch on, the sample record is copied to the test storage folder."
             },
             {
               "label": "Synthetic retention",

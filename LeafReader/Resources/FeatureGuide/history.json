@@ -1,0 +1,664 @@
+{
+  "area": "history",
+  "entries": [
+    {
+      "id": "history.recording",
+      "area": "history",
+      "copy": {
+        "en": {
+          "title": "Reading history",
+          "summary": [
+            "Leaf can keep a record of how long you read and listen, in which books, and how many questions you ask Ask Leaf.",
+            "It is off until you turn it on, and it stays on this device."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading history › Keep reading history."
+            },
+            {
+              "label": "See it",
+              "value": "Library › Reading statistics."
+            }
+          ],
+          "default": [
+            {
+              "label": "Keep reading history",
+              "value": "Off. The Library offers it once, on a card; either answer hides the card for good."
+            }
+          ],
+          "limits": [
+            {
+              "label": "One switch",
+              "value": "It covers reading time, listening time and Ask Leaf question counts together."
+            },
+            {
+              "label": "Turning it off",
+              "value": "Stops recording and keeps what is already there."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "It does not sync. It can be part of the phone’s backup."
+            },
+            {
+              "label": "Not in it",
+              "value": "Places, book text, and the words of your questions and answers. Ask Leaf cannot read it."
+            },
+            {
+              "label": "One date kept either way",
+              "value": "The day you last read or listened here, for the goal reminder."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.73.0"
+            },
+            {
+              "label": "1.74.0",
+              "value": "The Reading statistics screen."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading history",
+        "Keep reading history",
+        "Reading statistics"
+      ],
+      "searchWords": {
+        "en": [
+          "reading history",
+          "reading time",
+          "time spent",
+          "statistics",
+          "stats",
+          "hours",
+          "tracking",
+          "how long",
+          "record"
+        ],
+        "zh-Hans": [
+          "阅读时间",
+          "阅读历史",
+          "阅读时长",
+          "阅读记录",
+          "统计",
+          "读了多久",
+          "听书时长",
+          "阅读统计",
+          "开启"
+        ]
+      },
+      "firstVersion": "1.73.0",
+      "destination": "history",
+      "related": [
+        "history.statistics",
+        "history.counting",
+        "history.kept",
+        "goals.weekly"
+      ]
+    },
+    {
+      "id": "history.statistics",
+      "area": "history",
+      "copy": {
+        "en": {
+          "title": "Reading statistics",
+          "summary": [
+            "This week’s reading and listening, day by day and book by book."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › Reading statistics."
+            },
+            {
+              "label": "One day",
+              "value": "Tap it in the chart to see that day’s books."
+            },
+            {
+              "label": "One book",
+              "value": "Tap it under Books this week."
+            }
+          ],
+          "default": [
+            {
+              "label": "With history off",
+              "value": "The screen offers Keep reading history."
+            }
+          ],
+          "limits": [
+            {
+              "label": "This week only",
+              "value": "There is no earlier week, month, year or streak to look at. Settings › Reading history shows the all-time total."
+            },
+            {
+              "label": "From your library",
+              "value": "These lines come from the Library, so they include other synced devices and can change later."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The screen reads this device’s own record and sends nothing."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.74.0"
+            },
+            {
+              "label": "1.77.0",
+              "value": "The Weekly goal card."
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "stack",
+              "heading": "What it shows",
+              "values": [
+                {
+                  "label": "This week",
+                  "value": "The total time, and how many of the 7 days you read."
+                },
+                {
+                  "label": "Read and Listened",
+                  "value": "Their own totals."
+                },
+                {
+                  "label": "Weekly goal",
+                  "value": "Your target, if you set one."
+                },
+                {
+                  "label": "Ask Leaf",
+                  "value": "How many questions, and about how many books. In a week with recaps and no questions, how many recaps."
+                },
+                {
+                  "label": "From your library",
+                  "value": "Highlights made this week, the notes attached to them now, and books whose finish date falls in this week."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading statistics",
+        "Books this week",
+        "Keep reading history",
+        "Reading history",
+        "Weekly goal",
+        "From your library",
+        "This week"
+      ],
+      "searchWords": {
+        "en": [
+          "statistics",
+          "stats",
+          "chart",
+          "this week",
+          "minutes",
+          "hours",
+          "reading time",
+          "graph",
+          "progress",
+          "streak"
+        ],
+        "zh-Hans": [
+          "阅读统计",
+          "阅读时间",
+          "本周",
+          "图表",
+          "阅读时长",
+          "分钟",
+          "小时",
+          "周报",
+          "连续天数"
+        ]
+      },
+      "firstVersion": "1.74.0",
+      "related": [
+        "history.recording",
+        "history.book",
+        "history.questions",
+        "goals.weekly"
+      ]
+    },
+    {
+      "id": "history.book",
+      "area": "history",
+      "copy": {
+        "en": {
+          "title": "One book’s history",
+          "summary": [
+            "How long you read and listened to one book this week, by day, with your Ask Leaf questions."
+          ],
+          "where": [
+            {
+              "label": "From statistics",
+              "value": "Library › Reading statistics › tap a book."
+            },
+            {
+              "label": "From the book",
+              "value": "Library › touch and hold a book › About this book › Reading history."
+            }
+          ],
+          "default": [
+            {
+              "label": "In About this book",
+              "value": "Shown when history is on, or when the book has records."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Started on",
+              "value": "Shown when Leaf saw you begin the book. First recorded on means you were already reading when history began."
+            },
+            {
+              "label": "Continue reading",
+              "value": "Offered only while the book is in your Library."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Nothing is sent or synced."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.74.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading statistics",
+        "About this book",
+        "Reading history",
+        "Continue reading"
+      ],
+      "searchWords": {
+        "en": [
+          "book history",
+          "time on this book",
+          "how long did i read",
+          "started on",
+          "days"
+        ],
+        "zh-Hans": [
+          "这本书读了多久",
+          "单本记录",
+          "开始日期",
+          "阅读时间",
+          "每天读多久"
+        ]
+      },
+      "firstVersion": "1.74.0",
+      "related": [
+        "history.statistics",
+        "library.about",
+        "history.settings"
+      ]
+    },
+    {
+      "id": "history.questions",
+      "area": "history",
+      "copy": {
+        "en": {
+          "title": "Ask Leaf counts",
+          "summary": [
+            "How many questions you asked this week, on which days, in which books, and how they ended.",
+            "No question or answer text is kept here."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library › Reading statistics › Ask Leaf."
+            }
+          ],
+          "default": [
+            {
+              "label": "Shown",
+              "value": "In a week with at least one question or recap, while Reading history is on."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Not reported",
+              "value": "The provider gave no token figure. It does not mean zero."
+            },
+            {
+              "label": "Clearing a chat",
+              "value": "Keeps these counts. Clear reading history removes them."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "The counts, plus for each question how it was asked, roughly where in the book, how it ended, the tools it used, the provider and model, the timing and the tokens."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.74.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "By book, How you asked and What Leaf did give the details. In a week with recaps and no questions, only What Leaf did shows. Outside a book means chats on the tabs. Model and tokens is folded away at the end."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading statistics",
+        "Ask Leaf",
+        "Not reported",
+        "By book",
+        "How you asked",
+        "What Leaf did",
+        "Model and tokens",
+        "Outside a book",
+        "Clear reading history"
+      ],
+      "searchWords": {
+        "en": [
+          "questions",
+          "count",
+          "tokens",
+          "usage",
+          "cost",
+          "model",
+          "how many questions",
+          "ai usage"
+        ],
+        "zh-Hans": [
+          "提问次数",
+          "问题数量",
+          "令牌",
+          "用量",
+          "模型",
+          "问了多少",
+          "AI 用量"
+        ]
+      },
+      "firstVersion": "1.74.0",
+      "related": [
+        "history.kept",
+        "ask-leaf.sent",
+        "history.statistics"
+      ]
+    },
+    {
+      "id": "history.counting",
+      "area": "history",
+      "copy": {
+        "en": {
+          "title": "How time is counted",
+          "summary": [
+            "Reading time is an estimate. A page earns time only when you leave it by turning or scrolling on.",
+            "Listening counts the time Leaf is actually speaking."
+          ],
+          "where": [
+            {
+              "label": "Read more",
+              "value": "Library › Reading statistics › How it is counted. Also in Settings › Reading history."
+            }
+          ],
+          "default": [
+            {
+              "label": "One page",
+              "value": "At most three minutes."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The last page",
+              "value": "Counts only after three turns in that sitting, and then for no more than a typical page."
+            },
+            {
+              "label": "A sitting",
+              "value": "Ends after five minutes with no page turn and no speech."
+            },
+            {
+              "label": "Counts nothing",
+              "value": "Opening a book, jumps, a panel over the page, time with Ask Leaf open, and previews from Where I read."
+            },
+            {
+              "label": "Rounding",
+              "value": "Whole minutes, for each book, each day, and reading and listening separately. A very short visit shows as 0."
+            }
+          ],
+          "kept": [
+            {
+              "label": "On this device only",
+              "value": "Nothing is sent to work this out."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.73.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading statistics",
+        "How it is counted",
+        "Reading history"
+      ],
+      "searchWords": {
+        "en": [
+          "how is it counted",
+          "estimate",
+          "wrong time",
+          "missing minutes",
+          "zero minutes",
+          "three minutes",
+          "accuracy"
+        ],
+        "zh-Hans": [
+          "怎么计算",
+          "阅读时间不准",
+          "估算",
+          "少算",
+          "三分钟",
+          "时长计算",
+          "统计方法"
+        ]
+      },
+      "firstVersion": "1.73.0",
+      "related": [
+        "history.recording",
+        "history.statistics",
+        "goals.weekly"
+      ]
+    },
+    {
+      "id": "history.settings",
+      "area": "history",
+      "copy": {
+        "en": {
+          "title": "Reading history settings",
+          "summary": [
+            "Pause it, leave books out, or clear what was recorded."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Settings › Reading history."
+            },
+            {
+              "label": "When you remove a book",
+              "value": "Also clear its reading history is offered, switched on."
+            }
+          ],
+          "default": [
+            {
+              "label": "Pause on this iPhone",
+              "value": "Off. It lasts until you resume and keeps what exists."
+            },
+            {
+              "label": "Books left out",
+              "value": "None."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Leaving a book out",
+              "value": "Stops new recording for it. What is there stays, unless you clear it."
+            },
+            {
+              "label": "Clearing",
+              "value": "Cannot be undone."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Clear this book’s history…",
+              "value": "Deletes one book’s record on this device. It is under Books left out."
+            },
+            {
+              "label": "Clear reading history…",
+              "value": "Deletes everything on this device. Your settings and weekly target stay."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.73.0"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "One line under the switch gives the all-time figure, for example “Since 3 Dec · 14 h · 22 questions”."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading history",
+        "Books left out",
+        "Clear reading history…",
+        "Also clear its reading history"
+      ],
+      "searchWords": {
+        "en": [
+          "pause history",
+          "leave out book",
+          "exclude",
+          "clear history",
+          "delete history",
+          "reset statistics"
+        ],
+        "zh-Hans": [
+          "暂停记录",
+          "排除图书",
+          "不记录这本书",
+          "清除历史",
+          "删除阅读记录",
+          "重置统计"
+        ]
+      },
+      "firstVersion": "1.73.0",
+      "destination": "history",
+      "related": [
+        "history.recording",
+        "history.kept",
+        "library.removing"
+      ]
+    },
+    {
+      "id": "history.kept",
+      "area": "history",
+      "copy": {
+        "en": {
+          "title": "What is kept of your reading history",
+          "summary": [
+            "Times, book titles and authors, finish dates, and how far you were in each book.",
+            "It stays on this device. It never syncs, and Leaf sends it nowhere."
+          ],
+          "where": [
+            {
+              "label": "Delete it",
+              "value": "Settings › Reading history › Clear reading history…"
+            }
+          ],
+          "default": [
+            {
+              "label": "Nothing",
+              "value": "Until you turn on Keep reading history."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Two devices",
+              "value": "Each has its own history. They are never merged."
+            }
+          ],
+          "kept": [
+            {
+              "label": "About your questions",
+              "value": "How each was asked, roughly where in the book, the tools, provider and model, and the timing and tokens. Not the words."
+            },
+            {
+              "label": "Not in it",
+              "value": "Places, book text, questions or answers. Ask Leaf cannot read it."
+            },
+            {
+              "label": "Phone backup",
+              "value": "It can be part of it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.73.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Reading history",
+        "Clear reading history…",
+        "Keep reading history"
+      ],
+      "searchWords": {
+        "en": [
+          "privacy",
+          "storage",
+          "sync history",
+          "backup",
+          "what is stored",
+          "delete",
+          "new phone"
+        ],
+        "zh-Hans": [
+          "隐私",
+          "存储",
+          "同步历史",
+          "历史备份",
+          "保存了什么",
+          "删除历史",
+          "换手机"
+        ]
+      },
+      "firstVersion": "1.73.0",
+      "related": [
+        "overview.privacy",
+        "history.questions",
+        "sync.backup"
+      ]
+    }
+  ]
+}

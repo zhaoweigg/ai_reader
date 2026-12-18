@@ -12,6 +12,7 @@ Each area file has `area` (the manifest area ID) and `entries` (an ordered array
 |---|---|
 | `id`, `area` | Permanent entry ID and current area ID. Use lowercase ASCII IDs starting with a letter, with alphanumeric segments separated by dots or hyphens. The area matches the enclosing file. |
 | `copy` | A locale-keyed object. Supply exactly `en` in this release. Its `title` is a string and `summary` is an array of one or two sentences. Its `where`, `default`, `limits`, `kept` and `since` are ordered, nonempty arrays of objects with `label` and `value` strings. |
+| `copy.en.sent` | Optional, nonempty when present. Labeled lines, shown between Limits and Kept, for everything the feature sends off the device: what goes, who receives it and when. This includes AI providers, book sites, Apple, files the reader shares, and copies in the reader’s own iCloud Drive. Leave it out when nothing is sent. Use `kept` only for what stays, where, and how to delete it. |
 | `copy.en.moreDetail` | Optional array of blocks. A paragraph is `{"kind":"paragraph","text":"…"}`. A stack is `{"kind":"stack","heading":"…","values":[{"label":"…","value":"…"}]}`. Review all collection, transfer, storage, retention and deletion wording for visibility in the primary text. |
 | `controls` | Array of exact English screen and control labels relevant to this entry. It may be empty for an explanatory topic. |
 | `searchWords` | Two nonempty string arrays under `en` and `zh-Hans`. Chinese keywords supplement the English body. |

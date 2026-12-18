@@ -1,0 +1,652 @@
+{
+  "area": "notes",
+  "entries": [
+    {
+      "id": "notes.bookmarks",
+      "area": "notes",
+      "copy": {
+        "en": {
+          "title": "Bookmarks",
+          "summary": [
+            "Save a place in a book so you can come back to it."
+          ],
+          "where": [
+            {
+              "label": "Make or remove one",
+              "value": "Reader › tap the page › the bookmark button at the top right."
+            },
+            {
+              "label": "In the book",
+              "value": "Saved › Bookmarks."
+            },
+            {
+              "label": "All books",
+              "value": "The Bookmarks tab."
+            }
+          ],
+          "default": [
+            {
+              "label": "Name",
+              "value": "The chapter’s title, or “Saved at 41%” when there is none."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Renaming",
+              "value": "A bookmark’s name cannot be changed."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved with the book",
+              "value": "On this device."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Saved",
+        "Bookmarks"
+      ],
+      "searchWords": {
+        "en": [
+          "bookmark",
+          "save page",
+          "mark place",
+          "dog ear",
+          "remember page",
+          "saved"
+        ],
+        "zh-Hans": [
+          "书签",
+          "收藏页面",
+          "标记位置",
+          "保存位置",
+          "折页",
+          "已保存"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "notes.saved",
+        "notes.tab",
+        "reader.place"
+      ]
+    },
+    {
+      "id": "notes.highlights",
+      "area": "notes",
+      "copy": {
+        "en": {
+          "title": "Highlights",
+          "summary": [
+            "Select text and tap Highlight. It is saved at once, in yellow.",
+            "Tap a highlight on the page to change its color, add a note or delete it."
+          ],
+          "where": [
+            {
+              "label": "Make one",
+              "value": "Reader › touch and hold text › Highlight."
+            },
+            {
+              "label": "Change the color",
+              "value": "Tap the highlight › pick a color › Save."
+            }
+          ],
+          "default": [
+            {
+              "label": "Color",
+              "value": "Yellow. The others are green, blue and pink."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Length",
+              "value": "Up to 12,000 characters in one highlight."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Ask Leaf",
+              "value": "While answering you, it can look up your highlights. The passages it uses go to the AI provider you set up."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved beside the book",
+              "value": "The passage, its place and its color. The book file is never changed, a PDF included."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.9.14"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Highlight",
+        "Save"
+      ],
+      "searchWords": {
+        "en": [
+          "highlight",
+          "underline",
+          "mark",
+          "marker",
+          "color",
+          "colour",
+          "yellow",
+          "green",
+          "blue",
+          "pink",
+          "annotate"
+        ],
+        "zh-Hans": [
+          "高亮",
+          "划线",
+          "标注",
+          "标记",
+          "荧光笔",
+          "颜色",
+          "黄色",
+          "画线"
+        ]
+      },
+      "firstVersion": "1.9.14",
+      "related": [
+        "notes.written",
+        "reader.selection",
+        "notes.export",
+        "listen.mark"
+      ]
+    },
+    {
+      "id": "notes.written",
+      "area": "notes",
+      "copy": {
+        "en": {
+          "title": "Written notes",
+          "summary": [
+            "Add your own words to a passage. The passage is highlighted too."
+          ],
+          "where": [
+            {
+              "label": "Make one",
+              "value": "Reader › touch and hold text › Note."
+            },
+            {
+              "label": "Add to a highlight",
+              "value": "Tap the highlight on the page, or the pencil beside it in Saved."
+            },
+            {
+              "label": "Remove only the note",
+              "value": "Clear its text, then Save. The highlight stays."
+            }
+          ],
+          "default": [
+            {
+              "label": "The sheet",
+              "value": "Closes only with Save or Cancel, so a swipe cannot lose your words."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Length",
+              "value": "Up to 20,000 characters."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Ask Leaf",
+              "value": "While answering you, it can look up your notes. The ones it uses go to the AI provider you set up."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved with the highlight",
+              "value": "On this device."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.9.14"
+            }
+          ],
+          "moreDetail": [
+            {
+              "kind": "paragraph",
+              "text": "The sheet shows the passage, the highlight color, your note and a voice note. Delete highlight and notes removes all of them."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Note",
+        "Save",
+        "Cancel",
+        "Delete highlight and notes"
+      ],
+      "searchWords": {
+        "en": [
+          "note",
+          "notes",
+          "write",
+          "comment",
+          "annotation",
+          "thoughts",
+          "memo",
+          "edit note"
+        ],
+        "zh-Hans": [
+          "笔记",
+          "写笔记",
+          "批注",
+          "备注",
+          "想法",
+          "注释",
+          "编辑笔记",
+          "读书笔记"
+        ]
+      },
+      "firstVersion": "1.9.14",
+      "related": [
+        "voice.recording",
+        "notes.highlights",
+        "notes.export"
+      ]
+    },
+    {
+      "id": "notes.saved",
+      "area": "notes",
+      "copy": {
+        "en": {
+          "title": "Saved, inside a book",
+          "summary": [
+            "Everything you have saved in this book, in two lists: Bookmarks, and Highlights & notes."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Reader › tap the page › Saved."
+            },
+            {
+              "label": "In the list",
+              "value": "Tap a row to go there, tap the pencil to edit, or swipe to delete."
+            },
+            {
+              "label": "Export",
+              "value": "At the top of Highlights & notes."
+            }
+          ],
+          "default": [
+            {
+              "label": "Opens on",
+              "value": "Highlights & notes when the book has any; otherwise Bookmarks."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Order",
+              "value": "Highlights and notes are newest first."
+            },
+            {
+              "label": "Long passages",
+              "value": "Shortened in the note’s sheet. Show full passage opens the rest."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Your own iCloud Drive",
+              "value": "A copy, when iCloud sync is on."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Saved with the book",
+              "value": "On this device."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0, for bookmarks"
+            },
+            {
+              "label": "1.9.14",
+              "value": "Highlights and notes."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Saved",
+        "Bookmarks",
+        "Highlights & notes",
+        "Show full passage",
+        "Export"
+      ],
+      "searchWords": {
+        "en": [
+          "saved places",
+          "my highlights",
+          "my notes",
+          "list",
+          "bookmarks in book",
+          "edit",
+          "delete"
+        ],
+        "zh-Hans": [
+          "已保存",
+          "我的划线",
+          "我的笔记",
+          "本书书签",
+          "列表",
+          "编辑",
+          "删除笔记"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "notes.tab",
+        "notes.export",
+        "reader.way-back"
+      ]
+    },
+    {
+      "id": "notes.tab",
+      "area": "notes",
+      "copy": {
+        "en": {
+          "title": "The Bookmarks tab",
+          "summary": [
+            "Everything you have saved, across all your books, with a search."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Bookmarks › Bookmarks, or Highlights & notes."
+            },
+            {
+              "label": "Search",
+              "value": "Bookmarks › Search saved passages."
+            },
+            {
+              "label": "In the list",
+              "value": "Tap a row to open the book there. Swipe to delete."
+            }
+          ],
+          "default": [
+            {
+              "label": "Highlights & notes",
+              "value": "Grouped by book, each with its note and voice note."
+            }
+          ],
+          "limits": [
+            {
+              "label": "What search covers",
+              "value": "Highlighted text, written notes and book titles. A matching title lists everything saved in that book. Voice notes cannot be searched."
+            },
+            {
+              "label": "Book in iCloud",
+              "value": "If the file is not on this phone yet, download the book before opening a saved passage."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Private",
+              "value": "The search runs on the phone. Nothing is sent or saved."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            },
+            {
+              "label": "1.51.0",
+              "value": "Search."
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Bookmarks",
+        "Highlights & notes",
+        "Search saved passages"
+      ],
+      "searchWords": {
+        "en": [
+          "saved passages",
+          "search highlights",
+          "search notes",
+          "all bookmarks",
+          "all notes",
+          "quotes"
+        ],
+        "zh-Hans": [
+          "书签页",
+          "全部笔记",
+          "全部划线",
+          "搜索笔记",
+          "搜索划线",
+          "摘抄",
+          "书摘"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "notes.saved",
+        "notes.export",
+        "library.search"
+      ]
+    },
+    {
+      "id": "notes.export",
+      "area": "notes",
+      "copy": {
+        "en": {
+          "title": "Export highlights and notes",
+          "summary": [
+            "Make a Markdown file of a book’s passages, in reading order, and share it.",
+            "Leaf sends the file nowhere itself; you choose where it goes in the share sheet."
+          ],
+          "where": [
+            {
+              "label": "In a book",
+              "value": "Reader › tap the page › Saved › Highlights & notes › Export."
+            },
+            {
+              "label": "From the tab",
+              "value": "Bookmarks › Highlights & notes › Export, under the book."
+            },
+            {
+              "label": "Then",
+              "value": "Untick any passages you do not want › Preview › Share."
+            }
+          ],
+          "default": [
+            {
+              "label": "Passages",
+              "value": "All of them are ticked."
+            },
+            {
+              "label": "Include my written notes",
+              "value": "Off. Leaf remembers your choice on this device."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Not exported",
+              "value": "Bookmarks, colors, voice notes and dates."
+            }
+          ],
+          "sent": [
+            {
+              "label": "The file",
+              "value": "Goes only where you send it from the share sheet."
+            }
+          ],
+          "kept": [
+            {
+              "label": "No copy",
+              "value": "Leaf deletes its file when the share sheet closes."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.48.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Export",
+        "Include my written notes",
+        "Preview",
+        "Share",
+        "Highlights & notes"
+      ],
+      "searchWords": {
+        "en": [
+          "export",
+          "share",
+          "markdown",
+          "save notes",
+          "send highlights",
+          "obsidian",
+          "notion",
+          "file",
+          "backup notes"
+        ],
+        "zh-Hans": [
+          "导出",
+          "分享",
+          "导出笔记",
+          "导出划线",
+          "读书笔记",
+          "书摘",
+          "文件",
+          "分享笔记"
+        ]
+      },
+      "firstVersion": "1.48.0",
+      "related": [
+        "notes.saved",
+        "notes.written",
+        "sync.backup"
+      ]
+    },
+    {
+      "id": "notes.kept",
+      "area": "notes",
+      "copy": {
+        "en": {
+          "title": "What is kept of your notes",
+          "summary": [
+            "Bookmarks, highlights and notes are kept in Leaf’s library file, beside the book.",
+            "They leave the phone only with iCloud sync, an export you share, or an Ask Leaf answer that looks them up."
+          ],
+          "where": [
+            {
+              "label": "Delete one",
+              "value": "Swipe it in Saved or on the Bookmarks tab."
+            },
+            {
+              "label": "Delete them all",
+              "value": "Remove the book from the Library."
+            }
+          ],
+          "default": [
+            {
+              "label": "On this device",
+              "value": "Always. They can be part of the phone’s backup."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Two devices",
+              "value": "Highlights from both are merged one by one. A deleted one does not come back."
+            }
+          ],
+          "sent": [
+            {
+              "label": "iCloud",
+              "value": "With iCloud sync on, they are copied to your sync folder."
+            },
+            {
+              "label": "Ask Leaf",
+              "value": "While answering you, it can look up saved passages and notes. The ones it uses go to the AI provider you set up."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Removed books",
+              "value": "With sync on, the sync folder keeps the removed book’s record, including the text of its highlights and notes."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.0.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Saved",
+        "Bookmarks"
+      ],
+      "searchWords": {
+        "en": [
+          "privacy",
+          "where are my notes",
+          "storage",
+          "delete notes",
+          "backup",
+          "lost notes",
+          "merge"
+        ],
+        "zh-Hans": [
+          "隐私",
+          "笔记保存在哪里",
+          "存储",
+          "删除笔记",
+          "笔记备份",
+          "合并",
+          "笔记丢失"
+        ]
+      },
+      "firstVersion": "1.0.0",
+      "related": [
+        "sync.items",
+        "sync.remove-book",
+        "overview.privacy",
+        "ask-leaf.sent"
+      ]
+    }
+  ]
+}
