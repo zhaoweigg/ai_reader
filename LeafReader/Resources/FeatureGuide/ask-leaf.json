@@ -1057,7 +1057,7 @@
           ],
           "kept": [
             {
-              "label": "In the iPhone’s Keychain",
+              "label": "In this device’s Keychain",
               "value": "Keys and ChatGPT sign-ins, on this device only. They never sync."
             }
           ],
@@ -2044,7 +2044,7 @@
           "limits": [
             {
               "label": "Leaving Leaf",
-              "value": "The reply goes on as long as the iPhone allows. If it is cut off, the question is asked again when you return."
+              "value": "The reply goes on as long as this device allows. If it is cut off, the question is asked again when you return."
             },
             {
               "label": "Not retried by itself",

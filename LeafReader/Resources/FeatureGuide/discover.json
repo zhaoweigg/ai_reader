@@ -756,7 +756,7 @@
           ],
           "kept": [
             {
-              "label": "In the iPhone’s Keychain",
+              "label": "In this device’s Keychain",
               "value": "The session, on this device only. It does not sync."
             },
             {
@@ -872,7 +872,7 @@
           ],
           "kept": [
             {
-              "label": "In the iPhone’s Keychain",
+              "label": "In this device’s Keychain",
               "value": "On this device only. It does not sync."
             }
           ],

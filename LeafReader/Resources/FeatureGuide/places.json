@@ -30,11 +30,11 @@
           "limits": [
             {
               "label": "Permission",
-              "value": "Turning it on asks the iPhone for your location While Using the App. Leaf never uses it in the background."
+              "value": "Turning it on asks this device for your location While Using the App. Leaf never uses it in the background."
             },
             {
               "label": "Never answered",
-              "value": "If the switch is on but the iPhone has no answer from you, for example after Allow Once, Leaf asks when you next read or listen."
+              "value": "If the switch is on but this device has no answer from you, for example after Allow Once, Leaf asks when you next read or listen."
             },
             {
               "label": "Approximate location",
@@ -152,7 +152,7 @@
             },
             {
               "label": "Uncertain location",
-              "value": "The area is larger when the iPhone is less sure where you are, up to a city or a region."
+              "value": "The area is larger when this device is less sure where you are, up to a city or a region."
             },
             {
               "label": "Hidden places",
@@ -324,7 +324,7 @@
         "en": {
           "title": "Location checks",
           "summary": [
-            "Leaf asks the iPhone for your location now and then while you read, not all the time."
+            "Leaf asks this device for your location now and then while you read, not all the time."
           ],
           "where": [
             {

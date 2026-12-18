@@ -295,7 +295,7 @@
           "kept": [
             {
               "label": "Keys and sign-ins",
-              "value": "Stay in the iPhone’s Keychain, on this device only."
+              "value": "Stay in the Keychain, on this device only."
             }
           ],
           "since": [
@@ -426,7 +426,7 @@
             },
             {
               "label": "Keys and sign-ins",
-              "value": "Stay in the iPhone’s Keychain and go only to the service they belong to."
+              "value": "Stay in this device’s Keychain and go only to the service they belong to."
             },
             {
               "label": "Agent traces",
