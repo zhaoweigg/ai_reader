@@ -40,7 +40,15 @@ private actor PagedReviews: BookReviewServing {
     private var held: Set<String> = []
     func hold(_ who: String) { held.insert(who) }
     func release(_ who: String) { held.remove(who) }
-    private func wait(_ who: String) async { while held.contains(who) { try? await Task.sleep(for: .milliseconds(5)) } }
+    /// Gives up after a few seconds: a lookup that waits for a held one it should not wait for
+    /// fails its test instead of stopping the run.
+    private func wait(_ who: String) async {
+        let deadline = ContinuousClock.now + .seconds(4)
+        while held.contains(who) {
+            if ContinuousClock.now > deadline { held.remove(who); return XCTFail("\(who) was held for 4 s: something waits for it") }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
     func reviews(_ query: BookReviewQuery) async -> BookReviews {
         asked.append("sites"); await wait("sites")
         return sites
