@@ -79,6 +79,7 @@ final class ListenPlayerClearUITests: XCTestCase {
         }
         if player.midY < book.midY { top = max(top, player.maxY) } else { bottom = min(bottom, player.minY) }
         if let chat { bottom = min(bottom, chat.minY) }
+        if let pill = frame(app.buttons["returnToReading"]) { bottom = min(bottom, pill.minY) }
         XCTAssertGreaterThan(bottom, top)
         return top...max(top, bottom)
     }
@@ -92,15 +93,19 @@ final class ListenPlayerClearUITests: XCTestCase {
             guard let now = spoken(app) else { if done() { break }; continue }
             if seen.last != now.text { seen.append(now.text) }
             if !Self.text.contains(where: { $0.contains(now.text) }) { partial = now.text }
-            if !isClear(now.line, clear) {
-                // One reading can fall between the voice going on and the book following it, and
-                // a page turned since hides the controls: look again at both.
+            // One reading can fall between the voice going on and the book following it, and
+            // a page turned since hides the controls: look again at both.
+            func lookAgain(at line: Spoken) {
                 Thread.sleep(forTimeInterval: 0.3)
                 let still = clearBook(app)
-                if let again = spoken(app), again.text == now.text, !isClear(again.line, still) { worst = "\(again.text) at \(again.line), clear \(still)" }
+                if let again = spoken(app), again.text == line.text, !isClear(again.line, still) { worst = "\(again.text) at \(again.line), clear \(still)" }
             }
+            if !isClear(now.line, clear) { lookAgain(at: now) }
             if done() {
-                if let last = spoken(app), seen.last != last.text { seen.append(last.text) }
+                if let last = spoken(app) {
+                    if seen.last != last.text { seen.append(last.text) }
+                    if !isClear(last.line, clear) { lookAgain(at: last) }
+                }
                 break
             }
         }
@@ -148,16 +153,33 @@ final class ListenPlayerClearUITests: XCTestCase {
         pause.tap(); setControls(false, app); openChat(app)
         watch("\(place) paused, Ask Leaf open", app, seconds: 1)
         closeChat(app)
-        // The last page, to the last line of the document.
-        app.buttons["stopListening"].tap()
-        setControls(true, app); app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 1)
-        Thread.sleep(forTimeInterval: 0.6)
-        listen(app)
-        let seen = watch("\(place) last page", app, seconds: 60) { player(app).value as? String == "End of book" || spoken(app)?.text == Self.text.last?.last }
-        // At 4× a line is over sooner than it can be read here.
-        if slow { XCTAssertTrue(seen.contains(Self.text.last?.last ?? ""), "The last line was spoken: \(seen)") }
-        setControls(true, app)
-        XCTAssertFalse(app.staticTexts["readerProgressLabel"].label == "100%", "Listening to the end finishes nothing")
+    }
+
+    /// Going to the last page brings up the way-back pill, above the player and over the end of the document.
+    @MainActor func testPDFFollowStaysClearToTheLastLinePortrait() { verifyLastPage(.portrait) }
+    @MainActor func testPDFFollowStaysClearToTheLastLineLandscape() { verifyLastPage(.landscapeLeft) }
+
+    @MainActor private func verifyLastPage(_ direction: UIDeviceOrientation) {
+        continueAfterFailure = true
+        for speed in ["1", "4"] {
+            let app = launch(speed: speed), place = "\(speed)x \(direction.isLandscape ? "landscape" : "portrait") last page"
+            setReaderOrientation(direction, app: app)
+            setControls(true, app); app.sliders["readingProgress"].adjust(toNormalizedSliderPosition: 1)
+            Thread.sleep(forTimeInterval: 0.6)
+            listen(app)
+            let pill = app.buttons["returnToReading"]
+            XCTAssertTrue(pill.waitForExistence(timeout: 5), "\(place): the way-back pill shows")
+            let last = Self.text.last?.last ?? ""
+            let seen = watch(place, app, seconds: 60) { player(app).value as? String == "End of book" || spoken(app)?.text == last }
+            // At 4× a line is over sooner than it can be read here.
+            if speed == "1" {
+                XCTAssertTrue(seen.contains(last), "The last line was spoken: \(seen)")
+                XCTAssertTrue(pill.exists, "\(place): the pill is still there at the last line")
+            }
+            setControls(true, app)
+            XCTAssertFalse(app.staticTexts["readerProgressLabel"].label == "100%", "Listening to the end finishes nothing")
+            app.terminate()
+        }
     }
 
     @MainActor func testPDFFollowStaysClearWithTodaysStopInThePlayer() {
