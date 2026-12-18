@@ -68,7 +68,7 @@ final class ListenPlayerClearUITests: XCTestCase {
     @MainActor private func spoken(_ app: XCUIApplication) -> Spoken? {
         guard let value = surface(app).value as? String,
               let report = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],
-              let line = report["line"] as? [Double], let offset = report["offset"] as? [Double], let scale = report["scale"] as? Double else { return nil }
+              let line = report["line"] as? [Double], let offset = report["offset"] as? [Double], let scale = (report["scale"] as? [Double])?.first else { return nil }
         return Spoken(line: CGRect(x: line[0], y: line[1], width: line[2], height: line[3]), text: report["text"] as? String ?? "",
                       offset: CGPoint(x: offset[0], y: offset[1]), scale: scale)
     }

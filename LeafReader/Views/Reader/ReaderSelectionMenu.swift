@@ -871,6 +871,7 @@ final class ReaderPDFView: PDFView {
         guard let scroll = clearance.scroll else { return nil }
         let edge: CGFloat = 8
         let shown = convert(line, from: page), top = bounds.minY + max(edge, cover.top), bottom = bounds.maxY - max(edge, cover.bottom)
+        guard shown.minY.isFinite, shown.minX.isFinite, shown.size.height.isFinite else { return nil }
         var offset = scroll.contentOffset
         if shown.minY < top - 1 || shown.maxY > bottom + 1 {
             let range = PDFReadingClearance.range(of: scroll)
@@ -889,11 +890,14 @@ final class ReaderPDFView: PDFView {
     override var accessibilityValue: String? {
         get {
             guard UITesting.isActive else { return super.accessibilityValue }
-            var report: [String: Any] = ["scale": scaleFactor]
-            if let offset = scrollOffset { report["offset"] = [offset.x, offset.y] }
+            // JSON has no number for a line without a place.
+            func add(_ name: String, _ numbers: [CGFloat]) { if numbers.allSatisfy(\.isFinite) { report[name] = numbers } }
+            var report: [String: Any] = [:]
+            add("scale", [scaleFactor])
+            if let offset = scrollOffset { add("offset", [offset.x, offset.y]) }
             if let selection = highlightedSelections?.first, let page = selection.pages.first {
                 let line = convert(convert(selection.bounds(for: page), from: page), to: nil)
-                if !line.isNull, !line.isInfinite { report["line"] = [line.minX, line.minY, line.width, line.height] }
+                add("line", [line.minX, line.minY, line.width, line.height])
                 report["text"] = selection.string ?? ""
             }
             return (try? JSONSerialization.data(withJSONObject: report)).map { String(decoding: $0, as: UTF8.self) }

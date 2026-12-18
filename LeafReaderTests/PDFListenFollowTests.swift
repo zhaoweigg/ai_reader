@@ -357,8 +357,10 @@ final class PDFListenFollowTests: XCTestCase {
                 let before = scroll.contentOffset
                 try await speakLine(rig, page: page, offset: offset + 8)
                 XCTAssertEqual(scroll.contentOffset, before, place)
-                // Neither does the line break after it, which has no place on the page.
-                if offset > 0 { try await speakBreak(rig, page: page, offset: offset - 1) }
+                // Neither does the line break after it, which has no letter on the page.
+                let text = try XCTUnwrap(rig.view.document?.page(at: page)?.string) as NSString
+                let end = text.range(of: "\n", range: NSRange(location: offset, length: text.length - offset)).location
+                if end != NSNotFound { try await speakBreak(rig, page: page, offset: end) }
                 XCTAssertEqual(scroll.contentOffset, before, place)
             }
         }
@@ -462,20 +464,25 @@ final class PDFListenFollowTests: XCTestCase {
         XCTAssertEqual(scroll.contentOffset, before)
     }
 
-    func testProbeShortDocuments() async throws {
+    /// A document shorter than the screen: PDFKit centres it, so its last line can be behind the
+    /// player with nothing to scroll.
+    func testFollowClearsThePlayerInADocumentShorterThanTheScreen() async throws {
         for (pages, size) in [(1, CGSize(width: 420, height: 300)), (1, CGSize(width: 420, height: 595)), (2, CGSize(width: 595, height: 200))] {
             let rig = try await open(pages: pages, size: size)
             let scroll = try XCTUnwrap(Self.scrollView(in: rig.view)); try await settle(rig)
             let page = try XCTUnwrap(rig.view.document?.page(at: pages - 1)), paper = page.bounds(for: .cropBox)
-            let last = try XCTUnwrap(try lineStarts(rig, page: pages - 1).last { paper.contains(page.characterBounds(at: $0)) })
-            func state(_ what: String) { print("PROBE \(pages) \(size) \(what): offset \(scroll.contentOffset) inset \(scroll.contentInset) size \(scroll.contentSize) paper \(rig.view.convert(page.bounds(for: .cropBox), from: page))") }
-            state("open")
-            for bottom: CGFloat in [130, 240, 300, 400] {
-                rig.model.spokenBottomClearance = bottom; try await settle(rig)
-                let line = try await speakLine(rig, page: pages - 1, offset: last); try await settle(rig)
-                state("bottom \(bottom): clear to \(658 - bottom), was \(line.maxY), now \(try spokenLine(rig).maxY)")
+            let lines = try lineStarts(rig, page: pages - 1).filter { paper.contains(page.characterBounds(at: $0)) }
+            for (top, bottom) in [(CGFloat(0), CGFloat(130)), (0, 240), (0, 300), (170, 330)] {
+                rig.model.spokenTopClearance = top; rig.model.spokenBottomClearance = bottom; try await settle(rig)
+                for offset in [try XCTUnwrap(lines.last), lines[0]] {
+                    try await speakLine(rig, page: pages - 1, offset: offset); try await settle(rig)
+                    let line = try await speakLine(rig, page: pages - 1, offset: offset)
+                    let what = "\(pages) pages of \(size), covered \(top) and \(bottom), character \(offset): \(line) in \(rig.view.bounds.size), offset \(scroll.contentOffset), inset \(scroll.contentInset), paper \(rig.view.convert(paper, from: page))"
+                    print("SHORT \(what)")
+                    XCTAssertGreaterThanOrEqual(line.minY, top - 1, what)
+                    XCTAssertLessThanOrEqual(line.maxY, rig.view.bounds.height - bottom + 1, what)
+                }
             }
-            for extra: CGFloat in [360, 376, 380, 390] { scroll.contentInset.bottom = extra; rig.view.layoutIfNeeded(); state("raw inset \(extra)") }
         }
     }
 }
