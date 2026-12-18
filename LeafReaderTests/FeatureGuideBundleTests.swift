@@ -33,15 +33,32 @@ final class FeatureGuideBundleTests: XCTestCase {
     func testChineseWordsFindTheirFeature() throws {
         let catalog = try bundled()
         let search = try XCTUnwrap(FeatureGuideSearch.bundled)
-        XCTAssertEqual(search.results(for: "朗读").first?.id, "listen.start")
-        XCTAssertEqual(search.results(for: "阅读时间").first?.id, "history.recording")
         XCTAssertTrue(search.results(for: "指南").map(\.id).contains("settings.guide"))
+        // What people type, and the entry that should come first.
         for (query, id) in [
-            ("书架", "library.search"), ("阅读记录", "history.recording"), ("书单", "discover.lists"),
-            ("提醒我", "goals.reminder"), ("连续阅读", "history.statistics"),
-            ("怎么导入书", "library.adding"), ("怎么换字体", "reader.appearance"), ("夜间模式怎么开", "reader.themes"),
-            ("怎么导出笔记", "notes.export"), ("書籤", "notes.bookmarks"), ("朗讀", "listen.start"), ("字體", "reader.appearance"),
-            ("國語", "ask-leaf.dictation"), ("廣東話", "ask-leaf.dictation"),
+            ("朗读", "listen.start"), ("阅读时间", "history.recording"), ("书架", "library.search"),
+            ("阅读记录", "history.recording"), ("书单", "discover.lists"), ("提醒我", "goals.reminder"),
+            ("连续阅读", "history.statistics"), ("怎么换字体", "reader.appearance"), ("怎么导入书", "library.adding"),
+            ("怎么开护眼模式", "reader.themes"), ("怎么听书", "listen.start"), ("書籤", "notes.bookmarks"),
+            ("閱讀時間", "history.recording"), ("怎麼換字體", "reader.appearance"), ("书签怎么用", "notes.bookmarks"),
+            ("朗读怎么用", "listen.start"), ("同步怎么用", "sync.turn-on"), ("笔记怎么用", "notes.written"),
+            ("朗读功能", "listen.start"), ("笔记功能", "notes.written"), ("怎么设置提醒", "goals.reminder"),
+            ("怎么设置字体", "reader.appearance"), ("怎么设置朗读", "listen.start"), ("怎么删除高亮", "notes.highlights"),
+            ("语言", "basics.languages"), ("怎么改语言", "basics.languages"), ("怎么设置中文", "basics.languages"),
+            ("格式", "reader.formats"), ("支持什么格式", "reader.formats"), ("我的书在哪", "library.search"),
+            ("我的书", "library.search"), ("它会上传我的书吗", "overview.privacy"), ("模型", "ask-leaf.provider"),
+            ("怎么换模型", "ask-leaf.provider"), ("怎么清除高亮", "notes.highlights"), ("怎么加书签", "notes.bookmarks"),
+            ("怎么删除书签", "notes.bookmarks"), ("怎么改提醒时间", "goals.reminder"), ("怎么使用", "overview.features"),
+            ("如何使用", "overview.features"), ("支持epub吗", "reader.formats"), ("能看pdf吗", "reader.formats"),
+            ("mac能用吗", "basics.devices"), ("怎么用chatgpt", "ask-leaf.provider"), ("怎么换背景", "reader.themes"),
+            ("怎么跳页", "reader.controls"), ("怎么重新读", "library.finished"), ("今天的阅读量", "portion.start"),
+            ("今天要读多少", "portion.start"), ("怎么搜索书", "library.search"), ("怎么搜索书里的字", "reader.search"),
+            ("怎么导入PDF", "library.adding"), ("这个app怎么用", "overview.features"), ("有什么功能", "overview.features"),
+            ("设置在哪", "overview.setup"), ("怎么删除一本图书", "library.removing"), ("帮助", "overview.features"),
+            ("功能", "overview.features"), ("怎么用", "overview.features"), ("设置", "overview.setup"),
+            ("删除", "library.removing"), ("功能介绍", "overview.features"), ("介绍", "overview.features"),
+            ("國語", "ask-leaf.dictation"), ("廣東話", "ask-leaf.dictation"), ("朗讀", "listen.start"),
+            ("字體", "reader.appearance"), ("夜间模式怎么开", "reader.themes"), ("怎么导出笔记", "notes.export"),
         ] {
             XCTAssertEqual(search.results(for: query).first?.id, id, query)
         }

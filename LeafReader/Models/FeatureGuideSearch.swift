@@ -76,17 +76,25 @@ struct FeatureGuideSearch {
         return found.filter { seen.insert($0.id).inserted }
     }
 
+    /// Words about using any feature. Beside another search word, they say nothing about which one.
+    private static let generalWords: Set<String> = ["怎么用", "怎么使用", "如何使用", "功能", "功能介绍", "介绍", "帮助", "设置", "删除"]
+
     /// A Chinese question such as 怎么换字体 is one run of characters that no field holds whole.
-    /// Finds the entries whose Chinese search words it contains, the longest word first.
+    /// Finds the entries whose Chinese search words it contains, the longest word first. A general
+    /// word counts only when the question contains no other search word.
     private func entries(namedIn question: String) -> [FeatureGuideEntry] {
         guard Self.hasHan(question) else { return [] }
-        var named: [(entry: FeatureGuideEntry, length: Int, position: Int)] = []
-        for document in documents {
-            let words = document.chineseWords.filter { question.contains($0) }
-            guard let length = words.map(\.count).max() else { continue }
-            named.append((document.entry, length, document.position))
+        let named = documents.map { document in
+            (document: document, words: document.chineseWords.filter { question.contains($0) })
         }
-        return named.sorted { ($1.length, $0.position) < ($0.length, $1.position) }.map(\.entry)
+        let onlyGeneral = named.allSatisfy { $0.words.allSatisfy(Self.generalWords.contains) }
+        var found: [(entry: FeatureGuideEntry, length: Int, position: Int)] = []
+        for (document, words) in named {
+            let counted = onlyGeneral ? words : words.filter { !Self.generalWords.contains($0) }
+            guard let length = counted.map(\.count).max() else { continue }
+            found.append((document.entry, length, document.position))
+        }
+        return found.sorted { ($1.length, $0.position) < ($0.length, $1.position) }.map(\.entry)
     }
 
     private static let searchLocale = Locale(identifier: "en_US_POSIX")

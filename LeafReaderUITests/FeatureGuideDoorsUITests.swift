@@ -162,6 +162,22 @@ final class FeatureGuideDoorsUITests: XCTestCase {
     }
 
     /// The “?” fits beside the title at the largest text size, and help opens at full height.
+    @MainActor func testHelpSheetsInNight() {
+        let app = launch(arguments: ["-reader.theme", "night"])
+        for (row, token, page) in [("openICloudSync", "iCloud", "iCloud"), ("openReadingPlaces", "places", "Where I read"),
+                                   ("openAISettings", "ai", "AI settings")] {
+            openSettingsRow(row, app: app)
+            let help = element("guide-help-\(token)", app: app)
+            XCTAssertTrue(help.waitForExistence(timeout: 6), page)
+            help.tap()
+            XCTAssertTrue(element("guide-entry-title", app: app).waitForExistence(timeout: 6), page)
+            Thread.sleep(forTimeInterval: 0.6)
+            capture("Night - help on \(page)")
+            closeHelp(app)
+            back(app)
+        }
+    }
+
     @MainActor func testHelpFitsAtTheLargestTextInNight() {
         let app = launch(arguments: ["-reader.theme", "night", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         for (row, token, page) in [("openICloudSync", "iCloud", "iCloud"), ("openReadingPlaces", "places", "Where I read"),
@@ -178,6 +194,14 @@ final class FeatureGuideDoorsUITests: XCTestCase {
             closeHelp(app)
             back(app)
         }
+        for _ in 0..<12 { app.swipeDown(velocity: .fast) }
+        openGuide(app)
+        capture("Largest text - guide home")
+        let entry = element("guide-new-goals.reminder", app: app)
+        scrollTo(entry, app: app)
+        entry.tap()
+        assertEntry("Reminder", app: app)
+        capture("Largest text - Reminder entry")
     }
 
     // MARK: Looking things up
