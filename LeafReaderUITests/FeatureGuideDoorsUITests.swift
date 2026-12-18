@@ -288,6 +288,19 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         var shown: String { (substitutions ?? [:]).reduce(label) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) } }
     }
 
+    @MainActor private func openReminder(_ app: XCUIApplication) {
+        openSettingsRow("openReadingGoals", app: app)
+        let reminder = app.buttons["goalReminderRow"]
+        scrollTo(reminder, app: app)
+        reminder.tap()
+        XCTAssertTrue(app.switches["goalReminderToggle"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor private func turnOnReminder(_ app: XCUIApplication) {
+        openReminder(app)
+        app.switches["goalReminderToggle"].coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    }
+
     /// docs/feature-guide/controls.json, read by the tests as the gate reads it: each control is on its
     /// page, under its identifier, with its label.
     @MainActor func testEveryMappedControlIsOnItsPage() throws {
@@ -329,12 +342,23 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         openSettingsRow("openAISettings", app: app)
         check("AISettingsView", app); check("AgentTroubleshootingSection", app)
         back(app)
-        openSettingsRow("openReadingGoals", app: app)
-        let reminder = app.buttons["goalReminderRow"]
-        scrollTo(reminder, app: app)
-        reminder.tap()
-        check("GoalReminderView", app)
+        openReminder(app)
+        check("GoalReminderView", app, only: ["goalReminderToggle"])
         app.terminate()
+
+        // Two reminder buttons appear only when notifications are declined or a day could not be scheduled.
+        for (mode, button) in [("fake-denied", "goalReminderSettings"), ("fake-failure", "goalReminderRetry")] {
+            app = launch(["LEAF_UI_GOAL_REMINDER": mode, "LEAF_UI_GOAL_FIXTURE": "feb", "LEAF_UI_GOAL_CLOCK": "2027-02-11"])
+            turnOnReminder(app)
+            if mode == "fake-failure" {
+                back(app)
+                app.buttons["goalSave"].tap()
+                openReminder(app)
+            }
+            XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 8), button)
+            check("GoalReminderView", app, only: [button])
+            app.terminate()
+        }
 
         // No folder chosen yet, and the sample books.
         app = launch()
@@ -522,7 +546,10 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         let rows = app.buttons.matching(identifier: id)
         let row = (id == "openReadingPlaces" ? rows.matching(NSPredicate(format: "label BEGINSWITH 'Where I read'")) : rows).firstMatch
         bring(row, app: app)
-        tapVisibleCentre(of: row, in: app)
+        // Its start: the reminder probe covers the middle of Settings near the tab bar.
+        let shown = visibleFrame(of: row, in: app)
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: shown.minX + 48 - app.frame.minX, dy: shown.midY - app.frame.minY)).tap()
     }
     /// Brings a Form row on screen from anywhere in the Form: first on from here, then from its top.
     /// A Form drops the rows it has scrolled away from, at times between two questions about one row,
