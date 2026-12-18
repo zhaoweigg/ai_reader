@@ -143,6 +143,33 @@ final class LibraryChatUITests: XCTestCase {
         XCTAssertTrue(app.textViews["My book conversation"].exists)
         capture("Book history remains separate after General relaunch")
     }
+    @MainActor func testClearBookConversationFromLibraryAfterRelaunch() {
+        let app = launch()
+        app.buttons["openLibraryChat"].tap()
+        send("Keep this General question", app: app)
+        app.buttons["closeReaderChat"].tap()
+        app.buttons["featuredBook"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["openReaderChat"].waitForExistence(timeout: 25))
+        app.buttons["openReaderChat"].tap()
+        send("Clear this in-book question", app: app)
+        app.buttons["closeReaderChat"].tap()
+        closeBook(app)
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.buttons["openLibraryChat"].waitForExistence(timeout: 10))
+        app.buttons["openLibraryChat"].tap()
+        chooseBook(app)
+        XCTAssertTrue(app.textViews["Clear this in-book question"].exists)
+        app.buttons["chatOptions"].tap()
+        app.buttons["requestClearConversation"].tap()
+        let disclosure = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "agent traces linked to it on this device")).firstMatch
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 5))
+        capture("Clear a book conversation from Library after relaunch")
+        app.buttons["confirmClearConversation"].firstMatch.tap()
+        XCTAssertTrue(app.textViews["Clear this in-book question"].waitForNonExistence(timeout: 5))
+        app.buttons["chooseLibraryConversation"].tap()
+        app.buttons["chatGeneral"].tap()
+        XCTAssertTrue(app.textViews["Keep this General question"].exists)
+    }
     @MainActor func testGeneralChatWorksWithEmptyLibraryAndPersistsUntilCleared() {
         let app = launch(empty: true)
         app.buttons["openLibraryChat"].tap()

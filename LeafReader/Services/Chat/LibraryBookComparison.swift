@@ -2,7 +2,7 @@ import Foundation
 
 enum LibraryBookComparison {
     static let scope = "Leaf searches only text already prepared on this device, up to your last prepared reading position in each book. Later pages and unprepared text are outside the search."
-    static let sharingOff = "Turn on passage sharing in AI settings to compare books."
+    static let sharingOff = "To compare, open Settings → AI settings, turn on Include current passage, then tap Save AI settings."
     static let topicLimit = 120
 
     struct Choice: Codable, Equatable {

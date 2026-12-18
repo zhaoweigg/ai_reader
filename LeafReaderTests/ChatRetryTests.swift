@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import SQLite3
 @testable import LeafReader
 
 private final class RetryCredentials: ChatCredentialStore {
@@ -390,6 +391,36 @@ final class ChatRetryTests: XCTestCase {
         XCTAssertEqual(toolbox.steps, ["listed chapters"]); XCTAssertEqual(text, "Subscription recovered")
     }
 
+    func testSubscriptionRecapMakesARequestWithoutHostedTools() async throws {
+        let name = "LeafSubscriptionRecap.\(UUID())", transport = RetryTransport()
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        let accounts = ChatGPTAccountStore(defaults: defaults, credentials: RetryCredentials(), client: ChatGPTOAuthClient(http: RetryModelsClient()))
+        let account = ChatGPTAccount(clientID: "fixture", subject: "reader", email: "fixture@example.test", tokens: ChatGPTTokens(
+            accessToken: "fixture-access", refreshToken: "fixture-refresh", idToken: "fixture-id",
+            scopes: ["chatgpt.tokens.use.direct"], expiresAt: Date().addingTimeInterval(3600)))
+        try accounts.accept(account)
+        transport.payloads = [(200, [:], [
+            #"data: {"type":"response.output_text.delta","delta":"1. Mara lit the lamp. [S1]"}"#, "",
+            #"data: {"type":"response.completed"}"#, ""
+        ], nil)]
+        let provider = ChatGPTSubscriptionProvider(accounts: accounts, accountID: account.id, model: "fixture-model", transport: transport)
+        let chat = ReaderChatSession()
+        let stop = ReadingMarker(edition: "fixture-book", locator: "fixture", progress: 0.2, chapter: "Chapter 1", readAt: Date())
+        let text = "Mara lit the lamp and waited."
+        chat.startRecap(settings: try settings(provider), coverage: "Chapter 1") { limit in
+            let blocks = RecapBuilder.blocks([.init(section: 0, chapter: "Chapter 1", text: text)], limit: limit)
+            return RecapSource(edition: stop.edition, stop: stop, cutoff: .init(section: 0, offset: text.utf16.count, progress: 0.2),
+                               chapter: "Chapter 1", blocks: blocks)
+        }
+        try await eventually { !chat.isSending }
+        XCTAssertEqual(transport.requests.count, 1)
+        let data = try XCTUnwrap(transport.requests.first?.httpBody)
+        let request = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertTrue((request["tools"] as? [[String: Any]])?.isEmpty ?? true)
+        XCTAssertTrue(provider.imageGeneration)
+    }
+
     func testAgentRecoversInitialAndInterruptedRoundsWithoutReplayingTools() async throws {
         let source = RetryBookSource(), toolbox = ReadingAgentToolbox(book: .init(index: BookTextIndex(source: source, directory: nil), boundary: .init(section: 0, offset: 18))) { _ in "{\"matches\":[]}" }
         let completed = AgentToolCall(id: "completed", name: "search_conversation", arguments: "{\"terms\":[\"name\"]}")
@@ -480,6 +511,35 @@ final class ChatRetryTests: XCTestCase {
         let files = try FileManager.default.contentsOfDirectory(atPath: pictures.path)
         XCTAssertEqual(files, [reply.images![0]], "The abandoned attempt's file is deleted")
         XCTAssertEqual(ChatRequest.conversation(session.messages).turns.last?.content, "[Generated an image for the reader.]")
+    }
+
+    func testManualRetryKeepsThePictureUntilReplyDeletionCanCommit() async throws {
+        let directory = try temporaryFolder("RetryTests")
+        let storage = try ChatHistoryStore(directory: directory, conversation: "retry")
+        let provider = RetryProvider()
+        provider.replies = [.init(events: [.image(picture())], error: ChatError.http(400)),
+                            .init(events: [.text("Replacement"), .finished(truncated: false)])]
+        let settings = try settings(provider), session = ReaderChatSession(history: storage)
+        session.draft = "Draw the harbor"
+        session.send(settings: settings) { nil }
+        try await eventually { !session.isSending }
+        let name = try XCTUnwrap(session.messages.last?.images?.first)
+        let file = try XCTUnwrap(session.imageURL(name))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(directory.appendingPathComponent("conversations.sqlite").path, &database), SQLITE_OK)
+        defer { sqlite3_close(database) }
+        XCTAssertEqual(sqlite3_exec(database, "CREATE TRIGGER reject_delete BEFORE DELETE ON messages BEGIN SELECT RAISE(ABORT, 'test'); END", nil, nil, nil), SQLITE_OK)
+        session.retry(settings: settings)
+        XCTAssertFalse(session.isSending)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertEqual(try storage.page().messages.last?.images, [name])
+        XCTAssertEqual(sqlite3_exec(database, "DROP TRIGGER reject_delete", nil, nil, nil), SQLITE_OK)
+        session.retry(settings: settings)
+        try await eventually { !session.isSending }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertEqual(try storage.page().messages.last?.text, "Replacement")
     }
     func testRefusedImageToolIsTracedAndExplainedOnlyWhenAPictureWasAskedFor() async throws {
         let reason = "HTTP 400 · unsupported_tool"

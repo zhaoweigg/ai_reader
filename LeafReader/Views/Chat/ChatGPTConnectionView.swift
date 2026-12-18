@@ -26,6 +26,9 @@ struct ChatGPTConnectionView: View {
                     .accessibilityLabel(account.canUsePlan ? "ChatGPT connected" : "Plan permission needed")
                     .accessibilityIdentifier("chatGPTConnectionState")
                 if account.canUsePlan {
+                    Text("You’re signed in. Tap Save AI settings to use the selected model.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("chatGPTSaveModelNotice")
                     Picker("Model", selection: $model) {
                         if !accounts.models.contains(where: { $0.slug == model }) { Text(model.isEmpty ? "Choose a model" : model).tag(model) }
                         ForEach(accounts.models) { item in Text(item.displayName).tag(item.slug) }

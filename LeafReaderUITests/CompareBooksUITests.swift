@@ -69,16 +69,24 @@ final class CompareBooksUITests: XCTestCase {
         app.buttons["AI settings"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["AI settings"].waitForExistence(timeout: 5))
         let toggle = app.switches["aiSharePage"]
-        let form = app.collectionViews.firstMatch
-        for _ in 0..<8 where !toggle.isHittable { form.swipeUp() }
+        revealSettingsRow(toggle, app: app)
+        assertOnScreen(toggle, in: app, "Include current passage")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "0")
-        for _ in 0..<8 where !app.buttons["saveAISettings"].isHittable { form.swipeUp() }
-        app.buttons["saveAISettings"].tap()
+        let metadata = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "saved-item details such as chapter, date and position")).firstMatch
+        revealSettingsRow(metadata, app: app)
+        XCTAssertTrue(metadata.exists)
+        capture("Reading context metadata with passage sharing off")
+        let save = app.buttons["saveAISettings"]
+        revealSettingsRow(save, app: app)
+        tapVisibleCentre(of: save, in: app)
         XCTAssertTrue(app.staticTexts["AI settings saved"].waitForExistence(timeout: 5))
         app.navigationBars["AI settings"].buttons["Close"].tap()
         openComparison(app)
-        XCTAssertTrue(app.staticTexts["comparisonSharingOff"].exists)
+        let disclosure = app.staticTexts["comparisonSharingOff"]
+        XCTAssertTrue(disclosure.exists)
+        XCTAssertTrue(disclosure.label.contains("Include current passage"))
+        XCTAssertTrue(disclosure.label.contains("Save AI settings"))
         capture("Comparison blocked by passage sharing")
         enterTopic(app)
         select("A Short History of Stars", app: app)

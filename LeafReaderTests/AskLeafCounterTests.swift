@@ -240,6 +240,23 @@ final class AskLeafCounterTests: XCTestCase {
         }
     }
 
+    func testSelectionMenuExplainAndSummarizeCountByIntentUntilEdited() async throws {
+        let (root, store, chat, settings, agent) = try fixture()
+        let cases: [(ReaderSelectionIntent, Bool, QuestionRecord.Asked)] = [
+            (.explain, false, .explain), (.summarize, false, .summarize), (.explain, true, .ownWords)
+        ]
+        for (index, (intent, edit, expected)) in cases.enumerated() {
+            chat.attachSelection(passage, prompt: intent.prompt(for: passage.text))
+            if edit { chat.draft += " Give an example." }
+            chat.send(settings: settings, statistics: reader(store)) { nil }
+            try await eventually { agent.streams.count == index + 1 }
+            agent.finish([.text("Answer"), .finished(truncated: false)])
+            try await eventually { !chat.isSending }
+            let id = chat.messages.last(where: \.isUser)?.id
+            XCTAssertEqual(try questions(root).first(where: { $0.id == id })?.asked, expected)
+        }
+    }
+
     func testGeneralAndCompareAreOutsideABookAndRecapIsSeparate() async throws {
         let (root, store, chat, settings, agent) = try fixture()
         let outside = AskLeafCounter.Source(writer: store, book: nil, entry: .library)

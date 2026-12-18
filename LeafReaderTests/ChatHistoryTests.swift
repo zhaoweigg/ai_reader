@@ -564,8 +564,16 @@ private final class HistoryProvider: ChatProvider {
     }
     func testClearCannotBeUndoneByLateReplyOrPendingDraftCheckpoint() async throws {
         let directory = try directory(), provider = HistoryProvider(), settings = settings(provider)
+        let traceDirectory = directory.appendingPathComponent("AgentTraces")
+        let traces = AgentTraceStore(directory: traceDirectory)
+        var sibling = AgentTrace(provider: "Test", model: "Test", bookTitle: "", chapter: "", question: "Other book", selection: nil, limits: nil)
+        sibling.conversationID = "book-b"
+        traces.add(sibling)
+        var configuration = settings.configuration
+        configuration.sharePage = false
+        try settings.save(configuration, replacementKey: nil)
         let session = ReaderChatSession(directory: directory, conversation: "book-a")
-        session.draft = "Explain this"; session.send(settings: settings) { self.context }
+        session.draft = "Explain this"; session.send(settings: settings, traces: traces) { self.context }
         try await eventually { provider.requests.count == 1 }
         provider.continuations[0].yield(.text("Partial reply"))
         try await eventually { session.messages.last?.text == "Partial reply" }
@@ -575,6 +583,114 @@ private final class HistoryProvider: ChatProvider {
         let restored = ReaderChatSession(directory: directory, conversation: "book-a")
         XCTAssertTrue(restored.messages.isEmpty); XCTAssertEqual(restored.draft, "")
         XCTAssertTrue(session.messages.isEmpty); XCTAssertNil(restored.historyError)
+        XCTAssertEqual(AgentTraceStore(directory: traceDirectory).traces.map(\.id), [sibling.id])
+    }
+
+    func testClearByFingerprintAfterRelaunchKeepsOtherBooksGeneralAndUnassignedTraces() throws {
+        let directory = try directory(), traceDirectory = directory.appendingPathComponent("AgentTraces")
+        let history = try ChatHistoryStore(directory: directory, conversation: "book-a")
+        let sibling = try ChatHistoryStore(directory: directory, conversation: "book-b")
+        let general = try ChatHistoryStore(directory: directory, conversation: "leaf.library.general.v1")
+        let traces = AgentTraceStore(directory: traceDirectory)
+        let obsolete = AgentTrace(provider: "Test", model: "Test", bookTitle: "Same Title", chapter: "", question: "Old question", selection: nil, limits: nil)
+        traces.add(obsolete)
+        for id in ["book-a", "book-b"] {
+            var trace = obsolete
+            trace.id = UUID(); trace.conversationID = id
+            traces.add(trace)
+            XCTAssertFalse(trace.json.contains(id), "Shared traces omit the local fingerprint")
+        }
+        let removed = UUID().uuidString + ".png", shared = UUID().uuidString + ".png", orphan = UUID().uuidString + ".png"
+        try FileManager.default.createDirectory(at: history.imageDirectory, withIntermediateDirectories: true)
+        for name in [removed, shared, orphan] {
+            try Data("fixture".utf8).write(to: history.imageDirectory.appendingPathComponent(name))
+        }
+        var reply = ReaderChatMessage(isUser: false, text: "A")
+        reply.images = [removed, shared]
+        try history.save([reply] + (0..<54).map { ReaderChatMessage(isUser: true, text: "Later \($0)") }, draft: "Draft A")
+        var otherReply = ReaderChatMessage(isUser: false, text: "B")
+        otherReply.images = [shared]
+        try sibling.save([otherReply], draft: "Draft B")
+        try general.save([.init(isUser: true, text: "General")], draft: "General draft")
+
+        let reopened = ReaderChatSession(directory: directory, conversation: "book-a")
+        XCTAssertFalse(reopened.messages.contains(where: { $0.id == reply.id }))
+        reopened.clear(traces: AgentTraceStore(directory: traceDirectory))
+        XCTAssertNil(reopened.clearCleanupError)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: history.imageDirectory.path), [shared])
+        XCTAssertEqual(try sibling.page().messages, [otherReply])
+        XCTAssertEqual(try general.page().messages.map(\.text), ["General"])
+        XCTAssertEqual(try history.export("book-a").deleted.count, 55)
+        let savedTraces = AgentTraceStore(directory: traceDirectory).traces
+        XCTAssertEqual(savedTraces.compactMap(\.conversationID), ["book-b"])
+        XCTAssertEqual(savedTraces.last?.id, obsolete.id)
+        ReaderChatSession(history: general).clear(traces: AgentTraceStore(directory: traceDirectory))
+        XCTAssertEqual(AgentTraceStore(directory: traceDirectory).traces, savedTraces)
+    }
+
+    func testTraceWriteFailureLeavesDurableCleanupForReopen() throws {
+        let directory = try directory(), traceDirectory = directory.appendingPathComponent("AgentTraces")
+        let history = try ChatHistoryStore(directory: directory, conversation: "book-a")
+        try history.save([.init(isUser: true, text: "Question")], draft: "Draft")
+        let traces = AgentTraceStore(directory: traceDirectory)
+        let trace = AgentTrace(provider: "Test", model: "Test", bookTitle: "", chapter: "", question: "Question", selection: nil, limits: nil, conversationID: "book-a")
+        traces.add(trace)
+        let tracesFile = traceDirectory.appendingPathComponent("agent-traces.json")
+        let bytes = try Data(contentsOf: tracesFile)
+        try FileManager.default.removeItem(at: tracesFile)
+        try FileManager.default.createDirectory(at: tracesFile, withIntermediateDirectories: true)
+        let session = ReaderChatSession(history: history)
+        session.clear(traces: traces)
+        XCTAssertTrue(session.messages.isEmpty)
+        XCTAssertTrue(try history.page().messages.isEmpty)
+        XCTAssertNotNil(session.clearCleanupError)
+        XCTAssertEqual(traces.traces.map(\.id), [trace.id])
+
+        try FileManager.default.removeItem(at: tracesFile)
+        try bytes.write(to: tracesFile)
+        let reopened = ReaderChatSession(directory: directory, conversation: "book-a")
+        let reloadedTraces = AgentTraceStore(directory: traceDirectory)
+        reopened.finishClearCleanup(traces: reloadedTraces)
+        reopened.finishClearCleanup(traces: reloadedTraces)
+        XCTAssertNil(reopened.clearCleanupError)
+        XCTAssertEqual(try Data(contentsOf: tracesFile), Data("[]".utf8))
+    }
+
+    func testSyncDeletionRemovesOnlyPicturesWithoutASurvivingReference() throws {
+        let directory = try directory(), store = try ChatHistoryStore(directory: directory, conversation: "book-a")
+        let sibling = try ChatHistoryStore(directory: directory, conversation: "book-b")
+        try FileManager.default.createDirectory(at: store.imageDirectory, withIntermediateDirectories: true)
+        let unique = UUID().uuidString + ".jpg", shared = UUID().uuidString + ".jpg"
+        for name in [unique, shared] { try Data().write(to: store.imageDirectory.appendingPathComponent(name)) }
+        var reply = ReaderChatMessage(isUser: false, text: "Deleted")
+        reply.images = [unique, shared]
+        try store.save([reply], draft: "Local")
+        var otherReply = ReaderChatMessage(isUser: false, text: "Keep")
+        otherReply.images = [shared]
+        try sibling.save([otherReply], draft: nil)
+        try store.adopt(SyncedConversation(conversation: "book-a", messages: [], deleted: [reply.id: Date()]))
+        XCTAssertTrue(try store.page().messages.isEmpty)
+        XCTAssertEqual(try store.loadDraft(), "Local")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.imageDirectory.path), [shared])
+    }
+
+    func testClearDefersTheOrphanSweepUntilTheOtherReplyEnds() async throws {
+        let directory = try directory(), store = try ChatHistoryStore(directory: directory, conversation: "book-a")
+        let provider = HistoryProvider()
+        let other = ReaderChatSession(directory: directory, conversation: "book-b")
+        other.draft = "Keep streaming"
+        other.send(settings: settings(provider)) { nil }
+        try await eventually { provider.requests.count == 1 }
+        try FileManager.default.createDirectory(at: store.imageDirectory, withIntermediateDirectories: true)
+        let file = store.imageDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        try Data("fixture".utf8).write(to: file)
+        let session = ReaderChatSession(history: store)
+        session.clear()
+        XCTAssertNotNil(session.clearCleanupError)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        complete(provider)
+        try await eventually { !other.isSending }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
     func testSendingWhileBrowsingOlderMessagesUsesLatestConversation() async throws {
         let directory = try directory(), store = try ChatHistoryStore(directory: directory, conversation: "book-a")

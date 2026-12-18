@@ -15,6 +15,8 @@ final class AskLeafCounterUITests: XCTestCase {
         app.buttons["requestClearConversation"].tap()
         let message = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Reading history keeps its counts of your questions.")).firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertTrue(message.label.contains("here and on synced devices"))
+        XCTAssertTrue(message.label.contains("Book conversations are kept"))
         capture("Clear conversation explains that reading history keeps counts")
         app.buttons["confirmClearConversation"].firstMatch.tap()
         let question = app.textViews.containing(NSPredicate(format: "label == %@", "Outside a book question")).firstMatch
