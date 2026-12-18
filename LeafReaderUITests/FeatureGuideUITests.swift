@@ -269,6 +269,29 @@ final class FeatureGuideUITests: XCTestCase {
         }
     }
 
+    /// Who is told which book: About this book leaves the New York Times out, Discover asks it.
+    func testGuideSaysWhoAsksTheNewYorkTimes() throws {
+        let app = try launch(shipped: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        for (query, id, title, text) in [
+            ("关于本书", "library.about", "About this book", "About this book never asks the New York Times."),
+            ("纽约时报书评", "discover.ratings", "Ratings and reviews", "the New York Times Books key you saved to the New York Times"),
+            ("nyt", "discover.nyt-key", "The optional NYT key", "Critics links to a book’s page on Discover"),
+        ] {
+            field.tap()
+            field.typeText(query + "\n")
+            let result = element("guide-result-\(id)", in: app)
+            scrollTo(result, in: app)
+            result.tap()
+            XCTAssertEqual(element("guide-entry-title", in: app).label, title)
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 5), id)
+            readThrough(id, in: app)
+            back(app)
+            element("guide-search-reset", in: app).tap()
+        }
+    }
+
     func testLinksGuideEntrySaysWhereAWebsiteOpens() throws {
         let app = try launch(shipped: true)
         enterGuide(app)

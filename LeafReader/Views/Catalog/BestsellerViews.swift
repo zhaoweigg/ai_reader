@@ -406,7 +406,7 @@ struct NYTBooksConnectionView: View {
                 if let error { Text(error).foregroundStyle(.red) }
                 if let error = discovery.errors[.nyt] { Text(error).font(.footnote).foregroundStyle(.secondary) }
             } footer: {
-                Text("NYT lists load from Team Book Club’s public pages without an account. Optionally use NYT’s official API by saving a key with Books API access. The key stays privately in Keychain and is sent only to NYT.")
+                Text("NYT lists load from Team Book Club’s public pages without an account. Optionally use NYT’s official API by saving a key with Books API access. With a key, a book’s page on Discover also asks NYT for its reviews by ISBN; About this book does not. The key stays privately in Keychain and is sent only to NYT.")
             }
             Section { Link("Get an NYT Books API key", destination: URL(string: "https://developer.nytimes.com/")!) }
         }.leafFormStyle().navigationTitle("NYT Books").navigationBarTitleDisplayMode(.inline)

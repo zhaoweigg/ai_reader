@@ -64,6 +64,17 @@ struct CriticReview: Codable, Hashable {
     let url: URL
 }
 
+/// The pages that look a book's ratings up. They share one entry per book.
+enum BookReviewPage {
+    /// About this book in the Library: scores only. It never contacts The New York Times.
+    case about
+    /// A Discover book page, which also links to The New York Times' reviews.
+    case discover
+}
+
+/// When The New York Times was asked about a book; no date in an entry made without it.
+struct NYTLookup: Codable, Equatable { var askedAt: Date? = nil }
+
 /// What the sites said about one book, as of `fetchedAt`.
 struct BookReviews: Codable, Equatable {
     var ratings: [BookRating] = []
@@ -77,7 +88,16 @@ struct BookReviews: Codable, Equatable {
     /// Sites that did not answer this time, kept apart from sites with no entry for the book.
     var unavailable: [BookReviewSite] = []
     var fetchedAt: Date
+    /// The New York Times is asked by Discover alone, so its answer has its own age. Missing
+    /// from an entry an older version saved, which was made with the Times.
+    var nyt: NYTLookup? = nil
     var isEmpty: Bool { ratings.isEmpty && readerReviews.isEmpty && critics.isEmpty }
+    /// When The New York Times was last asked about the book; nil when it was not.
+    var nytAskedAt: Date? { nyt == nil ? fetchedAt : nyt?.askedAt }
+    /// The sites a page says did not answer: About this book does not ask The New York Times.
+    func unavailable(on page: BookReviewPage) -> [BookReviewSite] {
+        page == .about ? unavailable.filter { $0 != .nyt } : unavailable
+    }
 }
 
 /// What a book page knows about the book whose reviews are wanted.
@@ -102,6 +122,8 @@ struct BookReviewQuery: Hashable {
     }
     /// A Chinese title or author: 豆瓣 by title and 微信读书 are asked, Open Library is not.
     var isChinese: Bool { ReaderChatMessage.usesChinese(title + author) }
+    /// The New York Times is asked by ISBN, about books that are not Chinese.
+    var suitsNYT: Bool { !isbns.isEmpty && !isChinese }
 }
 
 extension BookReviewQuery {
@@ -139,7 +161,7 @@ enum BookReviewError: LocalizedError, Equatable {
 }
 
 private enum BookReviewPart: Sendable {
-    case nothing, rating(BookRating?), douban(DoubanBook?), critics([CriticReview]), failed(BookReviewSite)
+    case nothing, rating(BookRating?), douban(DoubanBook?), failed(BookReviewSite)
 }
 
 /// The next reader reviews from a site, and where the ones after them start.
@@ -151,8 +173,11 @@ struct ReaderReviewPage: Equatable {
 }
 
 protocol BookReviewServing: Sendable {
-    /// Every site's part for one book. A site that fails is listed in `unavailable`; the rest still count.
-    func reviews(_ query: BookReviewQuery, nytKey: String?) async -> BookReviews
+    /// Every site's part for one book, without The New York Times. A site that fails is listed
+    /// in `unavailable`; the rest still count.
+    func reviews(_ query: BookReviewQuery) async -> BookReviews
+    /// The New York Times' reviews of the book with that ISBN, asked with the reader's own key.
+    func critics(_ query: BookReviewQuery, nytKey: String) async throws -> [CriticReview]
     /// More of the reader reviews whose page is `url`, from the `start`th.
     func moreReaderReviews(_ site: BookReviewSite, url: URL, start: Int) async throws -> ReaderReviewPage
 }
@@ -165,8 +190,7 @@ struct BookReviewClient: BookReviewServing {
     var session: URLSession = URLSession(configuration: .ephemeral)
     static let userAgent = "LeafReader (book discovery)"
 
-    func reviews(_ query: BookReviewQuery, nytKey: String?) async -> BookReviews {
-        let key = nytKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    func reviews(_ query: BookReviewQuery) async -> BookReviews {
         let client = self
         let parts = await withTaskGroup(of: BookReviewPart.self) { group -> [BookReviewPart] in
             if !query.isChinese, !query.isbns.isEmpty || !query.title.isEmpty {
@@ -178,9 +202,6 @@ struct BookReviewClient: BookReviewServing {
             }
             if query.isChinese, query.listed?.site != .weread {
                 group.addTask { await Self.attempt(.weread) { .rating(try await client.weread(query)) } }
-            }
-            if !key.isEmpty, !query.isbns.isEmpty, !query.isChinese {
-                group.addTask { await Self.attempt(.nyt) { .critics(try await client.nyt(query, key: key)) } }
             }
             var parts: [BookReviewPart] = []
             for await part in group { parts.append(part) }
@@ -199,7 +220,6 @@ struct BookReviewClient: BookReviewServing {
                 if !result.readerReviews.isEmpty {
                     result.readerReviewsSite = .douban; result.readerReviewsURL = book.reviewsURL; result.readerReviewsTotal = book.total
                 }
-            case .critics(let critics): result.critics = critics
             case .failed(let site): result.unavailable.append(site)
             }
         }
@@ -264,9 +284,10 @@ struct BookReviewClient: BookReviewServing {
     }
 
     // MARK: The New York Times: its reviews of the book, with the reader's own API key.
-    func nyt(_ query: BookReviewQuery, key: String) async throws -> [CriticReview] {
+    func critics(_ query: BookReviewQuery, nytKey: String) async throws -> [CriticReview] {
+        guard query.suitsNYT else { return [] }
         var url = URLComponents(string: "https://api.nytimes.com/svc/books/v3/reviews.json")!
-        url.queryItems = [URLQueryItem(name: "isbn", value: query.isbns[0]), URLQueryItem(name: "api-key", value: key)]
+        url.queryItems = [URLQueryItem(name: "isbn", value: query.isbns[0]), URLQueryItem(name: "api-key", value: nytKey)]
         return try NYTReviews.parse(try await get(url.url!, accept: "application/json"))
     }
 

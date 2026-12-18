@@ -388,7 +388,7 @@
             },
             {
               "label": "About this book, and a Discover book page",
-              "value": "Leaf looks up ratings automatically. Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for a Chinese book whose list entry has no 微信读书 score. For a non-Chinese book with an ISBN, Leaf also sends the first ISBN and the New York Times Books key you saved to the New York Times."
+              "value": "Leaf looks up ratings automatically. Open Library receives the first ISBN, or title and author, for non-Chinese books. 豆瓣 receives up to two ISBNs and, for a Chinese book they do not find, a title keyword. 微信读书 receives a title keyword for a Chinese book whose list entry has no 微信读书 score. Only from a Discover book page, and only if you saved a New York Times Books key, that key and the first ISBN of a non-Chinese book go to the New York Times."
             },
             {
               "label": "Find cover",

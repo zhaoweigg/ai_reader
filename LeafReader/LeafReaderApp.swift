@@ -50,13 +50,14 @@ struct LeafReaderApp: App {
         var webNovelService: (any WebNovelServing)?
         var bookListService: (any BookListServing)?
         var reviewService: (any BookReviewServing)?
+        var reviewNYTKey: String?
         var syncFolder: URL?
         #if DEBUG
         if let id = UITesting.testID {
             root = FileManager.default.temporaryDirectory.appendingPathComponent("LeafUITests/\(id.uuidString)", isDirectory: true)
             seedSamples = !UITesting.flag(.emptyLibrary)
             // Book pages never ask the live review sites during UI tests.
-            reviewService = UITestBookReviewClient()
+            reviewService = UITestBookReviewClient(); reviewNYTKey = UITestBookReviewClient.nytKey
             chatCredentials.service = "com.leafreader.uitests.\(id.uuidString)"
             if UITesting.flag(.chatMock) {
                 chatProvider = UITestChatProvider(slow: UITesting.flag(.chatSlow))
@@ -231,9 +232,9 @@ struct LeafReaderApp: App {
         _webNovels = StateObject(wrappedValue: WebNovelStore(defaults: defaults, service: webNovelService ?? WebNovelClient()))
         _bookLists = StateObject(wrappedValue: BookListStore(defaults: defaults, service: bookListService ?? BookListClient()))
         _discoverLists = StateObject(wrappedValue: DiscoverListsStore(defaults: defaults))
-        // NYT reviews use the reader's own NYT Books key, when they saved one.
+        // NYT reviews, on Discover's book pages, use the reader's own NYT Books key, when they saved one.
         _bookReviews = StateObject(wrappedValue: BookReviewStore(defaults: defaults, service: reviewService ?? BookReviewClient(),
-            nytKey: { [bestsellerCredentials] in ((try? bestsellerCredentials.read(account: "nyt-books")) ?? nil) }))
+            nytKey: { [bestsellerCredentials, reviewNYTKey] in reviewNYTKey ?? ((try? bestsellerCredentials.read(account: "nyt-books")) ?? nil) }))
         readingDefaults = defaults
         if root == nil, let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
             Task.detached(priority: .utility) { try? RetiredVoicePackCleanup.removeDownloadedPack(applicationSupport: support) }

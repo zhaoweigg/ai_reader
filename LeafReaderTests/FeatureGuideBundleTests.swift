@@ -62,7 +62,7 @@ final class FeatureGuideBundleTests: XCTestCase {
             ("收听", "listen.background"), ("锁屏收听", "listen.background"), ("后台", "listen.background"),
             ("后台能听吗", "listen.background"), ("复制段落", "reader.selection"), ("怎么复制段落", "reader.selection"),
             ("书签和笔记", "notes.bookmarks"), ("下载超时", "discover.book-page"), ("本地匹配被隐藏", "library.search"),
-            ("书库未找到", "library.search"), ("自动查评分", "library.about"), ("全书库搜索", "library.search"),
+            ("书库未找到", "library.search"), ("自动查评分", "library.about"), ("纽约时报书评", "discover.ratings"), ("nyt reviews", "discover.ratings"), ("全书库搜索", "library.search"),
             ("怎么删除书里的笔记", "notes.written"), ("怎么删除书中的高亮", "notes.highlights"), ("怎么删除书里的书签", "notes.bookmarks"),
             ("删除书", "library.removing"), ("删掉书", "library.removing"), ("怎么删除书", "library.removing"),
             ("怎么删书", "library.removing"), ("怎么删除书架上的书", "library.removing"), ("怎么删掉书签", "notes.bookmarks"),
@@ -92,6 +92,16 @@ final class FeatureGuideBundleTests: XCTestCase {
             // What also goes to iCloud Drive or into a backup is not on this device only.
             XCTAssertFalse(entry.english.kept.contains { $0.label == "On this device only" && !$0.value.contains("Keychain") }, entry.id)
         }
+    }
+
+    /// About this book never asks the New York Times; only Discover's pages say that Leaf does.
+    func testOnlyDiscoverSaysTheTimesReceivesAnISBNAndTheKey() throws {
+        let catalog = try bundled()
+        let about = try XCTUnwrap(catalog.entry(id: "library.about")).english.sent ?? []
+        XCTAssertFalse(about.contains { $0.value.contains("Books key") })
+        XCTAssertTrue(about.contains { $0.value.contains("never asks the New York Times") })
+        let privacy = try XCTUnwrap(catalog.entry(id: "overview.privacy")).english.sent ?? []
+        XCTAssertTrue(privacy.contains { $0.value.contains("Only from a Discover book page, and only if you saved a New York Times Books key") })
     }
 
     func testEveryDestinationHasAnEntry() throws {

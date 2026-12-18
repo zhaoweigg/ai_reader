@@ -35,6 +35,8 @@ enum UITestFlag: String, CaseIterable {
     // Audio
     case backgroundAudio = "LEAF_UI_BACKGROUND_AUDIO"
     // Bestsellers
+    /// The finished About fixture leads Indie's nonfiction list, so one book has both pages.
+    case bestsellersAboutBook = "LEAF_UI_BESTSELLERS_ABOUT_BOOK"
     case bestsellersDisconnected = "LEAF_UI_BESTSELLERS_DISCONNECTED"
     case bestsellersDownloadFailure = "LEAF_UI_BESTSELLERS_DOWNLOAD_FAILURE"
     case bestsellersEditionCounts = "LEAF_UI_BESTSELLERS_EDITION_COUNTS"

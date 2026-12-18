@@ -453,7 +453,7 @@ Access checks, expired sessions, unavailable domains and download limits are rep
 
 ### Ratings & reviews
 
-Every Discover book page has one **Ratings & reviews** section. It is filled when the page opens, from the sites that have something for that book, and kept for a week. **About this book** in the Library looks up the same scores by itself when it opens:
+Every Discover book page has one **Ratings & reviews** section. It is filled when the page opens, from the sites that have something for that book, and kept for a week. **About this book** in the Library looks up the same scores by itself when it opens, but never asks The New York Times:
 
 | Site | What it gives | How the book is found | Asked for |
 | --- | --- | --- | --- |
@@ -461,7 +461,7 @@ Every Discover book page has one **Ratings & reviews** section. It is filled whe
 | 微信读书 | recommendation rate, count, verdict such as 神作 | already in its chart; otherwise its search, by title and author | Chinese books |
 | 豆瓣读书 | score, star breakdown, three most useful short reviews | ISBN, or its title suggestions by title and author | books with an ISBN, and Chinese books |
 | Open Library | average, star breakdown, want-to-read and read counts | ISBN, or title and author | non-Chinese books |
-| The New York Times | links to its critics' reviews | ISBN, with your own NYT Books key | non-Chinese books with an ISBN |
+| The New York Times | links to its critics' reviews, on Discover only | ISBN, with your own NYT Books key | non-Chinese books with an ISBN |
 
 **More reviews** loads further 豆瓣 short reviews, up to the hundred it shows a visitor who is not signed in. They are not kept after Leaf closes.
 
@@ -528,7 +528,7 @@ Leaf has no server. These are the services it contacts, when, and what each one 
 | **About this book**, or a Discover book page, opens | Open Library, for books that are not Chinese | the first ISBN, or the title and author |
 | | 豆瓣, for books with an ISBN and for Chinese books | up to two ISBNs, or the title |
 | | 微信读书, for Chinese books | the title |
-| | The New York Times, only with your own key, for books with an ISBN that are not Chinese | the first ISBN and the key |
+| A Discover book page opens; **About this book** does not do this | The New York Times, only with your own key, for books with an ISBN that are not Chinese | the first ISBN and the key |
 | **Find cover**, after you tap **Search online** | Open Library, 豆瓣 or 微信读书 | the ISBN or the title; Open Library may also get the author |
 | A cover picture loads | the picture's host: `images.penguinrandomhouse.com` (NYT and Indie, by ISBN), `covers.openlibrary.org`, `bookcover.yuewen.com`, `doubanio.com` and `douban.com`, `gutenberg.org` or its mirror `gutenberg.pglaf.org`, `mzstatic.com`, 微信读书's image hosts under `weread.qq.com`, `myqcloud.com`, `qqmail.com` and `qpic.cn`, and the hosts Z-Library names | the picture's address |
 | You download a book | Z-Library with your account, or Project Gutenberg | the book asked for |

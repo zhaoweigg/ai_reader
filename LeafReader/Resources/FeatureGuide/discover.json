@@ -671,7 +671,8 @@
           "open library",
           "rating counts",
           "model general knowledge",
-          "weread"
+          "weread",
+          "nyt reviews"
         ],
         "zh-Hans": [
           "评分",
@@ -685,7 +686,8 @@
           "总结书评",
           "评分人数",
           "模型常识",
-          "微信读书"
+          "微信读书",
+          "纽约时报书评"
         ]
       },
       "firstVersion": "1.45.0",
@@ -839,7 +841,7 @@
           "title": "The optional NYT key",
           "summary": [
             "New York Times lists work without a key. With your own key they come straight from the New York Times.",
-            "A key also adds Critics links to the pages of books that have an ISBN and are not Chinese."
+            "A key also adds Critics links to a book’s page on Discover, when the book has an ISBN and is not Chinese."
           ],
           "where": [
             {
