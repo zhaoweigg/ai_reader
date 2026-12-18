@@ -407,7 +407,7 @@
             },
             {
               "label": "Discover book covers",
-              "value": "NYT and Indie send the ISBN to images.penguinrandomhouse.com to fetch a cover. Other covers can load from covers.openlibrary.org, bookcover.yuewen.com, doubanio.com and douban.com, gutenberg.org, mzstatic.com, 微信读书 hosts such as cdn.weread.qq.com, myqcloud.com, qqmail.com and qpic.cn, and hosts supplied by Z-Library."
+              "value": "NYT and Indie send the ISBN to images.penguinrandomhouse.com to fetch a cover. Other covers can load from covers.openlibrary.org, bookcover.yuewen.com, doubanio.com and douban.com, gutenberg.org or its mirror gutenberg.pglaf.org, mzstatic.com, 微信读书 hosts such as cdn.weread.qq.com, myqcloud.com, qqmail.com and qpic.cn, and hosts supplied by Z-Library."
             }
           ],
           "kept": [

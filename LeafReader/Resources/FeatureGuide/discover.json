@@ -947,7 +947,7 @@
           "sent": [
             {
               "label": "When the Library opens",
-              "value": "Leaf asks Z-Library and the Indie bestseller site for their lists, even without an account. Nothing about your books is sent."
+              "value": "Leaf asks Z-Library and one bestseller source for their lists, even without an account: IndieBound, or the New York Times or its relay if you last chose NYT in Discover. Nothing about your books is sent."
             },
             {
               "label": "When you search",
@@ -1067,7 +1067,7 @@
             },
             {
               "label": "Book cover hosts",
-              "value": "NYT and Indie cover requests send the book’s ISBN to images.penguinrandomhouse.com. Other lists use covers.openlibrary.org, bookcover.yuewen.com, Douban’s doubanio.com and douban.com, Gutenberg’s gutenberg.org, Apple’s mzstatic.com, and 微信读书 image hosts such as cdn.weread.qq.com, myqcloud.com, qqmail.com and qpic.cn. Z-Library supplies the addresses for its covers."
+              "value": "NYT and Indie cover requests send the book’s ISBN to images.penguinrandomhouse.com. Other lists use covers.openlibrary.org, bookcover.yuewen.com, Douban’s doubanio.com and douban.com, Gutenberg’s gutenberg.org or its mirror gutenberg.pglaf.org, Apple’s mzstatic.com, and 微信读书 image hosts such as cdn.weread.qq.com, myqcloud.com, qqmail.com and qpic.cn. Z-Library supplies the addresses for its covers."
             }
           ],
           "kept": [
@@ -1099,7 +1099,8 @@
           "ratings lookup",
           "app identifier",
           "cover hosts",
-          "penguin random house"
+          "penguin random house",
+          "gutenberg mirror"
         ],
         "zh-Hans": [
           "隐私",
@@ -1111,7 +1112,8 @@
           "跟踪",
           "评分查询",
           "应用标识",
-          "封面图片网站"
+          "封面图片网站",
+          "古登堡镜像"
         ]
       },
       "firstVersion": "1.7.0",

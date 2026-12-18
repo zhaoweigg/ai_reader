@@ -979,7 +979,7 @@
           "limits": [
             {
               "label": "Phone backup",
-              "value": "Plans are kept out of it. With iCloud sync off, restoring the phone does not bring them back."
+              "value": "Leaf keeps plans out of the phone backup. With iCloud sync off, no copy goes to the sync folder."
             },
             {
               "label": "Two devices",

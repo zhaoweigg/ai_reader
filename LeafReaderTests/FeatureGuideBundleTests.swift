@@ -47,7 +47,7 @@ final class FeatureGuideBundleTests: XCTestCase {
     func testPrivacyPageListsWhatIsSentApartFromWhatIsKept() throws {
         let copy = try XCTUnwrap(bundled().entry(id: "overview.privacy")).english
         XCTAssertEqual(copy.sent?.first?.label, "Ask Leaf")
-        XCTAssertEqual(copy.kept.map(\.label), ["Stays here", "Keys and sign-ins"])
+        XCTAssertEqual(copy.kept.map(\.label), ["Stays here", "Keys and sign-ins", "Agent traces"])
         for entry in try bundled().entries {
             XCTAssertFalse(entry.english.kept.contains { $0.value.contains("AI provider you set up") || $0.value.contains("when iCloud sync is on") }, entry.id)
         }
