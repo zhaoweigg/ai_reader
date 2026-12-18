@@ -142,6 +142,13 @@ import UIKit
             }
         }
     }
+    static func player(for url: URL) throws -> AVAudioPlayer {
+        let player = try AVAudioPlayer(contentsOf: url)
+        #if DEBUG
+        SilentTestAudio.apply(to: player)
+        #endif
+        return player
+    }
     func togglePlayback(url: URL?) {
         guard !isBusy else { return }
         if isPlaying { pausePlayback(); return }
@@ -154,11 +161,8 @@ import UIKit
             try audio.setCategory(.playback, mode: .spokenAudio); try audio.setActive(true); ownsPlaybackSession = true
             if player?.url != url {
                 let resumeAt = playbackURL == url ? playbackTime : 0
-                player = try AVAudioPlayer(contentsOf: url)
+                player = try Self.player(for: url)
                 if let player { player.currentTime = min(resumeAt, player.duration) }
-                #if DEBUG
-                if UITesting.isActive || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { player?.volume = 0 }
-                #endif
             }
             playbackURL = url
             guard let player, player.duration.isFinite, player.duration > 0,

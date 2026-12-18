@@ -231,7 +231,8 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
 @MainActor final class SystemReadAloudSpeaker: NSObject, ReadAloudSpeaking, AVSpeechSynthesizerDelegate {
     private var synthesizer: AVSpeechSynthesizer?
     /// Queued utterances with the UTF-16 offset of each chunk in the spoken text.
-    private var queue: [(utterance: AVSpeechUtterance, offset: Int, firstWord: Int)] = []
+    typealias QueuedUtterance = (utterance: AVSpeechUtterance, offset: Int, firstWord: Int)
+    private var queue: [QueuedUtterance] = []
     private var last: AVSpeechUtterance?
     /// Test hook: false ignores the voice's word ranges so chunk starts alone drive progress.
     var reportsWordRanges = true
@@ -251,28 +252,36 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
             synthesizer = AVSpeechSynthesizer(); synthesizer?.delegate = self
             synthesizer?.usesApplicationAudioSession = true
         }
+        // Resolve eligibility before taking over the audio session: a missing
+        // download must leave other audio untouched.
+        let utterances = try utterances(for: text, language: language, voice: voice, speed: speed)
+        try ReadAloudAudioSession.activate()
+        queue = utterances
+        last = queue.last?.utterance
+        for item in queue { synthesizer?.speak(item.utterance) }
+    }
+    /// The only place Leaf makes utterances, so tests can render exactly what Listen would play.
+    func utterances(for text: String, language: String, voice: String, speed: Double) throws -> [QueuedUtterance] {
         let recognizer = NLLanguageRecognizer(); recognizer.processString(text)
         var detected = recognizer.dominantLanguage?.rawValue
         if detected == "zh-Hans" { detected = "zh-CN" }
         if detected == "zh-Hant" { detected = "zh-TW" }
-        // Resolve eligibility before taking over the audio session: a missing
-        // download must leave other audio untouched.
         let selected = try selectedVoice(identifier: voice, detectedLanguage: detected, sourceLanguage: language)
-        try ReadAloudAudioSession.activate()
         let rate = min(AVSpeechUtteranceMaximumSpeechRate,
             max(AVSpeechUtteranceMinimumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(speed)))
         // A passage with no letters or digits yields no chunks; speak it whole.
         var chunks = ReadAloudSentenceSplitter.split(text)
         if chunks.isEmpty { chunks = [ReadAloudSentence(text: text, range: NSRange(location: 0, length: (text as NSString).length))] }
-        queue = chunks.map { chunk in
+        return chunks.map { chunk in
             let utterance = AVSpeechUtterance(string: chunk.text)
             utterance.voice = selected; utterance.rate = rate
+            #if DEBUG
+            SilentTestAudio.apply(to: utterance)
+            #endif
             let units = Array(chunk.text.utf16)
             let word = units.firstIndex { $0 == 0x20 || $0 == 0x0A || $0 == 0x09 || $0 == 0x3000 } ?? units.count
             return (utterance, chunk.range.location, max(1, word))
         }
-        last = queue.last?.utterance
-        for item in queue { synthesizer?.speak(item.utterance) }
     }
     private func selectedVoice(identifier: String, detectedLanguage: String?, sourceLanguage: String) throws -> AVSpeechSynthesisVoice {
         if requiresHighQuality {

@@ -124,25 +124,139 @@ class SimulatorJobTests(unittest.TestCase):
         case = lambda name: {"tests": ["LeafReaderUITests/" + name]}
         self.assertTrue(job.job_has_audio_cases(case("LeafReaderUITests/testNarrationContinuesInBackgroundInPages")))
         self.assertTrue(job.job_has_audio_cases(case("TodaysPortionListenUITests/testPauseStops")))
+        for speaks in ("testMarkSpokenSentenceInPages", "testReaderControlFramesInPDF", "testAskLeafTheFloatingButtonAndThePlayerKeepClearOfTheLineInPages"):
+            self.assertTrue(job.job_has_audio_cases(case("LeafReaderUITests/" + speaks)), speaks)
         self.assertTrue(job.job_has_audio_cases(case("SeriesManagementUITests")))  # whole class
         self.assertTrue(job.job_has_audio_cases({"tests": []}))
         self.assertFalse(job.job_has_audio_cases(case("SeriesManagementUITests/testPickerMove")))
         self.assertFalse(job.job_has_audio_cases(dict(case("ReaderUITests/testListenButton"), audio=False)))
 
-    def test_audio_case_is_refused_when_only_the_default_output_can_be_muted(self):
+    NARRATION = ["LeafReaderUITests/LeafReaderUITests/testNarrationContinuesInBackgroundInPages"]
+    RULED = {
+        job.SILENCE_RULE: "enum SilentTestAudio { static func apply(to utterance: AVSpeechUtterance) {} }",
+        "LeafReader/Speech.swift": "let u = AVSpeechUtterance(string: text)\nSilentTestAudio.apply(to: u)\n",
+        "LeafReader/Notes.swift": "let p = try AVAudioPlayer(contentsOf: url)\nSilentTestAudio.apply(to: p)\n",
+        "LeafReaderTests/Tests.swift": "try speaker.speak(text); synthesizer.write(utterance) { _ in }\n",
+        "LeafReaderUITests/UITests.swift": 'let app = XCUIApplication(); app.launchArguments = ["--ui-testing"]\n'}
+
+    def source(self, directory, **changes):
+        """A git checkout whose Swift files follow the silent rule, apart from `changes`."""
+        files = dict(self.RULED, **changes)
+        subprocess.run(["git", "init", "-q", directory], check=True)
+        for name, text in files.items():
+            if text is None:
+                continue
+            path = Path(directory) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        subprocess.run(["git", "add", "."], cwd=directory, check=True)
+
+    def job_spec(self, directory, tests=None):
+        return dict(registry=directory + "/registry.json", slot="A", lease_id="L1", device_uuid="dev",
+                    worktree=directory, derived_data="dd", result_bundle="R.xcresult", log="R.log",
+                    tests=tests or self.NARRATION)
+
+    def test_source_rule_fails_closed_for_old_heads_and_for_any_sound_outside_the_rule(self):
+        speech = "let u = AVSpeechUtterance(string: text)\n"
+        for changes, reason in [
+                ({}, None),
+                ({job.SILENCE_RULE: None}, "no silent test rule"),
+                ({"LeafReader/Speech.swift": speech}, "Speech.swift makes sound without"),
+                ({"LeafReader/Speech.swift": speech + "// SilentTestAudio.apply(to: u)\n"}, "Speech.swift makes sound without"),
+                ({"LeafReader/Speech.swift": speech * 2 + "SilentTestAudio.apply(to: u)\n"}, "Speech.swift makes sound without"),
+                ({"LeafReader/Preview.swift": "AVPlayer(url: sample).play()"}, "does not cover"),
+                ({"LeafReaderTests/Tests.swift": "synthesizer.speak(utterance)"}, "plays sound itself"),
+                ({"LeafReaderUITests/UITests.swift": "XCUIApplication().launch()"}, "without --ui-testing"),
+                ({"LeafReader/Speech.swift": "", "LeafReader/Notes.swift": ""}, "out of date")]:
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as directory:
+                self.source(directory, **changes)
+                problem = job.silent_rule_problem(directory)
+                if reason is None:
+                    self.assertIsNone(problem)
+                else:
+                    self.assertIn(reason, problem)
+
+    def test_this_checkout_keeps_the_silent_rule(self):
+        self.assertIsNone(job.silent_rule_problem(Path(job.__file__).resolve().parent.parent))
+
+    def test_audio_case_on_an_old_head_is_refused_when_only_the_default_output_can_be_muted(self):
         with tempfile.TemporaryDirectory() as directory:
-            spec = dict(registry=directory + "/registry.json", slot="A", lease_id="L1", device_uuid="dev",
-                        tests=["LeafReaderUITests/LeafReaderUITests/testNarrationContinuesInBackgroundInPages"])
-            outputs, host = self.fake_host([self.AIRPODS, self.MONITOR])
-            with host, patch.object(job, "set_guest_route") as route:
-                with self.assertRaises(job.AudioRefused):
-                    job.silence_audio(spec, {}, Path(directory) / "evidence.json")
-                spec["tests"] = ["LeafReaderUITests/SeriesManagementUITests/testPickerMove"]
-                metadata = {}
-                self.assertIsNone(job.silence_audio(spec, metadata, Path(directory) / "evidence.json"))
-                self.assertFalse(metadata["audio"]["silenced"])
-                route.assert_not_called()
-            self.assertFalse(outputs[0]["mute"])  # the default was never muted
+            self.source(directory, **{job.SILENCE_RULE: None})
+            evidence = Path(directory) / "evidence.json"
+            for outputs in ([self.AIRPODS, self.MONITOR], [dict(self.SPEAKERS, default=True, system_default=True)]):
+                outputs, host = self.fake_host(outputs)
+                with host, patch.object(job, "set_guest_route") as route, \
+                     patch.object(job, "run_bounded", side_effect=AssertionError("nothing may start")):
+                    metadata = {}
+                    with self.assertRaisesRegex(job.AudioRefused, "no silent test rule"):
+                        job.silence_audio(self.job_spec(directory), metadata, evidence)
+                    self.assertFalse(metadata["audio"]["silenced"])
+                    quiet = self.job_spec(directory, ["LeafReaderUITests/SeriesManagementUITests/testPickerMove"])
+                    metadata = {}
+                    self.assertIsNone(job.silence_audio(quiet, metadata, evidence))
+                    self.assertFalse(metadata["audio"]["silenced"])
+                    self.assertIsNone(metadata["audio"]["silenced_by"])
+                    route.assert_not_called()
+                self.assertFalse(outputs[0]["mute"])  # the default was never muted
+
+    def run_with_proof(self, directory, exit_code, passed):
+        """silence_audio with the Speakers as the default and a fake proof run."""
+        outputs, host = self.fake_host([dict(self.SPEAKERS, default=True, system_default=True), self.MONITOR])
+        metadata = {}
+        with host, patch.object(job, "set_guest_route") as route, patch.object(job, "boot_device") as boot, \
+             patch.object(job, "set_host_mute") as mute, patch.object(job, "passed_cases", return_value=set(passed)), \
+             patch.object(job, "run_bounded", return_value=exit_code) as launched:
+            try:
+                self.assertIsNone(job.silence_audio(self.job_spec(directory), metadata, Path(directory) / "evidence.json"))
+            finally:
+                for untouched in (route, boot, mute):
+                    untouched.assert_not_called()
+        return metadata["audio"], launched.call_args.args[0]
+
+    def test_without_a_mutable_output_an_audio_case_runs_once_its_build_proves_silence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.source(directory)
+            audio, command = self.run_with_proof(directory, 0, job.SILENCE_PROOF)
+        self.assertTrue(audio["silenced"])
+        self.assertEqual(audio["silenced_by"], "leaf_test_volume")
+        self.assertEqual(audio["silence_proof"]["passed"], sorted(job.SILENCE_PROOF))
+        self.assertIn("platform=iOS Simulator,id=dev", command)
+        self.assertEqual(command[command.index("-derivedDataPath") + 1], "dd")  # the build under test
+        self.assertEqual([part for part in command if part.startswith("-only-testing:")],
+                         ["-only-testing:" + name for name in job.SILENCE_PROOF])
+
+    def test_a_failed_skipped_or_missing_proof_refuses_the_job(self):
+        for exit_code, passed in [(65, job.SILENCE_PROOF[1:]), (None, job.SILENCE_PROOF), (0, job.SILENCE_PROOF[1:]), (0, []), (1, job.SILENCE_PROOF)]:
+            with self.subTest(exit=exit_code, passed=len(passed)), tempfile.TemporaryDirectory() as directory:
+                self.source(directory)
+                with self.assertRaisesRegex(job.AudioRefused, "did not prove"):
+                    self.run_with_proof(directory, exit_code, passed)
+                saved = json.loads((Path(directory) / "evidence.json").read_text())
+                self.assertFalse(saved["audio"]["silenced"])
+
+    def test_a_hanging_proof_is_ended(self):
+        with tempfile.TemporaryDirectory() as directory:
+            started = job.time.monotonic()
+            self.assertIsNone(job.run_bounded(["sleep", "30"], directory, Path(directory) / "log", 0.2))
+            self.assertLess(job.time.monotonic() - started, 10)
+            self.assertEqual(job.run_bounded(["false"], directory, Path(directory) / "log", 5), 1)
+
+    def test_passed_cases_reads_targets_and_ignores_skips_and_failures(self):
+        case = lambda name, result: {"nodeType": "Test Case", "name": name, "nodeIdentifier": "Suite/" + name, "result": result}
+        tree = {"testNodes": [{"nodeType": "Test Plan", "name": "LeafReader", "children": [
+            {"nodeType": "Unit test bundle", "name": "LeafReaderTests", "children": [
+                {"nodeType": "Test Suite", "name": "Suite", "children": [
+                    case("testA()", "Passed"), case("testB()", "Skipped"), case("testC()", "Failed")]}]}]}]}
+        with patch.object(job.subprocess, "check_output", return_value=json.dumps(tree)):
+            self.assertEqual(job.passed_cases("R.xcresult"), {"LeafReaderTests/Suite/testA"})
+
+    def test_restoring_a_mute_never_mutes_an_output_that_became_the_default(self):
+        state = {"outputs": {"speakers": {"name": "Speakers", "original_mute": True, "holders": {}}}}
+        outputs, host = self.fake_host([dict(self.SPEAKERS, default=True)])
+        with host:
+            job.prune_holders(state, job.host_outputs())
+        self.assertFalse(outputs[0]["mute"])
+        self.assertEqual(state["outputs"], {})
 
     def test_job_routes_its_device_to_the_muted_output_and_restores_both(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -164,6 +278,7 @@ class SimulatorJobTests(unittest.TestCase):
             self.assertEqual(routes["dev"], job.SIM_DEFAULT_ROUTE)
             self.assertEqual([output["mute"] for output in outputs], [False, False])
             self.assertTrue(metadata["audio"]["route_restored"])
+            self.assertEqual(metadata["audio"]["silenced_by"], "muted_output")
             self.assertEqual(metadata["audio"]["mute_release"], "restored")
 
     def test_shared_mute_is_restored_by_the_last_holder_only(self):

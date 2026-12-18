@@ -1880,6 +1880,53 @@ final class LeafReaderUITests: XCTestCase {
         }
     }
 
+    /// Removing a book takes its own listening place and nobody else's.
+    @MainActor func testListeningResumesWhereItStoppedAfterAnotherListenedBookIsRemoved() {
+        continueAfterFailure = false
+        let app = launchApp(appleSpeech: true), pause = app.buttons["audioPlayPause"], spoken = app.staticTexts["spokenPassage"]
+        func listenPastTheFirstPassage() -> String {
+            showReaderControls(app); app.buttons["Listen"].tap()
+            XCTAssertTrue(app.buttons["listenFromPage"].waitForExistence(timeout: 5)); app.buttons["listenFromPage"].tap()
+            expectation(for: NSPredicate(format: "label == %@", "Pause listening"), evaluatedWith: pause); waitForExpectations(timeout: 15)
+            pause.tap(); XCTAssertEqual(pause.label, "Resume listening")
+            // Stop on a whole paragraph: a heading is spoken before Resume can be checked.
+            for step in 0..<6 where step == 0 || spoken.label.count < 100 {
+                let current = spoken.label
+                app.buttons["audioNext"].tap()
+                expectation(for: NSPredicate(format: "label != %@", current), evaluatedWith: spoken); waitForExpectations(timeout: 10)
+            }
+            let stopped = spoken.label
+            XCTAssertGreaterThan(stopped.count, 100)
+            app.buttons["stopListening"].tap()
+            showReaderControls(app); app.buttons["closeBook"].tap()
+            return stopped
+        }
+        // Every paragraph of this sample differs, so its text tells the passages apart.
+        let coast = app.buttons["book-Notes from the Coast"], kept = app.buttons["book-A Field Guide to Slow Days"]
+        openSelectionFixture("PDF", app: app)
+        let removed = listenPastTheFirstPassage()
+        tapVisibleLibraryCard(kept, app: app)
+        let stopped = listenPastTheFirstPassage()
+        XCTAssertNotEqual(stopped, removed)
+
+        for _ in 0..<6 where visibleLibraryCardFrame(coast, app: app).height < 88 { app.scrollViews.firstMatch.swipeUp() }
+        pressVisibleCentre(of: coast, in: app, duration: 1)
+        XCTAssertTrue(app.buttons["Remove book"].waitForExistence(timeout: 5)); app.buttons["Remove book"].tap()
+        let alert = app.alerts["Remove Notes from the Coast?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5)); alert.buttons["Remove from library"].tap()
+        XCTAssertTrue(coast.waitForNonExistence(timeout: 5))
+
+        tapVisibleLibraryCard(kept, app: app)
+        showReaderControls(app); app.buttons["Listen"].tap()
+        XCTAssertTrue(app.buttons["resumeSavedListening"].waitForExistence(timeout: 5), "The other book keeps its listening place")
+        capture("Listen after another book is removed")
+        app.buttons["resumeSavedListening"].tap()
+        XCTAssertTrue(spoken.waitForExistence(timeout: 10))
+        XCTAssertEqual(spoken.label, stopped, "Listen carries on from the passage where it stopped")
+        expectation(for: NSPredicate(format: "label == %@", "Pause listening"), evaluatedWith: pause); waitForExpectations(timeout: 15)
+        expectation(for: NSPredicate(format: "label != %@", stopped), evaluatedWith: spoken); waitForExpectations(timeout: 90)
+        app.buttons["stopListening"].tap()
+    }
     @MainActor func testNarrationContinuesInBackgroundInPages() { verifyBackgroundNarration("Pages") }
     @MainActor func testNarrationContinuesInBackgroundInScroll() { verifyBackgroundNarration("Scroll") }
     @MainActor func testNarrationContinuesInBackgroundInPDF() { verifyBackgroundNarration("PDF") }
@@ -1933,17 +1980,21 @@ final class LeafReaderUITests: XCTestCase {
         let player = app.otherElements["readerAudioPlayer"], pause = app.buttons["audioPlayPause"]
         expectation(for: NSPredicate(format: "value == %@", "Listening"), evaluatedWith: player)
         waitForExpectations(timeout: 15)
-        // The speed menu animates in; a tap on 2× before it settles leaves the menu open, and
-        // on return it covers the player, so the pause tap only closes it.
-        app.buttons["playbackSpeed"].tap()
-        let doubleSpeed = app.buttons["2×"]
-        XCTAssertTrue(doubleSpeed.waitForExistence(timeout: 5))
-        for _ in 0..<3 where doubleSpeed.exists {
-            Thread.sleep(forTimeInterval: 0.5)
-            tapVisibleCentre(of: doubleSpeed, in: app)
-            _ = doubleSpeed.waitForNonExistence(timeout: 3)
+        if flow != "PDF" {
+            // The sample PDF has four one-sentence pages. At 2× choosing the speed outlasts most of them,
+            // so it stays at 1×, where three pages start after Home and the book still ends in time.
+            // The speed menu animates in; a tap on 2× before it settles leaves the menu open, and
+            // on return it covers the player, so the pause tap only closes it.
+            app.buttons["playbackSpeed"].tap()
+            let doubleSpeed = app.buttons["2×"]
+            XCTAssertTrue(doubleSpeed.waitForExistence(timeout: 5))
+            for _ in 0..<3 where doubleSpeed.exists {
+                Thread.sleep(forTimeInterval: 0.5)
+                tapVisibleCentre(of: doubleSpeed, in: app)
+                _ = doubleSpeed.waitForNonExistence(timeout: 3)
+            }
+            XCTAssertFalse(doubleSpeed.exists, "Choosing a speed closes the menu")
         }
-        XCTAssertFalse(doubleSpeed.exists, "Choosing a speed closes the menu")
         capture(flow + " narration before background")
         let backgroundedAt = ProcessInfo.processInfo.systemUptime
         XCUIDevice.shared.press(.home)
@@ -1953,7 +2004,7 @@ final class LeafReaderUITests: XCTestCase {
         let activationBeganAt = ProcessInfo.processInfo.systemUptime
         app.activate()
         XCTAssertTrue(pause.waitForExistence(timeout: 8))
-        // The four short PDF pages can finish at2× during the40second interval.
+        // The four short PDF pages can finish during the 40 second interval.
         // Record terminal state before assertions; a real pause still fails.
         let finishedPDF = flow == "PDF" && player.value as? String == "End of book"
         if flow == "PDF" {
