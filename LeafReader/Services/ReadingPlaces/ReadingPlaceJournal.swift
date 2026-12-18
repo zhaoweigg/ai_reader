@@ -448,8 +448,9 @@ extension PlaceVisit {
     }
     /// Whether this stretch, read with no place, is the rest of the sitting of `mapped`, read after
     /// its last fix: it starts where that visit ends, in the same book, day and mode, neither named.
+    /// A stretch heard while Leaf was not in front is not: the phone may have been anywhere.
     func isRemainder(of mapped: PlaceVisit) -> Bool {
-        guard areaID == nil, mapped.areaID != nil, edition == mapped.edition, day == mapped.day, mode == mapped.mode,
+        guard areaID == nil, inBackground != true, mapped.areaID != nil, edition == mapped.edition, day == mapped.day, mode == mapped.mode,
               label == nil, mapped.label == nil else { return false }
         return abs(min(range.startFraction, range.endFraction) - max(mapped.range.startFraction, mapped.range.endFraction)) <= Self.slack
     }
@@ -479,6 +480,9 @@ extension PlaceVisit {
         }
         joined.highlightIDs = highlightIDs + later.highlightIDs.filter { !highlightIDs.contains($0) }
         joined.finishedHere = finishedHere || later.finishedHere
+        // Two stretches with no place: one heard in the background keeps the whole from being
+        // taken for the rest of the visit before it.
+        if areaID == nil, later.areaID == nil, later.inBackground == true { joined.inBackground = true }
         return joined
     }
 }
@@ -493,7 +497,7 @@ extension ReadingPlaceJournal.Contents {
     /// listening between reading (or the other way round) is passed over, and so is a visit at
     /// the same place elsewhere in the book. Stretches read with no place between them join when
     /// they are near too. A stretch with no place joins the visit whose sitting it ends (it starts
-    /// where that visit ends), or the stretch with no place it reads on from.
+    /// where that visit ends, and Leaf was in front), or the stretch with no place it reads on from.
     /// `resumedAt`: the saved place the book opened at, when the sitting read on from it. A visit
     /// ending there is near however long the book's pages are (a page of a short book is a
     /// tenth of it).

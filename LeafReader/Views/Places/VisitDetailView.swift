@@ -23,6 +23,14 @@ struct VisitDetailView: View {
         return visit.highlightIDs.compactMap { id in book.annotations.first { $0.id == id } }
     }
 
+    /// With the book gone, the visit's count is what was recorded, with nothing to list.
+    private var unavailableHighlights: String? {
+        let count = visit.highlightIDs.count
+        guard book == nil, count > 0 else { return nil }
+        return count == 1 ? "1 highlight was recorded here. It can’t be shown because this book isn’t in your library."
+            : "\(count) highlights were recorded here. They can’t be shown because this book isn’t in your library."
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -37,6 +45,10 @@ struct VisitDetailView: View {
                 }
                 tiles
                 if !highlights.isEmpty { highlightList }
+                if let unavailableHighlights {
+                    Text(unavailableHighlights).font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("visitHighlightsUnavailable")
+                }
                 Text("Previewing doesn't move your place. Continue reading, Recap and Listen stay where they are.")
                     .font(.footnote).foregroundStyle(.secondary)
                 if typeSize.isAccessibilitySize { actions }
@@ -134,13 +146,15 @@ struct VisitDetailView: View {
             }
             .buttonStyle(.bordered).tint(theme.accent)
             .accessibilityIdentifier("visitPreview")
-            Button { if let bookID { readFromHere(bookID, visit.locator) } } label: {
-                Text("Read from here").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+            // With the book gone there is nothing to open, so the button is left out.
+            if let book {
+                Button { readFromHere(book.id, visit.locator) } label: {
+                    Text("Read from here").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent).tint(theme.accent).foregroundStyle(theme.onAccent)
+                .accessibilityLabel("Read from here: \(book.title), \(visit.range)")
+                .accessibilityIdentifier("visitReadFromHere")
             }
-            .buttonStyle(.borderedProminent).tint(theme.accent).foregroundStyle(theme.onAccent)
-            .accessibilityLabel("Read from here: \(book?.title ?? ""), \(visit.range)")
-            .disabled(book == nil)
-            .accessibilityIdentifier("visitReadFromHere")
         }
     }
 }

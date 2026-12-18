@@ -114,9 +114,9 @@ final class PlaceRegionNames: @unchecked Sendable {
 struct ReadingArea: Identifiable, Codable, Equatable {
     /// How finely the area was rounded. A reduced-accuracy fix can only give a city or region.
     enum Precision: String, Codable, CaseIterable {
-        /// About 150 m: "Nearby spot".
+        /// A cell about 200 m across: "Nearby spot".
         case spot
-        /// About 1 km: "Neighbourhood", the default.
+        /// A cell about 1 km across: "Neighbourhood", the default.
         case neighbourhood
         case city
         case region
@@ -236,6 +236,11 @@ struct PlaceVisit: Identifiable, Codable, Equatable {
     var highlightIDs: [UUID] = []
     /// The reader reached the end of the book by reading during this visit.
     var finishedHere = false
+    /// Recorded while Leaf was not in front: listening with the phone locked or another app
+    /// open. No fix could be taken, so the phone may have left the place before it, and the
+    /// stretch never counts as the rest of that visit. Absent otherwise, and in visits
+    /// recorded before Leaf kept this.
+    var inBackground: Bool?
 }
 
 // MARK: What the queries return

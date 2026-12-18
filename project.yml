@@ -37,10 +37,10 @@ targets:
       path: LeafReader/Info.plist
       properties:
         CFBundleDisplayName: Leaf
-        CFBundleShortVersionString: "1.78.8"
-        CFBundleVersion: "246"
+        CFBundleShortVersionString: "1.78.9"
+        CFBundleVersion: "247"
         UIBackgroundModes: [audio]
-        NSLocationWhenInUseUsageDescription: "Leaf notes the rough area you are in while you read or listen, to show where you read each part of a book. It stays on this device."
+        NSLocationWhenInUseUsageDescription: "Leaf uses your approximate location while you read or listen to show where you read. With recovery copy on, your reading places are copied to your private iCloud Drive folder when one is available."
         UIAppFonts:
           - Reader/fonts/LXGWWenKaiLite-Regular.ttf
           - Reader/fonts/NotoSerifCJKsc-Regular.otf

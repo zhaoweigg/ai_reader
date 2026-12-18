@@ -24,9 +24,11 @@ final class ReadingPlacesUITests: XCTestCase {
 
     /// With a place, the launch is a capture test: location access starts from "never
     /// asked", the device is at `place`, and the probe is shown.
-    @MainActor private func launch(at place: CLLocation? = nil, scrolling: Bool = false, schedule: String = "3,600", speech: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(at place: CLLocation? = nil, scrolling: Bool = false, schedule: String = "3,600", speech: Bool = false,
+                                   switchedOn: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.scrolling", scrolling ? "YES" : "NO"]
+        if switchedOn { app.launchArguments += ["-places.enabled", "YES"] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
@@ -409,6 +411,38 @@ final class ReadingPlacesUITests: XCTestCase {
         let paused = app.switches["placesPaused"]
         for _ in 0..<4 where !paused.waitForExistence(timeout: 1) { app.swipeUp() }
         XCTAssertEqual(paused.value as? String, "1")
+    }
+
+    /// A restored phone, or iOS told to forget its privacy answers: the switch is on and the
+    /// question was never answered. Neither launching, the setup screen nor opening a book asks;
+    /// the first page turned does, and then reading is recorded.
+    @MainActor func testASwitchedOnLeafThatWasNeverAnsweredAsksWhenReadingStarts() {
+        continueAfterFailure = false
+        let app = launch(at: Self.home, schedule: "600,600", switchedOn: true)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow While Using App"]
+        openSetup(app)
+        XCTAssertEqual(app.switches["placesEnabled"].value as? String, "1")
+        expectStatus(app, "Waiting for you to allow location While Using the App. Leaf asks when you next read or listen.")
+        capture("Where I read setup, on and never answered")
+        openNightFerry(app)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(allow.exists, "Opening a book is not reading")
+        turnPage(app)
+        XCTAssertTrue(allow.waitForExistence(timeout: 15), "Reading with the switch on asks for location")
+        let question = springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Leaf uses your approximate location while you read or listen")).firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertTrue(question.label.contains("copied to your private iCloud Drive folder"), question.label)
+        capture("Reading starts and iOS asks for location")
+        allow.tap()
+        XCTAssertTrue(allow.waitForNonExistence(timeout: 10))
+        expectProbe(app, "recording after allowing") { $0.recording }
+        turnPage(app)
+        let state = expectProbe(app, "the next page is placed at Home") { $0.visits.count == 1 && $0.located == 1 }
+        XCTAssertTrue(state.visits.first?.contains("|fixture-home|Home|") == true, state.summary)
+        closeBook(app)
+        openSetup(app)
+        expectStatus(app, "On. Checks while you read or listen with Leaf open, up to five times per half hour.")
     }
 
     /// Scroll, with Nearby spot: screens read at the café join the spot already called

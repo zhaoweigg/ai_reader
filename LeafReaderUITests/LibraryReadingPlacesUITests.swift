@@ -256,9 +256,18 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(focused.isSelected)
         let visit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "visitRow-")).firstMatch
         tapBelowFold(visit, in: app)
+        // The book is gone: what was recorded is a number, and nothing that could be opened.
+        let note = app.staticTexts["visitHighlightsUnavailable"]
+        XCTAssertTrue(note.waitForExistence(timeout: 6))
+        XCTAssertTrue(note.label.hasPrefix("2 highlights were recorded here."), note.label)
+        XCTAssertFalse(app.buttons["visitHighlight"].exists)
+        XCTAssertTrue(app.buttons["visitPreview"].exists)
+        XCTAssertFalse(app.buttons["visitReadFromHere"].exists)
+        capture("A visit whose book is gone says how many highlights were recorded")
         tapBelowFold(app.buttons["visitPreview"], in: app)
         XCTAssertTrue(app.descendants(matching: .any)["placePreviewUnavailable"].firstMatch.waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["Book file needed"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "isn't on this device")).firstMatch.exists)
         capture("Missing-file preview keeps the recorded reading memory")
     }
 

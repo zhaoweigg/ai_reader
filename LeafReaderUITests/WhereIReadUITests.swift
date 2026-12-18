@@ -6,10 +6,12 @@ import XCTest
 /// Preview passage shows the book without moving the saved place, and only Read from here opens it.
 final class WhereIReadUITests: XCTestCase {
     @MainActor private func launch(chinese: Bool = false, largestText: Bool = false, textSize: String? = nil, theme: String? = nil,
-                                   bothell: Bool = false, frontMatter: Bool = false, menuFixture: Bool = false) -> XCUIApplication {
+                                   bothell: Bool = false, frontMatter: Bool = false, menuFixture: Bool = false,
+                                   traditional: Bool = false, removedHighlight: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
-        if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
+        if chinese { app.launchArguments += traditional ? ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"] : ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
+        if removedHighlight { app.launchEnvironment["LEAF_UI_PLACES_REMOVED_HIGHLIGHT"] = "1" }
         if let size = largestText ? "UICTContentSizeCategoryAccessibilityXXXL" : textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
         if bothell { app.launchEnvironment["LEAF_UI_PLACES_BOTHELL"] = "1" }
         if frontMatter { app.launchEnvironment["LEAF_UI_PLACES_FRONT_MATTER"] = "1" }
@@ -406,6 +408,68 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["whereIReadEmpty"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["closeWhereIRead"].tap()
         XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 6))
+    }
+
+    /// One of the café's two highlights was removed on another device: the visit's row, its tile and
+    /// its list, and the Library's place sheet, all count the one the book still has.
+    @MainActor func testAHighlightRemovedElsewhereIsCountedNowhere() {
+        continueAfterFailure = false
+        let app = launch(removedHighlight: true)
+        openFromShelf("Night Ferry", app)
+        let row = visitRow("Café by the river", app)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("1 highlight") && !row.label.contains("highlights"), row.label)
+        openVisit("Café by the river", app)
+        let tile = app.descendants(matching: .any)["visitTile-Highlights"].firstMatch
+        XCTAssertTrue(tile.label.contains("1"), tile.label)
+        XCTAssertEqual(app.buttons.matching(identifier: "visitHighlight").count, 1)
+        XCTAssertFalse(app.staticTexts["visitHighlightsUnavailable"].exists)
+        capture("Visit detail, one of two highlights removed elsewhere")
+        closeVisit(app)
+        app.buttons["closeWhereIRead"].tap()
+        XCTAssertTrue(screen(app).waitForNonExistence(timeout: 5))
+
+        app.buttons["openReadingPlaces"].firstMatch.leafTapVisible(in: app)
+        // From the list: on a narrow phone Tokyo's pin lies over Kyoto's.
+        let list = app.buttons["Places list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 8))
+        list.tap()
+        app.buttons["readingPlacesRow-area:fixture-kyoto-cafe"].leafTapVisible(in: app)
+        let book = app.buttons["readingPlaceBook-Night Ferry"]
+        XCTAssertTrue(book.waitForExistence(timeout: 6))
+        let value = book.value as? String ?? ""
+        XCTAssertTrue(value.contains("1 highlight") && !value.contains("highlights"), value)
+        capture("Café sheet, one of two highlights removed elsewhere")
+    }
+
+    /// The map's buttons and scale are in the phone's language on both maps: the Library's, which
+    /// used to say "Zoom in" and "km" whatever the language, and the book's.
+    @MainActor func testBothMapsNameTheirButtonsAndScaleInSimplifiedAndTraditionalChinese() {
+        for traditional in [false, true] {
+            let name = traditional ? "Traditional Chinese" : "Simplified Chinese"
+            let app = launch(chinese: true, traditional: traditional)
+            func check(_ map: String) {
+                XCTAssertTrue(app.buttons["readingMapZoomIn"].waitForExistence(timeout: 8), "\(map), \(name)")
+                XCTAssertEqual(app.buttons["readingMapZoomIn"].label, "放大", map)
+                XCTAssertEqual(app.buttons["readingMapZoomOut"].label, traditional ? "縮小" : "缩小", map)
+                XCTAssertEqual(app.buttons["readingMapFit"].label, traditional ? "顯示所有地點" : "显示所有地点", map)
+                let scale = app.descendants(matching: .any)["readingMapScale"].firstMatch
+                XCTAssertEqual(scale.label, traditional ? "地圖比例尺" : "地图比例尺", map)
+                XCTAssertTrue((scale.value as? String ?? "").hasSuffix("公里"), "\(map), \(name): \(String(describing: scale.value))")
+                capture("\(map), \(name)")
+            }
+            app.buttons["openReadingPlaces"].firstMatch.leafTapVisible(in: app)
+            check("The Library's map")
+            // Metres, when the map is close enough.
+            let scale = app.descendants(matching: .any)["readingMapScale"].firstMatch
+            for _ in 0..<16 where (scale.value as? String ?? "").hasSuffix("公里") { app.buttons["readingMapZoomIn"].tap(); Thread.sleep(forTimeInterval: 0.7) }
+            XCTAssertTrue((scale.value as? String ?? "").hasSuffix(traditional ? "公尺" : "米"), "\(name): \(String(describing: scale.value))")
+            app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 8))
+            openFromShelf("Night Ferry", app)
+            check("The book's map")
+            app.terminate()
+        }
     }
 
     /// About this book → Where I read for the PDF, also once it is finished: pages in bands, pp. 48–51.

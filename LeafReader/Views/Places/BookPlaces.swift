@@ -47,6 +47,8 @@ struct BookPlaces: Equatable {
         var label: String? = nil
         /// Where the visit began, for Preview and Read from here.
         let locator: String
+        /// With the book in the library, the highlights it still has: one removed on another
+        /// device is not counted. Otherwise all the journal recorded, which cannot be shown.
         var highlightIDs: [UUID] = []
         var finishedHere = false
     }

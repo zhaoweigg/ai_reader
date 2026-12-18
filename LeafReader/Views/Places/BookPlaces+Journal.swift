@@ -49,7 +49,7 @@ extension BookPlaces {
                              placeID: area(visit).flatMap { pinOfArea[$0.id] }, areaTitle: area(visit)?.title,
                              areaPrecision: area(visit).map { precisionWord($0.precision) }, unit: pages.lowerBound - 1, lastUnit: pages.upperBound - 1,
                              chapterLabel: visit.range.display, range: visit.range.display, shortRange: visit.range.display,
-                             label: visit.label, locator: visit.range.start, highlightIDs: visit.highlightIDs, finishedHere: visit.finishedHere)
+                             label: visit.label, locator: visit.range.start, highlightIDs: book?.highlightsHere([visit]) ?? visit.highlightIDs, finishedHere: visit.finishedHere)
             }
             let current = book.flatMap { PDFLocator.pageIndex($0.locator) }
             return BookPlaces(title: title, author: author, places: places, visits: mapped, units: .pages(count), current: current)
@@ -85,7 +85,7 @@ extension BookPlaces {
                          placeID: area(visit).flatMap { pinOfArea[$0.id] }, areaTitle: area(visit)?.title,
                          areaPrecision: area(visit).map { precisionWord($0.precision) }, unit: first, lastUnit: last,
                          chapterLabel: label, range: chapters.map { "\($0), \(percent)" } ?? percent, shortRange: percent,
-                         label: visit.label, locator: range.start, highlightIDs: visit.highlightIDs, finishedHere: visit.finishedHere)
+                         label: visit.label, locator: range.start, highlightIDs: book?.highlightsHere([visit]) ?? visit.highlightIDs, finishedHere: visit.finishedHere)
         }
         let labels = top.isEmpty ? [String(localized: "Whole book")] : top.map(\.label)
         let current = book.map { book in top.lastIndex { $0.start <= book.progress + 0.000_001 } ?? 0 }
@@ -101,6 +101,16 @@ extension BookPlaces {
         case .city: return String(localized: "City")
         case .region: return String(localized: "Region")
         }
+    }
+}
+
+extension Book {
+    /// The highlights made during these visits that the book still has, each once. A removal
+    /// that arrives by sync leaves the journal's own list alone.
+    func highlightsHere(_ visits: [PlaceVisit]) -> [UUID] {
+        let kept = Set(annotations.map(\.id))
+        var seen = Set<UUID>()
+        return visits.flatMap(\.highlightIDs).filter { kept.contains($0) && seen.insert($0).inserted }
     }
 }
 

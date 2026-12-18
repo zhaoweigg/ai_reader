@@ -324,6 +324,19 @@ final class ReadingPlacesPrivacyTests: XCTestCase {
                        "Off. Losing this device means losing its reading map. This copy is older than the reading history Leaf has already verified.")
         XCTAssertTrue(english.status(wanted: false, folder: nil, removing: true, syncFolder: nil, issue: nil)
             .hasPrefix("Off. Leaf is removing this device’s copy"))
+
+        // A removal that failed no longer claims to be under way, in any language, and only the
+        // cause the reader can clear adds a second sentence.
+        for (wording, begins, removing) in [(english, "Off, but Leaf couldn’t remove this device’s copy from iCloud Drive.", "is removing"),
+                                            (simplified, "已关闭，但 Leaf 未能从 iCloud 云盘移除本设备的副本", "正在"),
+                                            (traditional, "已關閉，但 Leaf 未能從 iCloud 雲碟移除本裝置的副本", "正在")] {
+            let failed = wording.status(wanted: false, folder: nil, removing: true, syncFolder: "Leaf", issue: .unavailable)
+            XCTAssertTrue(failed.hasPrefix(begins), failed)
+            XCTAssertFalse(failed.contains(removing), failed)
+            XCTAssertEqual(wording.status(wanted: false, folder: nil, removing: true, syncFolder: nil, issue: .verifyFolder), failed)
+            let shared = wording.status(wanted: false, folder: nil, removing: true, syncFolder: nil, issue: .sharedFolder)
+            XCTAssertTrue(shared.hasPrefix(failed) && shared.count > failed.count, shared)
+        }
     }
 
     @MainActor

@@ -18,7 +18,9 @@ extension ReaderModel {
     /// A page turn or scroll settled, or a PDF page changed by reading. Pages turned by
     /// hand while narration plays are part of listening, not a second kind of reading.
     func notePlaceReading(finishing: Bool) {
-        guard !isPreview, let places = library.places, places.isRecording, !isListening, let book, let position = placePosition else { return }
+        guard !isPreview, !isListening, let places = library.places else { return }
+        places.readingStarts()
+        guard places.isRecording, let book, let position = placePosition else { return }
         notePlaceEdition(book)
         places.activity(edition: book.fingerprint, mode: .read, at: position, finishing: finishing, resumedAt: placeResumedAt)
         placeResumedAt = nil
@@ -26,7 +28,9 @@ extension ReaderModel {
 
     /// A sentence was spoken: the place is the spoken passage, wherever the page is.
     func notePlaceListening(_ spoken: ReadAloudSpokenPosition) {
-        guard !isPreview, let places = library.places, places.isRecording, let book else { return }
+        guard !isPreview, let places = library.places else { return }
+        places.readingStarts()
+        guard places.isRecording, let book else { return }
         placeResumedAt = nil
         guard let position = spokenPosition(spoken) else { return }
         notePlaceEdition(book)
