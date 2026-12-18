@@ -34,6 +34,10 @@
             {
               "label": "Renaming",
               "value": "A bookmark’s name cannot be changed."
+            },
+            {
+              "label": "Visible bookmarks",
+              "value": "The bookmark button uses the saved text location. If several bookmarks are visible, it removes the exact match or the first one in reading order."
             }
           ],
           "sent": [
@@ -67,7 +71,9 @@
           "mark place",
           "dog ear",
           "remember page",
-          "saved"
+          "saved",
+          "bookmark after rotation",
+          "bookmark after changing text size"
         ],
         "zh-Hans": [
           "书签",
@@ -75,7 +81,9 @@
           "标记位置",
           "保存位置",
           "折页",
-          "已保存"
+          "已保存",
+          "旋转后书签",
+          "字号变化后书签"
         ]
       },
       "firstVersion": "1.0.0",
@@ -211,6 +219,10 @@
             {
               "label": "Length",
               "value": "Up to 20,000 characters."
+            },
+            {
+              "label": "Preview passage",
+              "value": "Open the book to add a note to a passage shown in Where I read."
             }
           ],
           "sent": [
@@ -258,7 +270,8 @@
           "annotation",
           "thoughts",
           "memo",
-          "edit note"
+          "edit note",
+          "note from preview"
         ],
         "zh-Hans": [
           "笔记",
@@ -268,7 +281,8 @@
           "想法",
           "注释",
           "编辑笔记",
-          "读书笔记"
+          "读书笔记",
+          "预览添加笔记"
         ]
       },
       "firstVersion": "1.9.14",

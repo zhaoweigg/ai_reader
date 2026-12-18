@@ -165,8 +165,10 @@ final class LibraryStore: ObservableObject {
         }
         #if DEBUG
         if let encoded = UITesting.value(.contentsBook), let data = Data(base64Encoded: encoded) {
-            let isPDF = data.starts(with: "%PDF-".utf8)
-            let fixture = disk.root.appendingPathComponent(isPDF ? "Contents Location.pdf" : "Contents Location.epub")
+            let defaultFormat: BookFormat = data.starts(with: "%PDF-".utf8) ? .pdf : .epub
+            let format = UITesting.value(.contentsFormat).flatMap(BookFormat.init(rawValue:)) ?? defaultFormat
+            let isPDF = format == .pdf
+            let fixture = disk.root.appendingPathComponent("Contents Location.\(format.rawValue)")
             try data.write(to: fixture)
             defer { try? FileManager.default.removeItem(at: fixture) }
             var book = try disk.prepareImport(fixture, existing: Set(books.map(\.fingerprint)))

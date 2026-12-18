@@ -4,7 +4,8 @@ import XCTest
 /// end-of-volume offer in the reader, in Pages and Scroll and both orientations.
 final class NextVolumeUITests: XCTestCase {
     @MainActor private func launch(seriesFixture: Bool = true, contentsBook: Bool = true, sync: Bool = false,
-                                   flow: String? = nil, theme: String? = nil, largeType: Bool = false) -> XCUIApplication {
+                                   flow: String? = nil, theme: String? = nil, largeType: Bool = false,
+                                   unavailable: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if largeType { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"] }
@@ -15,6 +16,7 @@ final class NextVolumeUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         if seriesFixture { app.launchEnvironment["LEAF_UI_SERIES_FIXTURE"] = "1" }
+        if unavailable { app.launchEnvironment["LEAF_UI_SERIES_UNAVAILABLE"] = "1" }
         if contentsBook {
             let fixture = Bundle(for: NextVolumeUITests.self).url(forResource: "AboutBook", withExtension: "epub")!
             app.launchEnvironment["LEAF_UI_CONTENTS_BOOK"] = try! Data(contentsOf: fixture).base64EncodedString()
@@ -91,6 +93,17 @@ final class NextVolumeUITests: XCTestCase {
 
     @MainActor func testTheEndOfAVolumeOffersTheNextInPagesAndOpensItOnlyWhenTapped() throws { try endOfVolume(flow: "Pages", theme: "night") }
     @MainActor func testTheEndOfAVolumeOffersTheNextInScrollAndOpensItOnlyWhenTapped() throws { try endOfVolume(flow: "Scroll", theme: "paper") }
+    @MainActor func testUnavailableNextVolumeUsesDeviceWording() {
+        continueAfterFailure = false
+        let app = launch(unavailable: true)
+        openLibraryBook("The Keeper's Log", app: app)
+        goToEnd(app)
+        let title = app.descendants(matching: .any)["nextVolumeTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertTrue(title.label.contains("The file isn’t on this device."), title.label)
+        XCTAssertFalse(app.buttons["openNextVolume"].exists)
+        capture("Next volume is unavailable on this device")
+    }
 
     @MainActor private func endOfVolume(flow: String, theme: String) throws {
         continueAfterFailure = false

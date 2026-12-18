@@ -114,3 +114,15 @@
 "Reconnect in Settings › iCloud to download this book. Your place, highlights and notes are kept." = "请在“设置 › iCloud”中重新连接以下载这本书。你的阅读位置、高亮标记和笔记都会保留。";
 "The file of “%@” is missing" = "找不到“%@”的文件";
 "Leaf cannot find it on this device. If this book was in iCloud Drive, reconnect in Settings › iCloud to download it. Your place, highlights and notes are kept." = "Leaf 在此设备上找不到这本书的文件。如果它曾在 iCloud 云盘中，请在“设置 › iCloud”中重新连接以下载。你的阅读位置、高亮标记和笔记都会保留。";
+"This book's file isn't on this device, so the passage can't be shown. Its recorded chapters and pages stay here." = "这本书的文件不在此设备上，无法显示该段落。已记录的章节和页码会保留。";
+"This PDF is locked" = "此 PDF 已锁定";
+"Open the book to enter its password." = "请打开这本书并输入密码。";
+"Open book" = "打开书籍";
+"Add a voice in Accessibility settings, then return to Leaf. Basic voices are not used." = "请在“设置”的“辅助功能”中添加语音，然后返回 Leaf。Leaf 不使用基础语音。";
+"No Enhanced or Premium Apple voice is installed for this language. Download one in Accessibility settings, then return to Leaf." = "此语言尚未安装增强或优质 Apple 语音。请在“设置”的“辅助功能”中下载，然后返回 Leaf。";
+"Selected voice unavailable · using Automatic" = "所选语音不可用 · 正在使用自动选择";
+"Go to a readable passage and start Listen again." = "请前往有可读文字的段落，再次开始朗读。";
+"Only downloaded Enhanced and Premium Apple voices are used. Automatic prefers Premium for the text’s language. Add voices in Accessibility settings. Listening continues in the background, with play, pause and passage controls on the Lock Screen and in Control Center, which also show the chapter and an estimated time through it; your listening position is saved." = "Leaf 只使用已下载的增强或优质 Apple 语音。自动选择会优先使用与文字语言匹配的优质语音。请在“设置”的“辅助功能”中添加语音。朗读可在后台继续。锁定屏幕和控制中心提供播放、暂停和切换段落的控制，并显示章节和估计进度。朗读位置会保存。";
+"Select text and choose Listen. Mark this sentence saves a highlight in Saved → Highlights & notes and in the Bookmarks tab." = "选择文字后，轻点“朗读”。“标记这句话”会保存高亮，可在“已保存 → 高亮标记与笔记”和“书签”标签页查看。";
+"Saves a highlight in Saved, under Highlights & notes, and in the Bookmarks tab." = "保存高亮，可在“已保存”的“高亮标记与笔记”和“书签”标签页查看。";
+"Could not play audio" = "无法播放朗读";

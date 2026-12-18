@@ -7,7 +7,7 @@ import XCTest
 final class WhereIReadUITests: XCTestCase {
     @MainActor private func launch(chinese: Bool = false, largestText: Bool = false, textSize: String? = nil, theme: String? = nil,
                                    bothell: Bool = false, frontMatter: Bool = false, menuFixture: Bool = false,
-                                   traditional: Bool = false, removedHighlight: Bool = false) -> XCUIApplication {
+                                   traditional: Bool = false, removedHighlight: Bool = false, lockedPDF: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if chinese { app.launchArguments += traditional ? ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"] : ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
@@ -21,6 +21,7 @@ final class WhereIReadUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = "1"
+        if lockedPDF { app.launchEnvironment["LEAF_UI_PLACES_LOCKED_PDF"] = "1" }
         if menuFixture { app.launchEnvironment["LEAF_UI_PLACES_MENU_FIXTURE"] = "1" }
         if chinese { app.launchEnvironment["LEAF_UI_PLACES_LANGUAGE"] = "zh" }
         app.launch()
@@ -272,7 +273,9 @@ final class WhereIReadUITests: XCTestCase {
         XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
     }
     @MainActor private func preview(_ app: XCUIApplication, pdf: Bool = false) {
-        app.buttons["visitPreview"].leafTapVisible(in: app)
+        let action = app.buttons["visitPreview"]
+        reveal(action, app)
+        action.leafTapVisible(in: app)
         let book = app.descendants(matching: .any)["placePreviewBook"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 15), "The preview shows the book")
         if !pdf {
@@ -503,6 +506,83 @@ final class WhereIReadUITests: XCTestCase {
         capture("Preview passage, Garden Notes pages 48 to 51")
         app.buttons["closePlacePreview"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["visitDetail"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testPreviewSelectionInEPUB() { verifyPreviewSelection(pdf: false) }
+    @MainActor func testPreviewSelectionInPDF() { verifyPreviewSelection(pdf: true) }
+
+    @MainActor private func verifyPreviewSelection(pdf: Bool) {
+        continueAfterFailure = false
+        let app = launch(theme: pdf ? "paper" : "night")
+        let title = pdf ? "Garden Notes" : "Night Ferry"
+        let visit = pdf ? "pp. 48–51" : "Café by the river"
+        let savedPosition = shelfButton(title, app).label
+        openFromShelf(title, app)
+        openVisit(visit, app)
+        let highlights = app.buttons.matching(identifier: "visitHighlight").count
+        XCTAssertGreaterThan(highlights, 0)
+        preview(app, pdf: pdf)
+        let menu = app.scrollViews["expandedSelectionMenu"]
+        let copy = menu.buttons["selection-copy"]
+        let surface = pdf ? app.descendants(matching: .any)["placePreviewBook"].firstMatch : app.webViews.firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 10))
+        for y in (pdf ? [0.113, 0.15, 0.19, 0.228] : [0.12, 0.21, 0.32, 0.42]) where !copy.exists {
+            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: y)).press(forDuration: 1.15)
+            _ = copy.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        let lookup = menu.buttons["selection-lookup"]
+        XCTAssertTrue(lookup.exists)
+        for identifier in ["ask", "listen", "translate", "highlight", "note", "voiceNote", "earlier-mentions"] {
+            XCTAssertFalse(menu.buttons["selection-\(identifier)"].exists)
+        }
+        capture("\(title) preview selection")
+        lookup.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        done.tap()
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        let selected = menu.value as? String ?? ""
+        XCTAssertFalse(selected.isEmpty)
+        copy.tap()
+        XCTAssertTrue(copy.waitForNonExistence(timeout: 5))
+        app.buttons["closePlacePreview"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["visitDetail"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "visitHighlight").count, highlights)
+        closeVisit(app)
+        app.buttons["closeWhereIRead"].tap()
+        XCTAssertTrue(screen(app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(shelfButton(title, app).waitForExistence(timeout: 5))
+        XCTAssertEqual(shelfButton(title, app).label, savedPosition)
+        let search = app.textFields["librarySearch"]
+        let libraryScroll = app.scrollViews.firstMatch
+        for _ in 0..<8 where visibleFrame(of: search, in: app).height < 20 {
+            if search.exists, search.frame.midY < app.frame.midY { libraryScroll.swipeDown() }
+            else { libraryScroll.swipeUp() }
+        }
+        search.leafTapVisible(in: app)
+        search.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        XCTAssertEqual(search.value as? String, selected, "Copy preserves the native selection in a read-only preview")
+    }
+
+    @MainActor func testLockedPDFPreviewOffersTheUnlockScreenInTheBook() {
+        continueAfterFailure = false
+        let app = launch(largestText: true, lockedPDF: true)
+        openFromShelf("Garden Notes", app)
+        openVisit("pp. 48–51", app)
+        preview(app, pdf: true)
+        XCTAssertTrue(app.staticTexts["This PDF is locked"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Open the book to enter its password."].exists)
+        XCTAssertFalse(app.secureTextFields["PDF password"].exists)
+        capture("Locked PDF passage preview, largest type")
+        let open = app.buttons["placePreviewReadFromHere"]
+        XCTAssertEqual(open.label, "Open Garden Notes")
+        open.tap()
+        XCTAssertTrue(app.secureTextFields["PDF password"].waitForExistence(timeout: 10))
+        capture("Locked PDF opened in the reader")
     }
 
     /// The system language set to Chinese, with Chinese place names: locale dates, the map's own

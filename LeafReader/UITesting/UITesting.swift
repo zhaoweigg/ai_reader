@@ -27,9 +27,11 @@ enum UITestFlag: String, CaseIterable {
     case aboutFinished = "LEAF_UI_ABOUT_FINISHED"
     // Series: the contents fixture book, then two samples, as three volumes
     case seriesFixture = "LEAF_UI_SERIES_FIXTURE"
+    case seriesUnavailable = "LEAF_UI_SERIES_UNAVAILABLE"
     case seriesDownloadRetry = "LEAF_UI_SERIES_DOWNLOAD_RETRY"
     // Speech
     case appleSpeech = "LEAF_UI_APPLE_SPEECH"
+    case failingSpeechFixture = "LEAF_UI_FAILING_SPEECH"
     // Audio
     case backgroundAudio = "LEAF_UI_BACKGROUND_AUDIO"
     // Bestsellers
@@ -86,6 +88,7 @@ enum UITestFlag: String, CaseIterable {
     case nowPlaying = "LEAF_UI_NOW_PLAYING"
     // Where I read: Night Ferry and Garden Notes in the library, with a journal of visits (UITestPlacesFixture)
     case placesFixture = "LEAF_UI_PLACES_FIXTURE"
+    case placesLockedPDF = "LEAF_UI_PLACES_LOCKED_PDF"
     // Where I read: Settings › Where I read lists what was recorded, for capture tests
     case placesProbe = "LEAF_UI_PLACES_PROBE"
     // Reading statistics: Keep reading history is on from launch, the offer answered
@@ -169,6 +172,7 @@ enum UITestValue: String, CaseIterable {
     case chatHistory = "LEAF_UI_CHAT_HISTORY"
     // Contents
     case contentsBook = "LEAF_UI_CONTENTS_BOOK"
+    case contentsFormat = "LEAF_UI_CONTENTS_FORMAT"
     case contentsLocator = "LEAF_UI_CONTENTS_LOCATOR"
     case seriesBrowseFixture = "LEAF_UI_SERIES_BROWSE_FIXTURE"
     // Continue reading: how many books are in progress (1–9), the second almost done

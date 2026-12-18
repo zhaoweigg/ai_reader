@@ -58,7 +58,7 @@ struct ReaderNextVolumeCard: View {
         case .inCloud: return "In iCloud Drive. Keep reading while it downloads."
         case .downloading: return "Downloading. You can keep reading."
         case .failed: return "Couldn’t download it. Check iCloud Drive and try again."
-        case .unavailable: return "The file isn’t on this iPhone."
+        case .unavailable: return String(localized: "The file isn’t on this device.")
         }
     }
 

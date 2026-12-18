@@ -267,7 +267,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         tapBelowFold(app.buttons["visitPreview"], in: app)
         XCTAssertTrue(app.descendants(matching: .any)["placePreviewUnavailable"].firstMatch.waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["Book file needed"].exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "isn't on this device")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "文件不在此设备上")).firstMatch.exists)
         capture("Missing-file preview keeps the recorded reading memory")
     }
 

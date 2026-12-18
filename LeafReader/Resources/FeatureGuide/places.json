@@ -704,11 +704,15 @@
           "limits": [
             {
               "label": "In a preview",
-              "value": "Only looking. One exception: selecting text there and tapping Highlight does save a highlight."
+              "value": "Select text and use Copy or Look Up. Your highlights, bookmarks, saved place, goals and reading statistics stay as they were."
             },
             {
               "label": "Book removed",
               "value": "The visit stays, with the number of highlights recorded. The passage and the highlights cannot be shown, and there is no Read from here."
+            },
+            {
+              "label": "Locked PDF",
+              "value": "The message “This PDF is locked” offers Open book to enter the password in the reader."
             }
           ],
           "kept": [
@@ -740,7 +744,9 @@
         "Read from here",
         "Rename place",
         "Delete this visit",
-        "Highlight"
+        "Open book",
+        "Copy",
+        "Look Up"
       ],
       "searchWords": {
         "en": [
@@ -750,7 +756,9 @@
           "rename place",
           "delete visit",
           "highlights made here",
-          "highlight count"
+          "highlight count",
+          "copy passage",
+          "locked preview"
         ],
         "zh-Hans": [
           "阅读记录",
@@ -759,7 +767,10 @@
           "从这里读",
           "重命名地点",
           "删除记录",
-          "高亮数量"
+          "高亮数量",
+          "复制段落",
+          "预览密码",
+          "预览查词"
         ]
       },
       "firstVersion": "1.61.0",

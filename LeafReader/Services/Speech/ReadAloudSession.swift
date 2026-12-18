@@ -210,6 +210,17 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     func resume() -> Bool
     func stop()
 }
+#if DEBUG
+/// Exercise the player and its retry affordance without activating audio.
+@MainActor private final class UITestFailingSpeaker: ReadAloudSpeaking {
+    var finished: (() -> Void)?
+    var progressed: ((NSRange) -> Void)?
+    func speak(_ text: String, language: String, voice: String, speed: Double) throws { throw AppleReadingVoiceError.downloadRequired }
+    func pause() {}
+    func resume() -> Bool { false }
+    func stop() {}
+}
+#endif
 /// The iPhone voice. A passage is spoken as a queue of sentence/clause-sized
 /// utterances rather than one utterance, because only
 /// some voices report word ranges through `willSpeakRangeOfSpeechString`; with a
@@ -387,6 +398,13 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
     #endif
     var canGoBack: Bool { !history.isEmpty }
     var isPlaying: Bool { state == .playing || state == .loading }
+    var canTogglePlayback: Bool {
+        switch state {
+        case .playing, .loading, .paused: return true
+        case .failed: return passage != nil
+        case .idle, .finished: return false
+        }
+    }
     var markPosition: ReadAloudSpokenPosition? {
         guard isPresented, let lastSpokenPosition,
               state == .paused || (state == .playing && lastSpokenPosition.passage.locator == passage?.locator) else { return nil }
@@ -411,18 +429,27 @@ enum ReadAloudRemoteCommand { case play, pause, toggle, next, previous }
         self.clock = clock
         pace = ReadAloudPace(stored: defaults.dictionary(forKey: ReadAloudPace.defaultsKey) as? [String: Double])
         var highQuality = true
+        var fixtureSpeaker: (any ReadAloudSpeaking)?
         #if DEBUG
         // Explicit simulator UI launches can exercise real AVSpeech playback with
         // the runtime's installed voices; ordinary launches always stay strict.
-        if UITesting.testID != nil, UITesting.flag(.appleSpeech) { highQuality = false }
+        if UITesting.testID != nil {
+            if UITesting.flag(.failingSpeechFixture) { fixtureSpeaker = UITestFailingSpeaker() }
+            else if UITesting.flag(.appleSpeech) { highQuality = false }
+        }
         #endif
-        self.speaker = speaker ?? SystemReadAloudSpeaker(requiresHighQuality: highQuality)
+        self.speaker = speaker ?? fixtureSpeaker ?? SystemReadAloudSpeaker(requiresHighQuality: highQuality)
         speed = Self.savedSpeed(defaults: defaults)
         for key in ["audio.engine", "audio.kokoroVoice", "audio.speed.kokoro"] { defaults.removeObject(forKey: key) }
         let savedVoice = defaults.string(forKey: "audio.voice") ?? ""
-        let eligibleVoice = AppleVoiceCatalog.installed.contains(where: { $0.id == savedVoice }) ? savedVoice : ""
-        voice = eligibleVoice
-        if savedVoice != eligibleVoice { defaults.set(eligibleVoice, forKey: "audio.voice") }
+        // Known legacy compact choices can migrate. An absent download may
+        // still be the chosen voice on another device.
+        if savedVoice.hasPrefix("com.apple.voice.compact.") {
+            voice = ""
+            defaults.set("", forKey: "audio.voice")
+        } else {
+            voice = savedVoice
+        }
         followsText = defaults.object(forKey: "audio.followsText") == nil || defaults.bool(forKey: "audio.followsText")
         if let bookmarkURL, let data = try? Data(contentsOf: bookmarkURL) {
             bookmark = try? JSONDecoder().decode(ReadAloudBookmark.self, from: data)
