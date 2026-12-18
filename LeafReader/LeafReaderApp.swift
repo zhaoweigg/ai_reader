@@ -107,6 +107,11 @@ struct LeafReaderApp: App {
             let rest = titles.compactMap { title in libraryStore.books.first { $0.title == title }?.id }
             libraryStore.setSeries(UUID(), name: "Harbour Tales", members: [first.id] + rest)
         }
+        if UITesting.flag(.seriesUnavailable),
+           let next = libraryStore.books.first(where: { $0.title == "The Art of Noticing" }),
+           let file = libraryStore.fileURL(next) {
+            try? FileManager.default.removeItem(at: file)
+        }
         // The contents fixture book, finished, with two saved passages to choose a favorite from.
         if UITesting.flag(.aboutFinished), let book = libraryStore.books.first(where: { $0.title == "Contents Location" }), book.annotations.isEmpty {
             libraryStore.update(book.id, { book in

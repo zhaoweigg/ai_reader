@@ -19,6 +19,7 @@ let searchGeneration;
 let earlierMentionsID;
 let earlierMentionsNavigation = Promise.resolve();
 let preferences;
+const kindleDRMError = 'This Kindle book is DRM-protected. Import a DRM-free copy.';
 let fixedIndex = 0;
 let lastLinkActivation = 0;
 let pageTurns = 0;
@@ -190,7 +191,7 @@ function tap({ x, y }) {
         if (annotationLayer?.hit(content, { x: localX, y: localY })) return;
         if (doc.elementFromPoint(localX, localY)?.closest('a,button,input,select,textarea,audio,video,[role="button"]')) return;
     }
-    if (!preferences.scrolling && (x < 0.3 || x > 0.7)) {
+    if (!view.renderer.scrolled && (x < 0.3 || x > 0.7)) {
         post('readingActivity');
         command({ action:x < 0.3 ? 'previous' : 'next' });
     } else post('toggleControls');
@@ -327,7 +328,7 @@ async function rejectEncryptedMOBI(file) {
     if (header.byteLength < 86) return;
     const record = header.getUint32(78);
     const palmdoc = new DataView(await file.slice(record, record + 16).arrayBuffer());
-    if (palmdoc.byteLength >= 14 && palmdoc.getUint16(12) !== 0) throw new Error('This Kindle book is DRM-protected. Import a DRM-free copy.');
+    if (palmdoc.byteLength >= 14 && palmdoc.getUint16(12) !== 0) throw new Error(kindleDRMError);
 }
 
 async function open(config) {
@@ -474,7 +475,8 @@ function close() {
 
 function readableError(error) {
     const message = error?.message || String(error);
-    return /encrypt|drm|password/i.test(message) ? 'This book is protected. Import a DRM-free copy, or unlock a password-protected PDF in the PDF reader.'
+    if (message === kindleDRMError) return message;
+    return /encrypt|drm|password/i.test(message) ? 'This book is protected. Import a DRM-free copy.'
         : `${message} If this file is incomplete or unsupported, download a fresh DRM-free copy and import it again.`;
 }
 

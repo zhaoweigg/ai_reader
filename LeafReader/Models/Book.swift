@@ -26,6 +26,79 @@ struct BookBookmark: Identifiable, Codable, Equatable {
     var createdAt = Date()
 }
 
+/// Reads the numeric steps and offsets emitted by Foliate in epubcfi.js.
+/// Assertions are recovery hints. Compare the paths and text offsets within the same edition.
+struct BookCFI: Comparable {
+    enum Endpoint { case start, end }
+
+    private struct Path: Comparable {
+        let steps: [Int]
+        let offset: Int
+
+        init?(_ raw: Substring) {
+            let pieces = raw.split(separator: ":", omittingEmptySubsequences: false)
+            guard (1...2).contains(pieces.count), pieces[0].first == "/" else { return nil }
+            let parts = pieces[0].dropFirst().split(separator: "/", omittingEmptySubsequences: false)
+            steps = parts.compactMap(Self.number)
+            guard !steps.isEmpty, steps.count == parts.count else { return nil }
+            if pieces.count == 2 {
+                guard let offset = Self.number(pieces[1]) else { return nil }
+                self.offset = offset
+            } else { offset = 0 }
+        }
+
+        private static func number(_ raw: Substring) -> Int? {
+            guard raw.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+            return Int(raw)
+        }
+
+        static func < (lhs: Self, rhs: Self) -> Bool {
+            if lhs.steps != rhs.steps { return lhs.steps.lexicographicallyPrecedes(rhs.steps) }
+            return lhs.offset < rhs.offset
+        }
+    }
+
+    private let paths: [Path]
+    var spine: [Int] { paths[0].steps }
+    let sectionNumber: Int
+
+    init?(_ locator: String, endpoint: Endpoint = .start) {
+        guard locator.hasPrefix("epubcfi("), locator.hasSuffix(")"),
+              let numeric = Self.removingAssertions(locator.dropFirst(8).dropLast()) else { return nil }
+        let parts = numeric.split(separator: ",", omittingEmptySubsequences: false)
+        guard parts.count == 1 || parts.count == 3 else { return nil }
+        let position = parts.count == 1 ? String(parts[0]) : String(parts[0]) + parts[endpoint == .start ? 1 : 2]
+        let groups = position.split(separator: "!", omittingEmptySubsequences: false)
+        let paths = groups.compactMap(Path.init)
+        guard paths.count == groups.count, paths.count >= 2, paths[0].steps.count >= 2,
+              let item = paths[0].steps.last, item > 0, item.isMultiple(of: 2) else { return nil }
+        self.paths = paths
+        sectionNumber = item / 2
+    }
+
+    static func < (lhs: Self, rhs: Self) -> Bool { lhs.paths.lexicographicallyPrecedes(rhs.paths) }
+
+    static func displayedRange(_ locator: String) -> Range<Self>? {
+        guard let first = Self(locator), let last = Self(locator, endpoint: .end),
+              first.paths.dropLast() == last.paths.dropLast(), first < last else { return nil }
+        // The last offset can also be the beginning of the next page.
+        return first..<last
+    }
+
+    private static func removingAssertions(_ value: Substring) -> String? {
+        var result = "", inside = false, escaped = false
+        for character in value {
+            if inside {
+                if escaped { escaped = false }
+                else if character == "^" { escaped = true }
+                else if character == "]" { inside = false }
+            } else if character == "[" { inside = true }
+            else { result.append(character) }
+        }
+        return inside ? nil : result
+    }
+}
+
 /// What the reader thought of a book once finished: a few private words and one
 /// favorite saved passage. It stays in their library and, with iCloud Drive sync on,
 /// on their own devices; nothing is shared.

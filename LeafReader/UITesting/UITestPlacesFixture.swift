@@ -53,7 +53,8 @@ enum UITestPlacesFixture {
                 book.series = BookSeries(id: book.id, name: "Ferry Tales", position: 1)
             }
         }
-        try add("Garden Notes.pdf", gardenNotesPDF(), title: gardenNotes, author: "Tomas Reed") { book in
+        let password = UITesting.flag(.placesLockedPDF) ? "garden-fixture" : nil
+        try add("Garden Notes.pdf", gardenNotesPDF(password: password), title: gardenNotes, author: "Tomas Reed") { book in
             book.progress = Double(71) / Double(gardenPages - 1)
             book.locator = PDFLocator.page(71)
             book.lastOpenedAt = now.addingTimeInterval(-7200); book.lastReadAt = now.addingTimeInterval(-7200); book.positionUpdatedAt = book.lastReadAt
@@ -313,9 +314,13 @@ enum UITestPlacesFixture {
         ]
         return (0..<4).map { notes[(page + $0 * 2) % notes.count] }
     }
-    static func gardenNotesPDF() -> Data {
+    static func gardenNotesPDF(password: String? = nil) -> Data {
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [kCGPDFContextTitle as String: gardenNotes, kCGPDFContextAuthor as String: "Tomas Reed"]
+        if let password {
+            format.documentInfo[kCGPDFContextOwnerPassword as String] = "garden-owner-fixture"
+            format.documentInfo[kCGPDFContextUserPassword as String] = password
+        }
         let page = CGRect(x: 0, y: 0, width: 420, height: 595)
         return UIGraphicsPDFRenderer(bounds: page, format: format).pdfData { context in
             let body: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.black]

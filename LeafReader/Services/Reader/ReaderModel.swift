@@ -162,7 +162,24 @@ final class ReaderModel: NSObject, ObservableObject {
         if let pdfSelectionObserver { NotificationCenter.default.removeObserver(pdfSelectionObserver) }
     }
     var book: Book? { library.book(bookID) }
-    var isBookmarked: Bool { book?.bookmarks.contains { $0.locator == locator } ?? false }
+    var isBookmarked: Bool { displayedBookmark != nil }
+
+    private var displayedBookmark: BookBookmark? {
+        guard !locator.isEmpty, let book else { return nil }
+        if let exact = book.bookmarks.lazy.filter({ $0.locator == self.locator }).min(by: { $0.id.uuidString < $1.id.uuidString }) {
+            return exact
+        }
+        guard book.format != .pdf, !isFixedLayout, let range = BookCFI.displayedRange(locator) else { return nil }
+        // Reflow changes the visible range CFI. Use saved text positions in that
+        // range and choose the first in reading order when several are visible.
+        return book.bookmarks.lazy.compactMap { bookmark -> (BookBookmark, BookCFI)? in
+            guard let start = BookCFI(bookmark.locator), range.contains(start) else { return nil }
+            return (bookmark, start)
+        }.min {
+            if $0.1 != $1.1 { return $0.1 < $1.1 }
+            return $0.0.id.uuidString < $1.0.id.uuidString
+        }?.0
+    }
     /// At most 99% until the book is finished.
     var positionLabel: String { "\(ReadingStatus.percent(fraction, finished: library.book(bookID)?.isFinished == true))%" }
     /// Listening moved on: the book was read now. The place itself follows the page as usual.
@@ -288,7 +305,7 @@ final class ReaderModel: NSObject, ObservableObject {
         if liveSelection != context { liveSelection = context }
     }
     func askAboutSelection(_ intent: ReaderSelectionIntent, context: ReadingChatContext) {
-        guard !context.isEmpty else { return }
+        guard !isPreview, !context.isEmpty else { return }
         selectionRequest = ReaderSelectionRequest(intent: intent, context: context.bounded())
         clearNativeSelection()
     }
@@ -312,6 +329,7 @@ final class ReaderModel: NSObject, ObservableObject {
         return selection.annotation().valid ? selection : nil
     }
     func annotateSelection(_ intent: ReaderAnnotationIntent, selection: BookAnnotationSelection) {
+        guard !isPreview else { return }
         let existing = book?.annotations.first { $0.matches(selection) }
         let draft = existing ?? selection.annotation()
         guard draft.valid else { annotationError = BookAnnotationError.selection.localizedDescription; return }
@@ -320,26 +338,29 @@ final class ReaderModel: NSObject, ObservableObject {
             annotationDraft = draft
         }
         else if existing == nil {
-            do { try library.saveAnnotation(draft, bookID: bookID); synchronizeAnnotations() }
+            do { try saveAnnotation(draft) }
             catch { annotationError = error.localizedDescription; return }
         }
         hideControls()
         clearNativeSelection()
     }
     func editAnnotation(_ id: UUID) {
-        guard let annotation = book?.annotations.first(where: { $0.id == id }) else { return }
+        guard !isPreview, let annotation = book?.annotations.first(where: { $0.id == id }) else { return }
         annotationStartsWithVoice = annotation.voiceNote != nil
         if annotationDraft?.id != id { annotationDraft = annotation }
     }
     func saveAnnotation(_ annotation: BookAnnotation) throws {
+        guard !isPreview else { throw BookAnnotationError.unavailable }
         try library.saveAnnotation(annotation, bookID: bookID)
         synchronizeAnnotations()
     }
     func saveAnnotation(_ annotation: BookAnnotation, voiceDraft: URL?) async throws {
+        guard !isPreview else { throw BookAnnotationError.unavailable }
         try await library.saveAnnotation(annotation, bookID: bookID, voiceDraft: voiceDraft)
         synchronizeAnnotations()
     }
     func removeAnnotation(_ id: UUID) throws {
+        guard !isPreview else { throw BookAnnotationError.unavailable }
         try library.removeAnnotation(id, bookID: bookID)
         synchronizeAnnotations()
     }
@@ -389,6 +410,11 @@ final class ReaderModel: NSObject, ObservableObject {
         controlsVisible = false
     }
     func toggleBookmark() {
+        guard !isPreview else { return }
+        if let bookmark = displayedBookmark {
+            library.removeBookmark(bookID, bookmarkID: bookmark.id)
+            return
+        }
         library.toggleBookmark(bookID, locator: locator, fraction: fraction,
                                label: chapterTitle.isEmpty ? "Saved at \(positionLabel)" : chapterTitle)
     }
@@ -513,6 +539,7 @@ final class ReaderModel: NSObject, ObservableObject {
             if !isPreview { library.setPosition(bookID, locator: locator, fraction: fraction) }
             clearReturnPointIfReached()
         case "metadata":
+            guard !isPreview else { break }
             let cover = (message["cover"] as? String).flatMap { Data(base64Encoded: $0) }
             library.setMetadata(bookID, title: message["title"] as? String, author: message["author"] as? String, cover: cover)
         case "toc":
@@ -584,7 +611,7 @@ final class ReaderModel: NSObject, ObservableObject {
             }
         }
         isReady = true
-        if let cover = doc.page(at: 0)?.thumbnail(of: CGSize(width: 300, height: 440), for: .cropBox).pngData() {
+        if !isPreview, let cover = doc.page(at: 0)?.thumbnail(of: CGSize(width: 300, height: 440), for: .cropBox).pngData() {
             library.setMetadata(bookID, title: nil, author: nil, cover: cover)
         }
         restoreInitialPDFPage(in: view)

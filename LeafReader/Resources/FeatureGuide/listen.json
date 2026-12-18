@@ -18,7 +18,7 @@
             },
             {
               "label": "From a word",
-              "value": "Touch and hold text › Listen. It starts at the first word you selected."
+              "value": "Select text and choose Listen. Leaf starts at the first selected word."
             },
             {
               "label": "Where you left off",
@@ -38,7 +38,7 @@
             },
             {
               "label": "A voice is needed",
-              "value": "Download an Enhanced or Premium Apple voice in iPhone Settings first."
+              "value": "Download an Enhanced or Premium Apple voice in Accessibility settings first."
             }
           ],
           "kept": [
@@ -75,7 +75,8 @@
           "narrate",
           "speak",
           "voice",
-          "hear"
+          "hear",
+          "listen from selection"
         ],
         "zh-Hans": [
           "朗读",
@@ -86,7 +87,8 @@
           "念书",
           "读出来",
           "播放",
-          "文字转语音"
+          "文字转语音",
+          "从选中文字朗读"
         ]
       },
       "firstVersion": "1.12.0",
@@ -132,8 +134,8 @@
               "value": "There is no sleep timer and no stop at the end of a chapter."
             },
             {
-              "label": "Could not start audio",
-              "value": "The play button stays off. Tap ✕, then start again from the Listen sheet."
+              "label": "Could not play audio",
+              "value": "Tap Resume listening to retry if Leaf still has the passage. If Leaf could not prepare a passage, go to readable text and start Listen again."
             }
           ],
           "kept": [
@@ -170,8 +172,8 @@
                   "value": "There is nothing left to read."
                 },
                 {
-                  "label": "Could not start audio",
-                  "value": "A voice or the text is missing. The line below says which."
+                  "label": "Could not play audio",
+                  "value": "The message underneath describes the problem."
                 }
               ]
             }
@@ -185,7 +187,8 @@
         "Listening",
         "Paused",
         "End of book",
-        "Could not start audio"
+        "Could not play audio",
+        "Resume listening"
       ],
       "searchWords": {
         "en": [
@@ -198,7 +201,9 @@
           "previous",
           "rewind",
           "sleep timer",
-          "controls"
+          "controls",
+          "retry audio",
+          "cannot play audio"
         ],
         "zh-Hans": [
           "播放器",
@@ -210,7 +215,9 @@
           "快进",
           "后退",
           "定时关闭",
-          "睡眠定时"
+          "睡眠定时",
+          "重新朗读",
+          "无法播放语音"
         ]
       },
       "firstVersion": "1.12.0",
@@ -227,7 +234,7 @@
         "en": {
           "title": "Voice",
           "summary": [
-            "Leaf uses the Enhanced and Premium Apple voices you have downloaded on the phone. It never uses the basic ones."
+            "Leaf uses the Enhanced and Premium Apple voices downloaded on this device."
           ],
           "where": [
             {
@@ -236,7 +243,7 @@
             },
             {
               "label": "Get more voices",
-              "value": "Download them in iPhone Settings, under Accessibility. Leaf has no button that takes you there."
+              "value": "Download them in Settings › Accessibility."
             }
           ],
           "default": [
@@ -252,7 +259,7 @@
             },
             {
               "label": "No voice for the language",
-              "value": "Listen shows “Could not start audio”."
+              "value": "Listen shows “Could not play audio” and asks you to download a voice."
             }
           ],
           "sent": [
@@ -268,7 +275,7 @@
             },
             {
               "label": "A voice another device lacks",
-              "value": "That device goes back to Automatic. With sync on, the change can come back to this phone too."
+              "value": "That device uses Automatic for playback. Your chosen voice stays selected on devices that have it."
             }
           ],
           "since": [
@@ -287,7 +294,7 @@
         "Voice",
         "Voice and speed",
         "Automatic · best quality",
-        "Could not start audio"
+        "Could not play audio"
       ],
       "searchWords": {
         "en": [
@@ -299,7 +306,9 @@
           "language",
           "accent",
           "better voice",
-          "natural"
+          "natural",
+          "missing voice",
+          "automatic fallback"
         ],
         "zh-Hans": [
           "声音",
@@ -311,7 +320,9 @@
           "中文语音",
           "普通话",
           "音色",
-          "语言"
+          "语言",
+          "语音不可用",
+          "自动选择语音"
         ]
       },
       "firstVersion": "1.12.0",
@@ -504,7 +515,7 @@
             },
             {
               "label": "Find it later",
-              "value": "Reader › Saved › Highlights & notes, or the Bookmarks tab."
+              "value": "It saves a highlight in Saved → Highlights & notes and in the Bookmarks tab."
             }
           ],
           "default": [
@@ -551,14 +562,16 @@
           "save sentence",
           "highlight while listening",
           "quote",
-          "bookmark audio"
+          "bookmark audio",
+          "spoken highlight"
         ],
         "zh-Hans": [
           "标记句子",
           "收藏句子",
           "听书划线",
           "保存这句",
-          "记下这句"
+          "记下这句",
+          "朗读高亮"
         ]
       },
       "firstVersion": "1.56.0",

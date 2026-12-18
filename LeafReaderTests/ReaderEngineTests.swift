@@ -35,8 +35,9 @@ final class ReaderEngineTests: XCTestCase {
             try? FileManager.default.removeItem(at: directory)
         }
     }
-    private func show(_ book: Book, url: URL, locator: String? = nil, readerPreferences: ReaderPreferences? = nil) throws -> ReaderModel {
-        let model = ReaderModel(bookID: book.id, library: try XCTUnwrap(store), initialLocator: locator)
+    private func show(_ book: Book, url: URL, locator: String? = nil, readerPreferences: ReaderPreferences? = nil,
+                      isPreview: Bool = false) throws -> ReaderModel {
+        let model = ReaderModel(bookID: book.id, library: try XCTUnwrap(store), initialLocator: locator, isPreview: isPreview)
         self.model = model
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
@@ -1853,6 +1854,74 @@ final class ReaderEngineTests: XCTestCase {
         reader.send("next"); reader.pdfPageChanged()
         XCTAssertEqual(shown, ["read pp. 12–14"])
     }
+    func testRenderedPassagePreviewsAllowSelectionAndLeaveLibraryGoalsAndStatisticsUntouched() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let disk = try LibraryDisk(root: directory)
+        let books = try UITestPlacesFixture.books([], disk: disk)
+        try adopt(books, directory: directory, disk: disk)
+        let library = try XCTUnwrap(store)
+        let history = RecordingHistory()
+        library.clock = ReadingClock(store: history)
+        let goals = ReadingGoalStore(directory: ReadingGoalStore.directory(in: directory))
+        library.goals = goals
+        let year = Calendar.current.component(.year, from: Date())
+        try goals.setGoal(year: year, target: 12, count: [], leaveOut: [])
+        let goalBefore = try XCTUnwrap(goals.summary(year: year, library: books))
+
+        for book in books {
+            let url = disk.fileURL(book)
+            let preview: ReaderModel
+            let pdf = PDFView(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+            if book.format == .pdf {
+                preview = ReaderModel(bookID: book.id, library: library, initialLocator: "pdf:48", isPreview: true)
+                preview.configurePDF(pdf, url: url)
+                preview.pdfPageChanged()
+                let page = try XCTUnwrap(pdf.document?.page(at: 48))
+                pdf.setCurrentSelection(try XCTUnwrap(page.selection(for: NSRange(location: 0, length: 8))), animate: false)
+            } else {
+                preview = try show(book, url: url, locator: UITestPlacesFixture.locator(at: 0.32), isPreview: true)
+                try await waitUntil { preview.isReady }
+                let web = try XCTUnwrap(preview.webView)
+                _ = try await web.callAsyncJavaScript("""
+                    const doc = document.querySelector('foliate-view').renderer.getContents()[0].doc;
+                    const node = doc.querySelector('p').firstChild;
+                    const range = doc.createRange();
+                    range.setStart(node, 0); range.setEnd(node, 8);
+                    doc.getSelection().removeAllRanges(); doc.getSelection().addRange(range);
+                    """, arguments: [:], in: nil, contentWorld: .page)
+                await preview.refreshSelectedWebContext()
+            }
+            let hooks = preview.selectionHooks
+            let selected = try XCTUnwrap(hooks.context())
+            XCTAssertFalse(selected.text.isEmpty)
+            XCTAssertNil(hooks.action); XCTAssertNil(hooks.annotate); XCTAssertNil(hooks.listen); XCTAssertNil(hooks.earlierMentions)
+            let selection = try XCTUnwrap(preview.selectedAnnotationSelection())
+            let saved = try XCTUnwrap(book.annotations.first)
+            preview.annotateSelection(.highlight, selection: selection)
+            preview.annotateSelection(.note, selection: selection)
+            preview.annotateSelection(.voiceNote, selection: selection)
+            preview.editAnnotation(saved.id)
+            XCTAssertNil(preview.annotationDraft)
+            XCTAssertThrowsError(try preview.saveAnnotation(selection.annotation()))
+            do {
+                try await preview.saveAnnotation(selection.annotation(), voiceDraft: nil)
+                XCTFail("The preview saved an annotation through the async path")
+            } catch BookAnnotationError.unavailable {}
+            XCTAssertThrowsError(try preview.removeAnnotation(saved.id))
+            preview.askAboutSelection(.ask, context: selected)
+            XCTAssertNil(preview.selectionRequest)
+            preview.toggleBookmark()
+            preview.send("seek", value: 1.0)
+            preview.receive(["type": "readingActivity", "locator": preview.locator])
+            if book.format == .pdf { preview.pdfPageChanged() }
+            preview.webView?.stopLoading(); window?.isHidden = true; window = nil
+        }
+        library.flush()
+        let reopened = LibraryStore(root: directory, seedSamples: false)
+        XCTAssertEqual(reopened.books, books)
+        XCTAssertEqual(goals.summary(year: year, library: reopened.books), goalBefore)
+        XCTAssertTrue(history.cards.isEmpty && history.spans.isEmpty && history.checkpoints.isEmpty && history.finishes.isEmpty)
+    }
     /// The same for a PDF's pages, and for narration: the place is the sentence spoken,
     /// wherever the page is, and a page turned by hand meanwhile is not a second reading.
     func testPlaceCaptureFollowsPDFPagesAndSpokenSentences() async throws {
@@ -2001,6 +2070,150 @@ final class ReaderEngineTests: XCTestCase {
     }
     func testBoldTextPreservesChapterBoundariesBookEndsAndReopenedPassageInBothFlows() async throws {
         try await verifyChapterBoundariesAndRestoration(bold: true)
+    }
+    func testBookmarkToggleAfterMidChapterFontChangeAndRotationInBothFlows() async throws {
+        let (book, url) = try prepare("The Art of Noticing.epub", format: .epub)
+        let library = try XCTUnwrap(store)
+        for scrolling in [false, true] {
+            var prefs = preferences
+            prefs.scrolling = scrolling
+            let model = try show(book, url: url, readerPreferences: prefs)
+            try await assertOpened(model, contains: "attention")
+            let web = try XCTUnwrap(model.webView)
+            for bookmark in library.book(book.id)?.bookmarks ?? [] {
+                library.removeBookmark(book.id, bookmarkID: bookmark.id)
+            }
+            for change in ["font size", "rotation"] {
+                window?.frame.size = CGSize(width: 390, height: 720)
+                model.applyPreferences(prefs)
+                let initial = try await web.callAsyncJavaScript("""
+                    const view = document.querySelector('foliate-view');
+                    await view.goTo(1);
+                    view.renderer.scrollToAnchor(0.52);
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    const visible = view.lastLocation.range;
+                    const nearby = visible.cloneRange();
+                    nearby.collapse(true);
+                    const node = nearby.startContainer;
+                    if (node.nodeType === Node.TEXT_NODE && nearby.startOffset < node.length) {
+                        nearby.setStart(node, nearby.startOffset + 1);
+                    } else nearby.setStart(visible.endContainer, visible.endOffset);
+                    nearby.collapse(true);
+                    return { saved: view.lastLocation.cfi, nearby: view.getCFI(1, nearby) };
+                    """, arguments: [:], in: nil, contentWorld: .page)
+                let positions = try XCTUnwrap(initial as? [String: String])
+                let saved = try XCTUnwrap(positions["saved"]), nearby = try XCTUnwrap(positions["nearby"])
+                try await waitUntil { model.locator == saved }
+                XCTAssertNotEqual(saved, nearby)
+                model.toggleBookmark()
+                let original = try XCTUnwrap(library.book(book.id)?.bookmarks.first)
+                XCTAssertEqual(original.locator, saved)
+                // Identical progress is not evidence that two CFIs are the same place.
+                library.toggleBookmark(book.id, locator: nearby, fraction: original.fraction, label: "Nearby text")
+                let other = try XCTUnwrap(library.book(book.id)?.bookmarks.first(where: { $0.locator == nearby }))
+                XCTAssertNotEqual(other.id, original.id)
+                if change == "font size" {
+                    var larger = prefs
+                    larger.fontSize = 32
+                    model.applyPreferences(larger)
+                } else {
+                    window?.frame.size = CGSize(width: 720, height: 390)
+                }
+                try await Task.sleep(for: .milliseconds(700))
+                let visible = try await web.callAsyncJavaScript("""
+                    const view = document.querySelector('foliate-view');
+                    const end = view.lastLocation.range.cloneRange();
+                    end.collapse(false);
+                    return [saved, nearby].map(cfi => {
+                        if (!window.Leaf.isLocationVisible(cfi)) return false;
+                        const target = view.resolveCFI(cfi);
+                        const doc = view.renderer.getContents().find(content => content.index === target.index).doc;
+                        const anchor = target.anchor(doc);
+                        return end.comparePoint(anchor.startContainer, anchor.startOffset) < 0;
+                    });
+                    """, arguments: ["saved": saved, "nearby": nearby], in: nil, contentWorld: .page)
+                let visibility = try XCTUnwrap(visible as? [Bool])
+                let trace = "\(scrolling ? "Scroll" : "Pages") \(change): saved \(saved), current \(model.locator), visible \(visibility)"
+                if (scrolling && change == "font size") || (!scrolling && change == "rotation") {
+                    XCTAssertTrue(visibility[0], trace)
+                }
+                if change == "rotation", !scrolling { XCTAssertTrue(visibility[1], trace) }
+                XCTAssertEqual(model.isBookmarked, visibility.contains(true), trace)
+                model.toggleBookmark()
+                let after = library.book(book.id)?.bookmarks ?? []
+                let evidence = XCTAttachment(string: "\(trace)\nBefore: \([original, other])\nAfter: \(after)")
+                evidence.name = "Bookmark identity — \(scrolling ? "Scroll" : "Pages"), \(change)"
+                evidence.lifetime = .keepAlways
+                add(evidence)
+                if visibility[0] {
+                    XCTAssertEqual(after, [other], trace)
+                } else if visibility[1] {
+                    XCTAssertEqual(after, [original], trace)
+                } else {
+                    XCTAssertEqual(after.count, 3, trace)
+                    XCTAssertEqual(Array(after.prefix(2)), [original, other], trace)
+                    XCTAssertEqual(after.last?.locator, model.locator, trace)
+                }
+                for bookmark in after { library.removeBookmark(book.id, bookmarkID: bookmark.id) }
+            }
+            model.webView?.stopLoading(); window?.isHidden = true; window = nil
+        }
+    }
+    func testBookmarkAtSharedParagraphBreakBelongsToTheNextPage() async throws {
+        let (book, url) = try prepare("The Art of Noticing.epub", format: .epub)
+        let library = try XCTUnwrap(store)
+        var prefs = preferences
+        prefs.fontSize = 32
+        let model = try show(book, url: url, readerPreferences: prefs)
+        try await assertOpened(model, contains: "attention")
+        let web = try XCTUnwrap(model.webView)
+        let found = try await web.callAsyncJavaScript("""
+            const view = document.querySelector('foliate-view');
+            await view.goTo(1);
+            view.renderer.removeAttribute('animated');
+            for (let page = 0; page < 20; page++) {
+                const before = view.lastLocation;
+                await view.next();
+                const current = view.lastLocation;
+                const end = before.range, start = current.range;
+                const node = start?.startContainer;
+                if (before.cfi !== current.cfi && node?.nodeType === Node.TEXT_NODE &&
+                    node.parentElement?.closest('p') && start.startOffset > 0 &&
+                    node === end?.endContainer && start.startOffset === end.endOffset) {
+                    return [before.cfi, current.cfi];
+                }
+            }
+            throw new Error('The fixture did not render a shared offset inside a paragraph.');
+            """, arguments: [:], in: nil, contentWorld: .page)
+        let locations = try XCTUnwrap(found as? [String])
+        XCTAssertEqual(locations.count, 2)
+        let previous = try XCTUnwrap(locations.first), bookmarked = try XCTUnwrap(locations.last)
+        XCTAssertEqual(try XCTUnwrap(BookCFI(previous, endpoint: .end)), try XCTUnwrap(BookCFI(bookmarked)))
+        try await waitUntil { model.locator == bookmarked }
+        model.toggleBookmark()
+        let original = try XCTUnwrap(library.book(book.id)?.bookmarks.first)
+        XCTAssertEqual(original.locator, bookmarked)
+
+        model.send("previous")
+        try await waitUntil { model.locator == previous }
+        XCTAssertFalse(model.isBookmarked, "The next page's first character belongs to that page")
+        model.toggleBookmark()
+        let two = try XCTUnwrap(library.book(book.id)?.bookmarks)
+        XCTAssertEqual(two.map(\.locator), [bookmarked, previous])
+        XCTAssertEqual(two.first?.id, original.id)
+
+        model.send("next")
+        try await waitUntil { model.locator == bookmarked }
+        XCTAssertTrue(model.isBookmarked)
+        model.send("next")
+        try await waitUntil { model.locator != bookmarked }
+        let following = model.locator
+        XCTAssertNotEqual(following, previous)
+        XCTAssertFalse(model.isBookmarked)
+        model.toggleBookmark()
+        let three = try XCTUnwrap(library.book(book.id)?.bookmarks)
+        XCTAssertEqual(Array(three.prefix(2)), two)
+        XCTAssertEqual(three.map(\.locator), [bookmarked, previous, following])
     }
     private func verifyChapterBoundariesAndRestoration(bold: Bool) async throws {
         let (book, url) = try prepare("The Art of Noticing.epub", format: .epub)
@@ -4207,7 +4420,7 @@ final class ReaderEngineTests: XCTestCase {
         let (book, url) = try prepare("Protected.mobi", format: .mobi, fixtures: true)
         let model = try show(book, url: url)
         try await waitUntil { model.error != nil }
-        XCTAssertTrue(model.error?.contains("protected") == true)
+        XCTAssertEqual(model.error, "This Kindle book is DRM-protected. Import a DRM-free copy.")
         XCTAssertFalse(model.isReady)
     }
     func testHTMLScriptsAreRemoved() async throws {
@@ -4225,6 +4438,55 @@ final class ReaderEngineTests: XCTestCase {
         XCTAssertEqual(model.chapters.count, 2)
         model.send("seek", value: 1.0)
         try await waitUntil { model.fraction > 0.5 }
+    }
+    func testReaderEdgeTapsFollowTheEffectiveLayout() async throws {
+        for (file, format) in [("Panels.cbz", BookFormat.cbz), ("FixedPages.epub", .epub), ("The Art of Noticing.epub", .epub)] {
+            let (book, url) = try prepare(file, format: format, fixtures: file != "The Art of Noticing.epub")
+            let fixed = file != "The Art of Noticing.epub"
+            for scrolling in [false, true] {
+                var prefs = preferences
+                prefs.scrolling = scrolling
+                let model = try show(book, url: url, locator: "", readerPreferences: prefs)
+                try await waitUntil { model.isReady || model.error != nil }
+                XCTAssertNil(model.error)
+                XCTAssertEqual(model.isFixedLayout, fixed, file)
+                if scrolling, !fixed {
+                    let web = try XCTUnwrap(model.webView)
+                    let settled = try await web.callAsyncJavaScript("""
+                        const view = document.querySelector('foliate-view');
+                        await Promise.all(view.renderer.getContents().map(({ doc }) => doc.fonts.ready));
+                        let previous = '', stable = 0;
+                        for (let sample = 0; sample < 35; sample++) {
+                            await new Promise(resolve => setTimeout(resolve, 80));
+                            const current = window.Leaf.currentLocation();
+                            stable = current && current === previous ? stable + 1 : 0;
+                            if (stable >= 4) return current;
+                            previous = current;
+                        }
+                        throw new Error('The Scroll viewport did not settle before the edge tap.');
+                        """, arguments: [:], in: nil, contentWorld: .page)
+                    let locator = try XCTUnwrap(settled as? String)
+                    try await waitUntil { model.locator == locator }
+                }
+                let start = model.locator
+                XCTAssertFalse(start.isEmpty)
+                model.evaluate("tap", ["x": 0.9, "y": 0.5])
+                if fixed || !scrolling {
+                    try await waitUntil({ model.locator != start }, timeout: 5)
+                    let next = model.locator
+                    model.evaluate("tap", ["x": 0.1, "y": 0.5])
+                    try await waitUntil({ model.locator != next }, timeout: 5)
+                    XCTAssertEqual(model.locator, start)
+                    XCTAssertFalse(model.controlsVisible)
+                } else {
+                    try await waitUntil { model.controlsVisible }
+                    // Scroll can settle the end of its visible range while the
+                    // chapter loads. The tap must leave the start at the same text.
+                    XCTAssertEqual(try XCTUnwrap(BookCFI(model.locator)), try XCTUnwrap(BookCFI(start)))
+                }
+                model.webView?.stopLoading(); window?.isHidden = true; window = nil
+            }
+        }
     }
     func testPDFRendersSearchesAndNavigates() throws {
         let (book, url) = try prepare("Notes from the Coast.pdf", format: .pdf)

@@ -26,7 +26,7 @@ struct ReaderAudioPlayer: View {
                     HStack(spacing: 8) {
                         Image(systemName: "headphones").foregroundStyle(theme.accent)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(status).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                            Text(status).font(.caption.weight(.semibold)).lineLimit(session.state == .failed ? 2 : 1).minimumScaleFactor(0.75)
                             Text(session.passage?.label ?? "Read aloud").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
@@ -43,7 +43,7 @@ struct ReaderAudioPlayer: View {
                 Button { session.togglePlayback() } label: {
                     if session.state == .loading { ProgressView().frame(width: 40, height: 44) }
                     else { Image(systemName: session.isPlaying ? "pause.fill" : "play.fill").font(.title3).frame(width: 40, height: 44) }
-                }.disabled(session.state == .finished || session.state == .failed)
+                }.disabled(!session.canTogglePlayback)
                     .accessibilityLabel(session.isPlaying ? "Pause listening" : "Resume listening").accessibilityIdentifier("audioPlayPause")
                 Button { session.next() } label: { Image(systemName: "forward.end.fill").frame(width: 36, height: 44) }
                     .disabled(session.passage == nil || session.state == .finished || session.state == .loading)
@@ -132,12 +132,17 @@ struct ReaderAudioPlayer: View {
         Button(action: mark) { Image(systemName: "highlighter").frame(width: 44, height: 44) }
             .disabled(session.markPosition == nil)
             .accessibilityLabel("Mark this sentence")
-            .accessibilityHint("Saves a highlight in Bookmarks.")
+            .accessibilityHint("Saves a highlight in Saved, under Highlights & notes, and in the Bookmarks tab.")
             .accessibilityIdentifier("markSpokenSentence")
     }
     @ViewBuilder private var caption: some View {
         if let error = session.error {
-            Text(error).font(.caption).foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(error).foregroundStyle(.red)
+                if session.state == .failed, session.passage == nil {
+                    Text("Go to a readable passage and start Listen again.")
+                }
+            }.font(.caption)
         } else if let feedback = markFeedback {
             Label(feedback.title, systemImage: feedback.saved ? "checkmark" : "exclamationmark.circle")
                 .font(.caption).foregroundStyle(feedback.saved ? theme.accent : theme.foreground)
@@ -172,7 +177,7 @@ struct ReaderAudioPlayer: View {
         case .playing: return "Listening"
         case .paused: return "Paused"
         case .finished: return "End of book"
-        case .failed: return "Could not start audio"
+        case .failed: return String(localized: "Could not play audio")
         }
     }
 }
@@ -194,7 +199,7 @@ struct ReaderAudioSettings: View {
                 }
                 if session.isPresented {
                     Button(session.isPlaying ? "Pause listening" : "Resume listening") { session.togglePlayback() }
-                        .disabled(session.state == .finished || session.state == .failed)
+                        .disabled(!session.canTogglePlayback)
                     Button("Stop listening") { session.stop() }
                 }
             }.listRowBackground(theme.surface)
@@ -202,6 +207,9 @@ struct ReaderAudioSettings: View {
                 if !voices.isEmpty {
                     Picker("Voice", selection: $session.voice) {
                         Text("Automatic · best quality").tag("")
+                        if !session.voice.isEmpty, !voices.contains(where: { $0.id == session.voice }) {
+                            Text("Selected voice unavailable · using Automatic").tag(session.voice)
+                        }
                         ForEach(voices) { voice in
                             Text("\(voice.name) · \(voice.qualityLabel) · \(Locale.current.localizedString(forIdentifier: voice.language) ?? voice.language)").tag(voice.id)
                         }
@@ -209,7 +217,7 @@ struct ReaderAudioSettings: View {
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Download an Enhanced or Premium voice").font(.subheadline.weight(.semibold))
-                        Text("Add a voice in iPhone Accessibility settings, then return to Leaf. Basic voices are not used.")
+                        Text("Add a voice in Accessibility settings, then return to Leaf. Basic voices are not used.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }.accessibilityIdentifier("appleVoiceDownloadGuidance")
                 }
@@ -219,10 +227,10 @@ struct ReaderAudioSettings: View {
                 Toggle("Follow the spoken passage", isOn: $session.followsText)
                     .accessibilityIdentifier("followSpokenText")
             } header: { Text("Voice and speed") } footer: {
-                Text("Only downloaded Enhanced and Premium Apple voices are used. Automatic prefers Premium for the text’s language. Add voices in iPhone Accessibility settings. Listening continues in the background, with play, pause and passage controls on the Lock Screen and in Control Center, which also show the chapter and an estimated time through it; your listening position is saved.")
+                Text("Only downloaded Enhanced and Premium Apple voices are used. Automatic prefers Premium for the text’s language. Add voices in Accessibility settings. Listening continues in the background, with play, pause and passage controls on the Lock Screen and in Control Center, which also show the chapter and an estimated time through it; your listening position is saved.")
             }.listRowBackground(theme.surface)
             Section {
-                Text("Select any text and choose Listen from here to begin at that word. Tap Mark this sentence in the player to save a spoken sentence in Bookmarks.").font(.footnote).foregroundStyle(.secondary)
+                Text("Select text and choose Listen. Mark this sentence saves a highlight in Saved → Highlights & notes and in the Bookmarks tab.").font(.footnote).foregroundStyle(.secondary)
             }.listRowBackground(theme.surface)
         }.leafFormStyle().navigationTitle("Listen")
             .accessibilityIdentifier("listeningForm")

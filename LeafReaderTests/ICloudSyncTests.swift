@@ -647,6 +647,29 @@ extension ICloudSyncTests {
         await first.sync.syncNow(); await second.sync.syncNow(); await first.sync.syncNow()
     }
 
+    func testUnavailableVoiceFallsBackWithoutChangingTheOtherDevicesChoice() async throws {
+        let first = try device(), second = try device()
+        let chosen = AppleReadingVoice(id: "com.apple.voice.premium.en-US.Preferred", name: "Preferred", language: "en-US", quality: .premium)
+        let fallback = AppleReadingVoice(id: "com.apple.voice.enhanced.en-US.Local", name: "Local", language: "en-US", quality: .enhanced)
+        let firstSession = ReadAloudSession(defaults: first.defaults, speaker: RecordingSpeaker(), nowPlaying: RecordingNowPlaying())
+        firstSession.voice = chosen.id
+        await syncBoth(first, second)
+
+        let secondSession = ReadAloudSession(defaults: second.defaults, speaker: RecordingSpeaker(), nowPlaying: RecordingNowPlaying())
+        XCTAssertEqual(secondSession.voice, chosen.id)
+        XCTAssertEqual(AppleVoiceCatalog.preferredIdentifier(selected: secondSession.voice, language: "en-US", voices: [fallback]), fallback.id)
+        XCTAssertEqual(AppleVoiceCatalog.preferredIdentifier(selected: secondSession.voice, language: "en-US", voices: []), nil)
+        await syncBoth(second, first)
+        let firstReopened = ReadAloudSession(defaults: first.defaults, speaker: RecordingSpeaker(), nowPlaying: RecordingNowPlaying())
+        XCTAssertEqual(firstReopened.voice, chosen.id)
+        XCTAssertEqual(AppleVoiceCatalog.preferredIdentifier(selected: firstReopened.voice, language: "en-US", voices: [chosen, fallback]), chosen.id)
+        XCTAssertEqual(second.defaults.string(forKey: "audio.voice"), chosen.id)
+
+        secondSession.voice = ""
+        await syncBoth(second, first)
+        XCTAssertEqual(first.defaults.string(forKey: "audio.voice"), "", "Choosing Automatic deliberately still syncs")
+    }
+
     func testGoalTwoOfflineDevicesFinishingDifferentBooksBothCountInEitherOrder() async throws {
         for phoneFirst in [true, false] {
             setUpFolderAgain()

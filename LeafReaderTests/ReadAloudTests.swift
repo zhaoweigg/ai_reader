@@ -11,7 +11,11 @@ import UIKit
     var speeds: [Double] = []
     var paused = false
     var hasCurrent = false
-    func speak(_ text: String, language: String, voice: String, speed: Double) throws { spoken.append(text); speeds.append(speed); paused = false; hasCurrent = true }
+    var speechError: Error?
+    func speak(_ text: String, language: String, voice: String, speed: Double) throws {
+        if let speechError { throw speechError }
+        spoken.append(text); speeds.append(speed); paused = false; hasCurrent = true
+    }
     func pause() { if hasCurrent { paused = true } }
     func resume() -> Bool { let result = paused; paused = false; return result }
     func stop() { paused = false; hasCurrent = false }
@@ -439,11 +443,42 @@ import UIKit
         XCTAssertEqual(AVAudioSession.sharedInstance().category, .playback)
         XCTAssertEqual(AVAudioSession.sharedInstance().mode, .spokenAudio)
     }
+    func testSpeechFailureCanRetryAtTheRetainedPassageAndEndsWithPlayDisabled() async throws {
+        let (session, speaker, _, _) = setup(nowPlaying: RecordingNowPlaying())
+        session.source = { [self] locator, _ in
+            locator == "position:3" ? passage(3, text: "The same passage") : nil
+        }
+        speaker.speechError = AppleReadingVoiceError.downloadRequired
+        session.start(at: "position:3", offset: 4)
+        try await eventually(timeout: 5) { session.state == .failed }
+        XCTAssertTrue(session.canTogglePlayback)
+        XCTAssertEqual(session.passage?.locator, "position:3")
+        XCTAssertEqual(session.bookmark?.offset, 4)
+        session.togglePlayback()
+        try await eventually(timeout: 5) { session.state == .failed }
+        XCTAssertEqual(session.passage?.locator, "position:3")
+        XCTAssertTrue(session.canTogglePlayback)
+        XCTAssertTrue(speaker.spoken.isEmpty)
+        speaker.speechError = nil
+        session.togglePlayback()
+        try await eventually(timeout: 5) { session.state == .playing }
+        XCTAssertNil(session.error)
+        XCTAssertEqual(speaker.spoken, ["same passage"])
+        speaker.finished?()
+        try await eventually(timeout: 5) { session.state == .finished }
+        XCTAssertFalse(session.canTogglePlayback)
+        session.togglePlayback()
+        XCTAssertEqual(session.state, .finished)
+    }
     func testSourceFailureCanBeReplacedWithoutAffectingBookState() async throws {
         let (session, speaker, _, _) = setup()
         session.source = { _, _ in throw ReadAloudError.noText }
         session.start(); try await eventually(timeout: 5) { session.state == .failed }
         XCTAssertNotNil(session.error); XCTAssertTrue(speaker.spoken.isEmpty)
+        XCTAssertNil(session.passage)
+        XCTAssertFalse(session.canTogglePlayback)
+        session.togglePlayback()
+        XCTAssertEqual(session.state, .failed)
         session.source = { [self] _, _ in passage(3) }
         session.start(at: "position:3"); try await eventually(timeout: 5) { session.state == .playing }; XCTAssertNil(session.error)
     }

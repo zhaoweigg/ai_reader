@@ -34,7 +34,7 @@ struct ReaderListeningRequest: Equatable { let id = UUID(); let locator: String 
 
 /// What a book surface asks the reader model when its native selection settles.
 /// Getters snapshot the current selection; the optional handlers perform an
-/// action and are the only ones that can be missing (then the menu is not shown).
+/// action. Read-only surfaces supply the selection without those handlers.
 struct ReaderSelectionHooks {
     var theme: () -> ReadingTheme = { .day }
     var context: () -> ReadingChatContext? = { nil }
@@ -64,16 +64,21 @@ enum ReaderLookupTerm {
     #if DEBUG
     readerSelectionMenuTrace("request", source: view, context: context?.isEmpty == false)
     #endif
-    guard let context, !context.isEmpty, let action = hooks.action else { return }
+    guard let context, !context.isEmpty else { return }
     let annotation = hooks.annotation()
-    var actions = [ReaderSelectionAction(title: "Ask Leaf", image: "leaf", id: "ask") { action(.ask, context) }]
+    var actions: [ReaderSelectionAction] = []
+    if let action = hooks.action {
+        actions.append(ReaderSelectionAction(title: "Ask Leaf", image: "leaf", id: "ask") { action(.ask, context) })
+    }
     if let position = hooks.listeningPosition(), let listen = hooks.listen {
         actions.append(ReaderSelectionAction(title: "Listen from here", compactTitle: "Listen", image: "headphones", id: "listen") { listen(position) })
     }
     // Ask Leaf translates: the passage is quoted in the chat and the request is sent at once.
-    actions.append(ReaderSelectionAction(title: "Translate", image: UIImage(systemName: "translate") == nil ? "character.bubble" : "translate", id: "translate") {
-        action(.translate, context)
-    })
+    if let action = hooks.action {
+        actions.append(ReaderSelectionAction(title: "Translate", image: UIImage(systemName: "translate") == nil ? "character.bubble" : "translate", id: "translate") {
+            action(.translate, context)
+        })
+    }
     if let annotation, let annotate = hooks.annotate {
         actions.append(ReaderSelectionAction(title: "Highlight", image: "highlighter", id: "highlight") { annotate(.highlight, annotation) })
         actions.append(ReaderSelectionAction(title: "Add Note", compactTitle: "Note", image: "square.and.pencil", id: "note") { annotate(.note, annotation) })

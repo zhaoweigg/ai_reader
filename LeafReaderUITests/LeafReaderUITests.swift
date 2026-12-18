@@ -7,13 +7,18 @@ final class LeafReaderUITests: XCTestCase {
         if let app = geometryApp, app.state == .runningForeground { setReaderOrientation(direction, app: app) }
         else { XCUIDevice.shared.orientation = direction }
     }
-    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, audioStop: String? = nil, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, contentsPDF: Data? = nil, largeType: Bool = false, extraArguments: [String] = []) -> XCUIApplication {
+    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, audioStop: String? = nil, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, contentsPDF: Data? = nil, largeType: Bool = false, failingSpeech: Bool = false, formatFixture: String? = nil, extraArguments: [String] = []) -> XCUIApplication {
 
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"] + extraArguments
         if largeType { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
-        if let contentsPDF {
+        if let formatFixture,
+           let fixture = Bundle(for: LeafReaderUITests.self).url(forResource: formatFixture, withExtension: nil) {
+            app.launchEnvironment["LEAF_UI_CONTENTS_BOOK"] = try! Data(contentsOf: fixture).base64EncodedString()
+            app.launchEnvironment["LEAF_UI_CONTENTS_FORMAT"] = fixture.pathExtension
+            app.launchEnvironment["LEAF_UI_CONTENTS_LOCATOR"] = "section:0"
+        } else if let contentsPDF {
             app.launchEnvironment["LEAF_UI_CONTENTS_BOOK"] = contentsPDF.base64EncodedString()
         } else if contentsFixture {
             let fixture = Bundle(for: LeafReaderUITests.self).url(forResource: contentsBook, withExtension: "epub")!
@@ -49,6 +54,7 @@ final class LeafReaderUITests: XCTestCase {
         app.launchEnvironment["LEAF_UI_CHATGPT_CONNECTED"] = chatGPTConnected ? "1" : "0"
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = geometryFixture ? "1" : "0"
         if appleSpeech { app.launchEnvironment["LEAF_UI_APPLE_SPEECH"] = "1" }
+        if failingSpeech { app.launchEnvironment["LEAF_UI_FAILING_SPEECH"] = "1" }
         if backgroundAudio { app.launchEnvironment["LEAF_UI_BACKGROUND_AUDIO"] = "1" }
         if let audioStop { app.launchEnvironment["LEAF_UI_AUDIO_STOP"] = audioStop }
         if nowPlayingProbe { app.launchEnvironment["LEAF_UI_NOW_PLAYING"] = "1" }
@@ -3056,6 +3062,45 @@ final class LeafReaderUITests: XCTestCase {
         pause.tap(); app.buttons["stopListening"].tap()
     }
     @MainActor func testMissingAppleVoiceKeepsCursorInPages() { verifyMissingAppleVoice("Pages") }
+    @MainActor func testFailedPlayerOffersRetryWithSilentFixture() {
+        continueAfterFailure = false
+        let app = launchApp(failingSpeech: true)
+        openSelectionFixture("Pages", app: app)
+        showReaderControls(app)
+        app.buttons["Listen"].tap()
+        XCTAssertTrue(app.buttons["listenFromPage"].waitForExistence(timeout: 5))
+        capture("Listen controls before starting")
+        app.buttons["listenFromPage"].tap()
+        let player = app.otherElements["readerAudioPlayer"]
+        expectation(for: NSPredicate(format: "value == %@", "Could not play audio"), evaluatedWith: player)
+        waitForExpectations(timeout: 15)
+        let resume = app.buttons["audioPlayPause"]
+        XCTAssertTrue(resume.isEnabled)
+        XCTAssertEqual(resume.label, "Resume listening")
+        capture("Listen player gives a retry after a speech failure")
+        resume.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Could not play audio"), evaluatedWith: player)
+        waitForExpectations(timeout: 15)
+        app.buttons["listeningSettings"].tap()
+        XCTAssertTrue(app.buttons["Resume listening"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Resume listening"].isEnabled)
+        XCTAssertTrue(app.buttons["resumeSavedListening"].exists)
+        capture("Listen settings after a speech failure")
+    }
+    @MainActor func testNoReadablePassageDirectsTheReaderToText() {
+        continueAfterFailure = false
+        let blankPDF = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 420, height: 595)).pdfData { context in
+            context.beginPage()
+        }
+        let app = launchApp(contentsPDF: blankPDF, failingSpeech: true)
+        tapVisibleLibraryCard(app.buttons["book-Contents Location"], app: app)
+        showReaderControls(app)
+        app.buttons["Listen"].tap()
+        app.buttons["listenFromPage"].tap()
+        XCTAssertTrue(app.staticTexts["Go to a readable passage and start Listen again."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["audioPlayPause"].isEnabled)
+        capture("Listen started on a PDF with no readable text")
+    }
     @MainActor func testMissingAppleVoiceKeepsCursorInScroll() { verifyMissingAppleVoice("Scroll") }
     @MainActor func testMissingAppleVoiceKeepsCursorInPDF() { verifyMissingAppleVoice("PDF") }
     @MainActor private func verifyMissingAppleVoice(_ flow: String) {
@@ -3070,8 +3115,8 @@ final class LeafReaderUITests: XCTestCase {
             capture(flow + " Download Enhanced or Premium Apple voice guidance")
             app.buttons["listenFromPage"].tap()
             let player = app.otherElements["readerAudioPlayer"]
-            expectation(for: NSPredicate(format: "value == %@", "Could not start audio"), evaluatedWith: player); waitForExpectations(timeout: 15)
-            XCTAssertFalse(app.buttons["audioPlayPause"].isEnabled)
+            expectation(for: NSPredicate(format: "value == %@", "Could not play audio"), evaluatedWith: player); waitForExpectations(timeout: 15)
+            XCTAssertTrue(app.buttons["audioPlayPause"].isEnabled)
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "No Enhanced or Premium Apple voice")).firstMatch.exists)
             capture(flow + " Missing Apple voice keeps passage without fallback")
             app.buttons["listeningSettings"].tap()
@@ -3100,6 +3145,32 @@ final class LeafReaderUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label == %@", "Pause listening"), evaluatedWith: pause); waitForExpectations(timeout: 15)
         pause.tap(); XCTAssertTrue(app.staticTexts["spokenPassage"].exists)
         capture("PDF listening from selected character"); app.buttons["stopListening"].tap()
+    }
+
+    @MainActor func testKindleProtectionShowsKindleErrorInTheReader() {
+        continueAfterFailure = false
+        let app = launchApp(formatFixture: "Protected.mobi")
+        let card = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["book-Contents Location", "book-Afternoon"])).firstMatch
+        tapVisibleLibraryCard(card, app: app)
+        XCTAssertTrue(app.staticTexts["This Kindle book is DRM-protected. Import a DRM-free copy."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Back to library"].exists)
+        capture("Kindle DRM error in the reader")
+    }
+
+    @MainActor func testFixedLayoutEPUBTurnsAtBothEdgesWithScrollSelected() {
+        continueAfterFailure = false
+        let app = launchApp(formatFixture: "FixedPages.epub", extraArguments: ["-reader.scrolling", "YES"])
+        let card = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["book-Contents Location", "book-Fixed Pages"])).firstMatch
+        tapVisibleLibraryCard(card, app: app)
+        let surface = app.webViews["bookWebView"]
+        let first = surface.staticTexts["First page"], second = surface.staticTexts["Second page"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 8))
+        capture("Fixed-layout EPUB second page with Scroll selected")
+        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        capture("Fixed-layout EPUB first page after turning back")
     }
 
     @MainActor func testTextSizePreviewAfterSwitchingScrollAndPages() {

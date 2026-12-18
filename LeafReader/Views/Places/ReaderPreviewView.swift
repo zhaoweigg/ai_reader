@@ -68,12 +68,16 @@ private struct ReaderPreviewContent: View {
             ZStack {
                 if book.format == .pdf { PDFBookSurface(model: model, url: url, theme: theme) }
                 else { WebBookSurface(model: model, url: url, preferences: preferences) }
-                if !model.isReady, model.error == nil {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.background)
-                }
-                if let error = model.error {
+                if model.isLocked {
+                    ContentUnavailableView("This PDF is locked", systemImage: "lock.doc",
+                                           description: Text("Open the book to enter its password."))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.background)
+                        .accessibilityIdentifier("placePreviewLocked")
+                } else if let error = model.error {
                     ContentUnavailableView("This passage could not be shown", systemImage: "book.closed", description: Text(error))
                         .frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.background)
+                } else if !model.isReady {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.background)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
@@ -108,10 +112,10 @@ private struct ReaderPreviewContent: View {
             Text("Previewing doesn't move your place.").font(.caption).foregroundStyle(theme.foreground.opacity(0.65))
                 .multilineTextAlignment(.center)
             Button(action: readFromHere) {
-                Text("Read from here").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                Text(model.isLocked ? "Open book" : "Read from here").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent).tint(theme.accent).foregroundStyle(theme.onAccent)
-            .accessibilityLabel("Read from here: \(book.title), \(caption)")
+            .accessibilityLabel(model.isLocked ? "Open \(book.title)" : "Read from here: \(book.title), \(caption)")
             .accessibilityIdentifier("placePreviewReadFromHere")
         }
         .padding(.horizontal, 20).padding(.vertical, 12)

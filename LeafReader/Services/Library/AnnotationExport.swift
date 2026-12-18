@@ -38,7 +38,7 @@ struct AnnotationExportReview {
                     placed = Section(key: .page(page), title: "Page \(page + 1)")
                 } else { placed = Section(key: .unknown, title: chapter.isEmpty ? "Passages" : chapter) }
             } else {
-                let cfi = ExportCFI(annotation.locator)
+                let cfi = BookCFI(annotation.locator)
                 position = cfi.map(Position.epub)
                 let legacySection = annotation.locator.hasPrefix("section:") ? Int(annotation.locator.dropFirst(8)) : nil
                 let sectionNumber = cfi?.sectionNumber ?? legacySection.flatMap { (0..<Int.max).contains($0) ? $0 + 1 : nil }
@@ -61,7 +61,7 @@ struct AnnotationExportReview {
     }
 
     fileprivate enum Position: Comparable {
-        case epub(ExportCFI)
+        case epub(BookCFI)
         case pdf(Int, Int)
 
         static func < (lhs: Self, rhs: Self) -> Bool {
@@ -184,70 +184,6 @@ struct AnnotationExportReview {
             result.append(entry.passage)
         }
         return result + remaining.map(\.passage) + unplaced.sorted { $0.comesBefore($1) }
-    }
-}
-
-/// Reads the numeric steps and offsets emitted by Foliate in epubcfi.js.
-/// Assertions are recovery hints. A range is ordered by its collapsed start.
-private struct ExportCFI: Comparable {
-    private struct Path: Comparable {
-        let steps: [Int]
-        let offset: Int
-
-        init?(_ raw: Substring) {
-            let pieces = raw.split(separator: ":", omittingEmptySubsequences: false)
-            guard (1...2).contains(pieces.count), pieces[0].first == "/" else { return nil }
-            let parts = pieces[0].dropFirst().split(separator: "/", omittingEmptySubsequences: false)
-            steps = parts.compactMap(Self.number)
-            guard !steps.isEmpty, steps.count == parts.count else { return nil }
-            if pieces.count == 2 {
-                guard let offset = Self.number(pieces[1]) else { return nil }
-                self.offset = offset
-            } else { offset = 0 }
-        }
-
-        private static func number(_ raw: Substring) -> Int? {
-            guard raw.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
-            return Int(raw)
-        }
-
-        static func < (lhs: Self, rhs: Self) -> Bool {
-            if lhs.steps != rhs.steps { return lhs.steps.lexicographicallyPrecedes(rhs.steps) }
-            return lhs.offset < rhs.offset
-        }
-    }
-
-    private let paths: [Path]
-    var spine: [Int] { paths[0].steps }
-    let sectionNumber: Int
-
-    init?(_ locator: String) {
-        guard locator.hasPrefix("epubcfi("), locator.hasSuffix(")"),
-              let numeric = Self.removingAssertions(locator.dropFirst(8).dropLast()) else { return nil }
-        let parts = numeric.split(separator: ",", omittingEmptySubsequences: false)
-        guard parts.count == 1 || parts.count == 3 else { return nil }
-        let start = parts.count == 1 ? String(parts[0]) : String(parts[0]) + parts[1]
-        let groups = start.split(separator: "!", omittingEmptySubsequences: false)
-        let paths = groups.compactMap(Path.init)
-        guard paths.count == groups.count, paths.count >= 2, paths[0].steps.count >= 2,
-              let item = paths[0].steps.last, item > 0, item.isMultiple(of: 2) else { return nil }
-        self.paths = paths
-        sectionNumber = item / 2
-    }
-
-    static func < (lhs: Self, rhs: Self) -> Bool { lhs.paths.lexicographicallyPrecedes(rhs.paths) }
-
-    private static func removingAssertions(_ value: Substring) -> String? {
-        var result = "", inside = false, escaped = false
-        for character in value {
-            if inside {
-                if escaped { escaped = false }
-                else if character == "^" { escaped = true }
-                else if character == "]" { inside = false }
-            } else if character == "[" { inside = true }
-            else { result.append(character) }
-        }
-        return inside ? nil : result
     }
 }
 

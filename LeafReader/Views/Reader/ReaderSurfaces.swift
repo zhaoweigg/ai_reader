@@ -7,7 +7,12 @@ extension ReaderModel {
     /// The selection palette's view of this model. Every closure holds the model
     /// weakly; a surface drops the hooks when it is dismantled.
     var selectionHooks: ReaderSelectionHooks {
-        ReaderSelectionHooks(
+        if isPreview {
+            return ReaderSelectionHooks(
+                theme: { [weak self] in self?.preferences?.theme ?? .day },
+                context: { [weak self] in self?.selectedReadingContext() })
+        }
+        return ReaderSelectionHooks(
             theme: { [weak self] in self?.preferences?.theme ?? .day },
             context: { [weak self] in self?.selectedReadingContext() },
             action: { [weak self] intent, snapshot in self?.askAboutSelection(intent, context: snapshot) },

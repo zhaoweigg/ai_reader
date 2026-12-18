@@ -60,7 +60,7 @@
                 },
                 {
                   "label": "MOBI, AZW, AZW3, PRC",
-                  "value": "Kindle files without copy protection. Protected files are refused."
+                  "value": "Kindle files without copy protection. If Leaf says “This Kindle book is DRM-protected”, import a DRM-free copy."
                 },
                 {
                   "label": "FB2, FBZ",
@@ -110,7 +110,8 @@
           "garbled text",
           "encoding",
           "cannot open",
-          "book won't open"
+          "book won't open",
+          "drm-free kindle"
         ],
         "zh-Hans": [
           "格式",
@@ -123,7 +124,9 @@
           "乱码",
           "编码",
           "打不开",
-          "打不开书"
+          "打不开书",
+          "无版权保护",
+          "受保护的 Kindle 书籍"
         ]
       },
       "firstVersion": "1.0.0",
@@ -149,7 +152,7 @@
             },
             {
               "label": "Scroll",
-              "value": "Swipe up and down. Any tap shows or hides the controls."
+              "value": "In reflowable books, swipe up and down. A tap shows or hides the controls."
             },
             {
               "label": "PDF",
@@ -163,7 +166,7 @@
           "default": [
             {
               "label": "Edge taps",
-              "value": "On in Pages."
+              "value": "Turn pages in Pages and in fixed-layout books."
             }
           ],
           "limits": [
@@ -173,7 +176,7 @@
             },
             {
               "label": "Comics and fixed-layout books",
-              "value": "Edge taps turn pages only while Reading flow is set to Pages. They do not turn by swiping."
+              "value": "Tap an edge to turn the page in either reading flow."
             }
           ],
           "kept": [
@@ -210,7 +213,9 @@
           "zoom",
           "pinch",
           "full screen",
-          "hide buttons"
+          "hide buttons",
+          "edge tap",
+          "comic navigation"
         ],
         "zh-Hans": [
           "翻页",
@@ -221,7 +226,9 @@
           "上一页",
           "缩放",
           "隐藏按钮",
-          "全屏"
+          "全屏",
+          "边缘翻页",
+          "漫画翻页"
         ]
       },
       "firstVersion": "1.0.0",
@@ -273,6 +280,10 @@
             {
               "label": "While Ask Leaf is open",
               "value": "Ask Leaf covers the bottom row. For a book in a series, a Contents button joins the top bar."
+            },
+            {
+              "label": "Fixed pages",
+              "value": "Comics and fixed-layout EPUBs use the same page-turn controls in Pages and Scroll."
             }
           ],
           "kept": [
@@ -310,7 +321,8 @@
           "percent",
           "close book",
           "back to library",
-          "jump"
+          "jump",
+          "page controls"
         ],
         "zh-Hans": [
           "工具栏",
@@ -322,7 +334,8 @@
           "关闭书",
           "返回书库",
           "跳转",
-          "滑块"
+          "滑块",
+          "翻页控制"
         ]
       },
       "firstVersion": "1.0.0",
@@ -364,7 +377,7 @@
             },
             {
               "label": "PDFs and comics",
-              "value": "Keep their own layout whichever you choose."
+              "value": "PDFs, comics and fixed-layout EPUBs keep their own layout. Tap the edges of a comic or fixed-layout EPUB to turn pages in either reading flow."
             }
           ],
           "sent": [
@@ -411,7 +424,8 @@
           "continuous",
           "horizontal",
           "swipe up",
-          "reading mode"
+          "reading mode",
+          "fixed-layout epub"
         ],
         "zh-Hans": [
           "滚动",
@@ -421,7 +435,8 @@
           "左右翻页",
           "连续阅读",
           "阅读模式",
-          "竖向"
+          "竖向",
+          "固定排版"
         ]
       },
       "firstVersion": "1.0.4",
@@ -1147,6 +1162,10 @@
             {
               "label": "Where it works",
               "value": "Every book with real text, PDFs included."
+            },
+            {
+              "label": "Preview passage",
+              "value": "You can select text and use Copy or Look Up in a Where I read preview. Open the book to mark a passage, listen or use Ask Leaf."
             }
           ],
           "sent": [
@@ -1162,7 +1181,7 @@
             },
             {
               "label": "Look Up",
-              "value": "Opens the iPhone’s own dictionary."
+              "value": "Opens the dictionary on this device."
             }
           ],
           "since": [
@@ -1214,7 +1233,7 @@
                 },
                 {
                   "label": "Copy",
-                  "value": "Copies the text."
+                  "value": "Shows the dictionary on this device."
                 },
                 {
                   "label": "Look Up",
@@ -1251,7 +1270,9 @@
           "highlight",
           "long press",
           "touch and hold",
-          "action bar"
+          "action bar",
+          "preview selection",
+          "copy in preview"
         ],
         "zh-Hans": [
           "选中",
@@ -1266,7 +1287,9 @@
           "划词",
           "生词",
           "单词",
-          "词汇"
+          "词汇",
+          "预览选中文字",
+          "预览复制"
         ]
       },
       "firstVersion": "1.7.0",
@@ -1479,6 +1502,10 @@
             {
               "label": "Scanned PDFs",
               "value": "Pictures of pages have no text to search, select or hear."
+            },
+            {
+              "label": "Locked PDF in a passage preview",
+              "value": "Choose Open book to enter the password in the reader."
             }
           ],
           "kept": [
@@ -1511,7 +1538,8 @@
           "locked pdf",
           "scanned",
           "zoom",
-          "page numbers"
+          "page numbers",
+          "unlock preview"
         ],
         "zh-Hans": [
           "密码",
@@ -1519,7 +1547,8 @@
           "扫描版",
           "影印",
           "页码",
-          "放大"
+          "放大",
+          "预览解锁"
         ]
       },
       "firstVersion": "1.0.0",
@@ -1562,6 +1591,10 @@
             {
               "label": "Only your own books",
               "value": "The next volume has to be in your Library, in the same series."
+            },
+            {
+              "label": "File unavailable",
+              "value": "The card says “The file isn’t on this device.”"
             }
           ],
           "kept": [
@@ -1589,7 +1622,8 @@
           "sequel",
           "series",
           "continue series",
-          "end of book"
+          "end of book",
+          "next volume file unavailable"
         ],
         "zh-Hans": [
           "下一卷",
@@ -1597,7 +1631,8 @@
           "下一本",
           "续集",
           "系列",
-          "下册"
+          "下册",
+          "分卷文件不在设备上"
         ]
       },
       "firstVersion": "1.57.0",
