@@ -725,8 +725,8 @@
               "value": "Saved with the book."
             },
             {
-              "label": "Temporary share file",
-              "value": "Leaf keeps the staged file available after sharing, including for a copy on the clipboard. A later share or the next launch clears files from closed share sheets."
+              "label": "The copy it shares",
+              "value": "Leaf makes a copy to share and keeps it after the share sheet closes, so a copy on the clipboard still pastes. Leaf deletes it at a later share or the next time it starts."
             }
           ],
           "since": [
