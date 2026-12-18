@@ -6,25 +6,18 @@ import XCTest
 final class ListenPlayerClearUITests: XCTestCase {
     private static let pages = 16, lines = 14
     /// Full pages, enough for the fastest voice. Each line is short, so the voice is at the foot of a page soon, even at 1×.
-    private static let book = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 420, height: 595)).pdfData { context in
-        for page in 1...pages {
-            context.beginPage()
-            for line in 1...lines {
-                ("Page \(page), line \(line), by the sea." as NSString)
-                    .draw(at: CGPoint(x: 40, y: 26 + (line - 1) * 40), withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
-            }
-        }
-    }
+    private static let book = PlainPDF.data((1...pages).map { page in (1...lines).map { "Page \(page), line \($0), by the sea." } },
+                                           fontSize: 20, top: 44, spacing: 40)
     private static let stop = "book=Contents Location|plan=pages:2|from=pdf:0@0|stop=pdf:1@0.066667"
 
-    @MainActor private func launch(speed: String = "1", theme: String = "day", portion: Bool = false, follows: Bool = true, textSize: String? = nil, title: String = "Contents Location") -> XCUIApplication {
+    @MainActor private func launch(speed: String = "1", theme: String = "day", portion: Bool = false, follows: Bool = true, textSize: String? = nil, failing: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.theme", theme, "-audio.speed.times", speed, "-audio.followsText", follows ? "YES" : "NO"]
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + textSize] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
-        app.launchEnvironment["LEAF_UI_APPLE_SPEECH"] = "1"
+        app.launchEnvironment[failing ? "LEAF_UI_FAILING_SPEECH" : "LEAF_UI_APPLE_SPEECH"] = "1"
         app.launchEnvironment["LEAF_UI_CONTENTS_BOOK"] = Self.book.base64EncodedString()
         app.launchEnvironment["LEAF_UI_CONTENTS_FORMAT"] = "pdf"
         app.launchEnvironment["LEAF_UI_CONTENTS_LOCATOR"] = "pdf:0"
@@ -35,7 +28,7 @@ final class ListenPlayerClearUITests: XCTestCase {
             if app.state == .runningForeground { self.setReaderOrientation(.portrait, app: app) }
             app.terminate()
         }
-        tapVisibleLibraryCard(app.buttons["book-\(title)"], app: app)
+        tapVisibleLibraryCard(app.buttons["book-Contents Location"], app: app)
         XCTAssertTrue(surface(app).waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Opening your book…"].waitForNonExistence(timeout: 60))
         return app
@@ -56,11 +49,14 @@ final class ListenPlayerClearUITests: XCTestCase {
         XCTAssertEqual(close.exists, shown)
         Thread.sleep(forTimeInterval: 0.4)
     }
-    @MainActor private func listen(_ app: XCUIApplication) {
+    @MainActor private func startListening(_ app: XCUIApplication) {
         setControls(true, app)
         app.buttons["Listen"].tap()
         XCTAssertTrue(app.buttons["listenFromPage"].waitForExistence(timeout: 5))
         app.buttons["listenFromPage"].tap()
+    }
+    @MainActor private func listen(_ app: XCUIApplication) {
+        startListening(app)
         let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Pause listening"), object: app.buttons["audioPlayPause"])
         XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 20), .completed)
     }
@@ -69,7 +65,7 @@ final class ListenPlayerClearUITests: XCTestCase {
         guard let value = surface(app).value as? String,
               let report = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],
               let line = report["line"] as? [Double], let offset = report["offset"] as? [Double], let scale = (report["scale"] as? [Double])?.first else { return nil }
-        return Spoken(line: CGRect(x: line[0], y: line[1], width: line[2], height: line[3]), text: report["text"] as? String ?? "",
+        return Spoken(line: CGRect(x: line[0], y: line[1], width: line[2], height: line[3]), text: (report["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                       offset: CGPoint(x: offset[0], y: offset[1]), scale: scale)
     }
     /// The book between whatever is above it and whatever is below it.
@@ -86,10 +82,11 @@ final class ListenPlayerClearUITests: XCTestCase {
     @MainActor @discardableResult
     private func watch(_ what: String, _ app: XCUIApplication, seconds: TimeInterval, until done: () -> Bool = { false }) -> [String] {
         let clear = clearBook(app), deadline = Date().addingTimeInterval(seconds)
-        var seen: [String] = [], worst = ""
+        var seen: [String] = [], worst = "", partial = ""
         while Date() < deadline {
             guard let now = spoken(app) else { if done() { break }; continue }
             if seen.last != now.text { seen.append(now.text) }
+            if now.text.range(of: #"^Page \d+, line \d+, by the sea\.$"#, options: .regularExpression) == nil { partial = now.text }
             if now.line.minY < clear.lowerBound - 1 || now.line.maxY > clear.upperBound + 1 {
                 // One reading can fall between the voice going on and the book following it.
                 Thread.sleep(forTimeInterval: 0.3)
@@ -102,6 +99,7 @@ final class ListenPlayerClearUITests: XCTestCase {
         capture(what)
         XCTAssertFalse(seen.isEmpty, "\(what): a line is spoken")
         XCTAssertEqual(worst, "", "\(what): the spoken line is covered")
+        XCTAssertEqual(partial, "", "\(what): the whole line is marked")
         print("FOLLOW \(what): clear \(clear), \(seen.count) lines, \(seen.first ?? "") to \(seen.last ?? "")")
         return seen
     }
@@ -155,8 +153,9 @@ final class ListenPlayerClearUITests: XCTestCase {
 
     @MainActor func testPDFFollowStaysClearWithTodaysStopInThePlayer() {
         continueAfterFailure = true
-        for direction: UIDeviceOrientation in [.portrait, .landscapeLeft] {
-            let app = launch(speed: "2", portion: true), place = "Today's stop \(direction.isLandscape ? "landscape" : "portrait")"
+        for (direction, textSize) in [(UIDeviceOrientation.portrait, "L"), (.landscapeLeft, "L"), (.portrait, "AccessibilityXXXL"), (.landscapeLeft, "AccessibilityXXXL")] {
+            let app = launch(speed: "2", portion: true, textSize: textSize)
+            let place = "Today's stop \(direction.isLandscape ? "landscape" : "portrait")\(textSize == "L" ? "" : ", largest text")"
             setReaderOrientation(direction, app: app)
             listen(app)
             let pauseThere = app.buttons["portionPauseThere"], keep = app.buttons["portionKeepListening"]
@@ -167,6 +166,7 @@ final class ListenPlayerClearUITests: XCTestCase {
             // The player grows for Keep listening, over the line just spoken.
             Thread.sleep(forTimeInterval: 0.6)
             watch("\(place) paused", app, seconds: 1)
+            assertPlayerReadable(app, large: textSize != "L", "\(place) paused")
             app.terminate()
         }
     }
@@ -225,8 +225,47 @@ final class ListenPlayerClearUITests: XCTestCase {
             }
         }
     }
+    /// At the accessibility sizes the spoken text makes room for today's stop. An error and the
+    /// answer to Mark use the same place, and still show.
+    @MainActor func testPlayerTellsOfAMarkAndAnErrorBesideTodaysStop() {
+        continueAfterFailure = true
+        for (size, name) in [("L", "default"), ("AccessibilityM", "first accessibility"), ("AccessibilityXXXL", "largest")] {
+            var app = launch(portion: true, textSize: size)
+            listen(app); app.buttons["audioPlayPause"].tap()
+            for direction: UIDeviceOrientation in [.portrait, .landscapeLeft] {
+                let what = "\(name) \(direction.isLandscape ? "landscape" : "portrait")"
+                setReaderOrientation(direction, app: app)
+                XCTAssertTrue(app.staticTexts["portionListenStatus"].exists, what)
+                XCTAssertEqual(app.staticTexts["spokenPassage"].exists, size == "L", what)
+                let saved = app.descendants(matching: .any)["spokenMarkFeedback"].firstMatch
+                app.buttons["markSpokenSentence"].tap()
+                XCTAssertTrue(saved.waitForExistence(timeout: 3), what)
+                capture("Mark saved, \(what)")
+                if saved.exists {
+                    XCTAssertEqual(saved.label, "Highlight saved", what)
+                    XCTAssertTrue(player(app).frame.insetBy(dx: -1, dy: -1).contains(saved.frame), what)
+                }
+                XCTAssertTrue(saved.waitForNonExistence(timeout: 6), what)
+            }
+            app.terminate()
+
+            app = launch(portion: true, textSize: size, failing: true)
+            startListening(app)
+            let error = player(app).staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No Enhanced or Premium Apple voice")).firstMatch
+            for direction: UIDeviceOrientation in [.portrait, .landscapeLeft] {
+                let what = "\(name) \(direction.isLandscape ? "landscape" : "portrait")"
+                setReaderOrientation(direction, app: app)
+                XCTAssertTrue(error.waitForExistence(timeout: 10), what)
+                XCTAssertFalse(app.staticTexts["portionListenStatus"].exists, "After a failure the player has no row for today's stop, \(what)")
+                if error.exists { XCTAssertTrue(player(app).frame.insetBy(dx: -1, dy: -1).contains(error.frame), what) }
+                XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(player(app).frame), what)
+                capture("Error, \(what)")
+            }
+            app.terminate()
+        }
+    }
     @MainActor private func assertPlayerReadable(_ app: XCUIApplication, large: Bool, _ what: String) {
-        let ids = ["listeningSettings", "playbackSpeed", "audioPrevious", "audioPlayPause", "audioNext", "markSpokenSentence", "stopListening", "portionPauseThere"]
+        let ids = ["listeningSettings", "playbackSpeed", "audioPrevious", "audioPlayPause", "audioNext", "markSpokenSentence", "stopListening", "portionPauseThere", "portionKeepListening"]
         let frames = ids.compactMap { id in app.buttons[id].exists ? (id, app.buttons[id].frame) : nil }
         XCTAssertGreaterThanOrEqual(frames.count, 7, what)
         let player = player(app).frame
@@ -243,15 +282,5 @@ final class ListenPlayerClearUITests: XCTestCase {
             }
         }
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(player), "\(what): the player is on the screen")
-    }
-
-    @MainActor func testProbeFirstPages() {
-        for title in ["Notes from the Coast", "Contents Location"] {
-            let app = launch(speed: "1", title: title)
-            listen(app)
-            for _ in 0..<6 { print("FIRST \(title): \(surface(app).value ?? "nothing")"); Thread.sleep(forTimeInterval: 0.5) }
-            capture("First page of \(title)")
-            app.terminate()
-        }
     }
 }

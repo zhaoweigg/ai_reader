@@ -124,7 +124,10 @@ enum ReaderClearance {
         func printed(_ page: PDFPage) -> (paper: CGRect, ink: CGRect)? {
             guard let text = page.string, !text.isEmpty,
                   let selection = page.selection(for: NSRange(location: 0, length: text.utf16.count)) else { return nil }
-            return (view.convert(page.bounds(for: view.displayBox), from: page), view.convert(selection.bounds(for: page), from: page))
+            let paper = page.bounds(for: view.displayBox), ink = selection.bounds(for: page)
+            // PDFKit can have no place for the text: then count on text to the edges of the paper.
+            let placed = !ink.isNull && !ink.isInfinite && [ink.minX, ink.minY, ink.width, ink.height].allSatisfy(\.isFinite)
+            return (view.convert(paper, from: page), view.convert(placed ? ink : paper, from: page))
         }
         let requested = bounded(max(height, spoken.bottom))
         var next = requested

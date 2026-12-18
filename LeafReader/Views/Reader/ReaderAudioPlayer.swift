@@ -171,7 +171,7 @@ struct ReaderAudioPlayer: View {
                 if session.state == .failed, session.passage == nil {
                     Text("Go to a readable passage and start Listen again.")
                 }
-            }.font(.caption)
+            }.font(.caption).dynamicTypeSize(...DynamicTypeSize.accessibility2) // Whole sentences: the book and the buttons need room too.
         } else if let feedback = markFeedback {
             Label(feedback.title, systemImage: feedback.saved ? "checkmark" : "exclamationmark.circle")
                 .font(.caption).foregroundStyle(feedback.saved ? theme.accent : theme.foreground)

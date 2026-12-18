@@ -129,6 +129,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     sources:
       - path: LeafReaderUITests
+      - path: LeafReaderTests/PlainPDF.swift
       - path: LeafReaderTests/Fixtures/FixedPages.epub
         buildPhase: resources
       - path: LeafReaderTests/Fixtures/Protected.mobi

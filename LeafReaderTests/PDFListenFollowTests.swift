@@ -37,20 +37,12 @@ final class PDFListenFollowTests: XCTestCase {
 
     /// A PDF of four pages of text, opened in a window as the reader opens one, with Listen, Reading
     /// statistics, the reading goal and Where I read connected as `ReaderView` connects them.
-    private func open(pages: Int = 4, size: CGSize = CGSize(width: 420, height: 595), fontSize: CGFloat = 14, file: URL? = nil) async throws -> Rig {
+    private func open(pages: Int = 4, size: CGSize = CGSize(width: 420, height: 595)) async throws -> Rig {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let disk = try LibraryDisk(root: root)
         let source = root.appendingPathComponent("Narrated pages.pdf")
-        try UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).writePDF(to: source) { context in
-            for page in 1...pages {
-                context.beginPage()
-                for line in 0..<12 {
-                    ("Page \(page), line \(line + 1): the boats move over the water." as NSString)
-                        .draw(at: CGPoint(x: 40, y: 50 + line * 42), withAttributes: [.font: UIFont.systemFont(ofSize: fontSize)])
-                }
-            }
-        }
-        if let file { try FileManager.default.removeItem(at: source); try FileManager.default.copyItem(at: file, to: source) }
+        let text = (1...pages).map { page in (1...12).map { "Page \(page), line \($0): the boats move over the water." } }
+        try PlainPDF.data(text, size: size, fontSize: 14, top: 64, spacing: 42).write(to: source)
         let book = try disk.prepareImport(source, existing: [])
         try disk.save([book])
         let library = LibraryStore(root: root, seedSamples: false)
@@ -479,7 +471,6 @@ final class PDFListenFollowTests: XCTestCase {
                     try await speakLine(rig, page: pages - 1, offset: offset); try await settle(rig)
                     let line = try await speakLine(rig, page: pages - 1, offset: offset)
                     let what = "\(pages) pages of \(size), covered \(top) and \(bottom), character \(offset): \(line) in \(rig.view.bounds.size), offset \(scroll.contentOffset), inset \(scroll.contentInset), paper \(rig.view.convert(paper, from: page))"
-                    print("SHORT \(what)")
                     XCTAssertGreaterThanOrEqual(line.minY, top - 1, what)
                     XCTAssertLessThanOrEqual(line.maxY, rig.view.bounds.height - bottom + 1, what)
                 }
@@ -487,55 +478,19 @@ final class PDFListenFollowTests: XCTestCase {
         }
     }
 
-    /// The whole line is marked, on every page, as soon as Listen starts from the page on screen.
+    /// The whole line is marked, on every page, from the first word Listen speaks.
     func testTheWholeSpokenLineIsMarkedOnEveryPage() async throws {
-        for fontSize: CGFloat in [14, 20] {
-            let rig = try await open(fontSize: fontSize)
-            rig.session.start(at: rig.model.visiblePDFListeningPosition())
-            try await waitUntil("Listen plays") { rig.session.state == .playing }
-            for page in 0...rig.last {
-                for offset in try lineStarts(rig, page: page) {
-                    for step in [0, 5, 13] {
-                        let line = try await speakLine(rig, page: page, offset: offset + step)
-                        let text = rig.view.highlightedSelections?.first?.string ?? ""
-                        XCTAssertTrue(text.contains("water") && line.width > 100, "\(fontSize) pt, page \(page + 1), \(offset)+\(step): \(text) \(line)")
-                    }
+        let rig = try await open()
+        rig.session.start(at: rig.model.visiblePDFListeningPosition())
+        try await waitUntil("Listen plays") { rig.session.state == .playing }
+        for page in 0...rig.last {
+            for (index, offset) in try lineStarts(rig, page: page).enumerated() {
+                for step in [0, 5, 13] {
+                    try await speakLine(rig, page: page, offset: offset + step)
+                    let marked = (rig.view.highlightedSelections?.first?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    XCTAssertEqual(marked, "Page \(page + 1), line \(index + 1): the boats move over the water.")
                 }
             }
-        }
-    }
-
-    func testProbeLines() async throws {
-        func look(_ page: PDFPage, _ what: String) {
-            let text = (page.string ?? "") as NSString
-            var bad: [Int] = [], sample = "", ownBad = 0
-            for index in 0..<min(text.length, 400) {
-                guard let selection = page.selection(for: NSRange(location: index, length: 1)) else { bad.append(index); continue }
-                let own = page.characterBounds(at: index)
-                if !own.minX.isFinite || own.isEmpty { ownBad += 1 }
-                selection.extendForLineBoundaries()
-                let line = selection.bounds(for: page)
-                if line.isNull || !line.minX.isFinite || line.width < own.width * 1.2 {
-                    bad.append(index)
-                    if bad.count == 5 {
-                        let range = NSRange(location: index, length: min(12, text.length - index))
-                        sample = "at \(index) own \(own) extended \(line) \(String(describing: selection.string)) twelve \(String(describing: page.selection(for: range)?.bounds(for: page))) word \(String(describing: page.selectionForWord(at: CGPoint(x: own.midX, y: own.midY))?.bounds(for: page))) rect \(String(describing: page.selection(for: own.insetBy(dx: -40, dy: 0))?.bounds(for: page)))"
-                    }
-                }
-            }
-            print("LINES \(what): \(text.length) characters, bad \(bad.count), own bad \(ownBad) \(sample)")
-        }
-        let files = ["bash", "License", "Acknowledgments", "Sample"].map { URL(fileURLWithPath: "/tmp/leaf-pdfs/\($0).pdf") }
-        for file in [nil, nil] + files.map(Optional.some) + [Bundle.main.url(forResource: "Notes from the Coast", withExtension: "pdf") ?? Bundle.main.url(forResource: "Notes from the Coast", withExtension: "pdf", subdirectory: "Samples")] {
-            let rig = try await open(file: file), name = file?.lastPathComponent ?? "fixture"
-            for wait in [0, 300, 300, 600, 1500] {
-                try await Task.sleep(for: .milliseconds(wait))
-                for index in 0..<min(2, rig.view.document?.pageCount ?? 0) { look(try XCTUnwrap(rig.view.document?.page(at: index)), "\(name) page \(index + 1), \(wait) ms later") }
-            }
-            rig.session.start(at: PDFLocator.position(page: 0, offset: 0)); try await Task.sleep(for: .milliseconds(1500))
-            for index in 0..<min(2, rig.view.document?.pageCount ?? 0) { look(try XCTUnwrap(rig.view.document?.page(at: index)), "\(name) page \(index + 1), Listen started") }
-            let fresh = try XCTUnwrap(PDFDocument(url: try XCTUnwrap(rig.view.document?.documentURL)))
-            look(try XCTUnwrap(fresh.page(at: 0)), "\(name) page 1 of a document of its own")
         }
     }
 }
