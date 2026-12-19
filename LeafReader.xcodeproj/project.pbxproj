@@ -191,6 +191,7 @@
 		7257ECC19B8C5F3FE17A52A7 /* ReadingClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF9D35001C1A58F8D4F4C7E /* ReadingClock.swift */; };
 		725EF2834AB4AA711FA2722B /* ReadingPortion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 723F5AF6BF5B80632835CD60 /* ReadingPortion.swift */; };
 		72E7EC7C1C4221AFB19A1D37 /* SeriesManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2B86180BA67AB645837E0B /* SeriesManagement.swift */; };
+		72F1F3CC72FD663C770DF3E2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D6E10C6FC3187D57060331C7 /* PrivacyInfo.xcprivacy */; };
 		730D2E7A94BBA0778B4E75E4 /* ChatGPTConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BDC23D6DB5D69EFF445C397 /* ChatGPTConnectionView.swift */; };
 		74926D9C9160A48518987FF9 /* ChatHistoryFollowing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6637009EC311315DFABE061 /* ChatHistoryFollowing.swift */; };
 		74AE73C6D9A48F2EB99CC4C7 /* ListenVoiceCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E0490D3F1DA39C4DE0CC85 /* ListenVoiceCheck.swift */; };
@@ -281,6 +282,7 @@
 		AB659DF6928895AF773B1C16 /* ChatFastRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B859407865D3F0D4ACD480 /* ChatFastRoute.swift */; };
 		ACC9088CCAE01F841B80730D /* ReaderPortionPDFCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CA3C156135715E30E2B15B9 /* ReaderPortionPDFCue.swift */; };
 		AE80698075AB5DAE07932F19 /* PlaceNamesMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D8B2BDF0BA0F6539A0F4B9E /* PlaceNamesMigrationTests.swift */; };
+		AEF3484B628FE9A83A772282 /* BuiltAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EA9129AB646DF5125817EF3 /* BuiltAppTests.swift */; };
 		AFDE8DB24CB6046DCCDE23E0 /* ReadingPlaceCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEC50523A44FD089AD11616 /* ReadingPlaceCaptureTests.swift */; };
 		AFF4A1247F68B6798391FBA4 /* ReadAloudSentenceSplitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C9A6D5D058B45024069E6BE /* ReadAloudSentenceSplitterTests.swift */; };
 		B0CDDE7B098282541E398E55 /* QuickPromptsEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF12E1B527AB8CA39921376E /* QuickPromptsEditor.swift */; };
@@ -683,6 +685,7 @@
 		9DA73C0DE46C9E8798222555 /* DailyQuotePick.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyQuotePick.swift; sourceTree = "<group>"; };
 		9E540FC9637616B35F7F90BB /* DailyQuoteWordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyQuoteWordingTests.swift; sourceTree = "<group>"; };
 		9E5DFC70D7E3DC28B29DC1FA /* PortionPlanSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortionPlanSection.swift; sourceTree = "<group>"; };
+		9EA9129AB646DF5125817EF3 /* BuiltAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltAppTests.swift; sourceTree = "<group>"; };
 		A041084B196C1CA6C4152CCA /* DailyQuotes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DailyQuotes; path = LeafReader/Resources/DailyQuotes; sourceTree = SOURCE_ROOT; };
 		A087D20657DAAB24ABCF99E5 /* ReaderInk.epub */ = {isa = PBXFileReference; path = ReaderInk.epub; sourceTree = "<group>"; };
 		A0F1276BE07371736D87B432 /* PortionRecordMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortionRecordMergeTests.swift; sourceTree = "<group>"; };
@@ -776,6 +779,7 @@
 		D620DAF5C46809930ECEBA58 /* SelectableChatText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectableChatText.swift; sourceTree = "<group>"; };
 		D630DFF975684F095553BE84 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		D6340D279F8F82DB5534F7D9 /* FeatureGuideEntryPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureGuideEntryPage.swift; sourceTree = "<group>"; };
+		D6E10C6FC3187D57060331C7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D8044F3E03FEDAEE68DC7429 /* ReaderModel+PortionListen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReaderModel+PortionListen.swift"; sourceTree = "<group>"; };
 		D8732944C637730E8A22F169 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		D8B0AE6FFF4FA15D6FB7624A /* DailyQuoteCollectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyQuoteCollectionTests.swift; sourceTree = "<group>"; };
@@ -1149,6 +1153,7 @@
 				8141D5E7D38EB34F11A5572F /* BookSeriesTests.swift */,
 				07A495C18F644752FEAFFDC2 /* BooksGoalMergeTests.swift */,
 				5B1B5233CB7419669105AAE5 /* BookVerdictTests.swift */,
+				9EA9129AB646DF5125817EF3 /* BuiltAppTests.swift */,
 				63D0097D2F2FDE06A85F710B /* ChatDictationTests.swift */,
 				379B84A8D58BA66045270D3C /* ChatGPTTests.swift */,
 				8AF0B59C16AA23A2176C159D /* ChatHistoryTests.swift */,
@@ -1361,6 +1366,7 @@
 			children = (
 				95E3F1CC0A69A7431FDFC29B /* Assets.xcassets */,
 				F09FE5DD36BCC4F16362E9EA /* LeafReaderApp.swift */,
+				D6E10C6FC3187D57060331C7 /* PrivacyInfo.xcprivacy */,
 				B8C25FF5E306598174EE9D6A /* Models */,
 				DCD99CCCE4A022ACC18B9F56 /* Services */,
 				C54C0EE32AB8E2B1DCDA883B /* UITesting */,
@@ -1602,17 +1608,7 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
-					205417095B93E333F1EE5EEA = {
-						DevelopmentTeam = TXCLU6TPCW;
-						ProvisioningStyle = Automatic;
-					};
-					52C3E4795038D12C018A2640 = {
-						DevelopmentTeam = TXCLU6TPCW;
-						ProvisioningStyle = Automatic;
-					};
 					978B490C575526CAB48DD2B7 = {
-						DevelopmentTeam = TXCLU6TPCW;
-						ProvisioningStyle = Automatic;
 						TestTargetID = 205417095B93E333F1EE5EEA;
 					};
 				};
@@ -1679,6 +1675,7 @@
 				2AA3925FAC5CAD58B89FD041 /* FeatureGuide in Resources */,
 				5751B522B548918EDB3E3329 /* Localizable.strings in Resources */,
 				3E8A60AE56403B893E6E0988 /* Places in Resources */,
+				72F1F3CC72FD663C770DF3E2 /* PrivacyInfo.xcprivacy in Resources */,
 				9FDFD316CCFF5922818A3F5A /* Reader in Resources */,
 				C28F300180E7E803C9941677 /* Samples in Resources */,
 			);
@@ -2011,6 +2008,7 @@
 				154641F79D09F5D62F9422A9 /* BookSeriesTests.swift in Sources */,
 				890FDFB3D9933B447DE6AC10 /* BookVerdictTests.swift in Sources */,
 				448A7F0E0C1C316C1F7DC987 /* BooksGoalMergeTests.swift in Sources */,
+				AEF3484B628FE9A83A772282 /* BuiltAppTests.swift in Sources */,
 				3CE4DD0B4CCDD09FF1146D4D /* ChatDictationTests.swift in Sources */,
 				B3EC6DAD8A1755A253168FE5 /* ChatGPTTests.swift in Sources */,
 				4FFA5D443B98E1E4B80522B2 /* ChatHistoryTests.swift in Sources */,
@@ -2136,6 +2134,89 @@
 			};
 			name = Debug;
 		};
+		115E774A881DB218F72B7BF6 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				INFOPLIST_FILE = LeafReader/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LEAF_DISPLAY_NAME = "$(LEAF_TESTFLIGHT_NAME)";
+				LEAF_TESTFLIGHT_BUNDLE_ID = com.weizhao.leaf;
+				LEAF_TESTFLIGHT_NAME = "New Leaf";
+				LEAF_TESTFLIGHT_PROFILE = "";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LEAF_TESTFLIGHT_BUNDLE_ID)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(LEAF_TESTFLIGHT_PROFILE)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = TestFlight;
+		};
+		30BB3B23BC780B54EBBF76A3 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "$(LEAF_TESTFLIGHT_TEAM)";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LEAF_TESTFLIGHT_TEAM = "";
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = targeted;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = TestFlight;
+		};
 		3455C5DA53C877C29A8CF2EF /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -2146,6 +2227,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				LEAF_DISPLAY_NAME = Leaf;
 				PRODUCT_BUNDLE_IDENTIFIER = com.weizhao.leafreader;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -2247,6 +2329,23 @@
 			};
 			name = Release;
 		};
+		693E7FF31A4E1FE4911BFA10 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.weizhao.LeafReaderUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LeafReader;
+			};
+			name = TestFlight;
+		};
 		7EB8286593FE4EB02FEC24BC /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -2257,6 +2356,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				LEAF_DISPLAY_NAME = Leaf;
 				PRODUCT_BUNDLE_IDENTIFIER = com.weizhao.leafreader;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -2348,6 +2448,23 @@
 			};
 			name = Debug;
 		};
+		CCDFCF77C7296442D51D82F1 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.weizhao.LeafReaderTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LeafReader.app/LeafReader";
+			};
+			name = TestFlight;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -2356,6 +2473,7 @@
 			buildConfigurations = (
 				00925A2EA606C5F0511EECA9 /* Debug */,
 				62AE0E8644454A2718B22059 /* Release */,
+				CCDFCF77C7296442D51D82F1 /* TestFlight */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -2365,6 +2483,7 @@
 			buildConfigurations = (
 				BD0F3D186DEB26A3A0921EA6 /* Debug */,
 				4BB27C0AE4CAD23892E9F547 /* Release */,
+				30BB3B23BC780B54EBBF76A3 /* TestFlight */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -2374,6 +2493,7 @@
 			buildConfigurations = (
 				3455C5DA53C877C29A8CF2EF /* Debug */,
 				7EB8286593FE4EB02FEC24BC /* Release */,
+				115E774A881DB218F72B7BF6 /* TestFlight */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -2383,6 +2503,7 @@
 			buildConfigurations = (
 				A20D4C45B462386005BC53E0 /* Debug */,
 				481584491C1A96B09651FEAD /* Release */,
+				693E7FF31A4E1FE4911BFA10 /* TestFlight */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
