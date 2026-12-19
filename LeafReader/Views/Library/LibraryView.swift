@@ -154,6 +154,7 @@ struct LibraryView: View {
     @State private var goalBooksYear: Int?
     @State private var goalSetup: LibraryGoalSetup?
     @State private var showingSeries = false
+    @State private var quoteDetails: DailyQuoteMoment?
     @State private var initialSeriesID: UUID?
 
     private var allowsGridSizes: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -202,10 +203,9 @@ struct LibraryView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text("A little room\nto read.").font(.system(size: 39, weight: .regular, design: .serif)).tracking(-1.3)
-                        Text("Your books. Your pace.").font(.subheadline).foregroundStyle(.secondary)
-                    }.padding(.top, 8).id("libraryTop")
+                    LibraryHeading(details: $quoteDetails, willOpen: { searchFocused = false; chat.close(); chat.isMoving = false },
+                                   onOpenBook: openBook, onFind: onSearchCatalog)
+                        .padding(.top, 8).id("libraryTop")
                     libraryTiles
                     if showsHistoryOffer { ReadingHistoryOffer(history: history) }
                     // The shelves stay for every tab, format and search, so switching changes only
@@ -465,7 +465,7 @@ struct LibraryView: View {
                 [filter.rawValue, format?.label, query.isEmpty ? nil : "matching “\(query)”", "sorted by \(sort.rawValue.lowercased())"]
                     .compactMap { $0 }.joined(separator: " · ")
             })
-        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingReadingStatistics && !showingSeries && goalBooksYear == nil && goalSetup == nil && aboutBook == nil))
+        }, onOpen: { searchFocused = false }, allowsBookComparison: true, isEnabled: !showingReadingPlaces && !showingReadingStatistics && !showingSeries && goalBooksYear == nil && goalSetup == nil && aboutBook == nil && quoteDetails == nil))
     }
     private func refreshGoals() {
         guard let goals, goals.isAvailable else {

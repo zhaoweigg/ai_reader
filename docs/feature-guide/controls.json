@@ -226,6 +226,33 @@
       "label": "Try again",
       "accessibilityID": "goalReminderRetry",
       "destination": null
+    },
+    {
+      "entryID": "library.daily-quote",
+      "source": "LeafReader/Views/Library/DailyQuoteDetails.swift",
+      "page": "DailyQuoteSettingsSection",
+      "label": "Quote of the day",
+      "accessibilityID": "dailyQuoteSetting",
+      "destination": null,
+      "localizationKey": "quote.title"
+    },
+    {
+      "entryID": "library.daily-quote",
+      "source": "LeafReader/Views/Library/DailyQuoteDetails.swift",
+      "page": "DailyQuoteChoiceMenu",
+      "label": "Show on Library",
+      "accessibilityID": "dailyQuoteChoice",
+      "destination": null,
+      "localizationKey": "quote.choice"
+    },
+    {
+      "entryID": "library.daily-quote",
+      "source": "LeafReader/Views/Library/DailyQuoteDetails.swift",
+      "page": "DailyQuoteDetails",
+      "label": "Share quote",
+      "accessibilityID": "shareDailyQuote",
+      "destination": null,
+      "localizationKey": "quote.share"
     }
   ]
 }

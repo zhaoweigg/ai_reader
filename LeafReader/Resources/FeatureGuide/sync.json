@@ -346,7 +346,7 @@
             },
             {
               "label": "Settings that go",
-              "value": "Appearance, AI settings without keys, quick prompts, dictation language, Listen’s voice, speed and Follow, which Discover lists show and their order, the Z-Library address, list and search order, the Ask Leaf button’s transparency, your reading pace and Show pace."
+              "value": "Appearance, AI settings without keys, quick prompts, dictation language, Listen’s voice, speed and Follow, which Discover lists show and their order, the Z-Library address, list and search order, the Ask Leaf button’s transparency, your reading pace, Show pace, and the Quote of the day choice."
             },
             {
               "label": "Who receives it",
@@ -364,7 +364,7 @@
             },
             {
               "label": "Also stays on each device",
-              "value": "Agent traces and prepared book text, the Library’s cover size, the place and size of the Ask Leaf button and panel, the list you last opened on Discover, Show on Library, the Where I read switches, Keep books on this device, touch recordings and the website log."
+              "value": "Agent traces and prepared book text, the Library’s cover size, the place and size of the Ask Leaf button and panel, the list you last opened on Discover, the goal’s Show on Library switch, the Where I read switches, Keep books on this device, touch recordings and the website log."
             }
           ],
           "since": [
@@ -387,6 +387,10 @@
             {
               "label": "1.75.0",
               "value": "Books goal sync. You can set the goal from 1.76.0."
+            },
+            {
+              "label": "1.81.0",
+              "value": "The Quote of the day choice."
             }
           ]
         }
@@ -395,7 +399,8 @@
         "iCloud",
         "Show on Library",
         "Show pace",
-        "Keep books on this device"
+        "Keep books on this device",
+        "Quote of the day"
       ],
       "searchWords": {
         "en": [
@@ -406,7 +411,8 @@
           "settings sync",
           "keys",
           "not synced",
-          "missing on other device"
+          "missing on other device",
+          "quote choice sync"
         ],
         "zh-Hans": [
           "同步内容",
@@ -419,7 +425,8 @@
           "进度同步",
           "同步进度",
           "书签同步",
-          "同步书籍"
+          "同步书籍",
+          "名言设置同步"
         ]
       },
       "firstVersion": "1.22.0",

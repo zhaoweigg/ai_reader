@@ -27,6 +27,7 @@ final class GoalReminderUITests: XCTestCase {
         // The goal fixture: 2027, target 12, three counted; today is 11 February 2027 for the goal and the reminder.
         app.launchEnvironment["LEAF_UI_GOAL_FIXTURE"] = fixture
         app.launchEnvironment["LEAF_UI_GOAL_CLOCK"] = clock
+        app.launchEnvironment["LEAF_UI_DAILY_QUOTES"] = "none" // the greeting marks the Library's top
         app.launch()
         XCTAssertTrue(app.otherElements["goalReminderProbe"].waitForExistence(timeout: 15) || probe(app).exists)
         return app

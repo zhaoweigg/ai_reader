@@ -188,6 +188,9 @@ enum UITestValue: String, CaseIterable {
     case readingMapLanguage = "LEAF_UI_READING_MAP_LANGUAGE"
     // Where I read: "zh" names the fixture's places in Chinese
     case placesLanguage = "LEAF_UI_PLACES_LANGUAGE"
+    // Quote of the day: a whole collection as JSON or "none", and the local time at launch (DailyQuotes)
+    case dailyQuotes = "LEAF_UI_DAILY_QUOTES"
+    case dailyQuoteClock = "LEAF_UI_DAILY_QUOTE_CLOCK"
     // Dictation
     case dictationNativeAudio = "LEAF_UI_DICTATION_NATIVE_AUDIO"
     // Where I read: seconds before the second location request and between later ones, as "3,6"

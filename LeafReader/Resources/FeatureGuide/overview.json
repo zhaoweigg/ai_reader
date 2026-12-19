@@ -13,7 +13,7 @@
           "where": [
             {
               "label": "Library",
-              "value": "Your books, with Reading places, Series and Reading statistics at the top, and your goal once you have one."
+              "value": "The quote of the day, then Reading places, Series, Reading statistics and your goal once you have one, then your books."
             },
             {
               "label": "In a book",
@@ -63,7 +63,7 @@
               "values": [
                 {
                   "label": "Library",
-                  "value": "Import 13 file types, Continue reading, Finished, Series, About this book with scores and your verdict, Find cover."
+                  "value": "A quote each day, import of 13 file types, Continue reading, Finished, Series, About this book with scores and your verdict, Find cover."
                 },
                 {
                   "label": "The reader",
@@ -171,7 +171,7 @@
             },
             {
               "label": "On from the start",
-              "value": "Ask Leaf: Include current passage, web search and Record agent traces. Listen: Follow the spoken passage. Show pace, for goals and for Today's portion."
+              "value": "Quote of the day, in both languages. Ask Leaf: Include current passage, web search and Record agent traces. Listen: Follow the spoken passage. Show pace, for goals and for Today's portion."
             },
             {
               "label": "On, once there is something to use it",
@@ -216,7 +216,8 @@
         "Keep a recovery copy",
         "Keep books on this device",
         "Record reader touches",
-        "Bold text"
+        "Bold text",
+        "Quote of the day"
       ],
       "searchWords": {
         "en": [
@@ -395,6 +396,10 @@
               "value": "Only when you tap Search online: the ISBN, or the title and author, to 豆瓣, Open Library or 微信读书."
             },
             {
+              "label": "Quote of the day",
+              "value": "Showing a quote or its source sends nothing. Share quote gives the text to the app you pick. Find in Discover sends the title and author to Z-Library, only when you tap it."
+            },
+            {
               "label": "A reading map",
               "value": "Apple sees the area the map shows while it loads."
             },
@@ -451,7 +456,8 @@
         "Summarize reviews with Ask Leaf",
         "Search online",
         "About this book",
-        "Find cover"
+        "Find cover",
+        "Quote of the day"
       ],
       "searchWords": {
         "en": [
@@ -467,7 +473,8 @@
           "private",
           "review data",
           "library search privacy",
-          "cover hosts"
+          "cover hosts",
+          "quote privacy"
         ],
         "zh-Hans": [
           "隐私",
@@ -484,7 +491,8 @@
           "书库搜索隐私",
           "封面图片网站",
           "个人信息",
-          "追踪"
+          "追踪",
+          "名言隐私"
         ]
       },
       "firstVersion": null,
