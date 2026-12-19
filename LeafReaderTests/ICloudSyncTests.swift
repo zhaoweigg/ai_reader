@@ -33,12 +33,13 @@ final class ICloudSyncTests: XCTestCase {
         for url in cleanup { try? FileManager.default.removeItem(at: url) }
     }
 
+    /// A new device, or with `restarting` the next start of Leaf on that one.
     private func device(keepBooks: Bool = true, automaticSync: Bool = false, connected: Bool = true, withGoals: Bool = true,
-                        goalZone: TimeZone = .current, goalNow: @escaping () -> Date = Date.init) throws -> Device {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("LeafSyncDevice-\(UUID().uuidString)", isDirectory: true)
+                        goalZone: TimeZone = .current, goalNow: @escaping () -> Date = Date.init, restarting: Device? = nil) throws -> Device {
+        let root = restarting?.root ?? FileManager.default.temporaryDirectory.appendingPathComponent("LeafSyncDevice-\(UUID().uuidString)", isDirectory: true)
         cleanup.append(root)
         let library = LibraryStore(root: root, seedSamples: false, metadataLoader: { _, _ in BookMetadata(title: nil, author: nil, cover: nil) })
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "LeafSyncTests.\(UUID().uuidString)"))
+        let defaults = try restarting?.defaults ?? XCTUnwrap(UserDefaults(suiteName: "LeafSyncTests.\(UUID().uuidString)"))
         defaults.set(keepBooks, forKey: ICloudSync.Keys.keepBooks)
         let portions = ReadingPortionStore(directory: ReadingPortionStore.directory(in: root))
         library.portions = portions
@@ -1298,6 +1299,127 @@ extension ICloudSyncTests {
         tablet.sync.choose(folder); await tablet.sync.syncNow()
         try await tablet.sync.download(waiting)
         XCTAssertEqual(tablet.sync.file(of: waiting), .here)
+    }
+
+    // MARK: A library that could not be saved, could not be read, or is gone
+
+    /// Every file in the sync folder with its contents, to show that nothing in it was touched.
+    private func folderContents() throws -> [String: Data] {
+        var result: [String: Data] = [:]
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
+        for case let url as URL in files { result[url.path] = (try? Data(contentsOf: url)) ?? Data("folder".utf8) }
+        return result
+    }
+    private func assertFailed(_ device: Device, _ words: String, line: UInt = #line) {
+        guard case .failed(let message) = device.sync.status else { return XCTFail("\(device.sync.status)", line: line) }
+        XCTAssertTrue(message.contains(words), message, line: line)
+    }
+    /// A book with a voice note and a portion on the phone, in iCloud Drive.
+    private func sharedBook(_ phone: Device) async throws -> (Book, BookAnnotation) {
+        let book = try await importBook(phone), (note, _) = try await voiceNote(phone, book: book)
+        try phone.portions.mark(book.fingerprint, preview: portionPreview(.minutes(10)), basis: .plan, day: PortionDay(year: 2026, month: 12, day: 15))
+        await phone.sync.syncNow()
+        XCTAssertEqual(phone.sync.status, .upToDate)
+        return (book, note)
+    }
+    /// The phone still has everything after its next sync, and so does iCloud Drive.
+    private func assertNothingLost(_ phone: Device, _ book: Book, _ note: BookAnnotation, line: UInt = #line) async throws {
+        await phone.sync.syncNow()
+        XCTAssertEqual(phone.sync.status, .upToDate, line: line)
+        XCTAssertEqual(phone.library.books.map(\.fingerprint), [book.fingerprint], "The other device keeps its book", line: line)
+        XCTAssertNotNil(phone.portions.record(book.fingerprint), line: line)
+        XCTAssertTrue(exists(try localClip(phone, note)), line: line)
+        XCTAssertTrue(exists(folder.appendingPathComponent("Books/\(book.fingerprint).html")), "and iCloud Drive the file", line: line)
+        XCTAssertTrue(exists(try cloudClip(note)), line: line)
+        XCTAssertTrue(exists(portionFile(book.fingerprint)), line: line)
+    }
+
+    func testALibraryThatCannotBeSavedRemovesNothingAndTheBooksArriveLater() async throws {
+        let phone = try device(), (book, note) = try await sharedBook(phone)
+        let tablet = try device(), manifest = try XCTUnwrap(tablet.library.disk).manifest
+        // Stands for a full device: the library file cannot be replaced.
+        func block() throws {
+            try? FileManager.default.removeItem(at: manifest)
+            try FileManager.default.createDirectory(at: manifest.appendingPathComponent("blocked"), withIntermediateDirectories: true)
+        }
+        try block()
+        for _ in 0..<2 {
+            await tablet.sync.syncNow()
+            assertFailed(tablet, "could not save your library")
+            XCTAssertTrue(tablet.library.books.isEmpty)
+            XCTAssertNil(tablet.portions.record(book.fingerprint), "Nothing of a pass that could not be saved is kept")
+        }
+        try await assertNothingLost(phone, book, note)
+        try FileManager.default.removeItem(at: manifest)
+        await tablet.sync.syncNow()
+        XCTAssertEqual(tablet.sync.status, .upToDate)
+        XCTAssertEqual(try self.book(tablet, book.fingerprint).annotations, [note])
+
+        // The same when the pass brings a removal: what is here stays here until the library can be saved.
+        phone.library.remove(book.id)
+        await phone.sync.syncNow()
+        try block()
+        for _ in 0..<2 { await tablet.sync.syncNow() }
+        assertFailed(tablet, "could not save your library")
+        XCTAssertTrue(tablet.library.isDownloaded(try self.book(tablet, book.fingerprint)))
+        XCTAssertNotNil(tablet.portions.record(book.fingerprint)); XCTAssertTrue(exists(try localClip(tablet, note)))
+        try FileManager.default.removeItem(at: manifest)
+        await tablet.sync.syncNow()
+        XCTAssertTrue(tablet.library.books.isEmpty); XCTAssertNil(tablet.portions.record(book.fingerprint))
+        XCTAssertFalse(exists(try localClip(tablet, note)))
+    }
+
+    func testALibraryThatCannotBeReadLeavesICloudDriveAlone() async throws {
+        let phone = try device(), (book, note) = try await sharedBook(phone)
+        let tablet = try device(), manifest = try XCTUnwrap(tablet.library.disk).manifest
+        await tablet.sync.syncNow()
+        let saved = try Data(contentsOf: manifest), before = try folderContents()
+        try Data("not a library".utf8).write(to: manifest)
+
+        let restarted = try device(restarting: tablet)
+        XCTAssertTrue(restarted.library.books.isEmpty)
+        for _ in 0..<2 {
+            await restarted.sync.syncNow()
+            assertFailed(restarted, "could not open your library")
+        }
+        XCTAssertEqual(try folderContents(), before)
+        try await assertNothingLost(phone, book, note)
+        // Not even an empty folder is prepared.
+        let shared = try XCTUnwrap(folder); setUpFolderAgain()
+        restarted.sync.choose(folder); await restarted.sync.syncNow()
+        XCTAssertEqual(try folderContents(), [:])
+        folder = shared
+
+        try saved.write(to: manifest)
+        let repaired = try device(restarting: tablet)
+        await repaired.sync.syncNow()
+        XCTAssertEqual(repaired.sync.status, .upToDate)
+        XCTAssertEqual(try self.book(repaired, book.fingerprint).annotations, [note])
+    }
+
+    func testDeletingTheLeafFolderOnOneDeviceBringsItsBooksBackFromICloudDrive() async throws {
+        let phone = try device(), (book, note) = try await sharedBook(phone)
+        let tablet = try device(), disk = try XCTUnwrap(tablet.library.disk)
+        await tablet.sync.syncNow()
+        XCTAssertTrue(tablet.library.isDownloaded(try self.book(tablet, book.fingerprint)))
+        // Files shows only Documents/Leaf; what sync last agreed on is kept elsewhere and survives.
+        for url in [disk.manifest, disk.booksDirectory, disk.coversDirectory, disk.voiceNotesDirectory, disk.customCoversDirectory] {
+            try FileManager.default.removeItem(at: url)
+        }
+        // Started once without reaching the folder, then again: the library file now exists.
+        _ = try device(connected: false, restarting: tablet)
+        let restarted = try device(restarting: tablet)
+        await restarted.sync.syncNow()
+        XCTAssertEqual(restarted.sync.status, .upToDate)
+        let back = try self.book(restarted, book.fingerprint)
+        XCTAssertEqual(back.annotations, [note]); XCTAssertTrue(restarted.library.isDownloaded(back))
+        XCTAssertTrue(exists(try localClip(restarted, note)))
+        try await assertNothingLost(phone, book, note)
+
+        // A removal after that is a real one and reaches the other device.
+        restarted.library.remove(back.id)
+        await restarted.sync.syncNow(); await phone.sync.syncNow()
+        XCTAssertTrue(phone.library.books.isEmpty)
     }
 
     private func setUpFolderAgain() {

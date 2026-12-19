@@ -9,6 +9,17 @@ import CryptoKit
 final class ICloudSync: ObservableObject {
     enum Status: Equatable { case off, syncing, upToDate, failed(String) }
 
+    /// Why a sync stopped before it could mistake a library it cannot read or save for an empty one.
+    private enum LibraryFailure: LocalizedError {
+        case notLoaded, notSaved
+        var errorDescription: String? {
+            switch self {
+            case .notLoaded: return String(localized: "Leaf could not open your library, so it did not sync. Nothing in iCloud Drive was changed. Close Leaf and open it again.")
+            case .notSaved: return String(localized: "Leaf could not save your library, so what came from iCloud Drive was not added. What is on this device stays as it is. Check that the device has free space; Leaf tries again by itself.")
+            }
+        }
+    }
+
     @Published private(set) var status = Status.off
     @Published private(set) var lastSynced: Date?
     @Published private(set) var folderName: String?
@@ -47,6 +58,9 @@ final class ICloudSync: ObservableObject {
         keepBooks = defaults.object(forKey: Keys.keepBooks) as? Bool ?? true
         lastSynced = defaults.object(forKey: Keys.lastSynced) as? Date
         missingRecordings = Set((defaults.stringArray(forKey: Keys.missingRecordings) ?? []).compactMap(UUID.init))
+        // The baseline belongs to the library it was written with. Kept for a new one, it would
+        // make every book the new library lacks look like one the reader removed here.
+        if library.isNew { try? FileManager.default.removeItem(at: baselineURL) }
         if let folderOverride { connect(folderOverride, persist: false) }
         else if let bookmark = defaults.data(forKey: Keys.bookmark) {
             var stale = false
@@ -128,6 +142,8 @@ final class ICloudSync: ObservableObject {
     }
 
     private func perform(_ folder: SyncFolder) async {
+        // Its empty list of books would read as every book removed here.
+        guard library.isLoaded else { status = .failed(LibraryFailure.notLoaded.localizedDescription); return }
         status = .syncing
         // Persist the latest passage without scheduling another pass through
         // our own onSave callback. Real edits during the exchange still notify.
@@ -155,7 +171,7 @@ final class ICloudSync: ObservableObject {
                                   settings: settings, chats: archive == nil ? nil : chats, voiceNotesDirectory: voiceNotesDirectory,
                                   customCoversDirectory: customCoversDirectory, portions: localPortions, goals: localGoals)
             }.value
-            adopt(result)
+            try adopt(result)
             for conversation in result.chats { try archive?.adopt(conversation) }
             if keepBooks { await downloadMissing() }
             lastSynced = Date(); defaults.set(lastSynced, forKey: Keys.lastSynced)
@@ -435,8 +451,10 @@ final class ICloudSync: ObservableObject {
     }
 
     /// Applies merged records to the library. Changes made on this device while
-    /// the exchange ran are merged in again, so they are not lost.
-    private func adopt(_ result: Exchange) {
+    /// the exchange ran are merged in again, so they are not lost. Throws when the library
+    /// could not be saved: nothing else of the result is kept then, the baseline least of all,
+    /// so the next pass starts from what this device really has.
+    private func adopt(_ result: Exchange) throws {
         var books: [Book] = []
         for record in result.records {
             if let existing = library.books.first(where: { $0.fingerprint == record.fingerprint }) {
@@ -458,7 +476,7 @@ final class ICloudSync: ObservableObject {
         books += library.books.filter { book in !result.records.contains { $0.fingerprint == book.fingerprint } }
         let order = Dictionary(uniqueKeysWithValues: library.books.enumerated().map { ($1.fingerprint, $0) })
         books.sort { (order[$0.fingerprint] ?? .max, $0.importedAt) < (order[$1.fingerprint] ?? .max, $1.importedAt) }
-        library.adoptSynced(books)
+        guard library.adoptSynced(books) else { throw LibraryFailure.notSaved }
         let deletedAudio = result.records.reduce(into: Set<UUID>()) { $0.formUnion(($1.deletedVoiceNotes ?? [:]).keys) }
         library.removeUnreferencedVoiceNoteFiles(deletedAudio)
         adoptSettings(result.settings)

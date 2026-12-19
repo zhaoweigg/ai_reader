@@ -138,6 +138,8 @@ enum UITestFlag: String, CaseIterable {
     // With the sync fixture: an EPUB and a PDF still in iCloud Drive, and a voice note on the synced
     // sample whose recording is nowhere (UITestSyncFixture.seedMissingRecording)
     case syncMissingRecording = "LEAF_UI_SYNC_MISSING_RECORDING"
+    // The library file is there but cannot be read
+    case unreadableLibrary = "LEAF_UI_UNREADABLE_LIBRARY"
     // Voice
     case voiceNotes = "LEAF_UI_VOICE_NOTES"
     // Web novels
