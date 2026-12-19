@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "quotes": [
+    {
+      "id": "invented-character",
+      "language": "en",
+      "slot": 1,
+      "words": "This line is invented for a test. So is the person who says it.",
+      "person": {"id": "invented-writer", "name": "Invented Writer", "years": "1901–1980"},
+      "speaker": "The Tester",
+      "work": "The Invented Novel",
+      "kind": "book",
+      "place": "Chapter One",
+      "date": {"means": "firstPublished", "year": 1950},
+      "edition": {"title": "An invented first edition", "link": "https://example.com/invented-character"},
+      "meaning": "Said about the test itself.",
+      "book": {"title": "The Invented Novel", "author": "Invented Writer"},
+      "check": {
+        "source": "f8ef1764f1d36a07b5dd831c7231a86d0ef3c3e7d29e5bb5e260d175c666b842",
+        "changes": [["\n", " "]],
+        "readers": [
+          {"name": "First test reader", "date": "2026-12-18"},
+          {"name": "Second test reader", "date": "2026-12-19"}
+        ],
+        "rights": "Invented for a test; nobody's words."
+      }
+    },
+    {
+      "id": "invented-speech",
+      "language": "en",
+      "slot": 2,
+      "words": "Nobody ever gave the speech this invented line comes from.",
+      "person": {"id": "invented-speaker", "name": "Invented Speaker"},
+      "work": "Speech to an empty room",
+      "kind": "speech",
+      "place": "At 1:05",
+      "date": {"means": "spoken", "year": 2024, "month": 2, "day": 29},
+      "edition": {"title": "An invented recording", "link": "https://example.com/invented-speech"},
+      "check": {
+        "source": "8c72c60a0b6c13c382126d8084aca7407a81972073a3b1821d5514ed2dbb2e8d",
+        "readers": [
+          {"name": "First test reader", "date": "2026-12-18"},
+          {"name": "Second test reader", "date": "2026-12-19"}
+        ],
+        "rights": "Invented for a test; nobody's words."
+      }
+    },
+    {
+      "id": "invented-letter",
+      "language": "en",
+      "slot": 3,
+      "words": "I never wrote this invented letter. You never read it.",
+      "person": {"id": "invented-correspondent", "name": "Invented Correspondent", "years": "born 1950"},
+      "work": "Letter to no one",
+      "kind": "letter",
+      "place": "Opening lines",
+      "date": {"means": "written", "year": 1999, "month": 12},
+      "edition": {"title": "An invented archive copy", "link": "https://example.com/invented-letter"},
+      "check": {
+        "source": "61526530bf8d869324b082d889ba366b4a02c77fee65567eab812d9632ecd264",
+        "readers": [
+          {"name": "First test reader", "date": "2026-12-18"},
+          {"name": "Second test reader", "date": "2026-12-19"}
+        ],
+        "rights": "Invented for a test; nobody's words."
+      }
+    },
+    {
+      "id": "invented-essay",
+      "language": "zh-Hans",
+      "slot": 1,
+      "words": "这句话是为测试编的，没有人说过。",
+      "person": {"id": "xugou-zuozhe", "name": "虚构作者", "years": "约前100—前50"},
+      "work": "虚构文集",
+      "kind": "essay",
+      "place": "第一篇",
+      "date": {"means": "written", "year": -80, "about": true},
+      "edition": {"title": "虚构的旧刻本", "link": "https://example.com/invented-essay"},
+      "book": {"title": "虚构文集", "author": "虚构作者"},
+      "check": {
+        "source": "479617430563c8a4778abe86a03dfaaa0b61c622d742a7b34678ee93e522b86f",
+        "changes": [["這", "这"], ["話", "话"], ["爲", "为"], ["測", "测"], ["試", "试"], ["編", "编"], ["沒", "没"], ["說", "说"], ["過", "过"]],
+        "readers": [
+          {"name": "First test reader", "date": "2026-12-18"},
+          {"name": "Second test reader", "date": "2026-12-19"}
+        ],
+        "rights": "Invented for a test; nobody's words."
+      }
+    },
+    {
+      "id": "invented-interview",
+      "language": "zh-Hans",
+      "slot": 2,
+      "words": "这次采访是编的，这句话也是。",
+      "person": {"id": "xugou-keren", "name": "虚构客人"},
+      "work": "虚构访谈",
+      "kind": "interview",
+      "place": "第二问",
+      "date": {"means": "interviewed", "year": 2025, "month": 6, "day": 1},
+      "edition": {"title": "虚构报社的网页", "link": "https://example.com/invented-interview"},
+      "check": {
+        "source": "0249089abff236e78e08d0f903cf3cb4fcad8bf52cb8bc21becf78c137cdb9c7",
+        "readers": [
+          {"name": "First test reader", "date": "2026-12-18"},
+          {"name": "Second test reader", "date": "2026-12-19"}
+        ],
+        "rights": "Invented for a test; nobody's words."
+      }
+    },
+    {
+      "id": "invented-poem",
+      "language": "zh-Hans",
+      "slot": 3,
+      "words": "编出一行诗，测试它的字。",
+      "person": {"id": "xugou-shiren", "name": "虚构诗人", "years": "1900—1970"},
+      "work": "《虚构诗》",
+      "kind": "poem",
+      "place": "全诗",
+      "date": {"means": "firstPublished", "year": 1930},
+      "edition": {"title": "虚构诗集", "link": "https://example.com/invented-poem"},
+      "check": {
+        "source": "678fce4564cf726e9e0be833cc5758c9a6becda25f7f4f766a564d5e80c7c9fe",
+        "changes": [["編", "编"], ["詩", "诗"], ["\n", ""], ["測", "测"], ["試", "试"]],
+        "readers": [
+          {"name": "First test reader", "date": "2026-12-18"},
+          {"name": "Second test reader", "date": "2026-12-19"}
+        ],
+        "rights": "Invented for a test; nobody's words."
+      }
+    }
+  ]
+}
