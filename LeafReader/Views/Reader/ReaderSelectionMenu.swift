@@ -866,7 +866,13 @@ final class ReaderPDFView: PDFView {
         NotificationCenter.default.removeObserver(self, name: .PDFViewVisiblePagesChanged, object: self)
         pictureReader = PDFPictureReader()
     }
-    func readPictures() { pictureReader?.look(at: self) }
+    /// Pages that had no text when they showed: iOS reads those, and could read one another way next time.
+    var pictures: Set<Int> = []
+    func readPictures() {
+        if let pictureReader { pictureReader.look(at: self); return }
+        guard let document else { return }
+        for page in visiblePages where !page.hasText { pictures.insert(document.index(for: page)) }
+    }
     func stopReadingPictures() { pictureReader?.stop() }
     /// Makes a move that is not the reader turning a page: a link to another page, whose action
     /// PDFKit performs itself, the spoken line, or room made or taken back at either end.

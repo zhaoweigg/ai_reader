@@ -30,7 +30,7 @@
             },
             {
               "label": "Pictures only",
-              "value": "Comics and scanned PDFs have no text, so there is no search, selection or Listen."
+              "value": "Comics have no text, so there is no search, highlighting or Listen. Scanned PDFs have limits; see PDFs."
             },
             {
               "label": "Plain text files",
@@ -871,8 +871,12 @@
               "value": "A result opens its page, not the exact line."
             },
             {
-              "label": "No text",
-              "value": "Comics and scanned PDFs have nothing to search."
+              "label": "Comics",
+              "value": "There is nothing to search."
+            },
+            {
+              "label": "Scanned PDFs",
+              "value": "Search only knows the pages that have appeared since you opened the book, so it can miss words."
             }
           ],
           "kept": [
@@ -1196,7 +1200,7 @@
             },
             {
               "label": "Where it works",
-              "value": "Every book with real text, PDFs included."
+              "value": "Every book with real text, PDFs included. On a scanned PDF page, soon after the page appears."
             },
             {
               "label": "Preview passage",
@@ -1371,6 +1375,10 @@
             {
               "label": "How far back",
               "value": "Up to 64 sections of a book, or 64 pages of a PDF. Leaf says when there may be more."
+            },
+            {
+              "label": "Scanned PDFs",
+              "value": "Only the pages that have appeared since you opened the book."
             }
           ],
           "kept": [
@@ -1515,7 +1523,7 @@
           "title": "PDFs",
           "summary": [
             "A PDF keeps its own page layout and colors. Only the space around the page takes your theme.",
-            "Bookmarks, Export and Today's portion work in every PDF. Search, highlights, notes and Listen need a PDF with text, not scanned pictures of pages."
+            "Bookmarks, Export and Today's portion work in every PDF. Search, highlights, notes and Listen work throughout a PDF with text, and with limits in a scanned one."
           ],
           "where": [
             {
@@ -1543,8 +1551,12 @@
               "value": "Footnotes in a small sheet, and Recap."
             },
             {
-              "label": "Scanned PDFs",
-              "value": "Pictures of pages have no text to search, select or hear."
+              "label": "Scanned pages",
+              "value": "iOS recognizes the words soon after the page appears. Then you can select, highlight, add a note, or start Listen there."
+            },
+            {
+              "label": "Rest of a scanned PDF",
+              "value": "Search, Earlier mentions and Listen only know the pages that have appeared since you opened the book. Search can miss words, and Listen can skip pages or say “End of book” too early. Ask Leaf can miss pages too, even ones that have appeared."
             },
             {
               "label": "Locked PDF in a passage preview",
@@ -1580,6 +1592,9 @@
           "password",
           "locked pdf",
           "scanned",
+          "scanned pdf",
+          "ocr",
+          "recognize text",
           "zoom",
           "page numbers",
           "unlock preview"
@@ -1588,7 +1603,9 @@
           "密码",
           "加密",
           "扫描版",
+          "扫描件",
           "影印",
+          "文字识别",
           "页码",
           "放大",
           "预览解锁"

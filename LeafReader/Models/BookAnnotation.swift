@@ -69,6 +69,23 @@ struct BookAnnotation: Identifiable, Codable, Equatable {
     func matches(_ selection: BookAnnotationSelection) -> Bool {
         locator == selection.locator && pdfRanges == selection.pdfRanges
     }
+    /// Whether the letters at this passage's place on a page are the ones it was saved with.
+    /// Spaces and line ends do not count: a selection over two pages joins them its own way.
+    func reads(_ pageText: NSString, onPDFPage page: Int) -> Bool {
+        func letters(_ text: String) -> String { text.filter { !$0.isWhitespace } }
+        var here = ""
+        for range in pdfRanges where range.page == page {
+            guard range.location <= pageText.length, range.length <= pageText.length - range.location else { return false }
+            here += pageText.substring(with: NSRange(location: range.location, length: range.length))
+        }
+        let found = letters(here), saved = letters(text)
+        switch (pdfRanges.first?.page == page, pdfRanges.last?.page == page) {
+        case (true, true): return found == saved
+        case (true, false): return saved.hasPrefix(found)
+        case (false, true): return saved.hasSuffix(found)
+        case (false, false): return saved.contains(found)
+        }
+    }
     func mergingVoiceNote(from other: BookAnnotation) -> BookAnnotation {
         guard let stamp = other.voiceNoteUpdatedAt else { return self }
         let mine = voiceNoteUpdatedAt ?? .distantPast
