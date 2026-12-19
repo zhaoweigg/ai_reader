@@ -17,7 +17,9 @@ struct DailyQuote: Decodable, Equatable, Identifiable {
     let speaker: String?
     let work: String
     let kind: Kind?
-    /// The chapter, act, poem, page or minute.
+    /// The event of a speech, or the outlet of an interview.
+    let venue: String?
+    /// The chapter, act or poem, or who asked in an interview.
     let place: String?
     let date: SourceDate?
     let edition: Edition?
@@ -30,7 +32,7 @@ struct DailyQuote: Decodable, Equatable, Identifiable {
 
     struct Person: Decodable, Equatable {
         let name: String
-        /// As shown, such as "1901–1980".
+        /// As shown, such as "1901–1980". A living person has none.
         let years: String?
     }
 
@@ -60,6 +62,8 @@ struct DailyQuote: Decodable, Equatable, Identifiable {
         struct Meaning: RawRepresentable, Decodable, Hashable {
             let rawValue: String
             static let firstPublished = Self(rawValue: "firstPublished")
+            /// Published, but not for the first time, or not known to be.
+            static let published = Self(rawValue: "published")
             static let firstPerformed = Self(rawValue: "firstPerformed")
             static let written = Self(rawValue: "written")
             static let spoken = Self(rawValue: "spoken")
@@ -70,15 +74,20 @@ struct DailyQuote: Decodable, Equatable, Identifiable {
         }
     }
 
-    /// The edition, text or recording the words were checked in.
+    /// The edition, text or recording the words were checked in, and where to find them there.
     struct Edition: Decodable, Equatable {
         let title: String
         let link: URL?
+        let page: String?
+        /// Minutes and seconds into a recording, such as "1:05".
+        let time: String?
     }
 
     struct BookReference: Decodable, Equatable {
         let title: String
         let author: String
+        /// Off unless the record turns it on: quoting a line says nothing about passing on its book.
+        let findInDiscover: Bool
     }
 }
 
@@ -86,7 +95,7 @@ struct DailyQuote: Decodable, Equatable, Identifiable {
 
 extension DailyQuote {
     private enum Keys: String, CodingKey {
-        case id, language, slot, words, person, speaker, work, kind, place, date, edition, meaning, book
+        case id, language, slot, words, person, speaker, work, kind, venue, place, date, edition, meaning, book
     }
 
     init(from decoder: Decoder) throws {
@@ -99,6 +108,7 @@ extension DailyQuote {
         speaker = try container.optionalText(.speaker)
         work = try container.text(.work)
         kind = try container.optionalText(.kind).map(Kind.init)
+        venue = try container.optionalText(.venue)
         place = try container.optionalText(.place)
         date = try container.decodeIfPresent(SourceDate.self, forKey: .date)
         edition = try container.decodeIfPresent(Edition.self, forKey: .edition)
@@ -137,12 +147,14 @@ extension DailyQuote.SourceDate {
 }
 
 extension DailyQuote.Edition {
-    private enum Keys: String, CodingKey { case title, link }
+    private enum Keys: String, CodingKey { case title, link, page, time }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         title = try container.text(.title)
         link = try container.decodeIfPresent(URL.self, forKey: .link)
+        page = try container.optionalText(.page)
+        time = try container.optionalText(.time)
         // Leaf will open this link, so it has to be a web page.
         guard link.map({ ["http", "https"].contains($0.scheme?.lowercased()) && $0.host != nil }) ?? true else {
             throw DecodingError.dataCorruptedError(forKey: .link, in: container, debugDescription: "Not a web link")
@@ -151,12 +163,13 @@ extension DailyQuote.Edition {
 }
 
 extension DailyQuote.BookReference {
-    private enum Keys: String, CodingKey { case title, author }
+    private enum Keys: String, CodingKey { case title, author, findInDiscover }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         title = try container.text(.title)
         author = try container.text(.author)
+        findInDiscover = try container.decodeIfPresent(Bool.self, forKey: .findInDiscover) ?? false
     }
 }
 

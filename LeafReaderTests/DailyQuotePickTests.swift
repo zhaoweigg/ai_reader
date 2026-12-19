@@ -1,7 +1,7 @@
 import XCTest
 @testable import LeafReader
 
-/// Which quote a date shows: section 5 of the Quote of the day plan.
+/// Which quote a date shows.
 final class DailyQuotePickTests: XCTestCase {
     private let utc = TimeZone(identifier: "UTC")!
     private let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
@@ -14,13 +14,13 @@ final class DailyQuotePickTests: XCTestCase {
         return calendar.date(from: DateComponents(era: era, year: year, month: month, day: day, hour: hour, minute: minute))!
     }
 
-    /// "EN 5" or "ZH 5", as the plan writes it.
+    /// Such as "EN 5" or "ZH 5".
     private func label(_ choice: DailyQuoteChoice, _ date: Date, in zone: TimeZone? = nil) -> String {
         guard let pick = DailyQuotePick(choice, on: date, in: zone ?? utc) else { return "none" }
         return "\(pick.language == .english ? "EN" : "ZH") \(pick.slot)"
     }
 
-    func testTheTableOfThePlan() {
+    func testDatesRoundTheStartOfEachCycle() {
         let table: [(Int, Int, Int, both: String, english: String, chinese: String)] = [
             (2026, 12, 31, "ZH 183", "EN 183", "ZH 183"),
             (2027, 1, 1, "EN 1", "EN 1", "ZH 1"),

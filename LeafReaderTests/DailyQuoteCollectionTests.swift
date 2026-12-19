@@ -33,12 +33,16 @@ final class DailyQuoteCollectionTests: XCTestCase {
         XCTAssertEqual(character.kind, .book)
         XCTAssertEqual(character.place, "Chapter One")
         XCTAssertEqual(character.date, .init(means: .firstPublished, year: 1950, month: nil, day: nil, about: nil))
-        XCTAssertEqual(character.edition, .init(title: "An invented first edition", link: URL(string: "https://example.com/invented-character")))
+        XCTAssertEqual(character.edition, .init(title: "An invented first edition", link: URL(string: "https://example.com/invented-character"), page: nil, time: nil))
         XCTAssertEqual(character.meaning, "Said about the test itself.")
-        XCTAssertEqual(character.book, .init(title: "The Invented Novel", author: "Invented Writer"))
+        XCTAssertEqual(character.book, .init(title: "The Invented Novel", author: "Invented Writer", findInDiscover: false), "Off unless it says so")
+        XCTAssertNil(character.venue)
 
         let speech = try XCTUnwrap(quotes[pick(.english, 2)])
         XCTAssertEqual(speech.kind, .speech)
+        XCTAssertEqual(speech.venue, "The opening of an invented library")
+        XCTAssertNil(speech.place)
+        XCTAssertEqual(speech.edition?.time, "1:05")
         XCTAssertEqual(speech.date, .init(means: .spoken, year: 2024, month: 2, day: 29, about: nil))
         XCTAssertNil(speech.person.years)
         XCTAssertNil(speech.speaker)
@@ -48,17 +52,24 @@ final class DailyQuoteCollectionTests: XCTestCase {
         let essay = try XCTUnwrap(quotes[pick(.chinese, 1)])
         XCTAssertEqual(essay.words, "这句话是为测试编的，没有人说过。")
         XCTAssertEqual(essay.date, .init(means: .written, year: -80, month: nil, day: nil, about: true))
-        XCTAssertEqual(quotes[pick(.chinese, 2)]?.date?.means, .interviewed)
+        XCTAssertEqual(essay.book?.findInDiscover, true)
+
+        let letter = try XCTUnwrap(quotes[pick(.english, 3)])
+        XCTAssertEqual(letter.date, .init(means: .published, year: 1999, month: 12, day: nil, about: nil))
+        XCTAssertEqual(letter.edition, .init(title: "An invented collection of letters", link: nil, page: "12", time: nil))
+        XCTAssertEqual(quotes[pick(.chinese, 2)]?.venue, "虚构电台")
+        XCTAssertEqual(quotes[pick(.chinese, 2)]?.date?.means, .broadcast)
         XCTAssertNil(quotes[pick(.english, 4)])
     }
 
     func testACreditedLineNeedsNothingElse() throws {
         let quotes = try collection { record in
-            for name in ["kind", "place", "date", "edition"] { record[name] = nil }
+            for name in ["kind", "venue", "date", "edition"] { record[name] = nil }
         }
         let quote = try XCTUnwrap(quotes[pick(.english, 2)])
         XCTAssertEqual(quote.person.name, "Invented Speaker")
         XCTAssertNil(quote.kind)
+        XCTAssertNil(quote.venue)
         XCTAssertNil(quote.date)
         XCTAssertNil(quote.edition)
     }
@@ -97,6 +108,9 @@ final class DailyQuoteCollectionTests: XCTestCase {
             ("year 0", { $0["date"] = ["means": "spoken", "year": 0] as [String: Any] }),
             ("a day without its month", { $0["date"] = ["means": "spoken", "year": 2024, "day": 2] as [String: Any] }),
             ("link to a file", { $0["edition"] = ["title": "A file", "link": "file:///etc/hosts"] }),
+            ("blank venue", { $0["venue"] = "" }),
+            ("damaged time", { $0["edition"] = ["title": "A recording", "time": 65] as [String: Any] }),
+            ("damaged Discover choice", { $0["book"] = ["title": "A", "author": "B", "findInDiscover": "no"] }),
             ("book without an author", { $0["book"] = ["title": "The Invented Novel"] }),
         ]
         for (name, damage) in damages {

@@ -24,21 +24,21 @@
       "person": {"name": "Invented Speaker"},
       "work": "Speech to an empty room",
       "kind": "speech",
-      "place": "At 1:05",
+      "venue": "The opening of an invented library",
       "date": {"means": "spoken", "year": 2024, "month": 2, "day": 29},
-      "edition": {"title": "An invented recording", "link": "https://example.com/invented-speech"}
+      "edition": {"title": "An invented recording", "link": "https://example.com/invented-speech", "time": "1:05"}
     },
     {
       "id": "invented-letter",
       "language": "en",
       "slot": 3,
       "words": "I never wrote this invented letter. You never read it.",
-      "person": {"name": "Invented Correspondent", "years": "born 1950"},
+      "person": {"name": "Invented Correspondent", "years": "1890–1960"},
       "work": "Letter to no one",
       "kind": "letter",
       "place": "Opening lines",
-      "date": {"means": "written", "year": 1999, "month": 12},
-      "edition": {"title": "An invented archive copy", "link": "https://example.com/invented-letter"}
+      "date": {"means": "published", "year": 1999, "month": 12},
+      "edition": {"title": "An invented collection of letters", "page": "12"}
     },
     {
       "id": "invented-essay",
@@ -51,7 +51,7 @@
       "place": "第一篇",
       "date": {"means": "written", "year": -80, "about": true},
       "edition": {"title": "虚构的旧刻本", "link": "https://example.com/invented-essay"},
-      "book": {"title": "虚构文集", "author": "虚构作者"}
+      "book": {"title": "虚构文集", "author": "虚构作者", "findInDiscover": true}
     },
     {
       "id": "invented-interview",
@@ -61,9 +61,10 @@
       "person": {"name": "虚构客人"},
       "work": "虚构访谈",
       "kind": "interview",
-      "place": "第二问",
-      "date": {"means": "interviewed", "year": 2025, "month": 6, "day": 1},
-      "edition": {"title": "虚构报社的网页", "link": "https://example.com/invented-interview"}
+      "venue": "虚构电台",
+      "place": "虚构记者提问",
+      "date": {"means": "broadcast", "year": 2025, "month": 6, "day": 1},
+      "edition": {"title": "虚构电台的录音", "time": "12:30"}
     },
     {
       "id": "invented-poem",
