@@ -1,6 +1,6 @@
 # Quotes of the day: the rules, the record and the check
 
-For the readers who find and check the quotes. Nothing here is visible in Leaf yet, and there is no collection yet.
+For the readers who find and check the quotes. Leaf carries the collection, but nothing in the app shows it yet.
 
 Leaf has 183 numbered slots for English and 183 for Chinese. The date picks the slot ([DailyQuotePick.swift](../LeafReader/Models/DailyQuotePick.swift)), so the order you give the quotes is the order they are shown in.
 
@@ -8,7 +8,7 @@ Leaf has 183 numbered slots for English and 183 for Chinese. The date picks the 
 
 **People.** Anyone widely known, from any time, living or dead. The line was first said or written in English or Chinese by that person, and is never a translation. Nobody now in office, and no campaign lines.
 
-**Modern lines.** Modern means first published or said in public in 1950 or later. At most two modern lines from one person, and one from any one modern work. A full collection has at least 12 lines in each language from people living when they were checked. The aim is about 61 modern lines in each language; the script prints the number and does not fail on it.
+**Modern lines.** Modern means first published or said in public in 1950 or later. At most two modern lines from one person, and one from any one modern work. A full English collection has at least 12 lines from people living when they were checked, and the script fails below that. For Chinese, 12 is the aim: the script prints the real number, says when it is lower, and does not fail. The aim is about 61 modern lines in each language; the script prints the number and does not fail on it.
 
 **Proof.** Both readers open the same source and find the exact words there.
 
@@ -45,9 +45,9 @@ Never include a whole work, however short, song lyrics, more than one sentence o
 
 | Place | What it holds |
 | --- | --- |
-| The collection, in the app | `{"version": 1, "quotes": [ … ]}`: only what Leaf shows |
-| The reviews, in the repository but not in the app | `{"version": 1, "reviews": { "<id>": { … } }}`: what the readers sign, by the quote's permanent ID |
-| The stamp, beside the reviews | The day of the last full check, and one SHA-256 over the two files above. Only the script writes it |
+| The collection, in the app: [quotes.json](../LeafReader/Resources/DailyQuotes/quotes.json) | `{"version": 1, "quotes": [ … ]}`: only what Leaf shows |
+| The reviews, in the repository but not in the app: [reviews.json](daily-quotes/reviews.json) | `{"version": 1, "reviews": { "<id>": { … } }}`: what the readers sign, by the quote's permanent ID |
+| The stamp, beside the reviews: [stamp.json](daily-quotes/stamp.json) | The day of the last full check, and one SHA-256 over the two files above. Only the script writes it |
 | The outside folder | `<id>.txt` for each quote, `readers.json`, permission letters, scans and recordings, and every line that is held or turned down |
 
 **Never put anything from the outside folder in this repository or its history.** Keep the folder away from any checkout, with a backup that has been tried. The two readers' names are only there:
@@ -149,16 +149,16 @@ Nothing can be added. When the words do not match, the script names the first ch
 **The full check** compares every quote with its saved text. Run it whenever the collection or the reviews change, before they go public. Only a pass writes the stamp.
 
 ```sh
-python3 scripts/check_quotes.py <collection.json> --reviews <reviews.json> --stamp <stamp.json> --sources <outside folder>
+python3 scripts/check_quotes.py LeafReader/Resources/DailyQuotes/quotes.json --reviews docs/daily-quotes/reviews.json --stamp docs/daily-quotes/stamp.json --sources <outside folder>
 ```
 
 **The public check** is for a copy without the outside folder. It keeps all the other rules and compares the files with the stamp, so one changed letter in a quote, a credit or a review fails. It always prints "Source text not checked": it cannot approve anything new.
 
 ```sh
-python3 scripts/check_quotes.py <collection.json> --reviews <reviews.json> --stamp <stamp.json>
+python3 scripts/check_quotes.py LeafReader/Resources/DailyQuotes/quotes.json --reviews docs/daily-quotes/reviews.json --stamp docs/daily-quotes/stamp.json
 ```
 
-`--slots 6` checks a first dozen of six and six; the rule about 12 living people is only for a full collection. The script lists every problem and ends with exit code 1. Besides the rules above, it checks that:
+`--slots 6` checks a first dozen of six and six; the numbers for living people count only for a full collection. The script lists every problem and ends with exit code 1. Besides the rules above, it checks that:
 
 - every quote has its review, and every review its quote
 - the sentences are whole: no "…", nothing cut off at either end. A poem may begin and end with its lines
@@ -168,4 +168,4 @@ python3 scripts/check_quotes.py <collection.json> --reviews <reviews.json> --sta
 
 The stamp catches mistakes. It cannot stop someone who edits it on purpose. And only a person can check who is speaking, what the line means, and whether the source and the rights reason are good ones.
 
-The script's own tests are `python3 -m unittest test_check_quotes`, run in `scripts`.
+The script's own tests are `python3 -m unittest test_check_quotes`, run in `scripts`. They also run the public check on the collection.

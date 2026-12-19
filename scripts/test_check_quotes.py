@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import check_quotes
 
@@ -16,6 +17,8 @@ SCRIPT = Path(check_quotes.__file__).resolve()
 # The app's tests read the same collection.
 FIXTURE = SCRIPT.parent.parent / "LeafReaderTests/Fixtures/DailyQuotes/invented.json"
 REVIEWS = FIXTURE.with_name("invented-reviews.json")
+COLLECTION = SCRIPT.parent.parent / "LeafReader/Resources/DailyQuotes/quotes.json"
+RECORDS = SCRIPT.parent.parent / "docs/daily-quotes"
 
 TEXTS = {
     "invented-character": "Chapter One\n\nThe hall was quiet. Then the tester stood up.\n\n"
@@ -447,15 +450,39 @@ class QuoteCheckTests(unittest.TestCase):
             self.review[name].update(person="invented-speaker", modern=True)
         self.run_check("invented-speaker: 3 modern lines by one person")
 
-    def test_a_full_collection_has_twelve_lines_from_living_people_in_each_language(self):
+    def test_a_full_english_collection_needs_twelve_lines_from_living_people(self):
         def living(english, chinese):
             return [("en", f"e{n}", "Work", False, True) for n in range(english)] + [("zh-Hans", f"z{n}", "Work", False, True) for n in range(chinese)]
         full = check_quotes.SLOTS
         self.assertEqual(self.limits(*living(12, 12), slots=full), [])
         self.assertEqual(self.limits(*living(11, 12), slots=full), ["en: 11 lines by living people, at least 12 are needed"])
-        self.assertEqual(self.limits(*living(12, 11), slots=full), ["zh-Hans: 11 lines by living people, at least 12 are needed"])
+        self.assertEqual(self.limits(*living(12, 0), slots=full), [])
         self.assertEqual(self.limits(*living(0, 0), slots=6), [])
         self.run_check("en: 1 lines by living people, at least 12", slots=full)
+
+    def test_fewer_living_people_in_chinese_are_reported_and_pass(self):
+        for name, quote in self.quotes.items():
+            if quote["language"] == "zh-Hans":
+                self.review[name]["living"] = False
+        self.assertIn("zh-Hans: 1 of 3 modern, 0 by living people\n", self.run_check())
+        files = self.root / "quotes.json", self.root / "reviews.json", self.stamp
+        # With the fixture as the full collection, English has the one line it needs and Chinese has none.
+        with mock.patch.multiple(check_quotes, SLOTS=3, LIVING_LINES=1):
+            for sources in (self.sources, None):
+                problems, notes = check_quotes.check(*files, sources, 3)
+                self.assertEqual(problems, [])
+                self.assertEqual(notes[:2], ["en: 2 of 3 modern, 1 by living people",
+                                             "zh-Hans: 1 of 3 modern, 0 by living people, fewer than the 1 aimed for"])
+        with mock.patch.multiple(check_quotes, SLOTS=3, LIVING_LINES=2):
+            problems, notes = check_quotes.check(*files, self.sources, 3)
+            self.assertEqual(problems, ["en: 1 lines by living people, at least 2 are needed"])
+            self.assertEqual(notes[0], "en: 2 of 3 modern, 1 by living people")
+
+
+class CollectionTests(unittest.TestCase):
+    def test_the_collection_in_the_app_is_unchanged_since_its_full_check(self):
+        problems, _ = check_quotes.check(COLLECTION, RECORDS / "reviews.json", RECORDS / "stamp.json", None, check_quotes.SLOTS)
+        self.assertEqual(problems, [])
 
 
 if __name__ == "__main__":

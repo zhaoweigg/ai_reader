@@ -237,6 +237,7 @@
 		943BB46AB8ACEFAF05FD3A9B /* PortionAboutSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74E5D6FEBF0151E1761303BD /* PortionAboutSection.swift */; };
 		947743E6063F4E9D0D1D36CD /* PDFLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A2C9B67F8B3D6FC34ACF98 /* PDFLocator.swift */; };
 		94989906649C2E04E90425C6 /* AppleVoiceCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EC9000E9711E46C768A8470 /* AppleVoiceCatalog.swift */; };
+		94DDD664898BCB35C9303678 /* DailyQuotes in Resources */ = {isa = PBXBuildFile; fileRef = A041084B196C1CA6C4152CCA /* DailyQuotes */; };
 		95691553D7FAD0B425C26ED4 /* AISettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 179732FD32DBC3C27B76C687 /* AISettingsView.swift */; };
 		95B52494B6D59DBB1FEBCF54 /* HistoryWeekChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88447D64BBFF1BC5C48240AF /* HistoryWeekChart.swift */; };
 		965F9070210F18463495A4F4 /* ZLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27735E21F07ADCA25D2777AC /* ZLibraryStore.swift */; };
@@ -360,6 +361,7 @@
 		DE9CFAFB2132FCE7D1AF6F94 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B86E4210F6F3FA38C07BAAD9 /* LibraryStore.swift */; };
 		DF1AD3C549287F48F4095434 /* CustomCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C971E83EFF5217537A9A7790 /* CustomCoverTests.swift */; };
 		DF2541582776ED5FBC54EC0D /* PortionPlanEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 453A90876E8E2CB74411A589 /* PortionPlanEngineTests.swift */; };
+		E3589F1FC23FE17BB23C8F3C /* DailyQuoteBundleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50BB4229EA5A914D0A7AC82A /* DailyQuoteBundleTests.swift */; };
 		E3AAFA83D719A71F8B9B715B /* ReadingAgentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F54C849D003EAC52FC2783C /* ReadingAgentTests.swift */; };
 		E3E6CE0E54575E3788EAD902 /* BookReviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9FE6D0C6333D39E8685F587 /* BookReviewTests.swift */; };
 		E3F4F56DE50831533F0364B1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0F2283A85B21F154C06B04 /* SettingsView.swift */; };
@@ -544,6 +546,7 @@
 		50392EDF8C40A5515C242F50 /* RecapEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecapEngineTests.swift; sourceTree = "<group>"; };
 		50869D5C8AA90634D3F12C51 /* UITestBookReviewClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestBookReviewClient.swift; sourceTree = "<group>"; };
 		50A3443284839C8B3C74B4AC /* AgentTraceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentTraceViews.swift; sourceTree = "<group>"; };
+		50BB4229EA5A914D0A7AC82A /* DailyQuoteBundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyQuoteBundleTests.swift; sourceTree = "<group>"; };
 		51CD5AFAC8591375CBC31E21 /* TodaysPortionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodaysPortionUITests.swift; sourceTree = "<group>"; };
 		5379182798BE35415B53DC32 /* AskLeafCounterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskLeafCounterTests.swift; sourceTree = "<group>"; };
 		538B73434F4E1F1E22006677 /* FeatureGuideDoorsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureGuideDoorsUITests.swift; sourceTree = "<group>"; };
@@ -672,6 +675,7 @@
 		9CDF68CFEF92DB7595C448FE /* VoiceNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceNote.swift; sourceTree = "<group>"; };
 		9DA73C0DE46C9E8798222555 /* DailyQuotePick.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyQuotePick.swift; sourceTree = "<group>"; };
 		9E5DFC70D7E3DC28B29DC1FA /* PortionPlanSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortionPlanSection.swift; sourceTree = "<group>"; };
+		A041084B196C1CA6C4152CCA /* DailyQuotes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DailyQuotes; path = LeafReader/Resources/DailyQuotes; sourceTree = SOURCE_ROOT; };
 		A087D20657DAAB24ABCF99E5 /* ReaderInk.epub */ = {isa = PBXFileReference; path = ReaderInk.epub; sourceTree = "<group>"; };
 		A0F1276BE07371736D87B432 /* PortionRecordMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortionRecordMergeTests.swift; sourceTree = "<group>"; };
 		A103144146B190DDC514DA62 /* CompareBooksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompareBooksView.swift; sourceTree = "<group>"; };
@@ -1142,6 +1146,7 @@
 				BE809C17AA033084EFD3D517 /* ContinueReadingTests.swift */,
 				FF692720F788A51B9E30A19F /* CoverSearchTests.swift */,
 				C971E83EFF5217537A9A7790 /* CustomCoverTests.swift */,
+				50BB4229EA5A914D0A7AC82A /* DailyQuoteBundleTests.swift */,
 				D8B0AE6FFF4FA15D6FB7624A /* DailyQuoteCollectionTests.swift */,
 				9794A15CCB868F0CFB4B6C8D /* DailyQuotePickTests.swift */,
 				E125D118DCE4EC73F0FB4435 /* DiscoveryRequestTests.swift */,
@@ -1289,6 +1294,7 @@
 		B29F34C7B7DA275E5E34D6CA = {
 			isa = PBXGroup;
 			children = (
+				A041084B196C1CA6C4152CCA /* DailyQuotes */,
 				5E2328CFB45779A39164D91F /* FeatureGuide */,
 				74EAA1C4A96D5EA4ED60570B /* FeatureGuide */,
 				8BEDAE49739E86E86ABC4D4D /* Fixtures */,
@@ -1648,6 +1654,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9990D24CD222A8DE97366F3D /* Assets.xcassets in Resources */,
+				94DDD664898BCB35C9303678 /* DailyQuotes in Resources */,
 				2AA3925FAC5CAD58B89FD041 /* FeatureGuide in Resources */,
 				5751B522B548918EDB3E3329 /* Localizable.strings in Resources */,
 				3E8A60AE56403B893E6E0988 /* Places in Resources */,
@@ -1990,6 +1997,7 @@
 				6B8EF0E9AC43B8992E2933BD /* ContinueReadingTests.swift in Sources */,
 				2CB7489840AAC9F5B2FE56CD /* CoverSearchTests.swift in Sources */,
 				DF1AD3C549287F48F4095434 /* CustomCoverTests.swift in Sources */,
+				E3589F1FC23FE17BB23C8F3C /* DailyQuoteBundleTests.swift in Sources */,
 				B3799276B2BE48DECC532E3D /* DailyQuoteCollectionTests.swift in Sources */,
 				2565B0DC8FD1EF5A55F4D8D2 /* DailyQuotePickTests.swift in Sources */,
 				C6A24EA644FB4709B9A0D860 /* DiscoveryRequestTests.swift in Sources */,
