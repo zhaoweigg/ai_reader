@@ -179,6 +179,8 @@ struct SyncedSettings: Codable, Equatable {
         "audio.speed", "audio.speed.system",
         "ai.configuration", "zlibrary.origin", "zlibrary.feed", "zlibrary.searchOrder",
         "discover.lists",
+        // Quote of the day: the choice (`DailyQuoteChoice`). The quote itself follows from it and the date.
+        "library.dailyQuote",
         // Today's portion: the two reading estimates and Show pace. How often the estimate
         // was questioned, and the choice to pause Listen at a stop, stay on the device.
         "reading.pace.latin", "reading.pace.cjk", "reading.showPace"

@@ -1,6 +1,6 @@
 # Quotes of the day: the rules, the record and the check
 
-For the readers who find and check the quotes. Leaf carries the collection, but nothing in the app shows it yet.
+For the readers who find and check the quotes. Leaf shows one a day at the top of the Library. A quote has to fit there uncut: with who it is from, at most five lines in the smallest style on a 375-point screen. `DailyQuoteFitTests` measures every quote.
 
 Leaf has 183 numbered slots for English and 183 for Chinese. The date picks the slot ([DailyQuotePick.swift](../LeafReader/Models/DailyQuotePick.swift)), so the order you give the quotes is the order they are shown in.
 

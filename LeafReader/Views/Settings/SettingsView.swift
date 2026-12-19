@@ -19,6 +19,7 @@ struct SettingsView: View {
                 }.listRowBackground(theme.surface)
                 ReaderAppearanceControls()
                 Group {
+                    DailyQuoteSettingsSection()
                     Section("Sync") {
                         NavigationLink(value: FeatureGuideDestination.iCloud) {
                             LabeledContent { Text(sync.isConnected ? "On" : "Off") } label: { Label("iCloud", systemImage: "icloud") }

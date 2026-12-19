@@ -385,7 +385,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
                 // The Library's Reading places tile and the Settings row share an identifier.
                 let found = app.descendants(matching: .any).matching(identifier: control.accessibilityID)
                     .matching(NSPredicate(format: "label CONTAINS %@", control.shown)).firstMatch
-                if !found.waitForExistence(timeout: 2) || page == "SettingsView" { bring(found, app: app) }
+                if !found.waitForExistence(timeout: 2) || ["SettingsView", "DailyQuoteSettingsSection"].contains(page) { bring(found, app: app) }
                 XCTAssertTrue(found.exists, "\(page): \(control.accessibilityID) named \(control.shown)")
                 seen.append("\(control.entryID): \(page) / \(control.shown) (\(control.accessibilityID)) at \(found.frame)")
             }
@@ -397,8 +397,11 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 20), "The synced book has arrived")
         check("LibraryView", app)
         app.selectTab("Settings")
-        check("SettingsView", app)
+        check("SettingsView", app); check("DailyQuoteSettingsSection", app)
         app.selectTab("Library")
+        app.buttons["dailyQuote"].tap()
+        check("DailyQuoteDetails", app); check("DailyQuoteChoiceMenu", app)
+        app.buttons["closeDailyQuote"].tap()
         openSettingsRow("openICloudSync", app: app)
         check("FeatureGuideHelpButton", app)
         check("ICloudSyncView", app, only: ["syncNow", "syncStop"])

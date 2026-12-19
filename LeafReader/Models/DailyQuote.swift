@@ -155,7 +155,7 @@ extension DailyQuote.Edition {
         link = try container.decodeIfPresent(URL.self, forKey: .link)
         page = try container.optionalText(.page)
         time = try container.optionalText(.time)
-        // Leaf will open this link, so it has to be a web page.
+        // The link is for the people who check the quote; Leaf shows no link. It has to be a web page.
         guard link.map({ ["http", "https"].contains($0.scheme?.lowercased()) && $0.host != nil }) ?? true else {
             throw DecodingError.dataCorruptedError(forKey: .link, in: container, debugDescription: "Not a web link")
         }

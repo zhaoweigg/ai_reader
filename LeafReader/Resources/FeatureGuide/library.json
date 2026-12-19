@@ -126,6 +126,134 @@
       ]
     },
     {
+      "id": "library.daily-quote",
+      "area": "library",
+      "copy": {
+        "en": {
+          "title": "Quote of the day",
+          "summary": [
+            "A line from a book, poem, speech or interview stands at the top of the Library, with who it is from.",
+            "It changes at midnight. Tap it to see where it comes from."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "Library, at the top."
+            },
+            {
+              "label": "Choose a language, or turn it off",
+              "value": "Settings › Library › Quote of the day. Or tap the quote, then Show on Library. Touch and hold the quote to find Turn off."
+            },
+            {
+              "label": "Share it",
+              "value": "Tap the quote, then Share quote, or touch and hold it."
+            }
+          ],
+          "default": [
+            {
+              "label": "Both",
+              "value": "On from the start: English one day, Chinese the next."
+            },
+            {
+              "label": "Other choices",
+              "value": "English, 中文 or Off."
+            }
+          ],
+          "limits": [
+            {
+              "label": "Language",
+              "value": "A quote shows in the language it was written or said in. Leaf does not translate it."
+            },
+            {
+              "label": "The same for everyone",
+              "value": "The date chooses the quote, not your books. Each language has 183, so with one language a quote returns after about half a year, and with Both after about a year."
+            },
+            {
+              "label": "Large text",
+              "value": "When the whole quote does not fit, the Library shows “Today’s quote” and the name. Tap it to read the rest."
+            },
+            {
+              "label": "The greeting",
+              "value": "“A little room to read.” shows with Off, and on a day without a quote."
+            },
+            {
+              "label": "Open in your Library",
+              "value": "Shows for one clear match that is downloaded. A book that you do not have may offer Find in Discover. Speeches and interviews offer neither."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Share quote",
+              "value": "The quote and its credit go to the app you pick."
+            },
+            {
+              "label": "Find in Discover",
+              "value": "Only when you tap it: the title and author go to Z-Library, through your account if you are signed in."
+            },
+            {
+              "label": "Your own iCloud Drive",
+              "value": "Your choice, when iCloud sync is on. After you change it on one device, the others follow."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In the app",
+              "value": "The quotes are part of Leaf. Showing one, or its source, needs no connection and records nothing."
+            },
+            {
+              "label": "Your choice",
+              "value": "Saved on this device once you change it."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.81.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Quote of the day",
+        "Show on Library",
+        "Share quote",
+        "Turn off",
+        "Open in your Library",
+        "Find in Discover"
+      ],
+      "searchWords": {
+        "en": [
+          "quote",
+          "daily quote",
+          "quote of the day",
+          "quotation",
+          "saying",
+          "famous words",
+          "turn off the quote",
+          "top of the library"
+        ],
+        "zh-Hans": [
+          "每日名言",
+          "每日一句",
+          "名人名言",
+          "名言",
+          "名句",
+          "今日名言",
+          "语录",
+          "格言",
+          "分享名言",
+          "名言设置"
+        ]
+      },
+      "firstVersion": "1.81.0",
+      "related": [
+        "library.tiles",
+        "sync.items",
+        "overview.privacy",
+        "basics.languages"
+      ]
+    },
+    {
       "id": "library.tiles",
       "area": "library",
       "copy": {
@@ -138,7 +266,7 @@
           "where": [
             {
               "label": "Path",
-              "value": "Library, under the heading."
+              "value": "Library, under the quote of the day or the greeting."
             }
           ],
           "default": [
@@ -148,7 +276,7 @@
             },
             {
               "label": "Reading goal",
-              "value": "Appears when this year has a books goal and its Show on Library switch is on for this device."
+              "value": "Appears when this year has a books goal and the goal’s Show on Library switch is on for this device."
             }
           ],
           "limits": [
@@ -202,7 +330,8 @@
         "goals.books-progress",
         "places.library",
         "library.series",
-        "history.statistics"
+        "history.statistics",
+        "library.daily-quote"
       ]
     },
     {

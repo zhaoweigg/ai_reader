@@ -26,7 +26,7 @@
           "limits": [
             {
               "label": "Simplified Chinese",
-              "value": "The Series screens, the Library’s cover-size menu, the books goal’s tile and headings, some file and Listen messages, and some common buttons. The rest shows in English."
+              "value": "The Series screens, the quote of the day’s buttons and labels, the Library’s cover-size menu, the books goal’s tile and headings, some file and Listen messages, and some common buttons. The rest shows in English."
             },
             {
               "label": "Where I read",
@@ -35,6 +35,10 @@
             {
               "label": "Books",
               "value": "Can be in any language, whatever language Leaf is in."
+            },
+            {
+              "label": "Quote of the day",
+              "value": "English one day and Chinese the next, or only one of them. This is a choice of its own and does not follow the device’s language."
             },
             {
               "label": "Reading reminder",
@@ -59,6 +63,10 @@
             {
               "label": "1.63.0",
               "value": "Simplified Chinese for Series."
+            },
+            {
+              "label": "1.81.0",
+              "value": "Quotes of the day in English and Chinese."
             }
           ],
           "moreDetail": [
@@ -110,7 +118,8 @@
           "simplified",
           "traditional",
           "localisation",
-          "reminder language"
+          "reminder language",
+          "quote language"
         ],
         "zh-Hans": [
           "语言",
@@ -123,14 +132,16 @@
           "界面语言",
           "汉化",
           "提醒语言",
-          "设置中文"
+          "设置中文",
+          "名言语言"
         ]
       },
       "firstVersion": null,
       "related": [
         "settings.absent",
         "ask-leaf.prompts",
-        "reader.appearance"
+        "reader.appearance",
+        "library.daily-quote"
       ]
     },
     {

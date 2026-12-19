@@ -26,8 +26,8 @@ final class FeatureGuideBundleTests: XCTestCase {
 
     func testNewInLeafShowsTheLatestFeatures() throws {
         let new = try bundled().newEntries
-        XCTAssertEqual(new.map(\.id), ["settings.guide", "goals.reminder", "goals.weekly"])
-        XCTAssertEqual(new.map(\.english.title), ["Leaf guide", "Reminder", "Time each week"])
+        XCTAssertEqual(new.map(\.id), ["library.daily-quote", "settings.guide", "goals.reminder"])
+        XCTAssertEqual(new.map(\.english.title), ["Quote of the day", "Leaf guide", "Reminder"])
     }
 
     func testChineseWordsFindTheirFeature() throws {
@@ -68,7 +68,8 @@ final class FeatureGuideBundleTests: XCTestCase {
             ("怎么删书", "library.removing"), ("怎么删除书架上的书", "library.removing"), ("怎么删掉书签", "notes.bookmarks"),
             ("怎么删掉笔记", "notes.written"), ("怎么删掉高亮", "notes.highlights"), ("怎么删掉书里的笔记", "notes.written"),
             ("怎么删掉书中的高亮", "notes.highlights"), ("怎么删掉书上的书签", "notes.bookmarks"), ("怎么删掉对话", "ask-leaf.panel"),
-            ("怎么删掉书", "library.removing"), ("怎么删掉这本书", "library.removing"), ("听写语言", "ask-leaf.dictation"),
+            ("怎么删掉书", "library.removing"), ("怎么删掉这本书", "library.removing"), ("听写语言", "ask-leaf.dictation"), ("每日名言", "library.daily-quote"), ("每日一句", "library.daily-quote"),
+            ("名人名言", "library.daily-quote"), ("怎么关闭名言", "library.daily-quote"), ("名言", "library.daily-quote"),
         ] {
             XCTAssertEqual(search.results(for: query).first?.id, id, query)
         }

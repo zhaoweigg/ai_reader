@@ -365,6 +365,20 @@ final class ICloudSyncTests: XCTestCase {
         XCTAssertEqual(phone.defaults.string(forKey: "reader.theme"), "night", "An unchanged setting is not overwritten")
     }
 
+    /// Quote of the day starts on Both without saving it, so a new device takes over an Off chosen elsewhere.
+    func testAQuoteChoiceReachesADeviceWhereNobodyChose() async throws {
+        let key = DailyQuoteChoice.defaultsKey
+        let phone = try device(), tablet = try device()
+        phone.defaults.set(DailyQuoteChoice.off.rawValue, forKey: key)
+        await tablet.sync.syncNow(); await phone.sync.syncNow(); await tablet.sync.syncNow()
+        XCTAssertEqual(tablet.defaults.string(forKey: key), "off")
+        XCTAssertEqual(phone.defaults.string(forKey: key), "off")
+        try await Task.sleep(for: .milliseconds(20))
+        tablet.defaults.set(DailyQuoteChoice.both.rawValue, forKey: key)
+        await tablet.sync.syncNow(); await phone.sync.syncNow()
+        XCTAssertEqual(phone.defaults.string(forKey: key), "both", "A choice made by hand, the starting one too, is the newer one")
+    }
+
     /// Opening a book prepares Listen, which reads the speed. A device where nobody chose one must
     /// not offer 1× as its own, newer choice.
     func testADeviceWhereNobodyChoseAListenSpeedLeavesTheOthersAlone() async throws {

@@ -147,6 +147,10 @@ scripts/                       feature guide check, simulator lease, job runner,
 ThirdParty/                    pinned dependency manifest and local foliate-js changes
 ```
 
+## Quote of the day
+
+The top of the Library shows one short line a day, in its original words, with who it is from. The date alone picks it: 183 in English and 183 in Chinese, alternating with **Both**, and it changes at local midnight. A tap shows the source (where it stands, its date and the edition it was checked against), with **Share quote** and a way to the book when it is clear which book is meant. **Settings › Library › Quote of the day** offers Both, English, 中文 and Off; the choice syncs. With Off, and on a day without a quote, the greeting stands there at the same height. The quotes are in the app, in `DailyQuotes/quotes.json`: showing one sends nothing. The record format and the check are in [docs/daily-quotes.md](docs/daily-quotes.md).
+
 ## Reading a book
 
 ```mermaid
@@ -479,7 +483,7 @@ flowchart LR
         Lib["library.json<br/>positions · bookmarks · annotations<br/>series · verdicts · finished"]
         Chats["ChatHistory (SQLite)"]
         Plans["Today's portion plans · books goal"]
-        Prefs["Reading, voice, AI and Discover settings"]
+        Prefs["Reading, voice, AI, Discover and quote settings"]
         Books["Book files · covers · voice clips"]
     end
     subgraph Folder["iCloud Drive / Leaf"]
@@ -533,6 +537,7 @@ Leaf has no server. These are the services it contacts, when, and what each one 
 | A Discover book page opens; **About this book** does not do this | The New York Times, only with your own key, for books with an ISBN that are not Chinese | the first ISBN and the key |
 | **Find cover**, after you tap **Search online** | Open Library, 豆瓣 or 微信读书 | the ISBN or the title; Open Library may also get the author |
 | A cover picture loads | the picture's host: `images.penguinrandomhouse.com` (NYT and Indie, by ISBN), `covers.openlibrary.org`, `bookcover.yuewen.com`, `doubanio.com` and `douban.com`, `gutenberg.org` or its mirror `gutenberg.pglaf.org`, `mzstatic.com`, 微信读书's image hosts under `weread.qq.com`, `myqcloud.com`, `qqmail.com` and `qpic.cn`, and the hosts Z-Library names | the picture's address |
+| **Find in Discover** in the details of the quote of the day | Z-Library | the title and author of the book |
 | You download a book | Z-Library with your account, or Project Gutenberg | the book asked for |
 | You tap a link to a website in a PDF | that website, in your browser. In any other book the link does nothing | what your browser sends when it opens the address |
 | You connect an account or check a key | Z-Library's website, OpenAI's sign-in page, or the service the key is for | what you type on that page, or the key |
