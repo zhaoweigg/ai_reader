@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "reviews": {
+    "invented-character": {
+      "state": "approved",
+      "person": "invented-writer",
+      "living": false,
+      "modern": true,
+      "firstSaidIn": "en",
+      "source": "f8ef1764f1d36a07b5dd831c7231a86d0ef3c3e7d29e5bb5e260d175c666b842",
+      "changes": [["\n", " "]],
+      "rights": {"reason": "quotation", "note": "Invented for a test; nobody's words.", "conditions": []},
+      "approvals": [
+        {"reader": "first", "date": "2026-12-18", "quotation": {"exception": "Invented: none is needed for a line nobody wrote.", "market": "Invented: there is nothing to sell.", "short": true, "notTheHeart": true, "credited": true, "termsAllow": true, "noEndorsement": true}},
+        {"reader": "second", "date": "2026-12-19", "quotation": {"exception": "Invented: none is needed for a line nobody wrote.", "market": "Invented: there is nothing to sell.", "short": true, "notTheHeart": true, "credited": true, "termsAllow": true, "noEndorsement": true}}
+      ]
+    },
+    "invented-speech": {
+      "state": "approved",
+      "person": "invented-speaker",
+      "living": true,
+      "modern": true,
+      "firstSaidIn": "en",
+      "source": "8c72c60a0b6c13c382126d8084aca7407a81972073a3b1821d5514ed2dbb2e8d",
+      "rights": {"reason": "freeTerms", "note": "Invented for a test; nobody's words.", "conditions": [{"text": "Name the speaker and the event.", "met": true}]},
+      "approvals": [
+        {"reader": "first", "date": "2026-12-18"},
+        {"reader": "second", "date": "2026-12-19"}
+      ]
+    },
+    "invented-letter": {
+      "state": "approved",
+      "person": "invented-correspondent",
+      "living": false,
+      "modern": false,
+      "firstSaidIn": "en",
+      "source": "61526530bf8d869324b082d889ba366b4a02c77fee65567eab812d9632ecd264",
+      "rights": {"reason": "outOfCopyright", "note": "Invented for a test; nobody's words.", "conditions": []},
+      "approvals": [
+        {"reader": "first", "date": "2026-12-18"},
+        {"reader": "second", "date": "2026-12-19"}
+      ]
+    },
+    "invented-essay": {
+      "state": "approved",
+      "person": "xugou-zuozhe",
+      "living": false,
+      "modern": false,
+      "firstSaidIn": "zh",
+      "source": "479617430563c8a4778abe86a03dfaaa0b61c622d742a7b34678ee93e522b86f",
+      "changes": [["這", "这"], ["話", "话"], ["爲", "为"], ["測", "测"], ["試", "试"], ["編", "编"], ["沒", "没"], ["說", "说"], ["過", "过"]],
+      "rights": {"reason": "outOfCopyright", "note": "Invented for a test; nobody's words.", "conditions": []},
+      "approvals": [
+        {"reader": "first", "date": "2026-12-18"},
+        {"reader": "second", "date": "2026-12-19"}
+      ]
+    },
+    "invented-interview": {
+      "state": "approved",
+      "person": "xugou-keren",
+      "living": true,
+      "modern": true,
+      "firstSaidIn": "zh",
+      "source": "0249089abff236e78e08d0f903cf3cb4fcad8bf52cb8bc21becf78c137cdb9c7",
+      "rights": {"reason": "permission", "note": "Invented for a test; nobody's words.", "conditions": [{"text": "Name the station.", "met": true}]},
+      "approvals": [
+        {"reader": "first", "date": "2026-12-18"},
+        {"reader": "second", "date": "2026-12-19"}
+      ]
+    },
+    "invented-poem": {
+      "state": "approved",
+      "person": "xugou-shiren",
+      "living": false,
+      "modern": false,
+      "firstSaidIn": "zh",
+      "source": "678fce4564cf726e9e0be833cc5758c9a6becda25f7f4f766a564d5e80c7c9fe",
+      "changes": [["編", "编"], ["詩", "诗"], ["\n", ""], ["測", "测"], ["試", "试"]],
+      "rights": {"reason": "outOfCopyright", "note": "Invented for a test; nobody's words.", "conditions": []},
+      "approvals": [
+        {"reader": "first", "date": "2026-12-18"},
+        {"reader": "second", "date": "2026-12-19"}
+      ]
+    }
+  }
+}
