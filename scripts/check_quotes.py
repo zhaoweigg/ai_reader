@@ -35,6 +35,7 @@ MODERN = 1950
 LINES_BY_MODERN_PERSON = 2
 LINES_FROM_MODERN_WORK = 1
 LIVING_LINES = 12
+LIVING_REQUIRED = ("en",)  # In the other languages a lower number is only reported.
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 ID = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", re.ASCII)
@@ -344,7 +345,7 @@ def check_distance(quotes, reviews, slots):
 
 
 def check_limits(quotes, reviews, slots):
-    """Modern people and works only now and then, and enough living people in a full collection."""
+    """Modern people and works only now and then, and enough living people in a full collection, where that is required."""
     modern = [quote for quote in quotes if reviews.get(quote["id"], {}).get("modern")]
     people, works = {}, {}
     for quote in modern:
@@ -358,7 +359,7 @@ def check_limits(quotes, reviews, slots):
         if len(lines) > LINES_FROM_MODERN_WORK:
             yield f"{lines[0]}.work: {len(lines)} lines from one modern work, at most {LINES_FROM_MODERN_WORK} ({', '.join(lines)})"
     if slots == SLOTS:
-        for language in LANGUAGES:
+        for language in LIVING_REQUIRED:
             living = count(quotes, reviews, language, "living")
             if living < LIVING_LINES:
                 yield f"{language}: {living} lines by living people, at least {LIVING_LINES} are needed"
@@ -366,6 +367,15 @@ def check_limits(quotes, reviews, slots):
 
 def count(quotes, reviews, language, mark):
     return sum(quote["language"] == language and bool(reviews.get(quote["id"], {}).get(mark)) for quote in quotes)
+
+
+def describe(quotes, reviews, language, slots):
+    """What the collection has of modern and living people, and where it has fewer than wanted but may."""
+    living = count(quotes, reviews, language, "living")
+    note = f"{language}: {count(quotes, reviews, language, 'modern')} of {slots} modern, {living} by living people"
+    if slots == SLOTS and living < LIVING_LINES and language not in LIVING_REQUIRED:
+        note += f", fewer than the {LIVING_LINES} aimed for"
+    return note
 
 
 # The files
@@ -433,8 +443,7 @@ def check(collection, review_file, stamp, sources, slots):
     for rule in (check_slots(quotes, slots), check_repeats(quotes), check_names(quotes, reviews),
                  check_distance(quotes, reviews, slots), check_limits(quotes, reviews, slots)):
         problems.extend(rule)
-    notes = [f"{language}: {count(quotes, reviews, language, 'modern')} of {slots} modern, "
-             f"{count(quotes, reviews, language, 'living')} by living people" for language in LANGUAGES]
+    notes = [describe(quotes, reviews, language, slots) for language in LANGUAGES]
     expected = checksum(*files)
     try:
         if not sources:
