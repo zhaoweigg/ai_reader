@@ -8,7 +8,7 @@ import XCTest
 /// `PDFPictureReader`), so a failure here after an update of iOS means iOS does it another way now.
 @MainActor
 final class PDFPageLinesTests: XCTestCase {
-    @MainActor private struct Rig { let model: ReaderModel; let view: PDFView; let document: PDFDocument; let library: LibraryStore; let book: Book }
+    @MainActor private struct Rig { let model: ReaderModel; let view: PDFView; let document: PDFDocument; let library: LibraryStore; let book: Book; let url: URL }
     private var window: UIWindow?
     private static let paper = CGRect(x: 0, y: 0, width: 420, height: 595)
     private static let names = ["The sea wall", "A lamp still lit", "Two old boats", "The ferry stops", "Bread and salt", "The long sand", "Blue doors", "A quiet street",
@@ -46,15 +46,20 @@ final class PDFPageLinesTests: XCTestCase {
         try data.write(to: source)
         let book = try disk.prepareImport(source, existing: [])
         try disk.save([book])
-        let library = LibraryStore(root: root, seedSamples: false), model = ReaderModel(bookID: book.id, library: library, initialLocator: nil)
-        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 720)
-        window.rootViewController = UIHostingController(rootView: PDFBookSurface(model: model, url: disk.fileURL(book), theme: .day))
-        window.makeKeyAndVisible(); self.window = window
+        let library = LibraryStore(root: root, seedSamples: false)
         addTeardownBlock { @MainActor [weak self] in
-            self?.window?.isHidden = true; self?.window = nil
+            self?.close()
             try? FileManager.default.removeItem(at: root)
         }
+        return try await open(book, in: library, url: disk.fileURL(book), password: password)
+    }
+    private func close() { window?.isHidden = true; window?.rootViewController = nil; window = nil }
+    private func open(_ book: Book, in library: LibraryStore, url: URL, page: Int? = nil, password: String? = nil) async throws -> Rig {
+        let model = ReaderModel(bookID: book.id, library: library, initialLocator: page.map(PDFLocator.page))
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 720)
+        window.rootViewController = UIHostingController(rootView: PDFBookSurface(model: model, url: url, theme: .day))
+        window.makeKeyAndVisible(); self.window = window
         if let password {
             try await wait("the book asks for its password") { model.isLocked }
             model.unlockPDF("not this one"); XCTAssertTrue(model.isLocked); XCTAssertNotNil(model.pdfView?.document)
@@ -62,7 +67,7 @@ final class PDFPageLinesTests: XCTestCase {
         }
         try await wait("the book opens") { model.isReady && model.pdfView?.currentPage != nil }
         let view = try XCTUnwrap(model.pdfView)
-        return Rig(model: model, view: view, document: try XCTUnwrap(view.document), library: library, book: book)
+        return Rig(model: model, view: view, document: try XCTUnwrap(view.document), library: library, book: book, url: url)
     }
     private func wait(_ what: String, seconds: Double = 10, _ done: () -> Bool) async throws {
         let end = Date().addingTimeInterval(seconds)
@@ -146,6 +151,71 @@ final class PDFPageLinesTests: XCTestCase {
         XCTAssertNil((rig.view as? ReaderPDFView)?.pictureReader, "Nothing is changed for a book of scans")
         try await usePicture(rig, page: 0, "book of scans")
         try await usePicture(rig, page: 2, "book of scans")
+    }
+
+    private static func drawn(_ page: PDFPage) -> [String: [CGRect]] {
+        Dictionary(grouping: page.annotations.filter { $0.userName?.hasPrefix("Leaf:") == true }) { String($0.userName!.dropFirst(5)) }
+            .mapValues { $0.map { $0.bounds.integral } }
+    }
+    /// Saves a highlight of two lines, a note and a Mark of Listen on a picture, and opens the book again there.
+    private func saveAndReopen(_ pages: [Page], at index: Int) async throws {
+        let rig = try await open(Self.book(pages)), page = try await show(rig, page: index)
+        let lines = PlainPDF.prose(page: index + 1, lines: 12, width: 34)
+        try await wait("iOS reads the picture") { page.numberOfCharacters > 0 }
+        func selection(_ from: CGPoint, _ to: CGPoint) throws -> BookAnnotationSelection {
+            rig.view.setCurrentSelection(try XCTUnwrap(page.selection(from: from, to: to)), animate: false)
+            return try XCTUnwrap(rig.model.selectedAnnotationSelection())
+        }
+        func y(_ line: Int) -> CGFloat { 595 - 50 - CGFloat(line) * 30 - 10 }
+        let highlight = try selection(CGPoint(x: 41, y: y(3)), CGPoint(x: 200, y: y(4)))
+        XCTAssertTrue(highlight.text.hasPrefix(lines[3]), "\(highlight.text) is not from \(lines[3])")
+        try rig.model.saveAnnotation(highlight.annotation())
+        var note = try selection(CGPoint(x: 41, y: y(7)), CGPoint(x: 200, y: y(7))).annotation(); note.note = "By the sea"
+        try rig.model.saveAnnotation(note)
+        rig.view.clearSelection()
+        let found = try await rig.model.readAloudPassage(at: PDFLocator.position(page: index, offset: 0))
+        try await rig.model.markSpokenSentence(ReadAloudSpokenPosition(passage: XCTUnwrap(found), offset: 3))
+        let saved = try XCTUnwrap(rig.model.book?.annotations), before = Self.drawn(page)
+        XCTAssertEqual(saved.count, 3); XCTAssertEqual(Set(before.keys), Set(saved.map(\.id.uuidString)))
+
+        close()
+        let again = try await open(rig.book, in: rig.library, url: rig.url, page: index), same = try XCTUnwrap(again.document.page(at: index))
+        XCTAssertFalse(same === page)
+        let end = Date().addingTimeInterval(8)
+        while Self.drawn(same).count < 3, Date() < end { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(same.string, page.string, "iOS reads the same text in the picture again")
+        XCTAssertEqual(Self.drawn(same), before, "The highlight, the note and the Mark are drawn where they were")
+        XCTAssertEqual(again.model.book?.annotations, saved, "What is saved stays as it was")
+    }
+    func testHighlightsInABookOfPicturesAreDrawnAfterReopening() async throws { try await saveAndReopen([.picture, .picture, .picture], at: 1) }
+    func testHighlightsOnAPictureInABookWithTextAreDrawnAfterReopening() async throws { try await saveAndReopen([.contents, .photo, .picture, .contents], at: 2) }
+
+    /// Should iOS ever read a picture another way, nothing is drawn over other letters.
+    func testOnlyTheSavedLettersAreDrawnOnAPicture() async throws {
+        let rig = try await open(Self.book([.picture, .picture])), page = try await show(rig, page: 0)
+        let text = (page.string ?? "") as NSString, range = PDFAnnotationRange(page: 0, location: 4, length: 12)
+        let right = BookAnnotation(text: text.substring(with: NSRange(location: 4, length: 12)), locator: PDFLocator.page(0), chapter: "", fraction: 0, pdfRanges: [range])
+        let wrong = BookAnnotation(text: "other letters", locator: PDFLocator.page(0), chapter: "", fraction: 0, pdfRanges: [PDFAnnotationRange(page: 0, location: 40, length: 13)])
+        let beyond = BookAnnotation(text: "a longer page", locator: PDFLocator.page(0), chapter: "", fraction: 0, pdfRanges: [PDFAnnotationRange(page: 0, location: text.length - 5, length: 13)])
+        for saved in [right, wrong, beyond] { try rig.model.saveAnnotation(saved) }
+        let saved = rig.model.book?.annotations
+        XCTAssertEqual(saved?.count, 3); XCTAssertEqual(Array(Self.drawn(page).keys), [right.id.uuidString], "Also on a page that was read before")
+        close()
+        let again = try await open(rig.book, in: rig.library, url: rig.url, page: 0), same = try await show(again, page: 0)
+        XCTAssertEqual(Array(Self.drawn(same).keys), [right.id.uuidString])
+        XCTAssertEqual(again.model.book?.annotations, saved, "What is saved stays as it was")
+        XCTAssertNil(again.model.pictureWait, "The page is read: nothing is waited for")
+    }
+    func testAPictureIsWaitedForOnlyWhileItShows() async throws {
+        let first = try await open(Self.book([.picture, .picture, .picture, .picture, .picture, .photo]))
+        // A photo gets no text, so this one is never drawn.
+        try first.model.saveAnnotation(BookAnnotation(text: "harbor", locator: PDFLocator.page(5), chapter: "", fraction: 1, pdfRanges: [PDFAnnotationRange(page: 5, location: 0, length: 6)]))
+        for _ in 0..<30 { XCTAssertNil(first.model.pictureWait, "Nothing is saved on the pages that show"); try await Task.sleep(for: .milliseconds(50)) }
+        _ = try await show(first, page: 5); XCTAssertNotNil(first.model.pictureWait)
+        _ = try await show(first, page: 0); XCTAssertNil(first.model.pictureWait, "The page is left")
+        _ = try await show(first, page: 5); XCTAssertNotNil(first.model.pictureWait)
+        close()
+        try await wait("the book is closed") { first.model.pictureWait == nil }
     }
 
     /// An iOS on which the check says no: books open as iOS shows them by itself, at once after the first time.

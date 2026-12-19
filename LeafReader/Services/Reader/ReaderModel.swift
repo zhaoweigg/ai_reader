@@ -61,6 +61,9 @@ final class ReaderModel: NSObject, ObservableObject {
     private var renderedPDFAnnotations: [(PDFPage, PDFAnnotation)] = []
     private var renderedPDFPages: Set<Int> = []
     private var renderedPDFValues: [BookAnnotation] = []
+    /// Pages with something saved on them that had no text when it was to be drawn.
+    private var unreadPDFPages: Set<Int> = []
+    private(set) var pictureWait: Task<Void, Never>?
     @Published private(set) var reloadID = UUID()
     /// Today's portion: where the screen is against today's stop, and whether the foot
     /// margin is free for its label (ReaderModel+Portion.swift). Nil without a stop.
@@ -385,15 +388,23 @@ final class ReaderModel: NSObject, ObservableObject {
             let visible = pdfView.visiblePages.map { document.index(for: $0) }.filter { (0..<document.pageCount).contains($0) }
             let pages = Set(max(0, current - 1)...min(max(0, document.pageCount - 1), current + 1)).union(visible)
             let values = book?.annotations ?? []
-            guard pages != renderedPDFPages || values != renderedPDFValues else { return }
+            func isRead(_ index: Int) -> Bool { document.page(at: index)?.hasText == true }
+            defer { waitForPictures(on: unreadPDFPages.intersection(visible), in: pdfView, isRead: isRead) }
+            guard pages != renderedPDFPages || values != renderedPDFValues || unreadPDFPages.contains(where: isRead) else { return }
             renderedPDFPages = pages; renderedPDFValues = values
             for (page, annotation) in renderedPDFAnnotations { page.removeAnnotation(annotation) }
-            renderedPDFAnnotations = []
+            renderedPDFAnnotations = []; unreadPDFPages = []
             for saved in values where saved.valid {
                 // Avoid materializing annotated pages throughout a large PDF.
                 for range in saved.pdfRanges where pages.contains(range.page) {
-                    guard let page = document.page(at: range.page), range.location <= (page.string as NSString?)?.length ?? 0,
-                          range.length <= ((page.string as NSString?)?.length ?? 0) - range.location,
+                    guard let page = document.page(at: range.page) else { continue }
+                    guard page.hasText else {
+                        unreadPDFPages.insert(range.page); (pdfView as? ReaderPDFView)?.pictures.insert(range.page)
+                        continue
+                    }
+                    let text = (page.string ?? "") as NSString
+                    guard range.location <= text.length, range.length <= text.length - range.location,
+                          (pdfView as? ReaderPDFView)?.pictures.contains(range.page) != true || saved.reads(text, onPDFPage: range.page),
                           let selection = page.selection(for: NSRange(location: range.location, length: range.length)) else { continue }
                     for line in selection.selectionsByLine() {
                         let bounds = line.bounds(for: page)
@@ -407,6 +418,21 @@ final class ReaderModel: NSObject, ObservableObject {
                 }
             }
         } else { evaluate("setAnnotations", ["items": (book?.annotations ?? []).filter { $0.valid && $0.pdfRanges.isEmpty }.map(\.webPayload)]) }
+    }
+    /// iOS gives a page that is only a picture its text some time after the page shows, and says
+    /// nothing when it does. What is saved on such a page is drawn then. This looks only while the
+    /// page shows, and not at all when nothing is saved on it.
+    private func waitForPictures(on pages: Set<Int>, in view: PDFView, isRead: @escaping (Int) -> Bool) {
+        pictureWait?.cancel(); pictureWait = nil
+        guard !pages.isEmpty else { return }
+        pictureWait = Task { [weak self, weak view] in
+            repeat {
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                guard let self else { return }
+                guard let view, self.pdfView === view else { self.pictureWait = nil; return }
+            } while !pages.contains(where: isRead)
+            self?.synchronizeAnnotations()
+        }
     }
     func openPDFAnnotation(_ annotation: PDFAnnotation) {
         guard let name = annotation.userName, name.hasPrefix("Leaf:"), let id = UUID(uuidString: String(name.dropFirst(5))) else { return }
@@ -591,6 +617,7 @@ final class ReaderModel: NSObject, ObservableObject {
         if let pdfSelectionObserver { NotificationCenter.default.removeObserver(pdfSelectionObserver) }
         for (page, annotation) in renderedPDFAnnotations { page.removeAnnotation(annotation) }
         renderedPDFAnnotations = []; renderedPDFPages = []; renderedPDFValues = []
+        unreadPDFPages = []; pictureWait?.cancel(); pictureWait = nil
         pdfView = view
         (view as? ReaderPDFView)?.readingClearance = readingClearance
         applySpokenClearance()

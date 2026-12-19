@@ -17,11 +17,13 @@ import UIKit
     private var reading: Task<Void, Never>?
 
     /// Reads the pages that show and are only pictures. Each page is looked at once.
-    func look(at book: PDFView) {
+    func look(at book: ReaderPDFView) {
         guard reading == nil else { return }
         reading = Task { [weak self, weak book] in
             while !Task.isCancelled, let book, let page = self?.next(in: book) {
-                if !page.hasText { _ = await Self.read(page) }
+                guard !page.hasText else { continue }
+                if let index = book.document?.index(for: page) { book.pictures.insert(index) }
+                _ = await Self.read(page)
             }
             if !Task.isCancelled { self?.reading = nil }
         }

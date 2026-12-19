@@ -292,6 +292,32 @@ final class FeatureGuideUITests: XCTestCase {
         }
     }
 
+    func testGuideSaysWhatWorksInAScannedPDF() throws {
+        let app = try launch(shipped: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        for (query, id, title, text) in [
+            ("扫描件", "reader.pdf", "PDFs", "iOS recognizes the words soon after the page appears."),
+            ("scanned pdf", "listen.readable", "What can be listened to", "skip pages or say “End of book” too early"),
+            ("scanned pdf", "reader.formats", "Formats", "Scanned PDFs have limits; see PDFs."),
+            ("scanned pdf", "reader.search", "Search in the book", "so it can miss words"),
+            ("earlier mentions", "reader.mentions", "Earlier mentions", "Only the pages that have appeared since you opened the book."),
+            ("选中文字", "reader.selection", "Selecting text", "On a scanned PDF page, soon after the page appears."),
+            ("准备文本", "ask-leaf.prepared", "Book text prepared on the device", "Pages can be missing, even ones that have appeared."),
+        ] {
+            field.tap()
+            field.typeText(query + "\n")
+            let result = element("guide-result-\(id)", in: app)
+            scrollTo(result, in: app)
+            result.tap()
+            XCTAssertEqual(element("guide-entry-title", in: app).label, title)
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 5), id)
+            readThrough(id, in: app)
+            back(app)
+            element("guide-search-reset", in: app).tap()
+        }
+    }
+
     func testLinksGuideEntrySaysWhereAWebsiteOpens() throws {
         let app = try launch(shipped: true)
         enterGuide(app)

@@ -1745,6 +1745,10 @@
               "value": "A book in which you have never opened Ask Leaf on this device cannot be searched from another chat, or compared."
             },
             {
+              "label": "Scanned PDFs",
+              "value": "Pages can be missing, even ones that have appeared."
+            },
+            {
               "label": "After removing a book",
               "value": "Its prepared text is removed too."
             }

@@ -867,7 +867,7 @@
         "en": {
           "title": "What can be listened to",
           "summary": [
-            "Leaf can read text in EPUB, unprotected Kindle files, FB2, TXT, Markdown, HTML, RTF and PDFs with a text layer."
+            "Leaf can read text in EPUB, unprotected Kindle files, FB2, TXT, Markdown, HTML, RTF and PDFs with text. In a scanned PDF it reads pages that have appeared."
           ],
           "where": [
             {
@@ -884,7 +884,11 @@
           "limits": [
             {
               "label": "No text",
-              "value": "Comics and scanned PDFs cannot be read aloud: “There is no readable text here. Image-only pages cannot be read aloud.”"
+              "value": "Comics and pictures without words cannot be read aloud: “There is no readable text here. Image-only pages cannot be read aloud.”"
+            },
+            {
+              "label": "Scanned PDFs",
+              "value": "iOS recognizes the words on a page soon after it appears; then Listen can start there. It only knows the pages that have appeared since you opened the book, so it can skip pages or say “End of book” too early."
             },
             {
               "label": "Locked PDF",
@@ -915,6 +919,7 @@
           "pdf read aloud",
           "comic",
           "scanned",
+          "scanned pdf",
           "no readable text",
           "image only"
         ],
@@ -922,6 +927,7 @@
           "哪些书能听",
           "支持朗读",
           "扫描版",
+          "扫描件",
           "漫画",
           "没有文字",
           "无法朗读",

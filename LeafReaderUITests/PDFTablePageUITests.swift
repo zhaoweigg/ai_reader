@@ -172,6 +172,12 @@ final class PDFTablePageUITests: XCTestCase {
         app.buttons["audioPlayPause"].tap(); capture("\(what): Listen")
         app.buttons["stopListening"].tap()
         reopen(app, "\(what): after reopening")
+        XCTAssertEqual(offset(app), start, accuracy: 2, what)
+        point(44 + 8, 60 + 4 * 34 - 5, page: page, app).tap()
+        let quote = app.staticTexts["annotationQuote"]
+        XCTAssertTrue(quote.waitForExistence(timeout: 4), "\(what): the highlight is there again, and a tap opens it")
+        if quote.exists { XCTAssertEqual(quote.label, word, what) }
+        capture("\(what): the highlight opened")
     }
     @MainActor func testAPictureOfAPageInABookWithText() { usePicture(Self.pictures(with: true), page: 2, "Picture in a book with text") }
     @MainActor func testABookOfPictures() { usePicture(Self.pictures(with: false), page: 0, "Book of pictures") }
