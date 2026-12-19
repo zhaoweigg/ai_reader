@@ -57,6 +57,10 @@ To build and test from the command line, name a simulator you have (`xcrun simct
 xcodebuild -project LeafReader.xcodeproj -scheme LeafReader -destination 'platform=iOS Simulator,name=<simulator name>' -derivedDataPath build test CODE_SIGNING_ALLOWED=NO
 ```
 
+### The TestFlight flavour
+
+The `TestFlight` configuration builds the same app as Release under its own bundle ID, with the name **New Leaf**, so that it can sit beside the other Leaf on a phone. Archive it with `xcodebuild archive -configuration TestFlight`, then run `python3 scripts/check_testflight_archive.py <archive>`. The team, certificate and provisioning profile are not in the repository; they come in as `LEAF_TESTFLIGHT_TEAM` and `LEAF_TESTFLIGHT_PROFILE`, and without them signing fails. The bundle ID `com.weizhao.leafreader` stays with the Personal Team that signs Debug and Release: never build it for another team. [docs/testflight.md](docs/testflight.md) has the commands, the privacy manifest and the encryption answer.
+
 ## How Leaf is put together
 
 Four tabs sit on a handful of observable stores. Views never talk to the network or the file system directly: a store or session owns each concern, and the reader itself is a WebKit or PDFKit surface driven by a view model.
@@ -497,7 +501,7 @@ flowchart LR
     Blobs --> Other
 ```
 
-Every read and write goes through `NSFileCoordinator`, so iCloud never sees a half-written file and cloud-only files are downloaded before use. Concurrent edits on two devices are merged record by record; explicit removals win over stale copies. AI settings and quick prompts changed on another device take effect in the open app as soon as they sync. A voice note whose recording is neither on the device nor in the folder does not stop the rest; the iCloud screen names it.
+Every read and write goes through `NSFileCoordinator`, so iCloud never sees a half-written file and cloud-only files are downloaded before use. Concurrent edits on two devices are merged record by record; explicit removals win over stale copies. AI settings and quick prompts changed on another device take effect in the open app as soon as they sync. A voice note whose recording is neither on the device nor in the folder does not stop the rest; the iCloud screen names it. A library that could not be opened or saved, or that is new because its folder was deleted, never counts as books you removed: Leaf changes nothing in the folder in the first case, tries again in the second, and brings the books back in the third.
 
 API keys, sign-ins, reading history, the weekly goal and the reminder, where Listen stopped, unsent questions, pictures Ask Leaf drew, agent traces, search caches and the floating button's position stay per device. Where I read does not sync either; its recovery copy is described below.
 
@@ -599,4 +603,4 @@ Simulators run jobs in parallel under exclusive leases, one job per device; `scr
 
 [foliate-js](https://github.com/johnfactotum/foliate-js) (MIT), [zip.js](https://github.com/gildas-lormeau/zip.js) (BSD-3-Clause) and [fflate](https://github.com/101arrowz/fflate) (MIT) are vendored for offline use; the pinned commit, versions and checksums are in `ThirdParty/dependencies.json`, and Leaf's local changes to the paginator are listed in `ThirdParty/LOCAL_CHANGES.md`. The four bundled CJK typefaces ship under the SIL Open Font License with their license files next to them. Licenses are shown in Settings → Open-source acknowledgments.
 
-This is a personal, development-signed build, not an App Store submission.
+Leaf is a personal app and not on the App Store.

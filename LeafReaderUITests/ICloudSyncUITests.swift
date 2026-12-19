@@ -60,6 +60,30 @@ final class ICloudSyncUITests: XCTestCase {
         capture("iCloud - what syncs and what stays")
     }
 
+    /// A library that cannot be read is not an empty one: the screen says that nothing was synced, and why.
+    @MainActor func testTheICloudScreenSaysWhyALibraryThatCannotBeReadIsNotSynced() {
+        continueAfterFailure = false
+        for (language, words) in [("en", "Leaf could not open your library, so it did not sync. Nothing in iCloud Drive was changed. Close Leaf and open it again."),
+                                       ("zh-Hans", "Leaf 无法打开你的书库，因此没有同步。iCloud 云盘中的内容没有任何改动。请关闭 Leaf 后重新打开。")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--ui-testing", "-AppleLanguages", "(\(language))"]
+            app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_SYNC_FIXTURE": "1", "LEAF_UI_UNREADABLE_LIBRARY": "1",
+                                     "LEAF_UI_ZLIB_MOCK": "1", "LEAF_UI_CHAT_MOCK": "1"]
+            app.launch()
+            let alert = app.alerts["Library could not be loaded"]
+            XCTAssertTrue(alert.waitForExistence(timeout: 15))
+            alert.buttons.firstMatch.tap()
+            app.selectTab("Settings")
+            revealSettingsRow(app.buttons["openICloudSync"], app: app)
+            app.buttons["openICloudSync"].tap()
+            XCTAssertTrue(app.staticTexts["syncStatus"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts[words].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts["syncStatus"].label, "Couldn’t sync")
+            capture("iCloud - library not readable \(language)")
+            app.terminate()
+        }
+    }
+
     @MainActor func testStopSyncingMarksBooksNotDownloadedAndSaysHowToGetThemBack() {
         let app = launch()
         removalMessage("This removes the book, its files, voice recordings and portion plan from Leaf on your synced devices", shot: "Remove - syncing", app)

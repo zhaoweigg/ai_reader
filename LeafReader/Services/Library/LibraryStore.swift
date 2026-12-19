@@ -9,6 +9,11 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var importCount = 0
     private(set) var disk: LibraryDisk?
     private var canSave = false
+    /// False when the library file is there but could not be read: `books` is empty then, and
+    /// says nothing about which books the reader has.
+    var isLoaded: Bool { canSave }
+    /// This start made a new library, because there was none on the device.
+    private(set) var isNew = false
     private var saveTask: Task<Void, Never>?
     private let metadataLoader: (Book, URL) async throws -> BookMetadata
     private var metadataTasks: [UUID: Task<Void, Never>] = [:]
@@ -42,7 +47,7 @@ final class LibraryStore: ObservableObject {
                     try? Data().write(to: marker)
                 }
             } else {
-                canSave = true
+                canSave = true; isNew = true
                 if seedSamples { try installSamples(storage) }
                 try storage.save(books)
                 try? Data().write(to: storage.root.appendingPathComponent(".continue-reading-v1"))
@@ -327,9 +332,11 @@ final class LibraryStore: ObservableObject {
     }
     /// Replaces the library with the result of an iCloud merge. Books that were
     /// removed on another device lose their local files; new ones are listed
-    /// before their files are downloaded.
-    func adoptSynced(_ updated: [Book]) {
-        guard canSave, let disk, updated != books else { return }
+    /// before their files are downloaded. False when the result could not be saved; the
+    /// library is then as it was.
+    @discardableResult func adoptSynced(_ updated: [Book]) -> Bool {
+        guard canSave, let disk else { return false }
+        guard updated != books else { return true }
         saveTask?.cancel()
         let removed = books.filter { old in !updated.contains { $0.id == old.id } }
         let previousVoiceNotes = books.flatMap { $0.annotations.compactMap(\.voiceNote) }
@@ -339,7 +346,8 @@ final class LibraryStore: ObservableObject {
             removeUnreferencedVoiceNotes(from: previousVoiceNotes)
             for book in removed { metadataTasks.removeValue(forKey: book.id)?.cancel(); try? disk.removeFiles(book, lastCopy: isLastCopy(book)) }
             removeUnusedCustomCovers()
-        } catch { notice = LibraryNotice(title: "iCloud changes could not be saved", message: error.localizedDescription) }
+            return true
+        } catch { notice = LibraryNotice(title: "iCloud changes could not be saved", message: error.localizedDescription); return false }
     }
     /// Closing a book that was removed on another device while it was open here saves its
     /// listening position, and can save prepared text, once more; they go with the book.

@@ -68,6 +68,7 @@ struct LeafReaderApp: App {
                 syncFolder = UITestSyncFixture.seed(next: root)
                 defaults.set(false, forKey: ICloudSync.Keys.keepBooks)
             }
+            if UITesting.flag(.unreadableLibrary), let root, let disk = try? LibraryDisk(root: root) { try? Data("{".utf8).write(to: disk.manifest) }
             if UITesting.flag(.chatgptConnected) {
                 chatGPT = ChatGPTAccountStore.uiTestConnected(defaults: defaults, credentials: chatCredentials)
             }

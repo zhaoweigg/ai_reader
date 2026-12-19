@@ -110,6 +110,8 @@
 "Reconnect in Settings › iCloud to download this book. Your place, highlights and notes are kept." = "Reconnect in Settings › iCloud to download this book. Your place, highlights and notes are kept.";
 "The file of “%@” is missing" = "The file of “%@” is missing";
 "Leaf cannot find it on this device. If this book was in iCloud Drive, reconnect in Settings › iCloud to download it. Your place, highlights and notes are kept." = "Leaf cannot find it on this device. If this book was in iCloud Drive, reconnect in Settings › iCloud to download it. Your place, highlights and notes are kept.";
+"Leaf could not open your library, so it did not sync. Nothing in iCloud Drive was changed. Close Leaf and open it again." = "Leaf could not open your library, so it did not sync. Nothing in iCloud Drive was changed. Close Leaf and open it again.";
+"Leaf could not save your library, so what came from iCloud Drive was not added. What is on this device stays as it is. Check that the device has free space; Leaf tries again by itself." = "Leaf could not save your library, so what came from iCloud Drive was not added. What is on this device stays as it is. Check that the device has free space; Leaf tries again by itself.";
 
 /* Quote of the day */
 "quote.title" = "Quote of the day";

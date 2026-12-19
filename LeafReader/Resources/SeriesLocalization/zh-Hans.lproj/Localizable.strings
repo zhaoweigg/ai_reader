@@ -114,6 +114,8 @@
 "Reconnect in Settings › iCloud to download this book. Your place, highlights and notes are kept." = "请在“设置 › iCloud”中重新连接以下载这本书。你的阅读位置、高亮标记和笔记都会保留。";
 "The file of “%@” is missing" = "找不到“%@”的文件";
 "Leaf cannot find it on this device. If this book was in iCloud Drive, reconnect in Settings › iCloud to download it. Your place, highlights and notes are kept." = "Leaf 在此设备上找不到这本书的文件。如果它曾在 iCloud 云盘中，请在“设置 › iCloud”中重新连接以下载。你的阅读位置、高亮标记和笔记都会保留。";
+"Leaf could not open your library, so it did not sync. Nothing in iCloud Drive was changed. Close Leaf and open it again." = "Leaf 无法打开你的书库，因此没有同步。iCloud 云盘中的内容没有任何改动。请关闭 Leaf 后重新打开。";
+"Leaf could not save your library, so what came from iCloud Drive was not added. What is on this device stays as it is. Check that the device has free space; Leaf tries again by itself." = "Leaf 无法保存你的书库，因此没有添加来自 iCloud 云盘的内容。本设备上的内容保持不变。请检查设备是否有可用空间；Leaf 会自动重试。";
 "This book's file isn't on this device, so the passage can't be shown. Its recorded chapters and pages stay here." = "这本书的文件不在此设备上，无法显示该段落。已记录的章节和页码会保留。";
 "This PDF is locked" = "此 PDF 已锁定";
 "Open the book to enter its password." = "请打开这本书并输入密码。";
