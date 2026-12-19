@@ -1,7 +1,7 @@
 import Foundation
 
 /// One quote with its source, as `docs/daily-quotes.md` describes it. Text is in the quote's
-/// own language.
+/// own language. What the readers who checked it sign is kept apart, outside the app.
 ///
 /// Only what a credited line cannot do without is required. Anything else may be missing, and
 /// fields or kinds this version does not know are no reason to lose the quote. A field that is

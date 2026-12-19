@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "reviews": {
+    "invented-character": {
+      "person": "invented-writer",
+      "source": "f8ef1764f1d36a07b5dd831c7231a86d0ef3c3e7d29e5bb5e260d175c666b842",
+      "changes": [["\n", " "]],
+      "readers": [
+        {"name": "First test reader", "date": "2026-12-18"},
+        {"name": "Second test reader", "date": "2026-12-19"}
+      ],
+      "rights": "Invented for a test; nobody's words."
+    },
+    "invented-speech": {
+      "person": "invented-speaker",
+      "source": "8c72c60a0b6c13c382126d8084aca7407a81972073a3b1821d5514ed2dbb2e8d",
+      "readers": [
+        {"name": "First test reader", "date": "2026-12-18"},
+        {"name": "Second test reader", "date": "2026-12-19"}
+      ],
+      "rights": "Invented for a test; nobody's words."
+    },
+    "invented-letter": {
+      "person": "invented-correspondent",
+      "source": "61526530bf8d869324b082d889ba366b4a02c77fee65567eab812d9632ecd264",
+      "readers": [
+        {"name": "First test reader", "date": "2026-12-18"},
+        {"name": "Second test reader", "date": "2026-12-19"}
+      ],
+      "rights": "Invented for a test; nobody's words."
+    },
+    "invented-essay": {
+      "person": "xugou-zuozhe",
+      "source": "479617430563c8a4778abe86a03dfaaa0b61c622d742a7b34678ee93e522b86f",
+      "changes": [["這", "这"], ["話", "话"], ["爲", "为"], ["測", "测"], ["試", "试"], ["編", "编"], ["沒", "没"], ["說", "说"], ["過", "过"]],
+      "readers": [
+        {"name": "First test reader", "date": "2026-12-18"},
+        {"name": "Second test reader", "date": "2026-12-19"}
+      ],
+      "rights": "Invented for a test; nobody's words."
+    },
+    "invented-interview": {
+      "person": "xugou-keren",
+      "source": "0249089abff236e78e08d0f903cf3cb4fcad8bf52cb8bc21becf78c137cdb9c7",
+      "readers": [
+        {"name": "First test reader", "date": "2026-12-18"},
+        {"name": "Second test reader", "date": "2026-12-19"}
+      ],
+      "rights": "Invented for a test; nobody's words."
+    },
+    "invented-poem": {
+      "person": "xugou-shiren",
+      "source": "678fce4564cf726e9e0be833cc5758c9a6becda25f7f4f766a564d5e80c7c9fe",
+      "changes": [["編", "编"], ["詩", "诗"], ["\n", ""], ["測", "测"], ["試", "试"]],
+      "readers": [
+        {"name": "First test reader", "date": "2026-12-18"},
+        {"name": "Second test reader", "date": "2026-12-19"}
+      ],
+      "rights": "Invented for a test; nobody's words."
+    }
+  }
+}

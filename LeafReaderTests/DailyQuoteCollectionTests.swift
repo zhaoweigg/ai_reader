@@ -54,7 +54,7 @@ final class DailyQuoteCollectionTests: XCTestCase {
 
     func testACreditedLineNeedsNothingElse() throws {
         let quotes = try collection { record in
-            for name in ["kind", "place", "date", "edition", "check"] { record[name] = nil }
+            for name in ["kind", "place", "date", "edition"] { record[name] = nil }
         }
         let quote = try XCTUnwrap(quotes[pick(.english, 2)])
         XCTAssertEqual(quote.person.name, "Invented Speaker")
@@ -67,7 +67,7 @@ final class DailyQuoteCollectionTests: XCTestCase {
         let quotes = try collection { record in
             record["kind"] = "broadsheet"
             record["occasion"] = ["place": "Nowhere", "guests": 0]
-            record["person"] = ["id": "invented-speaker", "name": "Invented Speaker", "living": true] as [String: Any]
+            record["person"] = ["name": "Invented Speaker", "living": true] as [String: Any]
             record["date"] = ["means": "overheard", "year": 2024, "clock": "noon"] as [String: Any]
         }
         let quote = try XCTUnwrap(quotes[pick(.english, 2)])
@@ -84,7 +84,7 @@ final class DailyQuoteCollectionTests: XCTestCase {
             ("words are a number", { $0["words"] = 3 }),
             ("no ID", { $0["id"] = nil }),
             ("no person", { $0["person"] = nil }),
-            ("person without a name", { $0["person"] = ["id": "invented-speaker"] }),
+            ("person without a name", { $0["person"] = ["years": "1901–1980"] }),
             ("no work", { $0["work"] = nil }),
             ("unknown language", { $0["language"] = "fr" }),
             ("slot 0", { $0["slot"] = 0 }),

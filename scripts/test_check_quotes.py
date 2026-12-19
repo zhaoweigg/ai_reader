@@ -12,8 +12,9 @@ import unittest
 import check_quotes
 
 SCRIPT = Path(check_quotes.__file__).resolve()
-# The app's tests read the same file.
+# The app's tests read the same collection.
 FIXTURE = SCRIPT.parent.parent / "LeafReaderTests/Fixtures/DailyQuotes/invented.json"
+REVIEWS = FIXTURE.with_name("invented-reviews.json")
 
 TEXTS = {
     "invented-character": "Chapter One\n\nThe hall was quiet. Then the tester stood up.\n\n"
@@ -35,14 +36,20 @@ class QuoteCheckTests(unittest.TestCase):
         self.sources.mkdir()
         for name, text in TEXTS.items():
             (self.sources / f"{name}.txt").write_text(text, encoding="utf-8")
-        self.collection = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        self.quotes = {quote["id"]: quote for quote in self.collection["quotes"]}
+        self.load(json.loads(FIXTURE.read_text(encoding="utf-8")), json.loads(REVIEWS.read_text(encoding="utf-8")))
+
+    def load(self, collection, reviews):
+        self.collection, self.reviews = collection, reviews
+        self.quotes = {quote["id"]: quote for quote in collection["quotes"]}
+        self.review = reviews["reviews"]
 
     def run_check(self, *failures, slots=3, sources=None):
-        file = self.root / "quotes.json"
-        file.write_text(json.dumps(self.collection, ensure_ascii=False), encoding="utf-8")
-        result = subprocess.run([sys.executable, "-B", str(SCRIPT), str(file), "--sources", str(sources or self.sources),
-                                 "--slots", str(slots)], text=True, capture_output=True)
+        files = []
+        for name, value in (("quotes.json", self.collection), ("reviews.json", self.reviews)):
+            files.append(self.root / name)
+            files[-1].write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+        result = subprocess.run([sys.executable, "-B", str(SCRIPT), str(files[0]), "--reviews", str(files[1]), "--sources",
+                                 str(sources or self.sources), "--slots", str(slots)], text=True, capture_output=True)
         self.assertEqual(result.returncode, 1 if failures else 0, result.stdout + result.stderr)
         for failure in failures:
             self.assertIn(failure, result.stderr)
@@ -51,16 +58,15 @@ class QuoteCheckTests(unittest.TestCase):
     def save(self, name, text):
         """Change a saved text and its SHA-256 together, as a reader would."""
         (self.sources / f"{name}.txt").write_text(text, encoding="utf-8")
-        self.quotes[name]["check"]["source"] = hashlib.sha256(text.encode()).hexdigest()
+        self.review[name]["source"] = hashlib.sha256(text.encode()).hexdigest()
 
     def broken(self, failure, change, name="invented-speech"):
-        """One change to a good collection, the failure it must cause, and the collection put back."""
-        before = copy.deepcopy(self.collection)
-        change(self.quotes[name])
+        """One change to a quote and its review, the failure it must cause, and both put back."""
+        before = copy.deepcopy((self.collection, self.reviews))
+        change(self.quotes[name], self.review[name])
         with self.subTest(failure):
             self.run_check(f"{name}{failure}")
-        self.collection = before
-        self.quotes = {quote["id"]: quote for quote in self.collection["quotes"]}
+        self.load(*before)
 
     def test_accepts_the_shared_fixture(self):
         self.assertIn("6 match their saved texts and fill 3 slots", self.run_check())
@@ -76,43 +82,43 @@ class QuoteCheckTests(unittest.TestCase):
                     quote["words"] = words[:index] + other + words[index + 1:]
                     with self.subTest(name=name, index=index):
                         with self.assertRaises(ValueError):
-                            check_quotes.compare(quote, self.sources, name)
+                            check_quotes.compare(quote, self.review[name], self.sources, name)
             quote["words"] = words
         self.broken(".words: not in the saved text: character 4 is 'x' but the saved text has 'o'",
-                    lambda quote: quote.update(words=quote["words"].replace("Nobody", "Nobxdy")))
+                    lambda quote, review: quote.update(words=quote["words"].replace("Nobody", "Nobxdy")))
 
     def test_differences_of_case_space_and_punctuation_fail(self):
         for old, new in (("invented", "Invented"), (" line", "line"), ("from.", "from!"), ("speech this", "speech, this")):
-            self.broken(".words: not in the saved text", lambda quote: quote.update(words=quote["words"].replace(old, new)))
+            self.broken(".words: not in the saved text", lambda quote, review: quote.update(words=quote["words"].replace(old, new)))
 
     def test_only_the_listed_changes_are_allowed_one_by_one(self):
         essay = "invented-essay"
-        changes = self.quotes[essay]["check"]["changes"]
+        changes = self.review[essay]["changes"]
         self.broken(".words: not in the saved text: character 1 is '这' but the saved text has '這'",
-                    lambda quote: quote["check"].pop("changes"), essay)
-        self.broken(".words: not in the saved text", lambda quote: quote["check"].update(changes=changes[:-1]), essay)
-        self.broken(".words: not in the saved text", lambda quote: quote["check"].update(changes=changes[::-1]), essay)
-        self.broken(".words: not in the saved text: the listed change '人' to '入' is not needed", lambda quote: quote["check"].update(changes=[*changes, ["人", "入"]]), essay)
+                    lambda quote, review: review.pop("changes"), essay)
+        self.broken(".words: not in the saved text", lambda quote, review: review.update(changes=changes[:-1]), essay)
+        self.broken(".words: not in the saved text", lambda quote, review: review.update(changes=changes[::-1]), essay)
+        self.broken(".words: not in the saved text: the listed change '人' to '入' is not needed", lambda quote, review: review.update(changes=[*changes, ["人", "入"]]), essay)
 
     def test_a_change_is_one_character_and_never_drops_a_letter(self):
         for change in (["as", "is"], ["a", "bc"], ["a", "a"], ["", "a"], ["a"], "ab", ["a", 1]):
-            self.broken(".check.changes[0]: expected one character and the one it becomes",
-                        lambda quote: quote["check"].update(changes=[change]))
-        self.broken(".check.changes[0]: 'a' is a letter", lambda quote: quote["check"].update(changes=[["a", ""]]))
+            self.broken(".review.changes[0]: expected one character and the one it becomes",
+                        lambda quote, review: review.update(changes=[change]))
+        self.broken(".review.changes[0]: 'a' is a letter", lambda quote, review: review.update(changes=[["a", ""]]))
 
     def test_typesetting_marks_can_be_listed(self):
         self.save("invented-speech", "Nobody _ever_ gave the speech--this invented line comes from.[1]\n")
         self.quotes["invented-speech"]["words"] = "Nobody ever gave the speech—this invented line comes from."
-        self.quotes["invented-speech"]["check"]["changes"] = [["_", ""], ["_", ""], ["-", "—"], ["-", ""]]
+        self.review["invented-speech"]["changes"] = [["_", ""], ["_", ""], ["-", "—"], ["-", ""]]
         self.run_check()
 
     def test_a_cut_sentence_fails(self):
-        self.broken(".words: is cut short with dots", lambda quote: quote.update(words="Nobody ever gave the speech…"))
-        self.broken(".words: is cut short with dots", lambda quote: quote.update(words="Nobody ever . . . gave it."))
-        self.broken(".words: does not end like a whole sentence", lambda quote: quote.update(words="Nobody ever gave the speech"))
-        self.broken(".words: does not begin like a whole sentence", lambda quote: quote.update(words=quote["words"][7:]))
-        self.broken(".words: begins inside a sentence: the saved text has '，'", lambda quote: (
-            quote.update(words="没有人说过。"), quote["check"].update(changes=[["沒", "没"], ["說", "说"], ["過", "过"]])), "invented-essay")
+        self.broken(".words: is cut short with dots", lambda quote, review: quote.update(words="Nobody ever gave the speech…"))
+        self.broken(".words: is cut short with dots", lambda quote, review: quote.update(words="Nobody ever . . . gave it."))
+        self.broken(".words: does not end like a whole sentence", lambda quote, review: quote.update(words="Nobody ever gave the speech"))
+        self.broken(".words: does not begin like a whole sentence", lambda quote, review: quote.update(words=quote["words"][7:]))
+        self.broken(".words: begins inside a sentence: the saved text has '，'", lambda quote, review: (
+            quote.update(words="没有人说过。"), review.update(changes=[["沒", "没"], ["說", "说"], ["過", "过"]])), "invented-essay")
 
     def test_a_sentence_that_goes_on_in_the_saved_text_fails(self):
         words = self.quotes["invented-speech"]["words"]
@@ -125,76 +131,96 @@ class QuoteCheckTests(unittest.TestCase):
     def test_a_poem_may_take_whole_lines(self):
         poem = self.quotes["invented-poem"]
         poem.update(words="编出一行诗，")
-        poem["check"]["changes"] = [["編", "编"], ["詩", "诗"]]
+        self.review["invented-poem"]["changes"] = [["編", "编"], ["詩", "诗"]]
         self.run_check()
         poem.update(words="一行诗，")
-        poem["check"]["changes"] = [["詩", "诗"]]
+        self.review["invented-poem"]["changes"] = [["詩", "诗"]]
         self.run_check("invented-poem.words: begins inside a sentence")
 
     def test_words_have_their_language_and_no_hidden_characters(self):
-        self.broken(".words: is not in zh-Hans", lambda quote: quote.update(language="zh-Hans"))
-        self.broken(".words: is not in en", lambda quote: quote.update(language="en"), "invented-essay")
+        self.broken(".words: is not in zh-Hans", lambda quote, review: quote.update(language="zh-Hans"))
+        self.broken(".words: is not in en", lambda quote, review: quote.update(language="en"), "invented-essay")
         for words in (" Nobody spoke.", "Nobody  spoke.", "Nobody\u00a0spoke.", "Nobody\u200b spoke."):
-            self.broken(".words: has spaces or hidden characters", lambda quote: quote.update(words=words))
+            self.broken(".words: has spaces or hidden characters", lambda quote, review: quote.update(words=words))
 
     # The saved texts
 
     def test_a_changed_or_missing_saved_text_fails(self):
         file = self.sources / "invented-letter.txt"
         file.write_text(TEXTS["invented-letter"] + "One more line.\n", encoding="utf-8")
-        self.run_check("invented-letter.check.source: invented-letter.txt has changed")
+        self.run_check("invented-letter.review.source: invented-letter.txt has changed")
         file.unlink()
-        self.run_check("invented-letter.check.source: cannot read invented-letter.txt")
+        self.run_check("invented-letter.review.source: cannot read invented-letter.txt")
         self.run_check("no such folder of saved texts", sources=self.root / "nowhere")
 
     # The record
 
     def test_every_required_field_is_required(self):
-        required = ("id", "language", "slot", "words", "person", "work", "kind", "place", "date", "edition", "check")
+        required = ("id", "language", "slot", "words", "person", "work", "kind", "place", "date", "edition")
         for name in required[1:]:
-            self.broken(f": missing fields: {name}", lambda quote: quote.pop(name))
-        for part, names in {"person": ("id", "name"), "date": ("means", "year"), "edition": ("title", "link"),
-                            "check": ("source", "readers", "rights")}.items():
+            self.broken(f": missing fields: {name}", lambda quote, review: quote.pop(name))
+        for part, names in {"person": ("name",), "date": ("means", "year"), "edition": ("title", "link")}.items():
             for name in names:
-                self.broken(f".{part}: missing fields: {name}", lambda quote: quote[part].pop(name))
+                self.broken(f".{part}: missing fields: {name}", lambda quote, review: quote[part].pop(name))
+        for name in ("person", "source", "readers", "rights"):
+            self.broken(f".review: missing fields: {name}", lambda quote, review: review.pop(name))
         for name in ("title", "author"):
-            self.broken(f".book: missing fields: {name}", lambda quote: quote["book"].pop(name), "invented-character")
+            self.broken(f".book: missing fields: {name}", lambda quote, review: quote["book"].pop(name), "invented-character")
         del self.quotes["invented-speech"]["id"]
         self.run_check("quotes[1]: missing fields: id")
 
+    def test_the_collection_and_the_reviews_hold_the_same_ids(self):
+        review = self.review.pop("invented-speech")
+        self.run_check("invented-speech: has no review")
+        self.review["invented-speach"] = review
+        self.run_check("invented-speech: has no review", "invented-speach: has a review but is not in the collection")
+        del self.review["invented-speach"]
+        self.collection["quotes"].remove(self.quotes["invented-speech"])
+        self.review["invented-speech"] = review
+        self.run_check("invented-speech: has a review but is not in the collection")
+
+    def test_what_the_readers_sign_stays_out_of_the_collection(self):
+        for name in ("source", "changes", "readers", "rights"):
+            self.broken(f": unknown fields: {name}", lambda quote, review: quote.update({name: "Not for the app"}))
+        self.broken(".person: unknown fields: id", lambda quote, review: quote["person"].update(id="invented-speaker"))
+
     def test_blank_unknown_and_wrong_values_fail(self):
         for name in ("work", "place", "speaker", "meaning"):
-            self.broken(f".{name}: expected nonempty text", lambda quote: quote.update({name: " "}))
-        self.broken(": unknown fields: speeker", lambda quote: quote.update(speeker="A typing mistake"))
-        self.broken(".kind: expected one of", lambda quote: quote.update(kind="slogan"))
-        self.broken(".language: expected en or zh-Hans", lambda quote: quote.update(language="fr"))
-        self.broken(".slot: expected a whole number", lambda quote: quote.update(slot="2"))
-        self.broken(".person.years: expected nonempty text", lambda quote: quote["person"].update(years=""))
+            self.broken(f".{name}: expected nonempty text", lambda quote, review: quote.update({name: " "}))
+        self.broken(": unknown fields: speeker", lambda quote, review: quote.update(speeker="A typing mistake"))
+        self.broken(".kind: expected one of", lambda quote, review: quote.update(kind="slogan"))
+        self.broken(".language: expected en or zh-Hans", lambda quote, review: quote.update(language="fr"))
+        self.broken(".slot: expected a whole number", lambda quote, review: quote.update(slot="2"))
+        self.broken(".person.years: expected nonempty text", lambda quote, review: quote["person"].update(years=""))
         for link in ("nowhere", "file:///tmp/text", "https://", "https://example.com/a b"):
-            self.broken(".edition.link: expected the address of a web page", lambda quote: quote["edition"].update(link=link))
+            self.broken(".edition.link: expected the address of a web page", lambda quote, review: quote["edition"].update(link=link))
 
     def test_dates_must_exist_and_say_what_they_mean(self):
-        self.broken(".date.means: expected one of", lambda quote: quote["date"].update(means="sometime"))
-        self.broken(".date.year: there is no year 0", lambda quote: quote["date"].update(year=0))
-        self.broken(".date: day is out of range", lambda quote: quote["date"].update(month=2, day=30))
-        self.broken(".date.about: expected true or false", lambda quote: quote["date"].update(about="yes"))
-        self.broken(".date.day: a day needs its month", lambda quote: quote["date"].pop("month"))
+        self.broken(".date.means: expected one of", lambda quote, review: quote["date"].update(means="sometime"))
+        self.broken(".date.year: there is no year 0", lambda quote, review: quote["date"].update(year=0))
+        self.broken(".date: day is out of range", lambda quote, review: quote["date"].update(month=2, day=30))
+        self.broken(".date.about: expected true or false", lambda quote, review: quote["date"].update(about="yes"))
+        self.broken(".date.day: a day needs its month", lambda quote, review: quote["date"].pop("month"))
         self.quotes["invented-speech"]["date"] = {"means": "written", "year": -400, "about": True}
         self.run_check()
 
     def test_two_different_readers_with_dates_and_a_rights_note(self):
-        self.broken(".check.readers: expected two readers", lambda quote: quote["check"]["readers"].pop())
-        self.broken(".check.readers: the second reader must be someone else",
-                    lambda quote: quote["check"]["readers"][1].update(name=" FIRST test reader "))
-        self.broken(".check.readers[1].date: expected a real day", lambda quote: quote["check"]["readers"][1].update(date="2026-02-30"))
-        self.broken(".check.readers[0]: missing fields: date", lambda quote: quote["check"]["readers"][0].pop("date"))
-        self.broken(".check.rights: expected nonempty text", lambda quote: quote["check"].update(rights="  "))
+        self.broken(".review.readers: expected two readers", lambda quote, review: review["readers"].pop())
+        self.broken(".review.readers: the second reader must be someone else",
+                    lambda quote, review: review["readers"][1].update(name=" FIRST test reader "))
+        self.broken(".review.readers[1].date: expected a real day", lambda quote, review: review["readers"][1].update(date="2026-02-30"))
+        self.broken(".review.readers[0]: missing fields: date", lambda quote, review: review["readers"][0].pop("date"))
+        self.broken(".review.rights: expected nonempty text", lambda quote, review: review.update(rights="  "))
 
     def test_a_broken_file_fails(self):
-        good = self.collection
-        for value, failure in (({**good, "version": 2}, "version: expected 1"), ({"version": 1, "quotes": []}, "quotes: expected"),
-                               ([], "expected an object")):
-            self.collection = value
+        good = self.collection, self.reviews
+        quotes, reviews = good[0]["quotes"], good[1]["reviews"]
+        for files, failure in ((({"version": 2, "quotes": quotes}, good[1]), "quotes.json.version: expected 1"),
+                               (({"version": 1, "quotes": []}, good[1]), "quotes: expected a nonempty array"),
+                               (([], good[1]), "quotes.json: expected an object"),
+                               ((good[0], {"version": 2, "reviews": reviews}), "reviews.json.version: expected 1"),
+                               ((good[0], {"version": 1, "reviews": []}), "reviews: expected an object")):
+            self.collection, self.reviews = files
             self.run_check(failure)
 
     # The quotes together
@@ -213,13 +239,13 @@ class QuoteCheckTests(unittest.TestCase):
 
     def test_every_problem_is_listed_in_one_run(self):
         self.quotes["invented-speech"]["words"] = "Nobody ever gave this."
-        self.quotes["invented-essay"]["check"]["rights"] = ""
-        self.assertIn("3 problems", self.run_check("invented-speech.words", "invented-essay.check.rights", "zh-Hans: 1 of 3"))
+        self.review["invented-essay"]["rights"] = ""
+        self.assertIn("2 problems", self.run_check("invented-speech.words", "invented-essay.review.rights"))
 
     def distance(self, *places, slots=183):
-        quotes = [{"id": f"line-{index}", "language": language, "slot": slot, "person": {"id": "one-person", "name": name}}
+        quotes = [{"id": f"line-{index}", "language": language, "slot": slot, "person": {"name": name}}
                   for index, (language, slot, name) in enumerate(places)]
-        return list(check_quotes.check_distance(quotes, slots))
+        return list(check_quotes.check_distance(quotes, {quote["id"]: "one-person" for quote in quotes}, slots))
 
     def test_one_person_never_returns_within_14_days(self):
         en, zh = check_quotes.LANGUAGES
@@ -239,12 +265,12 @@ class QuoteCheckTests(unittest.TestCase):
         self.assertEqual(self.distance((en, 1, "A"), slots=3), [])
 
     def test_the_distance_rule_is_part_of_the_check(self):
-        self.quotes["invented-letter"]["person"] = copy.deepcopy(self.quotes["invented-speech"]["person"])
+        self.review["invented-letter"]["person"] = "invented-speaker"
         self.run_check("invented-speech and invented-letter are 1 apart in days with English")
 
     def test_one_name_has_one_person_id(self):
         self.quotes["invented-letter"]["person"]["name"] = self.quotes["invented-speech"]["person"]["name"]
-        self.run_check("invented-letter.person.id: Invented Speaker is already 'invented-speaker'")
+        self.run_check("invented-letter.review.person: Invented Speaker is already 'invented-speaker'")
 
 
 if __name__ == "__main__":

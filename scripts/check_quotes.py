@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Check Leaf's daily quotes against the saved texts they were found in.
 
-The format and the rules are in docs/daily-quotes.md. The saved texts stay outside this
-public repository. A quote passes only if it is in its text character for character, apart
-from the changes its own record lists. Who says it and what it means are for the two readers.
+The format and the rules are in docs/daily-quotes.md. The collection holds what Leaf shows;
+the reviews hold what the two readers sign, by the quote's permanent ID. The saved texts stay
+outside this public repository. A quote passes only if it is in its text character for character, apart
+from the changes its review lists. Who says it and what it means are for the two readers.
 """
 
 import argparse
@@ -84,7 +85,8 @@ def check_changes(value, field):
 
 
 def check_review(value, field):
-    keys(value, field, ("source", "readers", "rights"), ("changes",))
+    keys(value, field, ("person", "source", "readers", "rights"), ("changes",))
+    match(value["person"], ID, f"{field}.person")
     match(value["source"], SHA256, f"{field}.source")
     if "changes" in value:
         check_changes(value["changes"], f"{field}.changes")
@@ -101,7 +103,7 @@ def check_review(value, field):
 
 
 def check_fields(quote, field):
-    keys(quote, field, ("id", "language", "slot", "words", "person", "work", "kind", "place", "date", "edition", "check"),
+    keys(quote, field, ("id", "language", "slot", "words", "person", "work", "kind", "place", "date", "edition"),
          ("speaker", "meaning", "book"))
     match(quote["id"], ID, f"{field}.id")
     require(quote["language"] in LANGUAGES, f"{field}.language", f"expected {' or '.join(LANGUAGES)}")
@@ -109,8 +111,7 @@ def check_fields(quote, field):
     require(quote["kind"] in KINDS, f"{field}.kind", f"expected one of {', '.join(KINDS)}")
     check_words(quote["words"], quote["language"], quote["kind"], f"{field}.words")
     person = quote["person"]
-    keys(person, f"{field}.person", ("id", "name"), ("years",))
-    match(person["id"], ID, f"{field}.person.id")
+    keys(person, f"{field}.person", ("name",), ("years",))
     for name in person:
         string(person[name], f"{field}.person.{name}")
     for name in ("work", "place", "speaker", "meaning"):
@@ -128,7 +129,6 @@ def check_fields(quote, field):
         keys(quote["book"], f"{field}.book", ("title", "author"))
         for name, text in quote["book"].items():
             string(text, f"{field}.book.{name}")
-    check_review(quote["check"], f"{field}.check")
 
 
 # The words against the saved text
@@ -171,16 +171,16 @@ def check_whole(source, start, end, kind, field):
     require(rest[:1] not in tuple(END + "…") and not re.match("[A-Za-z]", after), field, "ends before its sentence does")
 
 
-def compare(quote, folder, field):
+def compare(quote, review, folder, field):
     path = folder / f"{quote['id']}.txt"
     try:
         raw = path.read_bytes()
         source = raw.decode("utf-8")
     except (OSError, UnicodeError) as exc:
-        raise ValueError(f"{field}.check.source: cannot read {path.name} in the folder of saved texts ({exc})") from exc
+        raise ValueError(f"{field}.review.source: cannot read {path.name} in the folder of saved texts ({exc})") from exc
     digest = hashlib.sha256(raw).hexdigest()
-    require(digest == quote["check"]["source"], f"{field}.check.source", f"{path.name} has changed; its SHA-256 is {digest}")
-    words, changes = quote["words"], quote["check"].get("changes", [])
+    require(digest == review["source"], f"{field}.review.source", f"{path.name} has changed; its SHA-256 is {digest}")
+    words, changes = quote["words"], review.get("changes", [])
     cut = None
     for start in range(len(source)):
         end, reason = follow(source, start, words, changes)
@@ -223,17 +223,17 @@ def check_repeats(quotes):
                 yield f"{quote['id']}.{label}: the same as in {first['language']} slot {first['slot']}"
 
 
-def check_names(quotes):
+def check_names(quotes, people):
     """The distance rule goes by person ID, so one person must not have two."""
     owners = {}
     for quote in quotes:
-        person = quote["person"]
-        owner = owners.setdefault(person["name"].strip().casefold(), person["id"])
-        if owner != person["id"]:
-            yield f"{quote['id']}.person.id: {person['name']} is already {owner!r}"
+        name, person = quote["person"]["name"], people.get(quote["id"])
+        owner = owners.setdefault(name.strip().casefold(), person) if person else None
+        if owner != person:
+            yield f"{quote['id']}.review.person: {name} is already {owner!r}"
 
 
-def check_distance(quotes, slots):
+def check_distance(quotes, people, slots):
     """No person twice within 14 days, round the end of the cycle too, for each choice a reader has."""
     choices = {
         "English": (slots, lambda quote: quote["slot"] - 1 if quote["language"] == "en" else None),
@@ -243,8 +243,8 @@ def check_distance(quotes, slots):
     for choice, (cycle, position) in choices.items():
         days = {}
         for quote in quotes:
-            if position(quote) is not None:
-                days.setdefault(quote["person"]["id"], []).append((position(quote), quote["id"]))
+            if quote["id"] in people and position(quote) is not None:
+                days.setdefault(people[quote["id"]], []).append((position(quote), quote["id"]))
         for person, shown in days.items():
             shown.sort()
             for (day, name), (later, other) in zip(shown, shown[1:] + [(shown[0][0] + cycle, shown[0][1])]):
@@ -252,41 +252,56 @@ def check_distance(quotes, slots):
                     yield f"{person}: {name} and {other} are {later - day} apart in days with {choice}; more than {DAYS_APART} are needed"
 
 
-def check(collection, sources, slots):
+def read_file(path, name):
+    record = read_json(path.read_bytes(), path.name)
+    keys(record, path.name, ("version", name))
+    require(type(record["version"]) is int and record["version"] == VERSION, f"{path.name}.version", f"expected {VERSION}")
+    return record[name]
+
+
+def check(collection, reviews, sources, slots):
     """Every problem found, so that one run is enough."""
-    if not sources.is_dir():
-        return [f"{sources}: no such folder of saved texts"], 0
     try:
-        record = read_json(collection.read_bytes(), collection.name)
-        keys(record, collection.name, ("version", "quotes"))
-        require(type(record["version"]) is int and record["version"] == VERSION, "version", f"expected {VERSION}")
-        records = array(record["quotes"], "quotes")
+        require(sources.is_dir(), str(sources), "no such folder of saved texts")
+        records = array(read_file(collection, "quotes"), "quotes")
+        reviewed = read_file(reviews, "reviews")
+        require(isinstance(reviewed, dict), "reviews", "expected an object with a review for each quote ID")
     except (OSError, ValueError) as exc:
         return [str(exc)], 0
-    problems, quotes = [], []
+    problems, quotes, people, names = [], [], {}, set()
     for index, quote in enumerate(records):
         name = quote.get("id") if isinstance(quote, dict) else None
-        field = name if isinstance(name, str) and ID.fullmatch(name) else f"quotes[{index}]"
+        named = isinstance(name, str) and ID.fullmatch(name)
+        field = name if named else f"quotes[{index}]"
+        if named:
+            names.add(name)
         try:
             check_fields(quote, field)
             quotes.append(quote)
-            compare(quote, sources, field)
+            require(name in reviewed, field, "has no review")
+            review = reviewed[name]
+            check_review(review, f"{field}.review")
+            people[name] = review["person"]
+            compare(quote, review, sources, field)
         except ValueError as exc:
             problems.append(str(exc))
-    for rule in (check_slots(quotes, slots), check_repeats(quotes), check_names(quotes), check_distance(quotes, slots)):
+    problems.extend(f"{name}: has a review but is not in the collection" for name in reviewed if name not in names)
+    for rule in (check_slots(quotes, slots), check_repeats(quotes), check_names(quotes, people),
+                 check_distance(quotes, people, slots)):
         problems.extend(rule)
     return problems, len(records)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("collection", type=Path, help="the JSON file of quotes")
+    parser.add_argument("collection", type=Path, help="the JSON file of quotes that Leaf shows")
+    parser.add_argument("--reviews", type=Path, required=True, help="the JSON file of what the readers sign")
     parser.add_argument("--sources", type=Path, required=True, help="folder of saved texts, one <id>.txt for each quote")
     parser.add_argument("--slots", type=int, default=SLOTS, help=f"slots in each language (default {SLOTS})")
     options = parser.parse_args()
     if options.slots < 1:
         parser.error("--slots must be 1 or more")
-    problems, count = check(options.collection, options.sources, options.slots)
+    problems, count = check(options.collection, options.reviews, options.sources, options.slots)
     for problem in problems:
         print(f"Quotes: {problem}", file=sys.stderr)
     if problems:
