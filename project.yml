@@ -51,8 +51,8 @@ targets:
       path: LeafReader/Info.plist
       properties:
         CFBundleDisplayName: $(LEAF_DISPLAY_NAME)
-        CFBundleShortVersionString: "1.83.0"
-        CFBundleVersion: "265"
+        CFBundleShortVersionString: "1.84.0"
+        CFBundleVersion: "266"
         # Only exempt encryption; docs/testflight.md says why.
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [audio]

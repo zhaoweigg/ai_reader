@@ -41,6 +41,22 @@ final class FeatureGuideBundleTests: XCTestCase {
         XCTAssertEqual(card.english.summary.first, wording.text("privacy"))
     }
 
+    /// Part 4: the map glides now; the entry says so, and "reading order" finds it first.
+    func testBookJourneyGuideSaysTheMapGlides() throws {
+        let catalog = try bundled()
+        let journey = try XCTUnwrap(catalog.entry(id: "places.journey"))
+        let search = try XCTUnwrap(FeatureGuideSearch.bundled)
+        XCTAssertEqual(search.results(for: "阅读顺序").first?.id, journey.id)
+        // "order" also names the Library's sort order, which ranks first in English.
+        XCTAssertTrue(search.results(for: "reading order").prefix(3).map(\.id).contains(journey.id))
+        for query in ["Book journey", "Play journey", "阅读旅程", "阅读足迹", "读书足迹"] {
+            XCTAssertTrue(search.results(for: query).map(\.id).contains(journey.id), query)
+        }
+        let map = try XCTUnwrap(journey.english.limits.first { $0.label == "The map" })
+        XCTAssertTrue(map.value.hasPrefix("Glides from city to city"), map.value)
+        XCTAssertFalse(map.value.contains("Stays still"))
+    }
+
     func testChineseWordsFindTheirFeature() throws {
         let catalog = try bundled()
         let search = try XCTUnwrap(FeatureGuideSearch.bundled)

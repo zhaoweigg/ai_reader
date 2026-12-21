@@ -245,3 +245,10 @@
 "journey.action.play" = "播放阅读旅程";
 "journey.action.playWhole" = "播放整本书的旅程";
 "journey.action.replay" = "重播阅读旅程";
+"journey.readingOrder" = "阅读顺序";
+"journey.totals.oneDay" = "1 天";
+"journey.totals.days %lld" = "%lld 天";
+"journey.totals.oneVisit" = "1 次";
+"journey.totals.visits %lld" = "%lld 次";
+"journey.totals.onePlace" = "1 个地点";
+"journey.totals.places %lld" = "%lld 个地点";

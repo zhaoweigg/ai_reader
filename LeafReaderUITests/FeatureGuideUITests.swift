@@ -337,6 +337,24 @@ final class FeatureGuideUITests: XCTestCase {
         }
     }
 
+    /// Book journey, part 4: "reading order" finds the entry, which says the map glides.
+    func testBookJourneyGuideSaysTheMapGlides() throws {
+        let app = try launch(shipped: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        field.tap()
+        field.typeText("阅读顺序\n")
+        let result = element("guide-result-places.journey", in: app)
+        scrollTo(result, in: app)
+        result.tap()
+        XCTAssertEqual(element("guide-entry-title", in: app).label, "Book journey")
+        let glide = app.descendants(matching: .staticText)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Glides from city to city")).firstMatch
+        scrollTo(glide, in: app)
+        XCTAssertTrue(glide.exists)
+        attachScreenshot("Book journey guide, the map glides")
+    }
+
     func testLinksGuideEntrySaysWhereAWebsiteOpens() throws {
         let app = try launch(shipped: true)
         enterGuide(app)

@@ -32,9 +32,24 @@ final class BookJourneyPlayer: ObservableObject {
     /// The timer ran out on the last frame.
     @Published private(set) var reachedEnd = false
     @Published private(set) var mapState: MapState
-    /// The area the map opens on, fitted once to every visible pin when Play starts. It changes
-    /// only when the pins themselves change (a hide, delete or restore).
+    /// The area the map shows, as MapKit reports it once a move settles. It opens on `overview`.
     @Published var camera: ReadingMapCamera?
+    /// Every visible pin, fitted once when Play starts. It changes only when the pins themselves
+    /// change (a hide, delete or restore).
+    @Published private(set) var overview: ReadingMapCamera?
+    /// What the position shows once every effect has settled: arcs, camera, glow and turning tiles.
+    @Published private(set) var scene = BookJourneyMotion.Scene()
+    /// What plays on the way to `scene`, only while the timer runs. Nil once it has settled or
+    /// anything interrupted it.
+    @Published private(set) var effect: BookJourneyMotion.Effect?
+    /// The last move asked of the map.
+    @Published private(set) var move: ReadingMapMove?
+    /// Where the map was last asked to look.
+    @Published private(set) var shownView: BookJourneyMotion.View = .overview
+    /// When the frame on the timer started, for the playback line.
+    @Published private(set) var frameStart: Date?
+    /// Glides made during the run, for the test probe.
+    @Published private(set) var glides = 0
     /// Maps made during the run, for the test probe: a book with no place makes none.
     @Published private(set) var mapsMade = 0
     /// Set when no visible visit is left: the screen closes.
@@ -42,6 +57,12 @@ final class BookJourneyPlayer: ObservableObject {
 
     private var timer: Task<Void, Never>?
     private var mapWait: Task<Void, Never>?
+    private var effectEnd: Task<Void, Never>?
+    /// MapKit has finished loading what it shows: a glide may start. A map still loading, or slow,
+    /// stays at the overview instead.
+    private var mapIdle = false
+    /// A test stands in for a slow network: the map never counts as idle.
+    private var mapSlow = false
     private let sleep: @Sendable (TimeInterval) async throws -> Void
 
     /// `manual`: start in manual mode. `sleep` waits on the timer; tests pass their own.
@@ -53,11 +74,14 @@ final class BookJourneyPlayer: ObservableObject {
         self.position = manual ? .step(0) : .frame(0)
         self.mapState = journey.hasPlaces ? .loading : .none
         self.camera = journey.hasPlaces ? Self.fit(journey) : nil
+        self.overview = camera
+        self.scene = BookJourneyMotion.scene(journey, at: position, calm: manual)
     }
 
     deinit {
         timer?.cancel()
         mapWait?.cancel()
+        effectEnd?.cancel()
     }
 
     // MARK: What shows
@@ -92,6 +116,11 @@ final class BookJourneyPlayer: ObservableObject {
         }
     }
     var isAtStart: Bool { counter.index == 1 }
+    /// How far through its time the frame on the timer is at `date`: 0…1, and 1 when not playing.
+    func frameFraction(at date: Date) -> Double {
+        guard isPlaying, let frameStart, let frame, frame.duration > 0 else { return 1 }
+        return min(1, max(0, date.timeIntervalSince(frameStart) / frame.duration))
+    }
     var isAtEnd: Bool { counter.index == counter.count }
 
     // MARK: Playing
@@ -102,6 +131,7 @@ final class BookJourneyPlayer: ObservableObject {
         if isManual || isStill {
             position = isManual ? .step(0) : .frame(0)
             isPlaying = false
+            show(arriving: false)
         } else {
             position = .frame(0)
             play()
@@ -114,14 +144,19 @@ final class BookJourneyPlayer: ObservableObject {
     /// Plays on from what shows, or from the start once the run is over. Not in manual mode.
     func play() {
         guard !isManual, !isStill, !journey.frames.isEmpty else { return }
+        // From the start, the first visit arrives; resuming does not replay what already showed.
+        var arriving = position == .frame(0) && !isPlaying
         if reachedEnd || (isStepping && isAtEnd) {
             reachedEnd = false
             position = .frame(0)
+            arriving = true
         } else if case .step(let index) = position {
             position = .frame(journey.frameIndex(ofStep: index) ?? 0)
+            arriving = false
         }
         isPlaying = true
         schedule()
+        show(arriving: arriving)
     }
 
     /// Stops the timer. Pausing on a group opens its first visit.
@@ -129,7 +164,9 @@ final class BookJourneyPlayer: ObservableObject {
         timer?.cancel()
         timer = nil
         isPlaying = false
+        frameStart = nil
         if let frame { position = .step(frame.firstStep) }
+        show(arriving: false)
     }
 
     func next() {
@@ -142,6 +179,7 @@ final class BookJourneyPlayer: ObservableObject {
             guard index + 1 < journey.steps.count else { return }
             position = .step(index + 1)
         }
+        show(arriving: false)
     }
 
     func previous() {
@@ -155,6 +193,7 @@ final class BookJourneyPlayer: ObservableObject {
             guard index > 0 else { return }
             position = .step(index - 1)
         }
+        show(arriving: false)
     }
 
     /// Reduce Motion, VoiceOver or an accessibility text size came on: the timer stops for good
@@ -168,17 +207,20 @@ final class BookJourneyPlayer: ObservableObject {
     /// The privacy cover came up (lock, another app, recording or mirroring): pause.
     func cover() { if isPlaying { pause() } }
 
-    /// Stops everything when the screen closes.
+    /// Stops everything when the screen closes: no effect may show after it.
     func stop() {
         timer?.cancel(); timer = nil
         mapWait?.cancel(); mapWait = nil
+        dropEffect()
         isPlaying = false
+        frameStart = nil
     }
 
     private func schedule() {
         timer?.cancel()
         guard let frame else { return }
         let duration = frame.duration
+        frameStart = Date()
         timer = Task { [weak self, sleep] in
             do { try await sleep(duration) } catch { return }
             self?.timerFired(frame: frame.id)
@@ -191,11 +233,59 @@ final class BookJourneyPlayer: ObservableObject {
         if index + 1 < journey.frames.count {
             position = .frame(index + 1)
             schedule()
+            show(arriving: true)
         } else {
             timer = nil
             isPlaying = false
             reachedEnd = true
+            frameStart = nil
         }
+    }
+
+    // MARK: Motion
+
+    /// The position changed. `arriving` (on the timer only) plays its effects on the way;
+    /// anything else, a pause, a step, Calm playback, a changed journal, shows the settled visit
+    /// at once and drops whatever was still playing.
+    private func show(arriving: Bool) {
+        dropEffect()
+        let calm = isManual
+        let scene = BookJourneyMotion.scene(journey, at: position, calm: calm)
+        self.scene = scene
+        let animate = arriving && isPlaying && !calm
+        let mapShown = journey.hasPlaces && mapState != .unavailable
+        let canGlide = mapShown && mapState == .ready && mapIdle && !mapSlow
+        // Not ready: the map stays at the overview for this frame. It never waits or zooms late.
+        var view = scene.view
+        if view != shownView, case .glide = view, !canGlide { view = .overview }
+        var glided = false
+        if view != shownView, let overview {
+            glided = animate && scene.travel && canGlide
+            let start = Date()
+            move = ReadingMapMove(camera: BookJourneyMotion.camera(view, journey: journey, overview: overview),
+                                  deadline: glided ? start.addingTimeInterval(BookJourneyMotion.glideLength) : nil)
+            shownView = view
+            if glided { glides += 1 }
+        }
+        guard animate else { return }
+        let beat = BookJourneyMotion.beat(travel: scene.travel)
+        let index: Int = { if case .frame(let index) = position { return index } else { return 0 } }()
+        let effect = BookJourneyMotion.Effect(start: Date(), beat: beat,
+                                              arc: mapShown ? scene.newest : nil,
+                                              glowPin: mapShown ? scene.glowPin : nil,
+                                              turning: scene.turning,
+                                              before: BookJourneyMotion.before(journey, frame: index))
+        self.effect = effect
+        effectEnd = Task { [weak self, sleep] in
+            do { try await sleep(beat.end) } catch { return }
+            guard let self, self.effect?.id == effect.id else { return }
+            self.effect = nil
+        }
+    }
+
+    private func dropEffect() {
+        effectEnd?.cancel(); effectEnd = nil
+        effect = nil
     }
 
     // MARK: The map
@@ -204,13 +294,21 @@ final class BookJourneyPlayer: ObservableObject {
     func mapEvent(_ event: ReadingMapCanvas.Event) {
         switch event {
         case .created: mapsMade += 1
-        case .loaded: if mapState == .loading { mapState = .ready; mapWait?.cancel() }
-        case .failed: if mapState != .none { mapState = .unavailable; mapWait?.cancel() }
+        case .loading: mapIdle = false
+        case .loaded:
+            mapIdle = true
+            if mapState == .loading { mapState = .ready; mapWait?.cancel() }
+        case .failed:
+            mapIdle = false
+            if mapState != .none { mapState = .unavailable; mapWait?.cancel() }
         }
     }
 
     /// The map is treated as unavailable from now on (a test stands in for being offline).
     func mapUnavailable() { if mapState != .none { mapState = .unavailable } }
+
+    /// The map loads but never finishes (a test stands in for a slow network): no glide starts.
+    func mapIsSlow() { mapSlow = true }
 
     private func waitForMap() {
         mapWait?.cancel()
@@ -261,8 +359,14 @@ final class BookJourneyPlayer: ObservableObject {
         if isPlaying { schedule() }
         if pinsChanged {
             camera = new.hasPlaces ? Self.fit(new) : nil
+            overview = camera
+            // Back to the new overview at once; `show` moves on from there.
+            if let camera { move = ReadingMapMove(camera: camera, deadline: nil) }
+            shownView = .overview
             if !new.hasPlaces { mapState = .none; mapWait?.cancel() }
         }
+        // Stale glows, arcs and turns go at once; the visit shows settled.
+        show(arriving: false)
     }
 }
 

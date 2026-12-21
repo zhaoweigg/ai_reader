@@ -103,6 +103,8 @@ enum UITestFlag: String, CaseIterable {
     case journeyManual = "LEAF_UI_JOURNEY_MANUAL"
     // Book journey: the map counts as unavailable at once, standing in for an offline phone
     case journeyMapFails = "LEAF_UI_JOURNEY_MAP_FAILS"
+    // Book journey: the map loads but never finishes, standing in for a slow network (no glide starts)
+    case journeyMapSlow = "LEAF_UI_JOURNEY_MAP_SLOW"
     // Reading statistics: Keep reading history is on from launch, the offer answered
     case historyOn = "LEAF_UI_HISTORY_ON"
     // Reading statistics: the reader shows what the clock was told and filed (ReadingClockProbe)

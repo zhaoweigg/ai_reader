@@ -33,6 +33,10 @@ struct ReadingMapView: View {
     /// A still map (Book journey): the area it opens on stays, with no controls, gestures or pin taps.
     var still = false
     var onEvent: ((ReadingMapCanvas.Event) -> Void)? = nil
+    /// Book journey: the moves it asks for, its reading-order arcs and the pin that warms.
+    var move: ReadingMapMove? = nil
+    var arcs: [ReadingMapArc] = []
+    var glow: ReadingMapGlow? = nil
     let onSelect: (String) -> Void
 
     @Environment(\.leafTheme) private var theme
@@ -45,7 +49,8 @@ struct ReadingMapView: View {
     init(pins: [ReadingMapPin], selectedID: String? = nil, initialViewport: ReadingMapViewport = .pins,
          language: OfflineMapLanguage = .preferred, pinsAtScale: ((Double) -> [ReadingMapPin])? = nil,
          savedCamera: Binding<ReadingMapCamera?>? = nil, still: Bool = false,
-         onEvent: ((ReadingMapCanvas.Event) -> Void)? = nil, onSelect: @escaping (String) -> Void) {
+         onEvent: ((ReadingMapCanvas.Event) -> Void)? = nil, move: ReadingMapMove? = nil, arcs: [ReadingMapArc] = [],
+         glow: ReadingMapGlow? = nil, onSelect: @escaping (String) -> Void) {
         self.pins = pins
         self.selectedID = selectedID
         self.initialViewport = initialViewport
@@ -54,6 +59,9 @@ struct ReadingMapView: View {
         self.savedCamera = savedCamera
         self.still = still
         self.onEvent = onEvent
+        self.move = move
+        self.arcs = arcs
+        self.glow = glow
         self.onSelect = onSelect
         let start = savedCamera?.wrappedValue ?? Self.startingCamera(initialViewport, pins: pins.filter(Self.isValid))
         _camera = State(initialValue: start)
@@ -85,7 +93,7 @@ struct ReadingMapView: View {
         ReadingMapTouchHost {
             ReadingMapCanvas(pins: shown, selectedID: selectedID, accent: UIColor(theme.accent), isDark: theme.isDark,
                              request: request, language: language, interactive: !still, onEvent: onEvent,
-                             onSelect: onSelect) { settled in
+                             arcs: arcs, glow: glow, onSelect: onSelect) { settled in
                 camera = settled
                 savedCamera?.wrappedValue = settled
             }
@@ -105,6 +113,9 @@ struct ReadingMapView: View {
             .onChange(of: geometry.size.width) { _, new in width = new } } }
         .onChange(of: validPins.map(\.id)) { _, _ in show(Self.startingCamera(initialViewport, pins: validPins), animated: false) }
         .onChange(of: initialViewport) { _, viewport in show(Self.startingCamera(viewport, pins: validPins), animated: false) }
+        .onChange(of: move) { _, move in
+            if let move { request = ReadingMapCanvas.Request(camera: move.camera, animated: move.deadline != nil, deadline: move.deadline) }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: language.text("Reading places map", "阅读地点地图", "閱讀地點地圖")))
         .accessibilityIdentifier("readingMap")
