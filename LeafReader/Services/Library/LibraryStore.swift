@@ -191,6 +191,7 @@ final class LibraryStore: ObservableObject {
             books = try UITestShelfFixture.library(books, count: count, disk: disk)
         }
         if UITesting.flag(.placesFixture) { books = try UITestPlacesFixture.books(books, disk: disk) }
+        if UITesting.flag(.journeyFixture) { books = try UITestJourneyFixture.books(books, disk: disk) }
         if UITestGoalFixture.fixture != nil { books = try UITestGoalFixture.books(books, disk: disk) }
         if UITesting.flag(.coverFixture) {
             let fixture = disk.root.appendingPathComponent("城南旧事.txt")

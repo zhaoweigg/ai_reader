@@ -134,6 +134,7 @@ struct LeafReaderApp: App {
         let journal = ReadingPlaceJournal(directory: ReadingPlaceJournal.directory(in: root))
         #if DEBUG
         if UITesting.flag(.placesFixture) { UITestPlacesFixture.seed(journal, books: libraryStore.books) }
+        if UITesting.flag(.journeyFixture) { UITestJourneyFixture.seed(journal, books: libraryStore.books) }
         #endif
         _places = StateObject(wrappedValue: journal)
         // Today's portion keeps its own records beside the library, outside Documents and backups.
