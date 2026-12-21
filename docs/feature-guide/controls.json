@@ -253,6 +253,42 @@
       "accessibilityID": "shareDailyQuote",
       "destination": null,
       "localizationKey": "quote.share"
+    },
+    {
+      "entryID": "places.journey",
+      "source": "LeafReader/Views/Places/BookJourneyActions.swift",
+      "page": "BookJourneyActions",
+      "label": "Play journey",
+      "accessibilityID": "playJourney",
+      "destination": null,
+      "localizationKey": "journey.action.play"
+    },
+    {
+      "entryID": "places.journey",
+      "source": "LeafReader/Views/Places/BookJourneyActions.swift",
+      "page": "BookJourneyActions",
+      "label": "Play whole journey",
+      "accessibilityID": "playJourney",
+      "destination": null,
+      "localizationKey": "journey.action.playWhole"
+    },
+    {
+      "entryID": "places.journey",
+      "source": "LeafReader/Views/Places/BookJourneyActions.swift",
+      "page": "BookJourneyActions",
+      "label": "Replay journey",
+      "accessibilityID": "playJourney",
+      "destination": null,
+      "localizationKey": "journey.action.replay"
+    },
+    {
+      "entryID": "places.journey",
+      "source": "LeafReader/Views/Places/BookJourneyView.swift",
+      "page": "BookJourneyPlayerView",
+      "label": "Book journey",
+      "accessibilityID": "bookJourney",
+      "destination": null,
+      "localizationKey": "journey.title"
     }
   ]
 }

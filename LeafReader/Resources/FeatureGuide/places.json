@@ -680,7 +680,114 @@
       "related": [
         "places.visit",
         "places.library",
-        "reader.controls"
+        "reader.controls",
+        "places.journey"
+      ]
+    },
+    {
+      "id": "places.journey",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Book journey",
+          "summary": [
+            "Replays one book’s visits in the order Where I read shows them: each place lights on the map while the chapters you read or listened to there fill in.",
+            "Nothing plays by itself, and watching changes nothing."
+          ],
+          "where": [
+            {
+              "label": "Path",
+              "value": "A book’s Where I read page › Play journey."
+            },
+            {
+              "label": "With a pin or chapter selected",
+              "value": "The button reads Play whole journey and still plays the whole book."
+            },
+            {
+              "label": "Again",
+              "value": "After it has played, the button reads Replay journey."
+            },
+            {
+              "label": "While it plays",
+              "value": "The Book journey screen has Previous, Pause and Next, with Done at the end. × closes it early and leaves the page as it was."
+            }
+          ],
+          "default": [
+            {
+              "label": "Pace",
+              "value": "Three seconds a visit. A book with many visits plays the middle in groups and takes at most 24 seconds; a book with one place or none, at most 10."
+            },
+            {
+              "label": "Reduce Motion, VoiceOver or the largest text sizes",
+              "value": "One visit per tap, with no timer. Pause does the same for any book."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The map",
+              "value": "Stays still, fitted once to all the book’s places. If it does not load within two seconds, the place names show instead."
+            },
+            {
+              "label": "No place recorded",
+              "value": "Shown with headphones or a book instead of a pin. A book with no places loads no map."
+            },
+            {
+              "label": "Hidden places",
+              "value": "Never shown. Hiding, deleting or renaming a place while it plays changes the journey at once."
+            },
+            {
+              "label": "Privacy cover",
+              "value": "Locking the phone, switching apps, or recording or mirroring the screen pauses it and hides it."
+            }
+          ],
+          "sent": [
+            {
+              "label": "Apple",
+              "value": "Sees the area a map shows while it loads."
+            }
+          ],
+          "kept": [
+            {
+              "label": "Nothing new",
+              "value": "Watching records no visit and changes no reading position, Listen, Finished, goal or portion."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.83.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Play journey",
+        "Play whole journey",
+        "Replay journey",
+        "Book journey"
+      ],
+      "searchWords": {
+        "en": [
+          "book journey",
+          "play journey",
+          "replay journey",
+          "watch my reading",
+          "journey"
+        ],
+        "zh-Hans": [
+          "阅读旅程",
+          "阅读足迹",
+          "读书足迹",
+          "播放阅读旅程",
+          "回放阅读"
+        ]
+      },
+      "firstVersion": "1.83.0",
+      "related": [
+        "places.book",
+        "places.share-card",
+        "places.no-place",
+        "places.privacy-cover"
       ]
     },
     {

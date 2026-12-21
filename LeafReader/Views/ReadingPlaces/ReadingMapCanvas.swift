@@ -17,8 +17,15 @@ struct ReadingMapCanvas: UIViewRepresentable {
     let isDark: Bool
     let request: Request
     let language: OfflineMapLanguage
+    /// False for a still map (Book journey): no panning, zooming or pin taps.
+    var interactive = true
+    /// What MapKit reports about loading the map, for a screen that must notice a map that
+    /// never arrives (Book journey).
+    var onEvent: ((Event) -> Void)? = nil
     let onSelect: (String) -> Void
     let onSettle: (ReadingMapCamera) -> Void
+
+    enum Event: Equatable { case created, loaded, failed }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -33,6 +40,8 @@ struct ReadingMapCanvas: UIViewRepresentable {
         map.pointOfInterestFilter = .excludingAll
         map.register(PinView.self, forAnnotationViewWithReuseIdentifier: PinView.reuse)
         map.accessibilityLabel = language.text("Map", "地图", "地圖")
+        let onEvent = onEvent
+        DispatchQueue.main.async { onEvent?(.created) }
         return map
     }
 
@@ -41,6 +50,7 @@ struct ReadingMapCanvas: UIViewRepresentable {
         coordinator.parent = self
         // Apple's standard light map for the light themes, its dark map for the dark ones.
         map.overrideUserInterfaceStyle = isDark ? .dark : .light
+        map.isUserInteractionEnabled = interactive
         coordinator.sync(pins, on: map)
         if coordinator.appliedRequest != request.id {
             coordinator.appliedRequest = request.id
@@ -118,6 +128,9 @@ struct ReadingMapCanvas: UIViewRepresentable {
         func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
             settle(map)
         }
+
+        func mapViewDidFinishLoadingMap(_ map: MKMapView) { parent?.onEvent?(.loaded) }
+        func mapViewDidFailLoadingMap(_ map: MKMapView, withError error: Error) { parent?.onEvent?(.failed) }
 
         func laidOut(_ map: MKMapView) {
             if let pending = pendingRequest, !map.bounds.isEmpty {

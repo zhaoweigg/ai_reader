@@ -97,6 +97,12 @@ enum UITestFlag: String, CaseIterable {
     // Book journey: five made-up books with visits for the player and the card (UITestJourneyFixture)
     case journeyFixture = "LEAF_UI_JOURNEY_FIXTURE"
     case journeyCardPrivacyFixture = "LEAF_UI_JOURNEY_CARD_PRIVACY_FIXTURE"
+    // Book journey: an invisible element reporting the player's position, timer, map and fitted area
+    case journeyProbe = "LEAF_UI_JOURNEY_PROBE"
+    // Book journey: the player starts in manual mode, standing in for Reduce Motion or VoiceOver
+    case journeyManual = "LEAF_UI_JOURNEY_MANUAL"
+    // Book journey: the map counts as unavailable at once, standing in for an offline phone
+    case journeyMapFails = "LEAF_UI_JOURNEY_MAP_FAILS"
     // Reading statistics: Keep reading history is on from launch, the offer answered
     case historyOn = "LEAF_UI_HISTORY_ON"
     // Reading statistics: the reader shows what the clock was told and filed (ReadingClockProbe)
@@ -193,6 +199,10 @@ enum UITestValue: String, CaseIterable {
     case readingMapLanguage = "LEAF_UI_READING_MAP_LANGUAGE"
     // Where I read: "zh" names the fixture's places in Chinese
     case placesLanguage = "LEAF_UI_PLACES_LANGUAGE"
+    // Book journey: what happens during play, as "seconds:action" items separated by commas
+    // (UITestJourneyPlayback): hide:<area>, show:<area>, rename:<area>:<name>, delete:<visit number>,
+    // manual (VoiceOver comes on), cover (the screen is shared), deactivate
+    case journeyDuringPlay = "LEAF_UI_JOURNEY_DURING_PLAY"
     // Quote of the day: a whole collection as JSON or "none", and the local time at launch (DailyQuotes)
     case dailyQuotes = "LEAF_UI_DAILY_QUOTES"
     case dailyQuoteClock = "LEAF_UI_DAILY_QUOTE_CLOCK"
