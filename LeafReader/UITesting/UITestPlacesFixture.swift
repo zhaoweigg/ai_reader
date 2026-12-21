@@ -275,7 +275,7 @@ enum UITestPlacesFixture {
     /// A paragraph is the body's child after the heading, and holds one text node.
     private static func path(_ place: (chapter: Int, paragraph: Int)) -> String { "/6/\((place.chapter + 1) * 2)!/4/\((place.paragraph + 2) * 2)" }
     static func locator(at fraction: Double) -> String { "epubcfi(\(path(place(at: fraction)))/1:0)" }
-    private static func range(_ from: Double, _ to: Double) -> VisitRange {
+    static func range(_ from: Double, _ to: Double) -> VisitRange {
         // A stretch that stops where the next chapter starts ends in the chapter before.
         let first = place(at: from).chapter, last = place(at: max(from, to - 0.000_01)).chapter
         return VisitRange(start: locator(at: from), end: locator(at: to), startFraction: from, endFraction: to,
@@ -287,7 +287,7 @@ enum UITestPlacesFixture {
         return BookAnnotation(text: text, locator: "epubcfi(\(path(spot)),/1:0,/1:\((text as NSString).length))",
                               chapter: outline[spot.chapter].label, fraction: fraction, color: color)
     }
-    private static func nightFerryEPUB(title: String) -> Data {
+    static func nightFerryEPUB(title: String) -> Data {
         let items = chapterFiles.indices.map { "<item id=\"c\($0 + 1)\" href=\"chapter\($0 + 1).xhtml\" media-type=\"application/xhtml+xml\"/>" }.joined()
         let spine = chapterFiles.indices.map { "<itemref idref=\"c\($0 + 1)\"/>" }.joined()
         let contents = chapterFiles.indices.map { "<li><a href=\"chapter\($0 + 1).xhtml\">Chapter \($0 + 1)</a></li>" }.joined()
@@ -337,7 +337,7 @@ enum UITestPlacesFixture {
 
     // MARK: A stored (uncompressed) ZIP, which is all an EPUB needs
 
-    private static func zip(_ files: [(name: String, data: Data)]) -> Data {
+    static func zip(_ files: [(name: String, data: Data)]) -> Data {
         var archive = Data(), directory = Data()
         func append(_ value: UInt32, bytes: Int, to data: inout Data) {
             for shift in 0..<bytes { data.append(UInt8(truncatingIfNeeded: value >> (8 * UInt32(shift)))) }

@@ -43,6 +43,9 @@ struct BookPlaces: Equatable {
         let range: String
         /// The range alone, for the detail: "31–35%" or "pp. 48–51".
         var shortRange = ""
+        /// The chapters in the book's own words and in full: "Chapter 2 – Chapter 3",
+        /// "老槐树 – 去看海". Nil for a PDF, and for a book whose outline names nothing.
+        var chapterNames: String? = nil
         /// The reader's own name for the visit: "Train to Osaka".
         var label: String? = nil
         /// Where the visit began, for Preview and Read from here.

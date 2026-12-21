@@ -84,7 +84,7 @@ extension BookPlaces {
             return Visit(id: visit.id.uuidString, day: date(visit.day), order: visit.order, mode: mode(visit.mode),
                          placeID: area(visit).flatMap { pinOfArea[$0.id] }, areaTitle: area(visit)?.title,
                          areaPrecision: area(visit).map { precisionWord($0.precision) }, unit: first, lastUnit: last,
-                         chapterLabel: label, range: chapters.map { "\($0), \(percent)" } ?? percent, shortRange: percent,
+                         chapterLabel: label, range: chapters.map { "\($0), \(percent)" } ?? percent, shortRange: percent, chapterNames: chapters,
                          label: visit.label, locator: range.start, highlightIDs: book?.highlightsHere([visit]) ?? visit.highlightIDs, finishedHere: visit.finishedHere)
         }
         let labels = top.isEmpty ? [String(localized: "Whole book")] : top.map(\.label)
