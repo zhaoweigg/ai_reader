@@ -144,14 +144,15 @@ final class BookJourneyPlaybackUITests: XCTestCase {
                     XCTAssertEqual(state["stage"], "unplaced-listened", "Headphones instead of the map")
                     XCTAssertTrue(app.descendants(matching: .any)["journeyTile-4"].label.contains("2 visits"))
                 case 3: XCTAssertTrue(words.contains("Hotel, Kyoto, Japan. Chapter 5"), words)
-                default: XCTAssertTrue(words.hasSuffix("Chapter 9, 60 to 64 percent. Last recorded."), words)
+                // The totals come with the last visit (part 4).
+                default: XCTAssertTrue(words.hasSuffix("Chapter 9, 60 to 64 percent. Last recorded. 5 days, 5 visits, 2 places."), words)
                 }
                 if round == 1 { capture("Night Ferry frame \(frame + 1)") }
             }
             XCTAssertEqual(lit[1], lit[3], "The café and the hotel light the same Kyoto pin")
             XCTAssertEqual(lit[2], "", "No place recorded lights no pin")
             XCTAssertNotEqual(lit[0], lit[1])
-            XCTAssertEqual(Set(cameras).count, 1, "The same fitted area in every mapped frame: \(cameras)")
+            XCTAssertEqual(Set(cameras).count, 1, "The same overview in every mapped frame: \(cameras)")
             waitFor("end", "1", app, timeout: 6)
             let seconds = Date().timeIntervalSince(started)
             XCTAssertGreaterThan(seconds, 13); XCTAssertLessThan(seconds, 19, "Five visits in about 15 s")
@@ -274,7 +275,8 @@ final class BookJourneyPlaybackUITests: XCTestCase {
         capture("17 Long book, a group at night")
         waitFor("end", "1", app, timeout: 26)
         XCTAssertLessThanOrEqual(Date().timeIntervalSince(started), 27, "At most 24 s of frames")
-        XCTAssertTrue(caption(app).hasSuffix("Finished here."), caption(app))
+        XCTAssertTrue(caption(app).contains("Finished here."), caption(app))
+        XCTAssertTrue(caption(app).hasSuffix("100 visits, 2 places."), caption(app))
 
         // Pausing on a group opens its first visit.
         app.buttons["journeyPlayPause"].tap()
@@ -362,5 +364,189 @@ final class BookJourneyPlaybackUITests: XCTestCase {
         capture("07 One place at night, Chinese")
         app.buttons["journeyClose"].tap()
         XCTAssertEqual(app.buttons["playJourney"].label, "重播阅读旅程")
+    }
+
+    // MARK: Part 4: fancier playback
+
+    /// Pin titles of the arcs drawn so far, as the probe reports them.
+    @MainActor private func arcs(_ app: XCUIApplication) -> String { probe(app)["arcs"] ?? "?" }
+    @MainActor private func tile(_ number: Int, _ app: XCUIApplication) -> String {
+        app.descendants(matching: .any)["journeyTile-\(number)"].firstMatch.label
+    }
+
+    /// Night Ferry in Paper, then Night: the glide to Kyoto draws Tokyo → Kyoto, the listening
+    /// resets the camera behind its panel, the hotel returns to Kyoto with no new arc, and the
+    /// last visit draws Kyoto → Tokyo, pulls back to every pin and shows the totals. Chapter 4
+    /// reads solid, then striped with 2×, then solid with 2×; chapters 6–8 never fill. A frame
+    /// series of the run is kept for comparison with the reference clip.
+    @MainActor func testNightFerryGlidesDrawsTwoArcsAndEndsOnTheTotals() {
+        continueAfterFailure = false
+        for theme in ["paper", "night"] {
+            let app = launch(theme: theme)
+            openWhereIRead("Night Ferry", featured: true, app)
+            play(app, label: "Play journey")
+            var states: [[String: String]] = []
+            var series = 0
+            let started = Date()
+            // A frame series through the whole run, about every half second.
+            while Date().timeIntervalSince(started) < 15.5 {
+                let state = probe(app)
+                let elapsed = String(format: "%05.2f", Date().timeIntervalSince(started))
+                if theme == "paper" { capture("Series \(elapsed) s \(state["position"] ?? "?")"); series += 1 }
+                if let position = state["position"], states.last?["position"] != position || state["effect"] == "0" {
+                    states.append(state)
+                }
+                if state["end"] == "1" { break }
+                usleep(theme == "paper" ? 250_000 : 400_000)
+            }
+            let end = waitFor("end", "1", app, timeout: 6)
+            func settled(_ frame: Int) -> [String: String]? { states.last { $0["position"] == "frame:\(frame)" } }
+            let kyoto = settled(1), listening = settled(2), hotel = settled(3)
+            XCTAssertEqual(kyoto?["arcs"], "Tokyo>Kyoto", "\(kyoto ?? [:])")
+            XCTAssertEqual(kyoto?["key"], "1", "The Reading order key shows from the first arc")
+            if kyoto?["map"] == "ready" {
+                XCTAssertEqual(kyoto?["view"], "glide:Tokyo>Kyoto", "\(kyoto ?? [:])")
+            }
+            XCTAssertEqual(listening?["view"], "overview", "The camera resets behind the listening panel")
+            XCTAssertEqual(hotel?["arcs"], "Tokyo>Kyoto", "No new link back to Kyoto")
+            XCTAssertEqual(hotel?["view"], "overview")
+            XCTAssertEqual(end["arcs"], "Tokyo>Kyoto|Kyoto>Tokyo", "Exactly two arcs")
+            XCTAssertEqual(end["view"], "overview", "The last visit pulls back to every pin")
+            XCTAssertEqual(app.descendants(matching: .any)["journeyTotals"].firstMatch.label, "5 days · 5 visits · 2 places")
+            if theme == "paper" { XCTAssertGreaterThan(series, 20, "A frame series of the run") }
+            capture("\(theme) at the end, totals and two arcs")
+
+            // Chapter 4, then 6–8, through the visits, stepping.
+            app.buttons["journeyPlayPause"].tap()   // Replay
+            waitFor("position", "frame:0", app)
+            app.buttons["journeyPlayPause"].tap()   // Pause
+            waitFor("position", "step:0", app)
+            var chapter4: [String] = []
+            for visit in 0..<5 {
+                if visit > 0 { app.buttons["journeyNext"].tap() }
+                waitFor("position", "step:\(visit)", app)
+                chapter4.append(tile(4, app))
+                for number in 6...8 {
+                    let label = tile(number, app)
+                    XCTAssertFalse(label.contains("visit"), "Chapter \(number) never fills: \(label)")
+                }
+            }
+            XCTAssertTrue(chapter4[1].hasSuffix("1 visit, mapped"), chapter4[1])
+            XCTAssertTrue(chapter4[2].hasSuffix("2 visits, read or listened, no place recorded"), chapter4[2])
+            XCTAssertTrue(chapter4[3].hasSuffix("2 visits, mapped"), chapter4[3])
+            capture("\(theme) stepped to the last visit")
+            app.terminate()
+        }
+    }
+
+    /// Hiding both Kyoto areas mid-glide: no Kyoto glow or arc survives, and the run goes on.
+    @MainActor func testHidingKyotoMidGlideLeavesNoKyotoArcOrGlow() {
+        continueAfterFailure = false
+        let app = launch(environment: ["LEAF_UI_JOURNEY_DURING_PLAY": "3.3:hide:journey-kyoto-cafe,3.4:hide:journey-kyoto-hotel"])
+        openWhereIRead("Night Ferry", featured: true, app)
+        play(app, label: "Play journey")
+        let after = waitFor("steps", "3", app, timeout: 8)
+        XCTAssertEqual(after["pins"], "Tokyo")
+        XCTAssertEqual(after["arcs"], "")
+        XCTAssertNotEqual(after["glow"], "Kyoto")
+        XCTAssertEqual(after["view"], "overview")
+        let end = waitFor("end", "1", app, timeout: 12)
+        XCTAssertEqual(end["arcs"], "", "No arc with one pin left")
+        XCTAssertEqual(end["key"], "0")
+        XCTAssertNotEqual(end["glow"], "Kyoto")
+        capture("Kyoto hidden mid-glide")
+    }
+
+    /// Stepping back from visit 5 removes the Kyoto → Tokyo arc; Calm-style stepping changes the
+    /// visit at once with no effect.
+    @MainActor func testSteppingBackFromTheLastVisitRemovesTheReturnArc() {
+        continueAfterFailure = false
+        let app = launch()
+        openWhereIRead("Night Ferry", featured: true, app)
+        play(app, label: "Play journey")
+        waitFor("position", "frame:4", app, timeout: 16)
+        app.buttons["journeyPlayPause"].tap()
+        let paused = waitFor("position", "step:4", app)
+        XCTAssertEqual(paused["arcs"], "Tokyo>Kyoto|Kyoto>Tokyo")
+        XCTAssertEqual(paused["effect"], "0", "Pause settles at once")
+        app.buttons["journeyPrevious"].tap()
+        let back = waitFor("position", "step:3", app)
+        XCTAssertEqual(back["arcs"], "Tokyo>Kyoto", "The Kyoto → Tokyo arc is gone")
+        XCTAssertEqual(back["effect"], "0")
+        XCTAssertEqual(back["totals"], "", "The totals show on the last visit only")
+        capture("Stepped back to visit 4")
+    }
+
+    /// Reduce Motion coming on halfway through the Kyoto glide: the effect stops at once, the
+    /// visit shows settled at the overview with its arc, and nothing resumes by itself.
+    @MainActor func testReduceMotionMidGlideSettlesAndWaits() {
+        continueAfterFailure = false
+        let app = launch(environment: ["LEAF_UI_JOURNEY_DURING_PLAY": "3.35:manual"])
+        openWhereIRead("Night Ferry", featured: true, app)
+        play(app, label: "Play journey")
+        let calm = waitFor("manual", "1", app, timeout: 6)
+        XCTAssertEqual(calm["position"], "step:1")
+        XCTAssertEqual(calm["effect"], "0")
+        XCTAssertEqual(calm["view"], "overview")
+        XCTAssertEqual(calm["arcs"], "Tokyo>Kyoto", "The arcs so far stay drawn")
+        sleep(4)
+        let later = probe(app)
+        XCTAssertEqual(later["position"], "step:1", "Nothing resumes by itself")
+        XCTAssertEqual(later["playing"], "0")
+        XCTAssertEqual(later["effect"], "0")
+        capture("Calm after Reduce Motion, visit 2")
+        app.buttons["journeyNext"].tap()
+        app.buttons["journeyNext"].tap()
+        let hotel = waitFor("position", "step:3", app)
+        XCTAssertEqual(hotel["effect"], "0", "Next changes the visit instantly")
+        XCTAssertEqual(hotel["view"], "overview")
+    }
+
+    /// A slow network: the map loads but never settles, so no glide starts and the camera stays at
+    /// the overview the whole run; the arcs and the totals still come.
+    @MainActor func testASlowMapNeverGlides() {
+        continueAfterFailure = false
+        let app = launch(environment: ["LEAF_UI_JOURNEY_MAP_SLOW": "1"])
+        openWhereIRead("Night Ferry", featured: true, app)
+        play(app, label: "Play journey")
+        var views = Set<String>()
+        let started = Date()
+        while Date().timeIntervalSince(started) < 16 {
+            let state = probe(app)
+            views.insert(state["view"] ?? "?")
+            if state["end"] == "1" { break }
+            usleep(200_000)
+        }
+        let end = waitFor("end", "1", app, timeout: 4)
+        XCTAssertEqual(views, ["overview"])
+        XCTAssertEqual(end["glides"], "0")
+        XCTAssertNotEqual(end["map"], "unavailable", "The map itself still shows")
+        XCTAssertEqual(end["arcs"], "Tokyo>Kyoto|Kyoto>Tokyo")
+        capture("Slow map at the end")
+    }
+
+    /// Calm playback in Chinese at night (mock calm-zh): the Reading order key and the totals in
+    /// Chinese, in portrait and landscape; the largest text keeps Calm playback.
+    @MainActor func testCalmPlaybackInChineseAndLandscape() {
+        continueAfterFailure = false
+        let app = launch(theme: "night", chinese: true, environment: ["LEAF_UI_JOURNEY_MANUAL": "1"])
+        openWhereIRead("Night Ferry", featured: true, app)
+        play(app, label: "播放阅读旅程")
+        waitFor("manual", "1", app)
+        for _ in 0..<3 { app.buttons["journeyNext"].tap() }
+        let hotel = waitFor("position", "step:3", app)
+        XCTAssertEqual(hotel["arcs"], "Tokyo>Kyoto")
+        XCTAssertEqual(hotel["key"], "1")
+        capture("Calm, Chinese, visit 4 at night")
+        app.buttons["journeyNext"].tap()
+        waitFor("position", "step:4", app)
+        XCTAssertEqual(app.descendants(matching: .any)["journeyTotals"].firstMatch.label, "5 天 · 5 次 · 2 个地点")
+        XCTAssertTrue(caption(app).hasSuffix("最后一条记录。5 天，5 次，2 个地点。"), caption(app))
+        capture("Calm, Chinese, last visit")
+        setReaderOrientation(.landscapeLeft, app: app)
+        sleep(1)
+        XCTAssertEqual(probe(app)["arcs"], "Tokyo>Kyoto|Kyoto>Tokyo")
+        capture("Calm, Chinese, landscape")
+        setReaderOrientation(.portrait, app: app)
     }
 }

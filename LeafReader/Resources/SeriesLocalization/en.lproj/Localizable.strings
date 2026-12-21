@@ -229,3 +229,10 @@
 "journey.action.play" = "Play journey";
 "journey.action.playWhole" = "Play whole journey";
 "journey.action.replay" = "Replay journey";
+"journey.readingOrder" = "Reading order";
+"journey.totals.oneDay" = "1 day";
+"journey.totals.days %lld" = "%lld days";
+"journey.totals.oneVisit" = "1 visit";
+"journey.totals.visits %lld" = "%lld visits";
+"journey.totals.onePlace" = "1 place";
+"journey.totals.places %lld" = "%lld places";

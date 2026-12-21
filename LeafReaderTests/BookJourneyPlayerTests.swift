@@ -183,16 +183,18 @@ import XCTest
 
     // MARK: The map
 
-    /// The map is fitted once to every visible pin and keeps those bounds across frames.
-    func testTheMapIsFittedOnceAndStaysStill() throws {
+    /// The overview is fitted once to every visible pin and keeps those bounds across frames;
+    /// the glides between cities (part 4, `BookJourneyMotionTests`) start and end from it.
+    func testTheOverviewIsFittedOnce() throws {
         let player = try player(ferry, fixture())
-        let fitted = try XCTUnwrap(player.camera)
+        let fitted = try XCTUnwrap(player.overview)
         XCTAssertEqual(fitted, ReadingMapCamera.fit(player.journey.pins.map { BookJourneyMapPins.pin($0) }))
+        XCTAssertEqual(player.camera, fitted, "The map opens on it")
         player.start()
-        for index in 0..<5 { XCTAssertEqual(player.camera, fitted, "Frame \(index)"); player.timerFired(frame: index) }
+        for index in 0..<5 { XCTAssertEqual(player.overview, fitted, "Frame \(index)"); player.timerFired(frame: index) }
         player.mapEvent(.created); player.mapEvent(.loaded)
         XCTAssertEqual(player.mapState, .ready)
-        XCTAssertEqual(player.camera, fitted)
+        XCTAssertEqual(player.overview, fitted)
         player.stop()
     }
 

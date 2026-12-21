@@ -1,8 +1,10 @@
+import MapKit
 import SwiftUI
 
-/// The Book journey screen: one book's visits replayed in the page's order, each lighting its
-/// place on a still map while the chapters fill in. Opened only from the book's Where I read
-/// page, and silent. It writes nothing and changes nothing about the book.
+/// The Book journey screen: one book's visits replayed in the page's order. The map glides from
+/// city to city and draws the reading order while each visit's chapters turn in
+/// (`BookJourneyMotion`). Opened only from the book's Where I read page, and silent. It writes
+/// nothing and changes nothing about the book.
 struct BookJourneyScreen: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var journal: ReadingPlaceJournal
@@ -154,7 +156,13 @@ struct BookJourneyPlayerView: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: journey.title).font(.system(.title2, design: .serif).weight(.semibold))
-                Text(verbatim: BookJourneyText.dayRange(journey)).font(.subheadline).foregroundStyle(.secondary)
+                // On the last visit, the totals take the dates' place.
+                if player.isAtEnd {
+                    Text(verbatim: BookJourneyText.totals(journey)).font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
+                        .accessibilityIdentifier("journeyTotals")
+                } else {
+                    Text(verbatim: BookJourneyText.dayRange(journey)).font(.subheadline).foregroundStyle(.secondary)
+                }
             }
             if !stacked { Spacer(minLength: 8) }
             if let badge {
@@ -200,12 +208,48 @@ struct BookJourneyPlayerView: View {
     private func map(height: CGFloat?) -> some View {
         let lit = player.litPins
         return ReadingMapView(pins: journey.pins.map { BookJourneyMapPins.pin($0, lit: lit.contains($0.id)) },
-                              savedCamera: $player.camera, still: true, onEvent: player.mapEvent) { _ in }
+                              savedCamera: $player.camera, still: true, onEvent: player.mapEvent,
+                              move: player.move, arcs: mapArcs, glow: mapGlow) { _ in }
+            .overlay(alignment: .bottomTrailing) { if !player.scene.arcs.isEmpty { readingOrderKey } }
             .frame(height: height)
             .clipShape(.rect(cornerRadius: 22))
             // The caption says everything the map shows.
             .accessibilityHidden(true)
             .accessibilityIdentifier("journeyMap")
+    }
+
+    /// The arcs so far, the one being drawn on its way in.
+    private var mapArcs: [ReadingMapArc] {
+        let places = Dictionary(journey.pins.map { ($0.id, CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)) },
+                                uniquingKeysWith: { first, _ in first })
+        let effect = player.effect
+        return player.scene.arcs.compactMap { arc in
+            guard let from = places[arc.from], let to = places[arc.to] else { return nil }
+            let draw = effect.flatMap { effect -> (start: Date, end: Date)? in
+                guard effect.arc == arc, let window = effect.beat.travel else { return nil }
+                return (effect.date(window.start), effect.date(window.end))
+            }
+            return ReadingMapArc(id: arc.id, from: from, to: to, strong: arc == player.scene.newest, draw: draw)
+        }
+    }
+    private var mapGlow: ReadingMapGlow? {
+        guard let effect = player.effect, let pin = effect.glowPin else { return nil }
+        return ReadingMapGlow(id: effect.id, pinID: pin, start: effect.date(effect.beat.glow.start),
+                              peak: effect.date(effect.beat.glowPeak), end: effect.date(effect.beat.glow.end))
+    }
+    /// Says what the arcs are, from the first one on.
+    private var readingOrderKey: some View {
+        HStack(spacing: 7) {
+            Capsule().fill(theme.accent).frame(width: 16, height: 3)
+            Text("journey.readingOrder").font(.caption.weight(.semibold)).lineLimit(1)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .foregroundStyle(theme.foreground)
+        .environment(\.colorScheme, theme.isDark ? .dark : .light)
+        .padding(10)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .allowsHitTesting(false)
     }
 
     private func unplacedPanel(_ step: BookJourney.Step) -> some View {
@@ -357,9 +401,12 @@ struct BookJourneyPlayerView: View {
     }
     /// What VoiceOver reads: one sentence per visit.
     private var captionSentence: String {
-        if let step = player.step { return BookJourneyText.sentence(step, of: journey) }
-        guard let frame = player.frame else { return "" }
-        return BookJourneyText.sentence(frame, of: journey)
+        let sentence: String
+        if let step = player.step { sentence = BookJourneyText.sentence(step, of: journey) }
+        else if let frame = player.frame { sentence = BookJourneyText.sentence(frame, of: journey) }
+        else { return "" }
+        // The totals come with the last visit.
+        return player.isAtEnd ? BookJourneyText.withTotals(sentence, journey) : sentence
     }
 
     // MARK: Tiles and progress
@@ -371,7 +418,17 @@ struct BookJourneyPlayerView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 6) {
                     ForEach(tiles) { tile in
-                        BookJourneyTileView(tile: tile, cell: journey.cells[tile.id]).id(tile.id)
+                        Group {
+                            if let effect = player.effect, effect.turning.contains(tile.id), let before = effect.before[tile.id] {
+                                // The page turns inside this visit's tiles only.
+                                TimelineView(.animation) { context in
+                                    BookJourneyTileView(tile: tile, cell: journey.cells[tile.id], turn: (effect.turn(at: context.date), before))
+                                }
+                            } else {
+                                BookJourneyTileView(tile: tile, cell: journey.cells[tile.id])
+                            }
+                        }
+                        .id(tile.id)
                     }
                 }
                 .padding(.vertical, 4)
@@ -391,9 +448,19 @@ struct BookJourneyPlayerView: View {
         let (index, count) = player.counter
         return Group {
             if count <= 24 {
-                HStack(spacing: 6) {
-                    ForEach(0..<count, id: \.self) { segment in
-                        Capsule().fill(segment < index ? theme.accent : theme.foreground.opacity(0.12)).frame(height: 4)
+                // The line fills smoothly through the visit on the timer.
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !player.isPlaying)) { context in
+                    let filled = player.frameFraction(at: context.date)
+                    HStack(spacing: 6) {
+                        ForEach(0..<count, id: \.self) { segment in
+                            Capsule().fill(theme.foreground.opacity(0.12)).frame(height: 4)
+                                .overlay(alignment: .leading) {
+                                    GeometryReader { geometry in
+                                        Capsule().fill(theme.accent)
+                                            .frame(width: geometry.size.width * (segment < index - 1 ? 1 : segment == index - 1 ? filled : 0))
+                                    }
+                                }
+                        }
                     }
                 }
             } else {
@@ -504,19 +571,33 @@ struct BookJourneyPlayerView: View {
     @ViewBuilder private var probe: some View {
         #if DEBUG
         if UITesting.flag(.journeyProbe) {
-            let camera = player.camera.map { String(format: "%.6f,%.6f,%.6f,%.6f", $0.center.latitude, $0.center.longitude,
+            let camera = player.overview.map { String(format: "%.6f,%.6f,%.6f,%.6f", $0.center.latitude, $0.center.longitude,
                                                      $0.latitudeDelta, $0.longitudeDelta) } ?? "none"
             let position: String = switch player.position {
             case .frame(let index): "frame:\(index)"
             case .step(let index): "step:\(index)"
             }
+            let area = player.camera.map { String(format: "%.6f,%.6f,%.6f,%.6f", $0.center.latitude, $0.center.longitude,
+                                                   $0.latitudeDelta, $0.longitudeDelta) } ?? "none"
+            let titles = Dictionary(journey.pins.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+            let name = { (id: String) in titles[id] ?? id }
+            let view: String = switch player.shownView {
+            case .overview: "overview"
+            case .glide(let from, let to): "glide:\(name(from))>\(name(to))"
+            }
+            let arcs = player.scene.arcs.map { name($0.from) + ">" + name($0.to) }.joined(separator: "|")
+            let effect = player.effect
+            let motion = "view=\(view);glides=\(player.glides);arcs=\(arcs);newest=\(player.scene.newest.map { name($0.from) + ">" + name($0.to) } ?? "");"
+                + "effect=\(effect == nil ? 0 : 1);glow=\(effect?.glowPin.map(name) ?? "");turn=\((effect?.turning.sorted() ?? []).map(String.init).joined(separator: "|"));"
+                + "drawing=\(effect?.arc.map { name($0.from) + ">" + name($0.to) } ?? "");key=\(player.scene.arcs.isEmpty ? 0 : 1);"
+                + "totals=\(player.isAtEnd ? BookJourneyText.totals(journey) : "");area=\(area)"
             Color.clear.frame(width: 1, height: 1)
                 .accessibilityElement()
                 .accessibilityLabel("journeyProbe")
                 .accessibilityValue("position=\(position);playing=\(player.isPlaying ? 1 : 0);manual=\(player.isManual ? 1 : 0);"
                                     + "end=\(player.reachedEnd ? 1 : 0);map=\(player.mapState);maps=\(player.mapsMade);camera=\(camera);"
                                     + "frames=\(journey.frames.count);steps=\(journey.steps.count);pins=\(journey.pins.map(\.title).joined(separator: "|"));pinIDs=\(journey.pins.map(\.id).joined(separator: "|"));"
-                                    + "lit=\(player.litPins.sorted().joined(separator: "|"));stage=\(stageName)")
+                                    + "lit=\(player.litPins.sorted().joined(separator: "|"));stage=\(stageName);" + motion)
                 .accessibilityIdentifier("journeyProbe")
         }
         #endif
@@ -536,15 +617,16 @@ struct BookJourneyTileView: View {
     @Environment(\.leafTheme) private var theme
     let tile: BookJourney.Tile
     let cell: TimelineCell
+    /// The page turning across it, from how it looked before this visit (`BookJourneyMotion`).
+    var turn: (progress: Double, before: BookJourney.Tile)? = nil
     private let size = TimelineCellView.tile, ring = TimelineCellView.ring
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
-                if tile.isUpcoming {
-                    RoundedRectangle(cornerRadius: 6).fill(theme.canvas)
-                        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(theme.foreground.opacity(0.22), lineWidth: 1.5) }
+                if let turn, turn.progress < 1 {
+                    BookJourneyPageTurn(progress: turn.progress, before: turn.before, after: tile)
                 } else {
-                    TimelineSwatch(state: tile.state)
+                    BookJourneyTileFace(tile: tile)
                 }
                 if let badge = tile.badge {
                     Text(verbatim: badge).font(.caption2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
@@ -566,6 +648,20 @@ struct BookJourneyTileView: View {
         .accessibilityLabel(Text(verbatim: BookJourneyText.tile(tile, cell: cell)))
         .accessibilityAddTraits(tile.isActive ? .isSelected : [])
         .accessibilityIdentifier("journeyTile-\(cell.number)")
+    }
+}
+
+/// A tile's fill: the page's swatch, or the faint outline of one a later visit will touch.
+struct BookJourneyTileFace: View {
+    @Environment(\.leafTheme) private var theme
+    let tile: BookJourney.Tile
+    var body: some View {
+        if tile.isUpcoming {
+            RoundedRectangle(cornerRadius: 6).fill(theme.canvas)
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(theme.foreground.opacity(0.22), lineWidth: 1.5) }
+        } else {
+            TimelineSwatch(state: tile.state)
+        }
     }
 }
 
@@ -626,6 +722,27 @@ enum BookJourneyText {
                      days, frame.modes.count > 1 ? String(localized: "journey.spokenReadAndListened") : modes(frame.modes)]
         if let mark = frame.mark { parts.append(Self.mark(mark)) }
         return sentence(parts)
+    }
+
+    /// "5 days · 5 visits · 2 places": distinct local days, visits and pins, with no place count
+    /// when no visit has a pin.
+    static func totals(_ journey: BookJourney) -> String {
+        totalsParts(journey).joined(separator: " · ")
+    }
+    private static func totalsParts(_ journey: BookJourney) -> [String] {
+        let days = Set(journey.steps.map(\.day)).count, visits = journey.steps.count, places = journey.pins.count
+        var parts = [days == 1 ? String(localized: "journey.totals.oneDay") : String(localized: "journey.totals.days \(days)"),
+                     visits == 1 ? String(localized: "journey.totals.oneVisit") : String(localized: "journey.totals.visits \(visits)")]
+        if places > 0 {
+            parts.append(places == 1 ? String(localized: "journey.totals.onePlace") : String(localized: "journey.totals.places \(places)"))
+        }
+        return parts
+    }
+    /// The last visit's sentence, then the totals: "… Last recorded. 5 days, 5 visits, 2 places."
+    static func withTotals(_ sentence: String, _ journey: BookJourney) -> String {
+        let totals = Self.sentence([totalsParts(journey).joined(separator: String(localized: "journey.listSeparator"))])
+        let stop = String(localized: "journey.sentenceStop")
+        return sentence + (stop.hasSuffix("。") ? "" : " ") + totals
     }
 
     private static func sentence(_ parts: [String]) -> String {

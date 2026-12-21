@@ -176,11 +176,12 @@ Done clears the selection and fits the map to every place again.
 - **Manual mode.** Reduce Motion, VoiceOver or an accessibility text size starts on visit one
   and steps one visit per tap, through every visit, with no timer. Turning one on mid-play
   stops the timer for the rest of the run.
-- **The still map.** `camera` is fitted once (`ReadingMapCamera.fit`) to every visible pin and
-  passed to a `ReadingMapView` with `still: true`: no controls, gestures or pin taps, and no move
-  between frames. It is fitted again only when the pins themselves change. A book with no
-  place never makes a map (`mapState == .none`). If MapKit fails, or has not loaded the map
-  after two seconds, the run shows "Map unavailable · Your places are still here" to the end.
+- **The map.** `overview` is fitted once (`ReadingMapCamera.fit`) to every visible pin and
+  passed to a `ReadingMapView` with `still: true`: no controls, gestures or pin taps. It is
+  fitted again only when the pins themselves change. Part 4 moves the camera from there (below).
+  A book with no place never makes a map (`mapState == .none`). If MapKit fails, or has not
+  loaded the map after two seconds, the run shows "Map unavailable · Your places are still here"
+  to the end.
 - **Changes.** The screen rebuilds the journey whenever the journal changes. A new fingerprint
   replaces the frames at once and the run goes on from the same visit, or the next one still
   there; with no visible visit left the screen closes.
@@ -188,9 +189,8 @@ Done clears the selection and fits the map to every place again.
   replaces the screen, VoiceOver content included. Nothing is recorded, stored, synced or sent.
 
 **Motion.** Every playback timing, transition and animation sits in `BookJourneyMotion`
-(`BookJourneyMotion.swift`): the map's two-second wait, the change between frames and the
-chapter row's scroll. Frame lengths and grouping stay in part 1's `BookJourney.Rules`. A
-redesign of how playback moves changes those two places only. Manual mode never animates.
+(`BookJourneyMotion.swift`). Frame lengths and grouping stay in part 1's `BookJourney.Rules`.
+Manual mode never animates.
 
 VoiceOver reads one sentence per visit (`BookJourneyText.sentence`): "Visit 3 of 5. November 15.
 Listened. No place recorded. Chapter 4, 36 to 44 percent." Leaf's own words come from
@@ -201,3 +201,37 @@ UI tests: `LEAF_UI_JOURNEY_PROBE` reports the player's position, timer, map and 
 `LEAF_UI_JOURNEY_MANUAL` stands in for Reduce Motion or VoiceOver; `LEAF_UI_JOURNEY_MAP_FAILS`
 for an offline phone; `LEAF_UI_JOURNEY_DURING_PLAY` hides, shows, renames or deletes during play,
 or covers the screen (`UITestJourneyPlayback`).
+
+## Fancier playback (part 4)
+
+The map travels inside each 3-second frame; the frames, their order, captions, tiles, stepping
+and lengths are unchanged, and it stays silent with no haptics. `BookJourneyMotion` holds it all:
+
+- **What a visit shows once settled** is `scene(_:at:calm:)`, a pure function of the journey and
+  the position: the arcs so far, the camera (`View`), the pin that warms and the tiles the page
+  turns across.
+- **What plays on the way** is an `Effect`, made only when a frame arrives on the timer. Its
+  `Beat` times it: with a glide, the arc draws over 0–0.8 s, the glow starts at 0.6 s and peaks
+  on arrival at 0.8 s, and the tile settles by 1.2 s; without one, the glow peaks at 0.2 s and is
+  gone by 0.5 s, and the page turns over 0.06–0.6 s. Every effect is drawn from the clock, so a
+  frame that renders late shows the settled visit on time instead of catching up.
+- **Interruptions.** Pause, a step, Calm playback coming on, the privacy cover, a changed journal
+  and Close drop the effect at once and show the settled visit. Resuming never replays it.
+
+| Effect | Rule |
+| --- | --- |
+| Glide | 0.8 s, only between consecutive single visits at different pins. The view fits both pins with room for the arriving label and leans toward it, never closer than half the overview (`closestGlide`) and never narrower than a fit's 27 km. The same pin keeps the camera; a visit with no place resets it behind its panel; the last visit pulls back to the overview. A map still loading tiles (`.loading` without `.loaded`) stays at the overview for that frame, and never zooms late. |
+| Arcs | One per direction between adjacent visits at different known pins, in reading order, never across a visit with no place. On the timer, both visits must play alone, so a group never draws a sequence. The return bows the other way. The newest is strong, earlier ones faint; a **Reading order** key shows from the first. Stepping back removes later arcs; a hidden or deleted place takes its arcs with it. |
+| Glow | Amber, once, when the active pin changes or the map returns after a visit with no place. Never on a group, an unavailable map or in Calm playback. |
+| Page turn | A curved paper edge sweeps across this visit's tiles only, from how each looked before. A visit with no place shows its stripes at once and the edge passes over them. |
+| Playback line | Fills smoothly through the frame on the timer. |
+| Last visit | The line under the title reads the totals ("5 days · 5 visits · 2 places", no place count without pins), and VoiceOver reads them after the visit's sentence. |
+
+**Calm playback** (Reduce Motion, VoiceOver, the accessibility text sizes) stays at the overview
+with the arcs so far drawn and the tiles complete, with no glow, glide, page turn or timer.
+
+The arcs and the glow are drawn by `ReadingMapCanvas` (`ReadingMapArc`, `ReadingMapGlow`); the
+page's other maps never pass them. Moves arrive as `ReadingMapMove`. UI tests:
+`LEAF_UI_JOURNEY_MAP_SLOW` stands in for a slow network, and the probe adds `view`, `glides`,
+`arcs`, `newest`, `effect`, `glow`, `turn`, `drawing`, `key`, `totals` and `area`.
+

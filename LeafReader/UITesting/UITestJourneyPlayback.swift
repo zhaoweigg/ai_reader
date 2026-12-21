@@ -9,6 +9,7 @@ import Foundation
 enum UITestJourneyPlayback {
     static func begin(player: BookJourneyPlayer, journal: ReadingPlaceJournal, session: ReadingPlacesPrivacySession?) {
         if UITesting.flag(.journeyMapFails) { player.mapUnavailable() }
+        if UITesting.flag(.journeyMapSlow) { player.mapIsSlow() }
         guard let plan = UITesting.value(.journeyDuringPlay) else { return }
         for item in plan.split(separator: ",") {
             let parts = item.split(separator: ":", maxSplits: 2).map(String.init)

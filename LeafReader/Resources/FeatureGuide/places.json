@@ -719,13 +719,13 @@
             },
             {
               "label": "Reduce Motion, VoiceOver or the largest text sizes",
-              "value": "One visit per tap, with no timer. Pause does the same for any book."
+              "value": "One visit per tap, with no timer and no motion: the map stays on all the book’s places with the arcs so far. Pause does the same for any book."
             }
           ],
           "limits": [
             {
               "label": "The map",
-              "value": "Stays still, fitted once to all the book’s places. If it does not load within two seconds, the place names show instead."
+              "value": "Glides from city to city and draws thin arcs in the order you read; the last visit shows every place again with the totals. It comes no closer than twice the view of all the book’s places, and stays on that view while it is still loading. If it does not load within two seconds, the place names show instead."
             },
             {
               "label": "No place recorded",
@@ -756,6 +756,10 @@
             {
               "label": "First version",
               "value": "1.83.0"
+            },
+            {
+              "label": "1.84.0",
+              "value": "The map glides between cities, arcs show the reading order, and the last visit shows the totals."
             }
           ]
         }
@@ -772,14 +776,16 @@
           "play journey",
           "replay journey",
           "watch my reading",
-          "journey"
+          "journey",
+          "reading order"
         ],
         "zh-Hans": [
           "阅读旅程",
           "阅读足迹",
           "读书足迹",
           "播放阅读旅程",
-          "回放阅读"
+          "回放阅读",
+          "阅读顺序"
         ]
       },
       "firstVersion": "1.83.0",
