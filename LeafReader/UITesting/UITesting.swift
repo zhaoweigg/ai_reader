@@ -96,6 +96,7 @@ enum UITestFlag: String, CaseIterable {
     case placesProbe = "LEAF_UI_PLACES_PROBE"
     // Book journey: five made-up books with visits for the player and the card (UITestJourneyFixture)
     case journeyFixture = "LEAF_UI_JOURNEY_FIXTURE"
+    case journeyCardPrivacyFixture = "LEAF_UI_JOURNEY_CARD_PRIVACY_FIXTURE"
     // Reading statistics: Keep reading history is on from launch, the offer answered
     case historyOn = "LEAF_UI_HISTORY_ON"
     // Reading statistics: the reader shows what the clock was told and filed (ReadingClockProbe)

@@ -26,8 +26,19 @@ final class FeatureGuideBundleTests: XCTestCase {
 
     func testNewInLeafShowsTheLatestFeatures() throws {
         let new = try bundled().newEntries
-        XCTAssertEqual(new.map(\.id), ["library.daily-quote", "settings.guide", "goals.reminder"])
-        XCTAssertEqual(new.map(\.english.title), ["Quote of the day", "Leaf guide", "Reminder"])
+        XCTAssertEqual(new.map(\.id), ["places.share-card", "library.daily-quote", "settings.guide"])
+        XCTAssertEqual(new.map(\.english.title), ["Share a book journey card", "Quote of the day", "Leaf guide"])
+    }
+
+    func testBookJourneyCardGuideMatchesTheSettingsPrivacyCopy() throws {
+        let catalog = try bundled()
+        let card = try XCTUnwrap(catalog.entry(id: "places.share-card"))
+        let search = try XCTUnwrap(FeatureGuideSearch.bundled)
+        for query in ["Book journey", "Share card", "分享卡片"] {
+            XCTAssertTrue(search.results(for: query).map(\.id).contains(card.id), query)
+        }
+        let wording = BookJourneyCardWording(language: OfflineMapLanguage(locale: Locale(identifier: "en")))
+        XCTAssertEqual(card.english.summary.first, wording.text("privacy"))
     }
 
     func testChineseWordsFindTheirFeature() throws {

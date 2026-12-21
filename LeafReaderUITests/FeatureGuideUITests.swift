@@ -318,6 +318,25 @@ final class FeatureGuideUITests: XCTestCase {
         }
     }
 
+    func testBookJourneyCardGuideAndPrivacyWording() throws {
+        let app = try launch(shipped: true)
+        enterGuide(app)
+        let field = app.textFields["guide-search"]
+        for id in ["places.share-card", "places.kept", "overview.privacy"] {
+            field.tap()
+            field.typeText("分享卡片\n")
+            let result = element("guide-result-\(id)", in: app)
+            scrollTo(result, in: app)
+            result.tap()
+            let privacy = app.descendants(matching: .staticText)
+                .matching(NSPredicate(format: "label CONTAINS %@", "The card leaves out your map and individual visits.")).firstMatch
+            scrollTo(privacy, in: app)
+            attachScreenshot("Book journey guide \(id)")
+            back(app)
+            element("guide-search-reset", in: app).tap()
+        }
+    }
+
     func testLinksGuideEntrySaysWhereAWebsiteOpens() throws {
         let app = try launch(shipped: true)
         enterGuide(app)

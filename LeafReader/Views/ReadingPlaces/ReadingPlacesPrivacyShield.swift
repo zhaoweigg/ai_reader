@@ -10,9 +10,15 @@ struct ReadingPlacesPrivacyState: Equatable {
     private var captured: Bool?
     private var revealed = false
 
+    var isPrivate: Bool { sceneActive && captured == false }
+
     var visibility: ReadingPlacesPrivacyVisibility {
+        visibility(allowsReveal: true)
+    }
+
+    func visibility(allowsReveal: Bool) -> ReadingPlacesPrivacyVisibility {
         guard sceneActive, let captured else { return .covered }
-        return captured && !revealed ? .sharing : .visible
+        return captured && !(allowsReveal && revealed) ? .sharing : .visible
     }
 
     mutating func observe(sceneActive: Bool, captured: Bool?) {
@@ -78,8 +84,8 @@ extension View {
     func readingPlacesPrivacyScope() -> some View { modifier(ReadingPlacesPrivacyScope()) }
 
     /// Apply to each map, list, and independently presented sheet that contains geographic data.
-    func readingPlacesPrivacyShield(language: OfflineMapLanguage = .preferred) -> some View {
-        modifier(ReadingPlacesPrivacyShield(language: language))
+    func readingPlacesPrivacyShield(language: OfflineMapLanguage = .preferred, allowsReveal: Bool = true) -> some View {
+        modifier(ReadingPlacesPrivacyShield(language: language, allowsReveal: allowsReveal))
     }
 }
 
@@ -102,13 +108,14 @@ private struct ReadingPlacesPrivacyScope: ViewModifier {
 private struct ReadingPlacesPrivacyShield: ViewModifier {
     @Environment(\.readingPlacesPrivacy) private var session
     let language: OfflineMapLanguage
+    let allowsReveal: Bool
 
     func body(content: Content) -> some View {
         if let session {
-            ReadingPlacesShieldedContent(session: session, language: language) { content }
+            ReadingPlacesShieldedContent(session: session, language: language, allowsReveal: allowsReveal) { content }
         } else {
             // A new entry point without an attached scope should never show a place.
-            ReadingPlacesPrivacyCover(sharing: false, language: language, reveal: {})
+            ReadingPlacesPrivacyCover(sharing: false, language: language, reveal: nil)
         }
     }
 }
@@ -117,17 +124,19 @@ private struct ReadingPlacesShieldedContent<Content: View>: View {
     @ObservedObject var session: ReadingPlacesPrivacySession
     @Environment(\.leafTheme) private var theme
     let language: OfflineMapLanguage
+    let allowsReveal: Bool
     @ViewBuilder let content: () -> Content
     @State private var surface = UUID()
 
     var body: some View {
-        let visibility = session.state.visibility
+        let visibility = session.state.visibility(allowsReveal: allowsReveal)
+        let reveal: (() -> Void)? = allowsReveal ? { session.reveal() } : nil
         ZStack {
             if visibility == .visible {
                 content().privacySensitive()
             } else {
                 ReadingPlacesPrivacyCover(sharing: visibility == .sharing, language: language,
-                                          reveal: session.reveal)
+                                          reveal: reveal)
             }
         }
         .background {
@@ -151,7 +160,7 @@ private struct ReadingPlacesPrivacyCover: View {
     @Environment(\.leafTheme) private var theme
     let sharing: Bool
     let language: OfflineMapLanguage
-    let reveal: () -> Void
+    let reveal: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -161,6 +170,8 @@ private struct ReadingPlacesPrivacyCover: View {
             if sharing {
                 Text(verbatim: language.text("Your screen is being shared.", "你正在共享屏幕。", "你正在分享螢幕。"))
                     .font(.subheadline)
+            }
+            if sharing, let reveal {
                 Button(action: reveal) {
                     Text(verbatim: language.text("Reveal reading places", "显示阅读地点", "顯示閱讀地點"))
                         .frame(minHeight: 44)

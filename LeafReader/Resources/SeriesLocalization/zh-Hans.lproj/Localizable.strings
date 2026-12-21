@@ -172,3 +172,30 @@
 "quote.share.spoken" = "讲于%@";
 "quote.share.interviewed" = "采访于%@";
 "quote.share.broadcast" = "播出于%@";
+
+/* Book journey card */
+"journey.card.share" = "分享卡片";
+"journey.card.shareBook" = "分享全书卡片";
+"journey.card.preview" = "分享预览";
+"journey.card.close" = "关闭";
+"journey.card.shareImage" = "分享图片…";
+"journey.card.onlyCard" = "只分享这张卡片";
+"journey.card.excluded" = "不含地点、地图、日期或原文。";
+"journey.card.drawFailed" = "无法生成卡片";
+"journey.card.changed" = "卡片已更新。请在分享前查看。";
+"journey.card.retry" = "重试";
+"journey.card.title" = "阅读旅程";
+"journey.card.oneDay" = "有这本书相伴的 %ld 天";
+"journey.card.days" = "有这本书相伴的 %ld 天";
+"journey.card.chapter" = "第 %ld 章";
+"journey.card.page" = "第 %ld 页";
+"journey.card.start" = "开始";
+"journey.card.end" = "结束";
+"journey.card.bySection" = "按区段";
+"journey.card.read" = "阅读";
+"journey.card.listened" = "听书";
+"journey.card.both" = "读过也听过";
+"journey.card.noRecord" = "无记录";
+"journey.card.chooseCities" = "在卡片上添加城市";
+"journey.card.citiesVisible" = "其他人会看到这些城市的名称。";
+"journey.card.privacy" = "你可以分享一本书的卡片，显示阅读天数和读过或听过的部分。卡片不包含地图和单次阅读记录。Ask Leaf 无法看到这些信息。分享前可以预览卡片。";

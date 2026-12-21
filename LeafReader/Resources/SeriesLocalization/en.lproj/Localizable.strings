@@ -156,3 +156,30 @@
 "quote.share.spoken" = "delivered %@";
 "quote.share.interviewed" = "interviewed %@";
 "quote.share.broadcast" = "broadcast %@";
+
+/* Book journey card */
+"journey.card.share" = "Share card";
+"journey.card.shareBook" = "Share book card";
+"journey.card.preview" = "Share preview";
+"journey.card.close" = "Close";
+"journey.card.shareImage" = "Share image…";
+"journey.card.onlyCard" = "Only this card is shared";
+"journey.card.excluded" = "No places, map, dates or passages.";
+"journey.card.drawFailed" = "Could not make the card";
+"journey.card.changed" = "Your card changed. Review it before sharing.";
+"journey.card.retry" = "Try again";
+"journey.card.title" = "BOOK JOURNEY";
+"journey.card.oneDay" = "%ld day with this book";
+"journey.card.days" = "%ld days with this book";
+"journey.card.chapter" = "Ch. %ld";
+"journey.card.page" = "p. %ld";
+"journey.card.start" = "Start";
+"journey.card.end" = "End";
+"journey.card.bySection" = "By section";
+"journey.card.read" = "Read";
+"journey.card.listened" = "Listened";
+"journey.card.both" = "Both";
+"journey.card.noRecord" = "No record";
+"journey.card.chooseCities" = "Add cities to this card";
+"journey.card.citiesVisible" = "These city names will be visible to others.";
+"journey.card.privacy" = "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing.";
