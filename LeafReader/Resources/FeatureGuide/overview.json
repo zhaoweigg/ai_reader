@@ -422,6 +422,10 @@
             {
               "label": "Discover book covers",
               "value": "NYT and Indie send the ISBN to images.penguinrandomhouse.com to fetch a cover. Other covers can load from covers.openlibrary.org, bookcover.yuewen.com, doubanio.com and douban.com, gutenberg.org or its mirror gutenberg.pglaf.org, mzstatic.com, 微信读书 hosts such as cdn.weread.qq.com, myqcloud.com, qqmail.com and qpic.cn, and hosts supplied by Z-Library."
+            },
+            {
+              "label": "Share card",
+              "value": "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing."
             }
           ],
           "kept": [
@@ -457,7 +461,8 @@
         "Search online",
         "About this book",
         "Find cover",
-        "Quote of the day"
+        "Quote of the day",
+        "Share card"
       ],
       "searchWords": {
         "en": [
@@ -474,7 +479,8 @@
           "review data",
           "library search privacy",
           "cover hosts",
-          "quote privacy"
+          "quote privacy",
+          "Share card"
         ],
         "zh-Hans": [
           "隐私",
@@ -492,7 +498,8 @@
           "封面图片网站",
           "个人信息",
           "追踪",
-          "名言隐私"
+          "名言隐私",
+          "分享卡片"
         ]
       },
       "firstVersion": null,
@@ -501,7 +508,8 @@
         "discover.sent",
         "sync.items",
         "places.kept",
-        "library.search"
+        "library.search",
+        "places.share-card"
       ]
     }
   ]

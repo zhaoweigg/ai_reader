@@ -263,6 +263,8 @@ struct LeafReaderApp: App {
                 UITestReadingMapFixture()
             } else if UITesting.flag(.placesPrivacyFixture) {
                 UITestReadingPlacesPrivacy()
+            } else if UITesting.flag(.journeyCardPrivacyFixture) {
+                UITestBookJourneyCardPrivacy(library: library)
             } else {
                 libraryView
             }

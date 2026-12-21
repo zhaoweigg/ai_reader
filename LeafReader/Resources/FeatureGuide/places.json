@@ -1229,8 +1229,8 @@
               "value": "Sees the area a map shows while it loads."
             },
             {
-              "label": "Nobody else",
-              "value": "Nobody can read them through Leaf. Ask Leaf cannot read them, and they are not in anything you share or export."
+              "label": "Share card",
+              "value": "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing."
             }
           ],
           "kept": [
@@ -1252,7 +1252,8 @@
         "Where I read",
         "Delete all reading places",
         "Remember where I read",
-        "How precise"
+        "How precise",
+        "Share card"
       ],
       "searchWords": {
         "en": [
@@ -1262,7 +1263,8 @@
           "backup",
           "sync places",
           "who can see",
-          "delete location"
+          "delete location",
+          "Share card"
         ],
         "zh-Hans": [
           "隐私",
@@ -1271,14 +1273,16 @@
           "位置备份",
           "位置同步",
           "谁能看到",
-          "删除位置"
+          "删除位置",
+          "分享卡片"
         ]
       },
       "firstVersion": "1.61.0",
       "related": [
         "overview.privacy",
         "places.recovery",
-        "places.recorded"
+        "places.recorded",
+        "places.share-card"
       ]
     },
     {
@@ -1418,6 +1422,90 @@
       "related": [
         "places.joining",
         "settings.diagnostics"
+      ]
+    },
+    {
+      "id": "places.share-card",
+      "area": "places",
+      "copy": {
+        "en": {
+          "title": "Share a book journey card",
+          "summary": [
+            "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing."
+          ],
+          "where": [
+            {
+              "label": "Open it",
+              "value": "From a book’s Where I read page, tap Share card. With a place or chapter selected, tap Share book card for the whole visible book."
+            },
+            {
+              "label": "Share it",
+              "value": "Check the preview, then tap Share image… and choose an action in the system share sheet."
+            }
+          ],
+          "default": [
+            {
+              "label": "Before you share",
+              "value": "Opening or closing the preview sends nothing. Hidden places and their visits are left out."
+            }
+          ],
+          "limits": [
+            {
+              "label": "The picture",
+              "value": "The card shows the book’s title, author when known, distinct reading or listening days, and a strip marked Read, Listened, Both or No record. Longer books show the strip by section."
+            },
+            {
+              "label": "Your privacy",
+              "value": "The picture contains no book cover, city names, individual dates, chapter titles, or passages. The preview is covered when you leave Leaf or your screen is shared."
+            },
+            {
+              "label": "System actions",
+              "value": "You can choose Save Image or Copy in the system share sheet."
+            }
+          ],
+          "sent": [
+            {
+              "label": "When you choose a destination",
+              "value": "The destination receives the previewed picture as Book journey.png."
+            }
+          ],
+          "kept": [
+            {
+              "label": "In Leaf",
+              "value": "Making a card adds nothing to your reading history or recovery copy."
+            }
+          ],
+          "since": [
+            {
+              "label": "First version",
+              "value": "1.82.0"
+            }
+          ]
+        }
+      },
+      "controls": [
+        "Where I read",
+        "Share card",
+        "Share book card",
+        "Share image…"
+      ],
+      "searchWords": {
+        "en": [
+          "Book journey",
+          "Share card",
+          "share reading progress"
+        ],
+        "zh-Hans": [
+          "阅读旅程",
+          "分享卡片",
+          "分享阅读进度"
+        ]
+      },
+      "firstVersion": "1.82.0",
+      "related": [
+        "places.book",
+        "places.privacy-cover",
+        "places.kept"
       ]
     }
   ]

@@ -279,6 +279,9 @@ final class ReadingPlacesUITests: XCTestCase {
         for _ in 0..<2 where !mapPrivacy.exists || mapPrivacy.frame.maxY > app.frame.height * 0.9 { app.swipeUp() }
         XCTAssertTrue(mapPrivacy.label.hasPrefix("Maps come from Apple Maps"), mapPrivacy.label)
         XCTAssertTrue(mapPrivacy.label.contains("never sends Apple your reading places"), mapPrivacy.label)
+        let cardPrivacy = app.staticTexts["bookJourneyCardPrivacy"]
+        for _ in 0..<3 where !cardPrivacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(cardPrivacy.label.contains("The card leaves out your map and individual visits."), cardPrivacy.label)
         capture("Setup shows private recovery, hidden places and deletion")
         tapVisibleCentre(of: hidden, in: app)
         XCTAssertTrue(app.staticTexts["There are no hidden reading places."].waitForExistence(timeout: 5))

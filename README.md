@@ -558,6 +558,8 @@ The reader's `leaf-reader://` scheme serves only bundled reader resources and th
 
 **The recovery copy** is the journal's only other copy. **Keep a recovery copy** starts on. Once there are places to save and a private iCloud Drive folder to use (your sync folder, or one you choose), Leaf writes one file for this device there, not encrypted, with the areas' centres and sizes, place names, book titles, authors and outlines, and the visits. Leaf never writes it to a shared folder. It is not sync: you restore it yourself, and it then replaces the places on that device. Turning it off asks iCloud Drive to delete the file; until that works the deletion stays pending and the screen says so.
 
+**Share card** on a book's **Where I read** page opens a preview. You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing.
+
 **What earns a place.** Nothing is asked or recorded until you turn on **Settings › Where I read › Remember where I read**; turning it on asks for location access, only While Using the App. If the switch is on and iOS has no answer, as after a restored phone or an **Allow Once**, Leaf asks again when reading or listening starts, once each time Leaf is opened. `ReadingPlaceCapture` then listens to what the reader already reports: a page that settles in Pages or Scroll, a PDF page changed by reading, a sentence actually spoken. Opening a book, a reflow, the progress bar, Contents, search, links and paging backwards are not reading.
 
 | Rule | What Leaf does |

@@ -46,6 +46,7 @@ private struct WhereIReadContent: View {
     @State private var mapCamera: ReadingMapCamera?
     @State private var asksToDeleteHistory = false
     @State private var historyDeleteFailed = false
+    @State private var shareJourney = false
     /// Fixed at opening: a focused place starts the map on it, otherwise it fits every pin.
     private let initialViewport: ReadingMapViewport
 
@@ -68,6 +69,9 @@ private struct WhereIReadContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
+                    if BookJourney.load(edition: edition, journal: journal, library: library) != nil {
+                        BookJourneyActions(hasFilter: selection != .none) { shareJourney = true }
+                    }
                     map
                     placesList
                     timeline(proxy)
@@ -101,6 +105,10 @@ private struct WhereIReadContent: View {
             BookPlaceVisitEditor(edition: edition, bookID: bookID, visitID: visit.id)
                 .presentationDetents([.medium, .large])
                 .environment(\.leafTheme, theme).tint(theme.accent)
+        }
+        .fullScreenCover(isPresented: $shareJourney) {
+            BookJourneySharePreview(edition: edition)
+                .environment(\.leafTheme, theme)
         }
         .onChange(of: selection) { _, new in
             AccessibilityNotification.Announcement(places.announcement(for: new, cells: cells)).post()

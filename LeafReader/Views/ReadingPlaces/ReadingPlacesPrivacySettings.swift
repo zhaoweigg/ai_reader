@@ -39,7 +39,11 @@ struct ReadingPlacesPrivacySettings: View {
                 Text(verbatim: language.text("Delete all reading places", "删除所有阅读地点", "刪除所有閱讀地點"))
             }.accessibilityIdentifier("readingPlacesDeleteAll")
         } footer: {
-            Text(verbatim: ReadingMapPrivacy.text(language)).accessibilityIdentifier("readingMapPrivacy")
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: ReadingMapPrivacy.text(language)).accessibilityIdentifier("readingMapPrivacy")
+                Text(verbatim: BookJourneyCardWording(language: language).text("privacy"))
+                    .accessibilityIdentifier("bookJourneyCardPrivacy")
+            }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.folder]) { result in
             guard case .success(let folder) = result else { return }
