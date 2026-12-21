@@ -39,6 +39,16 @@ final class BookJourneyFixtureUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["whereIRead"].firstMatch.waitForExistence(timeout: 10), title)
     }
 
+    @MainActor private func city(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'bookJourneyCity' AND label == %@", name)).firstMatch
+    }
+
+    @MainActor private func tapChip(_ chip: XCUIElement, in scroll: XCUIElement) {
+        for _ in 0..<4 where !chip.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(chip.isHittable, chip.debugDescription)
+        chip.tap()
+    }
+
     @MainActor func testEveryJourneyBookOpensOnWhereIReadWithItsVisits() {
         continueAfterFailure = false
         let app = launch()
@@ -96,10 +106,27 @@ final class BookJourneyFixtureUITests: XCTestCase {
             XCTAssertFalse(card.label.contains(privateName), card.label)
         }
         let note = app.descendants(matching: .any)["bookJourneyCardPrivacyNote"].firstMatch
-        XCTAssertTrue(note.label.contains("No places, map, dates or passages."), note.label)
-        capture("Share preview in Day")
+        XCTAssertTrue(note.label.contains("No cities selected. Only the card is shared."), note.label)
+        XCTAssertTrue(note.label.contains("No map, dates or personal place names."), note.label)
+        let kyoto = city("Kyoto", in: app)
+        let tokyo = city("Tokyo", in: app)
+        XCTAssertTrue(kyoto.exists && tokyo.exists)
+        XCTAssertFalse(kyoto.isSelected || tokyo.isSelected)
+        XCTAssertEqual(app.buttons.matching(identifier: "bookJourneyCity").count, 2)
+        let scroll = app.scrollViews["bookJourneyPortraitDetails"]
         let send = app.buttons["bookJourneyShareImage"]
-        for attempt in 1...2 {
+        for count in 0...2 {
+            if count == 1 {
+                tapChip(tokyo, in: scroll)
+                XCTAssertTrue(tokyo.isSelected)
+                XCTAssertTrue(card.label.hasSuffix("Ch. 12. Tokyo"), card.label)
+            } else if count == 2 {
+                tapChip(kyoto, in: scroll)
+                XCTAssertTrue(kyoto.isSelected)
+                XCTAssertTrue(card.label.hasSuffix("Ch. 12. Kyoto. Tokyo"), card.label)
+            }
+            if count > 0 { XCTAssertTrue(note.label.contains("These city names will be visible to others."), note.label) }
+            capture("Share preview in Day, \(count) cities")
             send.tap()
             let sheet = app.otherElements["ActivityListView"]
             XCTAssertTrue(sheet.waitForExistence(timeout: 8), "The system share sheet opens")
@@ -107,7 +134,7 @@ final class BookJourneyFixtureUITests: XCTestCase {
             let save = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Save Image")).firstMatch
             XCTAssertTrue(copy.waitForExistence(timeout: 5), "The system offers Copy")
             XCTAssertTrue(save.waitForExistence(timeout: 5), "The system offers Save Image")
-            capture("System share sheet, attempt \(attempt)")
+            capture("System share sheet, \(count) cities")
             let close = sheet.buttons["Close"]
             if close.exists {
                 close.tap()
@@ -122,10 +149,16 @@ final class BookJourneyFixtureUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(card.waitForExistence(timeout: 8))
-        XCTAssertTrue(card.label.contains("5 days with this book"))
+        XCTAssertTrue(card.label.hasSuffix("Ch. 12"), card.label)
+        tapChip(kyoto, in: scroll)
         app.buttons["bookJourneyCardClose"].tap()
         XCTAssertTrue(share.waitForExistence(timeout: 5))
         XCTAssertEqual(share.label, "Share book card")
+        tapVisibleCentre(of: share, in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertTrue(card.label.hasSuffix("Ch. 12"), card.label)
+        XCTAssertFalse(kyoto.isSelected || tokyo.isSelected)
+        capture("Share preview reopens with no cities")
     }
 
     @MainActor func testShareChineseCardControlsAtLargestSizeInNightAndLandscape() {
@@ -142,7 +175,12 @@ final class BookJourneyFixtureUITests: XCTestCase {
         XCTAssertTrue(card.label.hasSuffix("结束"), card.label)
         XCTAssertFalse(card.label.contains("晨雾"))
         XCTAssertEqual(app.buttons["bookJourneyShareImage"].label, "分享图片…")
-        capture("Share preview in Night, Simplified Chinese, largest text, portrait")
+        let kyoto = city("京都", in: app)
+        XCTAssertFalse(kyoto.isSelected)
+        tapChip(kyoto, in: app.scrollViews["bookJourneyPortraitDetails"])
+        XCTAssertTrue(kyoto.isSelected)
+        XCTAssertTrue(card.label.hasSuffix("结束。京都"), card.label)
+        capture("City picker in Night, Simplified Chinese, largest text, portrait")
         setReaderOrientation(.landscapeLeft, app: app)
         XCTAssertTrue(card.waitForExistence(timeout: 6))
         capture("Share preview in Night, Simplified Chinese, largest text, landscape")
@@ -158,20 +196,55 @@ final class BookJourneyFixtureUITests: XCTestCase {
         XCTAssertTrue(button.isHittable)
         let details = app.scrollViews["bookJourneyLandscapeDetails"]
         let note = app.descendants(matching: .any)["bookJourneyCardPrivacyNote"].firstMatch
-        XCTAssertTrue(note.label.contains("不含地点、地图、日期或原文。"), note.label)
-        if note.frame.maxY > details.frame.maxY + 1 { details.swipeUp() }
+        XCTAssertTrue(kyoto.isSelected)
+        XCTAssertTrue(note.label.contains("其他人会看到这些城市的名称。"), note.label)
+        XCTAssertTrue(note.label.contains("不含地图、日期或你给地点取的名字。"), note.label)
+        for _ in 0..<4 where note.frame.maxY > details.frame.maxY + 1 { details.swipeUp() }
         XCTAssertLessThanOrEqual(note.frame.maxY, details.frame.maxY + 1, "The exclusion text fits above the share action")
         XCTAssertFalse(note.frame.intersects(button.frame))
         capture("Landscape share privacy wording at largest text")
         app.terminate()
 
-        let traditional = launch(language: "zh-Hant")
+        let traditional = launch(language: "zh-Hant", largest: true)
         openWhereIRead("Night Ferry", featured: true, traditional)
         traditional.buttons["bookJourneyShare"].tap()
         XCTAssertTrue(traditional.images["bookJourneyCardImage"].waitForExistence(timeout: 8))
         XCTAssertTrue(traditional.navigationBars["分享預覽"].exists)
         XCTAssertEqual(traditional.buttons["bookJourneyShareImage"].label, "分享圖片…")
-        capture("Share preview in Day, Traditional Chinese")
+        XCTAssertEqual(traditional.staticTexts["bookJourneyChooseCities"].label, "在卡片上添加城市")
+        let kyotoTraditional = city("Kyoto", in: traditional)
+        let tokyoTraditional = city("Tokyo", in: traditional)
+        tapChip(kyotoTraditional, in: traditional.scrollViews["bookJourneyPortraitDetails"])
+        XCTAssertTrue(kyotoTraditional.isSelected)
+        XCTAssertGreaterThan(tokyoTraditional.frame.minY, kyotoTraditional.frame.minY)
+        capture("Share preview in Day, Traditional Chinese, largest text")
+    }
+
+    @MainActor func testChineseBookOnEnglishPhoneAndAnUnplacedBookWithoutAPicker() {
+        continueAfterFailure = false
+        let app = launch()
+        let share = app.buttons["bookJourneyShare"]
+        let card = app.images["bookJourneyCardImage"]
+        openWhereIRead("The Lantern Keeper", featured: false, app)
+        tapVisibleCentre(of: share, in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["bookJourneyChooseCities"].exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "bookJourneyCity").count, 0)
+        XCTAssertTrue(app.descendants(matching: .any)["bookJourneyCardPrivacyNote"].firstMatch.label.contains("Only this card is shared"))
+        capture("Share preview without an eligible city")
+        app.buttons["bookJourneyCardClose"].tap()
+        app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
+
+        // Continue from the earlier book to the later one as the shelf scrolls right.
+        openWhereIRead("河边的灯", featured: false, app)
+        tapVisibleCentre(of: share, in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertTrue(card.label.hasPrefix("河边的灯. 沈禾"), card.label)
+        XCTAssertTrue(card.label.hasSuffix("End"), card.label)
+        XCTAssertFalse(card.label.contains("晨雾"))
+        tapChip(city("京都", in: app), in: app.scrollViews["bookJourneyPortraitDetails"])
+        XCTAssertTrue(card.label.hasSuffix("End. 京都"), card.label)
+        capture("Chinese book and city on an English phone")
     }
 
     @MainActor func testPrivacyCoverAndJournalChangesWhilePreviewIsOpen() {
@@ -191,8 +264,32 @@ final class BookJourneyFixtureUITests: XCTestCase {
             let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "\(days) days with this book"), object: card)
             XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, card.label)
         }
+        let scroll = app.scrollViews["bookJourneyPortraitDetails"]
+        let kyoto = city("Kyoto", in: app)
+        let tokyo = city("Tokyo", in: app)
+        let third = city("Nara", in: app)
+        func chooseKyoto() {
+            tapChip(kyoto, in: scroll)
+            XCTAssertTrue(kyoto.isSelected)
+            XCTAssertTrue(card.label.hasSuffix("Kyoto"), card.label)
+        }
+        func expectNone() {
+            XCTAssertTrue(card.label.hasSuffix("Ch. 12"), card.label)
+            XCTAssertFalse(kyoto.isSelected || tokyo.isSelected || third.isSelected)
+        }
         expectDays(5)
+        XCTAssertEqual(app.buttons.matching(identifier: "bookJourneyCity").count, 3)
+        XCTAssertTrue(third.isEnabled)
+        chooseKyoto()
+        tapChip(tokyo, in: scroll)
+        XCTAssertTrue(tokyo.isSelected)
+        XCTAssertFalse(third.isEnabled)
+        capture("Two selected cities and the third unavailable")
+        tapChip(tokyo, in: scroll)
+        XCTAssertTrue(third.isEnabled)
+        capture("Third city is available after unticking one")
         for mode in ["mirrorCard", "lockCard"] {
+            if !kyoto.isSelected { chooseKyoto() }
             app.buttons[mode].tap()
             XCTAssertTrue(cover.waitForExistence(timeout: 6))
             XCTAssertFalse(card.exists)
@@ -201,18 +298,22 @@ final class BookJourneyFixtureUITests: XCTestCase {
             capture("Share preview covered, \(mode)")
             app.buttons[mode].tap()
             expectDays(5)
+            expectNone()
         }
+        chooseKyoto()
         app.buttons["renameCardPlace"].tap()
         expectDays(5)
+        expectNone()
         XCTAssertFalse(card.label.contains("Private renamed café"))
+        chooseKyoto()
         app.buttons["hideCardPlace"].tap()
         expectDays(4)
-        app.buttons["mirrorCard"].tap()
-        XCTAssertTrue(cover.waitForExistence(timeout: 6))
+        expectNone()
+        chooseKyoto()
         app.buttons["restoreCardJournal"].tap()
-        XCTAssertFalse(card.exists)
-        app.buttons["mirrorCard"].tap()
         expectDays(5)
+        expectNone()
+        chooseKyoto()
         app.buttons["deleteCardJournal"].tap()
         XCTAssertTrue(open.waitForExistence(timeout: 8))
         XCTAssertFalse(card.exists)

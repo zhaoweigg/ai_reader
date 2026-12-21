@@ -182,7 +182,10 @@
 "journey.card.noRecord" = "No record";
 "journey.card.chooseCities" = "Add cities to this card";
 "journey.card.citiesVisible" = "These city names will be visible to others.";
-"journey.card.privacy" = "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing.";
+"journey.card.noCitiesSelected" = "No cities selected. Only the card is shared.";
+"journey.card.citiesExcluded" = "No map, dates or personal place names.";
+"journey.card.cityLimit" = "You can add up to two city names each time.";
+"journey.card.privacy" = "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing. You can add up to two city names each time.";
 /* Book journey: the player and Play journey on Where I read */
 "journey.title" = "Book journey";
 "journey.close" = "Close";

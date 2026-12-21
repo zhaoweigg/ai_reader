@@ -16,7 +16,7 @@ struct UITestBookJourneyCardPrivacy: View {
         Button("Open card") { show = true }
             .accessibilityIdentifier("fixtureOpenJourneyCard")
             .onAppear {
-                UITestJourneyFixture.seed(journal, fingerprints: [UITestJourneyFixture.nightFerry: edition])
+                seed(journal)
                 observe()
             }
             .fullScreenCover(isPresented: $show) {
@@ -50,9 +50,19 @@ struct UITestBookJourneyCardPrivacy: View {
 
     private func observe() { privacy.observe(sceneActive: active, captured: captured) }
 
+    private func seed(_ journal: ReadingPlaceJournal) {
+        UITestJourneyFixture.seed(journal, fingerprints: [UITestJourneyFixture.nightFerry: edition])
+        let area = ReadingArea(id: "journey-nara", latitude: 34.6851, longitude: 135.8048,
+                               radius: 1000, precision: .neighbourhood,
+                               label: AreaLabel(city: "Nara", region: "Nara", country: "Japan", countryCode: "JP"))
+        journal.save(area)
+        journal.record(PlaceVisit(edition: edition, day: LocalDay(year: 2026, month: 11, day: 10), mode: .read,
+                                  range: UITestPlacesFixture.range(0.05, 0.07), areaID: area.id))
+    }
+
     private func restore() {
         let other = ReadingPlaceJournal()
-        UITestJourneyFixture.seed(other, fingerprints: [UITestJourneyFixture.nightFerry: edition])
+        seed(other)
         guard let copy = try? other.recoveryCopy(device: UUID(), now: Date()) else { return }
         try? journal.restore(copy, localDevice: UUID())
     }

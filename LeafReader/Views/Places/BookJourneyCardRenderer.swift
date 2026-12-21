@@ -51,8 +51,7 @@ enum BookJourneyCardRenderer {
             drawLegend(context, wording: wording, y: 541 + lower)
             drawRow(context, summary: summary, wording: wording, y: 593 + lower)
             if hasCities, let cities {
-                text(cities.joined(separator: " · "), in: CGRect(x: 52, y: 692, width: 520, height: 42),
-                     fontSize: 29, color: copper)
+                drawCities(cities.joined(separator: " · "))
             }
         }
         let data = NSMutableData()
@@ -208,6 +207,18 @@ enum BookJourneyCardRenderer {
         }
         context.strokePath()
         context.restoreGState()
+    }
+
+    private static func drawCities(_ names: String) {
+        let bounds = CGRect(x: 52, y: 692, width: 520, height: 42)
+        let maxFont = UIFont.systemFont(ofSize: 29, weight: .semibold)
+        let line = names as NSString
+        let width = line.size(withAttributes: [.font: maxFont]).width
+        let font = maxFont.withSize(maxFont.pointSize * min(1, bounds.width / max(1, width)))
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: copper]
+        let size = line.size(withAttributes: attributes)
+        line.draw(at: CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2),
+                  withAttributes: attributes)
     }
 
     private static func text(_ value: String, in rect: CGRect, fontSize: CGFloat, serif: Bool = false,

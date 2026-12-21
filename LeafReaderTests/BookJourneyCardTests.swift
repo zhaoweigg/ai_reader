@@ -21,17 +21,44 @@ final class BookJourneyCardTests: XCTestCase {
     func testRecipientGetsOneNamedPNGWithExactlyThePreviewedBytesAndNoPrivateMetadata() async throws {
         let (journal, library) = try sources()
         let journey = try XCTUnwrap(BookJourney.load(edition: edition, journal: journal, library: library))
-        let card = try XCTUnwrap(BookJourneyCardRenderer.render(journey.card, wording: english))
-        XCTAssertEqual(card.image.size, CGSize(width: 1248, height: 1560))
-        let activity = BookJourneyShareActivity(png: card.png) { true }
-        let providers = activity.configuration().itemProvidersForActivityItemsConfiguration
-        XCTAssertEqual(providers.count, 1)
-        let provider = try XCTUnwrap(providers.first)
-        XCTAssertEqual(provider.suggestedName, "Book journey.png")
-        XCTAssertEqual(provider.registeredTypeIdentifiers, [UTType.png.identifier])
-        let (filename, data) = try await file(from: provider)
-        XCTAssertEqual(filename, "Book journey.png")
-        XCTAssertEqual(data, card.png)
+        let privacy = ReadingPlacesPrivacySession(observesSystemScene: false)
+        privacy.observe(sceneActive: true, captured: false)
+        var preview = BookJourneyCardPreview(journey, restores: journal.recoveryHistory.restored, wording: english)
+        XCTAssertTrue(preview.choice.chosen.isEmpty)
+        XCTAssertEqual(preview.candidates.map(\.name), ["Kyoto", "Tokyo"])
+
+        // Tick Tokyo first. The two-city card must still print in candidate order.
+        let expectedNames = [[], ["Tokyo"], ["Kyoto", "Tokyo"]]
+        for (count, names) in expectedNames.enumerated() {
+            if count > 0 {
+                var choice = preview.choice
+                XCTAssertTrue(choice.toggle(preview.candidates[2 - count].id, among: preview.candidates))
+                preview.apply(choice, wording: english)
+            }
+            XCTAssertEqual(preview.choice.names(among: preview.candidates), names)
+            let card = try XCTUnwrap(preview.card)
+            XCTAssertEqual(card.image.size, CGSize(width: 1248, height: 1560))
+            XCTAssertTrue(card.accessibilityLabel.contains("5 days with this book"))
+            XCTAssertTrue(card.accessibilityLabel.hasSuffix((["Ch. 12"] + names).joined(separator: ". ")))
+            for hidden in ["Kyoto", "Tokyo", "Café by the river", "November"] where !names.contains(hidden) {
+                XCTAssertFalse(card.accessibilityLabel.contains(hidden))
+            }
+
+            let activity = try XCTUnwrap(preview.activity(edition: edition, journal: journal, library: library, privacy: privacy))
+            let providers = activity.configuration().itemProvidersForActivityItemsConfiguration
+            XCTAssertEqual(providers.count, 1)
+            let provider = try XCTUnwrap(providers.first)
+            XCTAssertEqual(provider.suggestedName, "Book journey.png")
+            XCTAssertEqual(provider.registeredTypeIdentifiers, [UTType.png.identifier])
+            let (filename, data) = try await file(from: provider)
+            XCTAssertEqual(filename, "Book journey.png")
+            XCTAssertEqual(data, card.png)
+            try assertPNGHasOnlyPixels(data)
+            attach(data, named: "Recipient - \(count) cities.png")
+        }
+    }
+
+    private func assertPNGHasOnlyPixels(_ data: Data) throws {
         let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
         XCTAssertEqual(CGImageSourceGetCount(source), 1)
         XCTAssertEqual(CGImageSourceGetType(source) as String?, UTType.png.identifier)
@@ -47,11 +74,9 @@ final class BookJourneyCardTests: XCTestCase {
         let png = properties[kCGImagePropertyPNGDictionary as String] as? [String: Any] ?? [:]
         XCTAssertTrue(Set(png.keys).isSubset(of: ["Chromaticities", "Gamma", "InterlaceType", "sRGBIntent", "PixelsPerUnitX",
                                                  "PixelsPerUnitY", "XPixelsPerMeter", "YPixelsPerMeter"]), "\(png)")
-        XCTAssertTrue(card.accessibilityLabel.contains("5 days with this book"))
-        XCTAssertTrue(card.accessibilityLabel.contains("Ch. 12"))
-        for privateName in ["Kyoto", "Tokyo", "Café by the river", "November"] {
-            XCTAssertFalse(card.accessibilityLabel.contains(privateName))
-        }
+    }
+
+    private func attach(_ data: Data, named filename: String) {
         let artifact = XCTAttachment(data: data, uniformTypeIdentifier: UTType.png.identifier)
         artifact.name = filename
         artifact.lifetime = .keepAlways
@@ -94,29 +119,79 @@ final class BookJourneyCardTests: XCTestCase {
         add(artifact)
     }
 
-    func testCityOptionsStartEmptyAndAreDisabledUnlessExplicitlyEnabledInTests() throws {
+    func testAnotherBooksNewVisitKeepsTheCitiesAndTheActivityAvailable() async throws {
         let (journal, library) = try sources()
         let journey = try XCTUnwrap(BookJourney.load(edition: edition, journal: journal, library: library))
-        let candidates = journey.cityCandidates + [.init(id: "another", name: "Nara")]
-        var disabled = BookJourneyCityPicker.Options()
-        XCTAssertFalse(disabled.enabled)
-        XCTAssertFalse(disabled.toggle(candidates[0].id, among: candidates))
-        XCTAssertNil(disabled.names(among: candidates))
+        let privacy = ReadingPlacesPrivacySession(observesSystemScene: false)
+        privacy.observe(sceneActive: true, captured: false)
+        var preview = BookJourneyCardPreview(journey, restores: journal.recoveryHistory.restored, wording: english)
+        var choice = preview.choice
+        let kyoto = try XCTUnwrap(preview.candidates.first)
+        XCTAssertTrue(choice.toggle(kyoto.id, among: preview.candidates))
+        preview.apply(choice, wording: english)
+        let activity = try XCTUnwrap(preview.activity(edition: edition, journal: journal, library: library, privacy: privacy))
+        let provider = try XCTUnwrap(activity.configuration().itemProvidersForActivityItemsConfiguration.first)
 
-        var options = BookJourneyCityPicker.Options(enabled: true)
-        XCTAssertNil(options.names(among: candidates))
-        let noNames = try XCTUnwrap(BookJourneyCardRenderer.render(journey.card, wording: english))
-        XCTAssertTrue(options.toggle(candidates[0].id, among: candidates))
-        let one = try XCTUnwrap(BookJourneyCardRenderer.render(journey.card, wording: english, cities: options.names(among: candidates)))
-        XCTAssertTrue(options.toggle(candidates[1].id, among: candidates))
-        XCTAssertFalse(options.canChoose(candidates[2].id))
-        XCTAssertFalse(options.toggle(candidates[2].id, among: candidates))
-        let two = try XCTUnwrap(BookJourneyCardRenderer.render(journey.card, wording: english, cities: options.names(among: candidates)))
-        XCTAssertNotEqual(one.png, noNames.png)
-        XCTAssertNotEqual(two.png, one.png)
-        XCTAssertTrue(one.accessibilityLabel.hasSuffix("Kyoto"))
-        XCTAssertTrue(two.accessibilityLabel.hasSuffix("Kyoto. Tokyo"))
-        XCTAssertNil(BookJourneyCityPicker.Options(enabled: true).names(among: candidates))
+        let other = "other-book"
+        XCTAssertTrue(journal.save(PlaceEdition(fingerprint: other, title: "Another Book", author: "", format: .epub,
+                                                chapters: UITestPlacesFixture.outline)))
+        let revision = journal.recoveryHistory.revision
+        XCTAssertNotNil(journal.record(PlaceVisit(edition: other, day: LocalDay(year: 2026, month: 11, day: 10),
+                                                mode: .read, range: UITestPlacesFixture.range(0.05, 0.07), areaID: nil)))
+        XCTAssertGreaterThan(journal.recoveryHistory.revision, revision)
+        let current = try XCTUnwrap(BookJourney.load(edition: edition, journal: journal, library: library))
+        XCTAssertTrue(preview.source.matches(current, restores: journal.recoveryHistory.restored))
+        XCTAssertEqual(preview.choice.names(among: preview.candidates), ["Kyoto"])
+        let (_, data) = try await file(from: provider)
+        XCTAssertEqual(data, preview.card?.png)
+    }
+
+    func testRecheckRejectsSelectedCitiesAfterRestoringTheSameVisibleJournal() async throws {
+        let (journal, library) = try sources()
+        let journey = try XCTUnwrap(BookJourney.load(edition: edition, journal: journal, library: library))
+        let privacy = ReadingPlacesPrivacySession(observesSystemScene: false)
+        privacy.observe(sceneActive: true, captured: false)
+        var preview = BookJourneyCardPreview(journey, restores: journal.recoveryHistory.restored, wording: english)
+        var choice = preview.choice
+        let kyoto = try XCTUnwrap(preview.candidates.first)
+        XCTAssertTrue(choice.toggle(kyoto.id, among: preview.candidates))
+        preview.apply(choice, wording: english)
+        let activity = try XCTUnwrap(preview.activity(edition: edition, journal: journal, library: library, privacy: privacy))
+        let provider = try XCTUnwrap(activity.configuration().itemProvidersForActivityItemsConfiguration.first)
+
+        let copy = try journal.recoveryCopy(device: UUID(), now: Date())
+        try journal.restore(copy, localDevice: UUID())
+        let restored = try XCTUnwrap(BookJourney.load(edition: edition, journal: journal, library: library))
+        XCTAssertEqual(restored.fingerprint, journey.fingerprint)
+        XCTAssertNil(preview.activity(edition: edition, journal: journal, library: library, privacy: privacy))
+        await assertUnavailable(provider)
+        let refreshed = BookJourneyCardPreview(restored, restores: journal.recoveryHistory.restored, wording: english)
+        XCTAssertTrue(refreshed.choice.chosen.isEmpty)
+        XCTAssertFalse(try XCTUnwrap(refreshed.card).accessibilityLabel.contains("Kyoto"))
+    }
+
+    func testChineseRecipientGetsKyotoAsNamedByOfflineLabels() async throws {
+        let (_, library) = try sources()
+        let river = ReadingPlaceJournal()
+        UITestJourneyFixture.seed(river, fingerprints: [UITestJourneyFixture.river: edition])
+        let journey = try XCTUnwrap(BookJourney.load(edition: edition, journal: river, library: library))
+        let chinese = BookJourneyCardWording(language: OfflineMapLanguage(locale: Locale(identifier: "zh-Hans")))
+        let privacy = ReadingPlacesPrivacySession(observesSystemScene: false)
+        privacy.observe(sceneActive: true, captured: false)
+        var preview = BookJourneyCardPreview(journey, restores: river.recoveryHistory.restored, wording: chinese)
+        XCTAssertEqual(preview.candidates.map(\.name), ["京都"])
+        var choice = preview.choice
+        XCTAssertTrue(choice.toggle(try XCTUnwrap(preview.candidates.first).id, among: preview.candidates))
+        preview.apply(choice, wording: chinese)
+        let card = try XCTUnwrap(preview.card)
+        XCTAssertTrue(card.accessibilityLabel.hasSuffix("结束。京都"))
+        let activity = try XCTUnwrap(preview.activity(edition: edition, journal: river, library: library, privacy: privacy))
+        let provider = try XCTUnwrap(activity.configuration().itemProvidersForActivityItemsConfiguration.first)
+        let (filename, data) = try await file(from: provider)
+        XCTAssertEqual(filename, "Book journey.png")
+        XCTAssertEqual(data, card.png)
+        try assertPNGHasOnlyPixels(data)
+        attach(data, named: "Recipient - 京都.png")
     }
 
     func testProviderRefusesAStaleJournalAndRevocationBeforeReadingBytes() async throws {

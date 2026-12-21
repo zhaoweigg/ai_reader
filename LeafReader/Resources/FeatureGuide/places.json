@@ -1343,7 +1343,7 @@
             },
             {
               "label": "Share card",
-              "value": "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing."
+              "value": "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing. You can add up to two city names each time."
             }
           ],
           "kept": [
@@ -1544,7 +1544,7 @@
         "en": {
           "title": "Share a book journey card",
           "summary": [
-            "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing."
+            "You can share a picture of one book, the number of days and the parts you read or listened to. The card leaves out your map and individual visits. Ask Leaf cannot see them. You see the picture before sharing. You can add up to two city names each time."
           ],
           "where": [
             {
@@ -1553,13 +1553,13 @@
             },
             {
               "label": "Share it",
-              "value": "Check the preview, then tap Share image… and choose an action in the system share sheet."
+              "value": "If Add cities to this card appears, tap up to two city names. Check the preview, then tap Share image… and choose an action in the system share sheet."
             }
           ],
           "default": [
             {
               "label": "Before you share",
-              "value": "Opening or closing the preview sends nothing. Hidden places and their visits are left out."
+              "value": "Every preview starts with no cities selected. Opening or closing it sends nothing. Hidden places and their visits are left out."
             }
           ],
           "limits": [
@@ -1569,7 +1569,7 @@
             },
             {
               "label": "Your privacy",
-              "value": "The picture contains no book cover, city names, individual dates, chapter titles, or passages. The preview is covered when you leave Leaf or your screen is shared."
+              "value": "The picture includes only the cities you select. It contains no map, personal place names, book cover, individual dates, chapter titles, or passages. The preview is covered when you leave Leaf or your screen is shared."
             },
             {
               "label": "System actions",
@@ -1585,7 +1585,7 @@
           "kept": [
             {
               "label": "In Leaf",
-              "value": "Making a card adds nothing to your reading history or recovery copy."
+              "value": "Making a card adds nothing to your reading history or recovery copy. Leaf never saves or syncs your city choices."
             }
           ],
           "since": [
@@ -1600,17 +1600,22 @@
         "Where I read",
         "Share card",
         "Share book card",
+        "Add cities to this card",
         "Share image…"
       ],
       "searchWords": {
         "en": [
           "Book journey",
           "Share card",
+          "share city names",
           "share reading progress"
         ],
         "zh-Hans": [
           "阅读旅程",
+          "阅读足迹",
+          "读书足迹",
           "分享卡片",
+          "分享城市名称",
           "分享阅读进度"
         ]
       },
