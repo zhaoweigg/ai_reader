@@ -33,6 +33,8 @@ private struct WhereIReadContent: View {
     @Environment(\.readFromHere) private var readFromHere
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var journal: ReadingPlaceJournal
     @EnvironmentObject private var capture: ReadingPlaceCapture
@@ -47,6 +49,11 @@ private struct WhereIReadContent: View {
     @State private var asksToDeleteHistory = false
     @State private var historyDeleteFailed = false
     @State private var shareJourney = false
+    /// Book journey playing over the page; the page itself is left as it was.
+    @State private var journeyPlayer: JourneyPlayback?
+    @State private var hasPlayedJourney = false
+    /// After a journey played to Done, the map shows every place again from a fresh fit.
+    @State private var mapAfterJourney: UUID?
     /// Fixed at opening: a focused place starts the map on it, otherwise it fits every pin.
     private let initialViewport: ReadingMapViewport
 
@@ -69,9 +76,7 @@ private struct WhereIReadContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
-                    if BookJourney.load(edition: edition, journal: journal, library: library) != nil {
-                        BookJourneyActions(hasFilter: selection != .none) { shareJourney = true }
-                    }
+                    journeyActions
                     map
                     placesList
                     timeline(proxy)
@@ -101,6 +106,12 @@ private struct WhereIReadContent: View {
         .readingPlacesPrivacyShield()
         .navigationTitle("Where I read")
         .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(item: $journeyPlayer) { playback in
+            BookJourneyScreen(player: playback.player) { finished in endJourney(finished: finished) }
+                .environmentObject(library)
+                .environmentObject(journal)
+                .environment(\.leafTheme, theme)
+        }
         .sheet(item: $detail) { visit in
             BookPlaceVisitEditor(edition: edition, bookID: bookID, visitID: visit.id)
                 .presentationDetents([.medium, .large])
@@ -133,6 +144,33 @@ private struct WhereIReadContent: View {
         .accessibilityIdentifier("whereIReadHeader")
     }
 
+    // MARK: Book journey
+
+    /// Play journey and Share card, for the whole visible book.
+    @ViewBuilder private var journeyActions: some View {
+        if let journey = BookJourney.load(edition: edition, journal: journal, library: library) {
+            BookJourneyActions(hasFilter: selection != .none, hasPlayed: hasPlayedJourney, play: {
+                let manual = BookJourneyScreen.wantsManual(reduceMotion: reduceMotion, voiceOver: voiceOver, typeSize: typeSize)
+                journeyPlayer = JourneyPlayback(player: BookJourneyPlayer(journey: journey, manual: manual))
+            }, share: { shareJourney = true })
+        }
+    }
+
+    /// × leaves the page as it was; Done shows every place again, as after the last visit.
+    private func endJourney(finished: Bool) {
+        journeyPlayer = nil
+        hasPlayedJourney = true
+        guard finished else { return }
+        selection = .none
+        mapCamera = nil
+        mapAfterJourney = UUID()
+    }
+
+    private struct JourneyPlayback: Identifiable {
+        let id = UUID()
+        let player: BookJourneyPlayer
+    }
+
     // MARK: Map and places list
 
     private var map: some View {
@@ -141,7 +179,10 @@ private struct WhereIReadContent: View {
             ReadingMapPin(id: place.id, coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
                           radius: place.radius, title: place.title, subtitle: [location(place), subtitle(place)].compactMap { $0 }.joined(separator: " · "),
                           emphasis: emphasized.contains(place.id), titleIsMapName: !place.isPersonalName)
-        }, selectedID: selectedPlace, initialViewport: initialViewport, savedCamera: $mapCamera) { id in select(.place(id)) }
+        }, selectedID: selectedPlace, initialViewport: mapAfterJourney == nil ? initialViewport : .pins, savedCamera: $mapCamera) { id in
+            select(.place(id))
+        }
+        .id(mapAfterJourney)
         .frame(height: verticalSizeClass == .compact ? 240 : 300)
         .clipShape(.rect(cornerRadius: 22))
         .accessibilityIdentifier("whereIReadMap")

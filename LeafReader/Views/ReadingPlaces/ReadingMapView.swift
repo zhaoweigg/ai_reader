@@ -30,6 +30,9 @@ struct ReadingMapView: View {
     /// Optionally change what is drawn at this scale (metres per point). Fitting still uses the original areas.
     var pinsAtScale: ((Double) -> [ReadingMapPin])? = nil
     var savedCamera: Binding<ReadingMapCamera?>? = nil
+    /// A still map (Book journey): the area it opens on stays, with no controls, gestures or pin taps.
+    var still = false
+    var onEvent: ((ReadingMapCanvas.Event) -> Void)? = nil
     let onSelect: (String) -> Void
 
     @Environment(\.leafTheme) private var theme
@@ -41,13 +44,16 @@ struct ReadingMapView: View {
 
     init(pins: [ReadingMapPin], selectedID: String? = nil, initialViewport: ReadingMapViewport = .pins,
          language: OfflineMapLanguage = .preferred, pinsAtScale: ((Double) -> [ReadingMapPin])? = nil,
-         savedCamera: Binding<ReadingMapCamera?>? = nil, onSelect: @escaping (String) -> Void) {
+         savedCamera: Binding<ReadingMapCamera?>? = nil, still: Bool = false,
+         onEvent: ((ReadingMapCanvas.Event) -> Void)? = nil, onSelect: @escaping (String) -> Void) {
         self.pins = pins
         self.selectedID = selectedID
         self.initialViewport = initialViewport
         self.language = language
         self.pinsAtScale = pinsAtScale
         self.savedCamera = savedCamera
+        self.still = still
+        self.onEvent = onEvent
         self.onSelect = onSelect
         let start = savedCamera?.wrappedValue ?? Self.startingCamera(initialViewport, pins: pins.filter(Self.isValid))
         _camera = State(initialValue: start)
@@ -78,7 +84,8 @@ struct ReadingMapView: View {
         let outline = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .circular)
         ReadingMapTouchHost {
             ReadingMapCanvas(pins: shown, selectedID: selectedID, accent: UIColor(theme.accent), isDark: theme.isDark,
-                             request: request, language: language, onSelect: onSelect) { settled in
+                             request: request, language: language, interactive: !still, onEvent: onEvent,
+                             onSelect: onSelect) { settled in
                 camera = settled
                 savedCamera?.wrappedValue = settled
             }
@@ -86,7 +93,7 @@ struct ReadingMapView: View {
                 HStack(alignment: .top) {
                     scaleBar(metresPerPoint)
                     Spacer(minLength: 6)
-                    controls
+                    if !still { controls }
                 }.padding(10)
             }
             .clipShape(outline)

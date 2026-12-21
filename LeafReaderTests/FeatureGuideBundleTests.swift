@@ -26,8 +26,8 @@ final class FeatureGuideBundleTests: XCTestCase {
 
     func testNewInLeafShowsTheLatestFeatures() throws {
         let new = try bundled().newEntries
-        XCTAssertEqual(new.map(\.id), ["places.share-card", "library.daily-quote", "settings.guide"])
-        XCTAssertEqual(new.map(\.english.title), ["Share a book journey card", "Quote of the day", "Leaf guide"])
+        XCTAssertEqual(new.map(\.id), ["places.journey", "places.share-card", "library.daily-quote"])
+        XCTAssertEqual(new.map(\.english.title), ["Book journey", "Share a book journey card", "Quote of the day"])
     }
 
     func testBookJourneyCardGuideMatchesTheSettingsPrivacyCopy() throws {

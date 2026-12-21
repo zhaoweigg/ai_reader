@@ -159,3 +159,45 @@ with generated text and a journal:
 | 河边的灯 | Named Chinese chapters, one visit in 京都 and one with no place. |
 
 Each opens on its Where I read page from its Continue reading card's menu.
+
+## Playback (part 2)
+
+**Play journey** sits below the header of a book's Where I read page, in `BookJourneyActions`
+(part 3 adds **Share card** beside it). It reads **Play whole journey** while a pin or chapter
+is selected and **Replay journey** once the journey has played on the page. It opens
+`BookJourneyScreen` full screen, inside the privacy cover. × leaves the page exactly as it was;
+Done clears the selection and fits the map to every place again.
+
+`BookJourneyPlayer` holds the run in memory:
+
+- **Timer.** Each frame waits its `duration`, then the next shows. The last frame waits for
+  Done; nothing closes by itself. Pause opens the frame's first visit, and Previous and Next
+  then step one visit at a time; Play goes on from the frame holding that visit.
+- **Manual mode.** Reduce Motion, VoiceOver or an accessibility text size starts on visit one
+  and steps one visit per tap, through every visit, with no timer. Turning one on mid-play
+  stops the timer for the rest of the run.
+- **The still map.** `camera` is fitted once (`ReadingMapCamera.fit`) to every visible pin and
+  passed to a `ReadingMapView` with `still: true`: no controls, gestures or pin taps, and no move
+  between frames. It is fitted again only when the pins themselves change. A book with no
+  place never makes a map (`mapState == .none`). If MapKit fails, or has not loaded the map
+  after two seconds, the run shows "Map unavailable · Your places are still here" to the end.
+- **Changes.** The screen rebuilds the journey whenever the journal changes. A new fingerprint
+  replaces the frames at once and the run goes on from the same visit, or the next one still
+  there; with no visible visit left the screen closes.
+- **Privacy.** The cover (lock, another app, recording or mirroring) pauses the run and
+  replaces the screen, VoiceOver content included. Nothing is recorded, stored, synced or sent.
+
+**Motion.** Every playback timing, transition and animation sits in `BookJourneyMotion`
+(`BookJourneyMotion.swift`): the map's two-second wait, the change between frames and the
+chapter row's scroll. Frame lengths and grouping stay in part 1's `BookJourney.Rules`. A
+redesign of how playback moves changes those two places only. Manual mode never animates.
+
+VoiceOver reads one sentence per visit (`BookJourneyText.sentence`): "Visit 3 of 5. November 15.
+Listened. No place recorded. Chapter 4, 36 to 44 percent." Leaf's own words come from
+`Localizable.strings` (`journey.*`, English and Simplified Chinese); days follow the phone's
+first language, as the map's do; titles, chapter names and place names stay as recorded.
+
+UI tests: `LEAF_UI_JOURNEY_PROBE` reports the player's position, timer, map and fitted area;
+`LEAF_UI_JOURNEY_MANUAL` stands in for Reduce Motion or VoiceOver; `LEAF_UI_JOURNEY_MAP_FAILS`
+for an offline phone; `LEAF_UI_JOURNEY_DURING_PLAY` hides, shows, renames or deletes during play,
+or covers the screen (`UITestJourneyPlayback`).
