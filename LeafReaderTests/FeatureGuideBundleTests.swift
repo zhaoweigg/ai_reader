@@ -34,11 +34,16 @@ final class FeatureGuideBundleTests: XCTestCase {
         let catalog = try bundled()
         let card = try XCTUnwrap(catalog.entry(id: "places.share-card"))
         let search = try XCTUnwrap(FeatureGuideSearch.bundled)
-        for query in ["Book journey", "Share card", "分享卡片"] {
+        for query in ["Book journey", "Share card", "share city names", "分享卡片", "分享城市名称"] {
             XCTAssertTrue(search.results(for: query).map(\.id).contains(card.id), query)
         }
         let wording = BookJourneyCardWording(language: OfflineMapLanguage(locale: Locale(identifier: "en")))
         XCTAssertEqual(card.english.summary.first, wording.text("privacy"))
+        XCTAssertTrue(wording.text("privacy").hasSuffix("You can add up to two city names each time."))
+        for id in ["places.kept", "overview.privacy"] {
+            let entry = try XCTUnwrap(catalog.entry(id: id))
+            XCTAssertEqual(entry.english.sent?.first { $0.label == "Share card" }?.value, wording.text("privacy"))
+        }
     }
 
     /// Part 4: the map glides now; the entry says so, and "reading order" finds it first.

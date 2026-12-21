@@ -22,18 +22,10 @@ private struct PrivateBookJourneySharePreview: View {
     @ObservedObject var privacy: ReadingPlacesPrivacySession
     let edition: String
 
-    @State private var preview: Preview?
+    @State private var preview: BookJourneyCardPreview?
     @State private var activity: BookJourneyShareActivity?
-    @State private var cityOptions = BookJourneyCityPicker.Options()
     @State private var cardChanged = false
     private let wording = BookJourneyCardWording()
-
-    private struct Preview {
-        let fingerprint: String
-        let summary: BookJourney.CardSummary
-        let candidates: [BookJourney.CityCandidate]
-        var card: BookJourneyCardRenderer.Card?
-    }
 
     var body: some View {
         NavigationStack {
@@ -91,6 +83,7 @@ private struct PrivateBookJourneySharePreview: View {
                     .frame(maxWidth: .infinity)
                     .padding(20)
                 }
+                .accessibilityIdentifier("bookJourneyPortraitDetails")
                 .safeAreaInset(edge: .bottom, spacing: 0) { shareControls.padding(.horizontal, 20) }
             }
         } else if preview != nil {
@@ -113,11 +106,14 @@ private struct PrivateBookJourneySharePreview: View {
             .accessibilityIdentifier("bookJourneyCardImage")
     }
 
-    private func previewDetails(_ preview: Preview) -> some View {
+    private func previewDetails(_ preview: BookJourneyCardPreview) -> some View {
         VStack(spacing: 16) {
-            privacyNote
-            BookJourneyCityPicker(candidates: preview.candidates, wording: wording,
-                                  options: Binding(get: { cityOptions }, set: applyCities))
+            if preview.candidates.isEmpty {
+                privacyNote
+            } else {
+                BookJourneyCityPicker(candidates: preview.candidates, wording: wording,
+                                      choice: Binding(get: { preview.choice }, set: applyCities))
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -128,9 +124,7 @@ private struct PrivateBookJourneySharePreview: View {
                 Image(systemName: "lock").foregroundStyle(theme.accent).accessibilityHidden(true)
             }
             Text(verbatim: wording.text("onlyCard")).font(.headline)
-            if !cityOptions.enabled {
-                Text(verbatim: wording.text("excluded")).font(.subheadline).foregroundStyle(.secondary)
-            }
+            Text(verbatim: wording.text("excluded")).font(.subheadline).foregroundStyle(.secondary)
         }
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.center)
@@ -180,13 +174,13 @@ private struct PrivateBookJourneySharePreview: View {
             dismiss()
             return
         }
-        guard retry || preview?.fingerprint != current.fingerprint else { return }
-        let changed = preview.map { $0.fingerprint != current.fingerprint } ?? false
+        let restores = journal.recoveryHistory.restored
+        let matches = preview?.source.matches(current, restores: restores)
+        guard retry || matches != true else { return }
+        let changed = matches == false
         reset()
         cardChanged = changed
-        let candidates = cityOptions.enabled ? current.cityCandidates : []
-        preview = Preview(fingerprint: current.fingerprint, summary: current.card, candidates: candidates,
-                          card: BookJourneyCardRenderer.render(current.card, wording: wording))
+        preview = BookJourneyCardPreview(current, restores: restores, wording: wording)
     }
 
     private func reset() {
@@ -194,31 +188,71 @@ private struct PrivateBookJourneySharePreview: View {
         activity = nil
         preview = nil
         cardChanged = false
-        cityOptions = BookJourneyCityPicker.Options()
     }
 
-    private func applyCities(_ options: BookJourneyCityPicker.Options) {
-        guard privacy.state.isPrivate, var next = preview, load()?.fingerprint == next.fingerprint else {
+    private func applyCities(_ choice: BookJourney.CityChoice) {
+        guard privacy.state.isPrivate, var next = preview,
+              next.source.matches(load(), restores: journal.recoveryHistory.restored) else {
             refresh()
             return
         }
-        cityOptions = options
-        next.card = BookJourneyCardRenderer.render(next.summary, wording: wording, cities: options.names(among: next.candidates))
+        next.apply(choice, wording: wording)
         preview = next
     }
 
     private func share() {
-        guard privacy.state.isPrivate, let preview, let card = preview.card,
-              load()?.fingerprint == preview.fingerprint else {
+        guard let next = preview?.activity(edition: edition, journal: journal, library: library, privacy: privacy) else {
             refresh()
             return
         }
+        activity = next
+    }
+}
+
+/// The card and its ephemeral choices belong to one snapshot of the visible book journey.
+@MainActor
+struct BookJourneyCardPreview {
+    struct Source {
+        let fingerprint: String
+        let restores: [UUID: Int]
+
+        func matches(_ journey: BookJourney?, restores: [UUID: Int]) -> Bool {
+            // A restore can replace the journal with a copy that draws the same card.
+            self.restores == restores && fingerprint == journey?.fingerprint
+        }
+    }
+
+    let source: Source
+    private let summary: BookJourney.CardSummary
+    let candidates: [BookJourney.CityCandidate]
+    private(set) var choice = BookJourney.CityChoice()
+    private(set) var card: BookJourneyCardRenderer.Card?
+
+    init(_ journey: BookJourney, restores: [UUID: Int], wording: BookJourneyCardWording) {
+        source = Source(fingerprint: journey.fingerprint, restores: restores)
+        summary = journey.card
+        candidates = journey.cityCandidates
+        card = BookJourneyCardRenderer.render(summary, wording: wording)
+    }
+
+    mutating func apply(_ choice: BookJourney.CityChoice, wording: BookJourneyCardWording) {
+        self.choice = choice
+        card = BookJourneyCardRenderer.render(summary, wording: wording, cities: choice.names(among: candidates))
+    }
+
+    func activity(edition: String, journal: ReadingPlaceJournal, library: LibraryStore,
+                  privacy: ReadingPlacesPrivacySession) -> BookJourneyShareActivity? {
+        let source = source
+        guard privacy.state.isPrivate, let card,
+              source.matches(BookJourney.load(edition: edition, journal: journal, library: library),
+                             restores: journal.recoveryHistory.restored) else {
+            return nil
+        }
         // iOS can ask for the item after the sheet opens. Check again at that point.
-        let fingerprint = preview.fingerprint
-        let edition = edition
-        activity = BookJourneyShareActivity(png: card.png) { [weak journal, weak library, weak privacy] in
+        return BookJourneyShareActivity(png: card.png) { [weak journal, weak library, weak privacy] in
             guard let journal, let library, let privacy, privacy.state.isPrivate else { return false }
-            return BookJourney.load(edition: edition, journal: journal, library: library)?.fingerprint == fingerprint
+            let current = BookJourney.load(edition: edition, journal: journal, library: library)
+            return source.matches(current, restores: journal.recoveryHistory.restored)
         }
     }
 }

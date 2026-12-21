@@ -329,7 +329,7 @@ final class FeatureGuideUITests: XCTestCase {
             scrollTo(result, in: app)
             result.tap()
             let privacy = app.descendants(matching: .staticText)
-                .matching(NSPredicate(format: "label CONTAINS %@", "The card leaves out your map and individual visits.")).firstMatch
+                .matching(NSPredicate(format: "label CONTAINS %@", "You can add up to two city names each time.")).firstMatch
             scrollTo(privacy, in: app)
             attachScreenshot("Book journey guide \(id)")
             back(app)

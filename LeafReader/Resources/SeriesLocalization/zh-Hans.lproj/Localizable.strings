@@ -198,7 +198,10 @@
 "journey.card.noRecord" = "无记录";
 "journey.card.chooseCities" = "在卡片上添加城市";
 "journey.card.citiesVisible" = "其他人会看到这些城市的名称。";
-"journey.card.privacy" = "你可以分享一本书的卡片，显示阅读天数和读过或听过的部分。卡片不包含地图和单次阅读记录。Ask Leaf 无法看到这些信息。分享前可以预览卡片。";
+"journey.card.noCitiesSelected" = "未选择城市。只分享这张卡片。";
+"journey.card.citiesExcluded" = "不含地图、日期或你给地点取的名字。";
+"journey.card.cityLimit" = "每次分享时最多可添加两个城市名称。";
+"journey.card.privacy" = "你可以分享一本书的卡片，显示阅读天数和读过或听过的部分。卡片不包含地图和单次阅读记录。Ask Leaf 无法看到这些信息。分享前可以预览卡片。每次分享时最多可添加两个城市名称。";
 /* Book journey: the player and Play journey on Where I read */
 "journey.title" = "阅读旅程";
 "journey.close" = "关闭";
