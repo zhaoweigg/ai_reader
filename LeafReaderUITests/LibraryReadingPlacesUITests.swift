@@ -1,7 +1,7 @@
 import XCTest
 
 final class LibraryReadingPlacesUITests: XCTestCase {
-    @MainActor private func launch(chinese: Bool = false, seattle161: Bool = false, frontMatter: Bool = false, largestText: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(chinese: Bool = false, seattle161: Bool = false, frontMatter: Bool = false, remote: Bool = false, largestText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if chinese { app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] }
@@ -15,6 +15,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
             app.launchEnvironment["LEAF_UI_PLACES_FRONT_MATTER"] = "1"
             if chinese { app.launchEnvironment["LEAF_UI_PLACES_LANGUAGE"] = "zh" }
         }
+        if remote { app.launchEnvironment["LEAF_UI_PLACES_REMOTE"] = "1" }
         if largestText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if seattle161 {
             app.launchEnvironment["LEAF_UI_PLACES_FIXTURE"] = nil
@@ -340,14 +341,67 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         capture("Seattle-area places in Chinese, found by their English name")
     }
 
+    /// Places far from towns, from a journal 1.85 left unnamed: each is its own row, found by its
+    /// name in either language, and by its region and country.
+    @MainActor func testRemotePlacesAreListedAndFound() throws {
+        continueAfterFailure = false
+        let app = launch(remote: true)
+        openPlaces(app)
+        app.buttons["Places list"].tap()
+        func row(_ label: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch }
+        let near = "Near Alice Springs, Northern Territory, Australia", park = "Furnace Creek, Death Valley National Park, California, United States"
+        let birdsville = "Birdsville, Queensland, Australia"
+        XCTAssertTrue(row(near).waitForExistence(timeout: 6))
+        XCTAssertTrue(row(birdsville).exists)
+        XCTAssertTrue(row(park).exists)
+        capture("Remote places in the list")
+        try audit(app)
+        let search = app.textFields["readingPlacesSearch"]
+        for (word, found, hidden) in [("Alice", near, birdsville), ("附近", near, park), ("Death Valley", park, near), ("Queensland", birdsville, near)] {
+            search.tap()
+            search.typeText(word)
+            app.buttons["readingPlacesSearchDone"].tap()
+            XCTAssertTrue(row(found).waitForExistence(timeout: 6), word)
+            XCTAssertTrue(row(hidden).waitForNonExistence(timeout: 3), word)
+            capture("Remote places, search \(word)")
+            app.buttons["Clear search"].tap()
+        }
+        row(near).tap()
+        let title = app.staticTexts["readingPlaceSheetTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 6))
+        XCTAssertEqual(title.label, "Near Alice Springs")
+        XCTAssertEqual(app.staticTexts["readingPlaceSheetWhere"].label, "Northern Territory, Australia")
+        capture("Remote place sheet")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+
+        // The same card from the place's pin; the search leaves only that pin on the map.
+        search.tap()
+        search.typeText("Death Valley")
+        app.buttons["readingPlacesSearchDone"].tap()
+        XCTAssertTrue(row(near).waitForNonExistence(timeout: 3))
+        app.buttons["Map"].firstMatch.tap()
+        let pin = app.buttons["readingMapPin-Furnace Creek, Death Valley National Park"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 8))
+        capture("Remote pin on the map")
+        pin.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 6))
+        XCTAssertEqual(title.label, "Furnace Creek, Death Valley National Park")
+        XCTAssertEqual(app.staticTexts["readingPlaceSheetWhere"].label, "California, United States")
+        capture("Remote place card from its pin")
+    }
+
     /// GeoNames' licence asks for credit where its names are used.
     @MainActor func testAcknowledgmentsCreditGeoNamesForPlaceNames() {
         continueAfterFailure = false
         let app = launch()
         app.selectTab("Settings")
         let link = app.buttons["Open-source acknowledgments"]
-        // The last section of Settings: swiping to the end always brings it into view.
-        for _ in 0..<8 where !(link.exists && link.frame.maxY < app.frame.maxY - 120) { app.swipeUp() }
+        // The last section of a long form: fast drags along its edge, clear of the sliders, to the end.
+        for _ in 0..<20 where !(link.exists && link.frame.maxY < app.frame.maxY - 120) {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.8))
+            start.press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.2)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         link.leafTapVisible(in: app)
         // The first section, ahead of the long licence texts.
@@ -355,6 +409,7 @@ final class LibraryReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(credit.waitForExistence(timeout: 8))
         XCTAssertTrue(credit.label.contains("GeoNames") && credit.label.contains("Creative Commons Attribution 4.0"), credit.label)
         XCTAssertTrue(credit.label.contains("Wikidata"), credit.label)
+        XCTAssertTrue(credit.label.contains("Commonwealth of Australia"), credit.label)
         capture("Acknowledgments credit GeoNames and Wikidata")
     }
 

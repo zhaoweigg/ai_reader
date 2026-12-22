@@ -353,7 +353,7 @@ struct BookJourneyPlayerView: View {
             Text(verbatim: captionTitle).font(.system(.largeTitle, design: .serif).weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
             if let subtitle = captionSubtitle {
-                Text(verbatim: subtitle).font(.body).foregroundStyle(.secondary)
+                Text(verbatim: subtitle).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: rangeTitle).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build Leaf's on-device place names (LeafReader/Resources/Places/places.bin).
+"""Build Leaf's on-device place names (LeafReader/Resources/Places/places.bin): the towns and
+neighbourhoods. `add_remote_place_names.py` then adds smaller settlements, parks, and the region
+and country of each part of the map. To add places, run that script on the file this one wrote for
+the current app; a rebuild from a newer GeoNames dump could change names that are right today.
 
 Sources, downloaded by hand at development time; the app reads only the bundled result:
 - GeoNames allCountries.zip and admin1CodesASCII.txt from https://download.geonames.org/export/dump/

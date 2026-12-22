@@ -384,8 +384,7 @@ final class ReadingPlaceCapture: ObservableObject {
         let previous = journal.contents.namingPositions()[area.id]
         let best = fix.isExact ? PlaceFix.best(previous, fix) : previous
         if existing != nil, area.isHidden || area.hasPersonalName || best == previous { return area }
-        let point = ReadingPlaceJournal.namingPoint(for: area, best: best)
-        if let label = namer(point.coordinate, point.uncertainty) { area.label = label }
+        if let label = ReadingPlaceJournal.label(for: area, best: best, namer: namer) { area.label = label }
         return area
     }
 

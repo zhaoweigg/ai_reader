@@ -34,17 +34,29 @@ struct AreaLabel: Codable, Hashable {
     /// ISO 3166-1 alpha-2, so the country can be said in the reader's language. Nil for areas
     /// named before Leaf 1.64, until the journal names them again.
     var countryCode: String?
-    init(neighbourhood: String? = nil, city: String? = nil, region: String? = nil, country: String? = nil, countryCode: String? = nil) {
+    /// Outside every town, a settlement of fewer than 500 people or a park the area is in:
+    /// "Death Valley National Park". It is not a city, so areas there do not share a pin, visits
+    /// there join only by distance, and no share card offers it.
+    var spot: String?
+    /// Outside those too, the nearest town within 300 km, as a phrase in the language the area
+    /// was named in: "Near Alice Springs", 艾丽斯斯普林斯附近. Not a city either.
+    var near: String?
+    init(neighbourhood: String? = nil, city: String? = nil, region: String? = nil, country: String? = nil, countryCode: String? = nil,
+         spot: String? = nil, near: String? = nil) {
         self.neighbourhood = neighbourhood; self.city = city; self.region = region; self.country = country; self.countryCode = countryCode
+        self.spot = spot; self.near = near
     }
-    /// The narrowest name there is: "Capitol Hill, Seattle", else the town, else the region.
-    /// Never just the country, which says too little to be a place; nil then.
+    /// The narrowest name there is: "Capitol Hill, Seattle", else the town, settlement or park,
+    /// else what it is near, else the region. Never just the country, which says too little to
+    /// be a place; nil then.
     var name: String? {
-        guard let city else { return neighbourhood ?? region }
-        guard let neighbourhood else { return city }
+        guard let whole = city ?? spot else { return near ?? neighbourhood ?? region }
+        guard let neighbourhood else { return whole }
         // Chinese puts the larger place first, with no separator.
-        return Self.isChinese(city) ? city + neighbourhood : "\(neighbourhood), \(city)"
+        return Self.isChinese(whole) ? whole + neighbourhood : "\(neighbourhood), \(whole)"
     }
+    /// The parts of its name, for search.
+    var nameParts: [String] { [neighbourhood, city, spot, near].compactMap { $0 } }
 
     /// Where in the world the place is, after its name: "Washington, United States", or
     /// 美国华盛顿州 in Chinese. The region is left out when the place is named after it

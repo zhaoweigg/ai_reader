@@ -23,13 +23,14 @@ final class ReadingPlaceJournal: ObservableObject {
         var recovery: ReadingPlacesRecoveryHistory?
         /// Which place-name data named the areas: nil for the atlas of Leaf 1.61, which
         /// named most places by their country alone; 1 for Leaf 1.63, whose labels had no
-        /// country code.
+        /// country code; 2 up to Leaf 1.85, which knew no settlement or park and left a place
+        /// far from every town unnamed.
         var placeNames: Int? = ReadingPlaceJournal.placeNamesRevision
     }
 
     /// The place-name data now bundled. Areas named by older data are named again when
     /// the journal opens.
-    nonisolated static let placeNamesRevision = 2
+    nonisolated static let placeNamesRevision = 3
 
     @Published private(set) var contents = Contents()
     var recoveryHistory: ReadingPlacesRecoveryHistory { contents.recovery ?? ReadingPlacesRecoveryHistory() }
@@ -143,7 +144,7 @@ final class ReadingPlaceJournal: ObservableObject {
         }
     }
 
-    /// The areas whose name, neighbourhood, city, region or country, a visit's own name, or a book read
+    /// The areas whose name, neighbourhood, town, settlement, park, region or country, a visit's own name, or a book read
     /// there matches. An empty search is every area.
     func search(_ text: String, year: Int? = nil) -> [AreaSummary] {
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -154,7 +155,7 @@ final class ReadingPlaceJournal: ObservableObject {
         }
         return areas(year: year).filter { summary in
             let label = summary.area.label
-            var fields = [summary.area.personalName, label?.neighbourhood, label?.city].compactMap { $0 } + (label?.searchTerms ?? [])
+            var fields = [summary.area.personalName].compactMap { $0 } + (label?.nameParts ?? []) + (label?.searchTerms ?? [])
                 + (visitNames[summary.id] ?? [])
             for fingerprint in summary.editions {
                 if let edition = edition(fingerprint) { fields += [edition.title, edition.author] }
@@ -350,6 +351,19 @@ final class ReadingPlaceJournal: ObservableObject {
         return (CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude), area.radius)
     }
 
+    /// An area's name, from its best usable fix. At a town's edge a precise fix can fall just
+    /// outside a town its area is in; a small area keeps the town then, whichever fix came first.
+    /// In a city- or region-sized area the town can be far away, and the fix's own name wins.
+    nonisolated static func label(for area: ReadingArea, best: PlaceFix?,
+                                  namer: (CLLocationCoordinate2D, Double) -> AreaLabel?) -> AreaLabel? {
+        let point = namingPoint(for: area, best: best)
+        let label = namer(point.coordinate, point.uncertainty)
+        guard best != nil, label?.city == nil, area.precision == .neighbourhood || area.precision == .spot,
+              let whole = namer(CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude), area.radius),
+              whole.city != nil else { return label }
+        return whole
+    }
+
     /// Visits outside hidden areas, with the private fixes removed before a query returns them.
     private var visibleVisits: [PlaceVisit] {
         contents.visits
@@ -374,8 +388,7 @@ final class ReadingPlaceJournal: ObservableObject {
         let name = namer ?? Self.namer
         for id in Set(priorPositions.keys).union(nextPositions.keys) where priorPositions[id] != nextPositions[id] {
             guard let area = next.areas[id], !area.isHidden, !area.hasPersonalName else { continue }
-            let point = Self.namingPoint(for: area, best: nextPositions[id])
-            if let label = name(point.coordinate, point.uncertainty) { next.areas[id]?.label = label }
+            if let label = Self.label(for: area, best: nextPositions[id], namer: name) { next.areas[id]?.label = label }
         }
         var ledger = next.recovery ?? recoveryHistory
         let removedVisits = Set(contents.visits.map(\.id)).subtracting(next.visits.map(\.id))
@@ -449,8 +462,7 @@ extension ReadingPlaceJournal.Contents {
     mutating func renamePlaces(namer: (CLLocationCoordinate2D, Double) -> AreaLabel?) {
         let positions = namingPositions()
         for (id, area) in areas {
-            let point = ReadingPlaceJournal.namingPoint(for: area, best: positions[id])
-            guard let label = namer(point.coordinate, point.uncertainty) else { continue }
+            guard let label = ReadingPlaceJournal.label(for: area, best: positions[id], namer: namer) else { continue }
             areas[id]?.label = label
         }
         placeNames = ReadingPlaceJournal.placeNamesRevision

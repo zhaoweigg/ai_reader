@@ -187,6 +187,37 @@ enum UITestPlacesFixture {
         try? JSONEncoder().encode(contents).write(to: file)
     }
 
+    // MARK: Remote places, as 1.85 left them
+
+    /// Writes Night Ferry's journal as Leaf 1.85 left it (place names revision 2) after reading in
+    /// well-known remote spots (the outback east of Alice Springs, Furnace Creek in Death Valley,
+    /// Birdsville, the Tanami Desert), unnamed. Opening it names them. One the reader named keeps that name; the open ocean stays unnamed; Kyoto is a
+    /// town and does not change. Only when there is no journal yet.
+    static func writeRemote(to directory: URL, books: [Book]) {
+        let file = directory.appendingPathComponent("journal.json")
+        guard !FileManager.default.fileExists(atPath: file.path), let ferry = books.first(where: { $0.title == nightFerry }) else { return }
+        var contents = ReadingPlaceJournal.Contents()
+        contents.placeNames = 2
+        contents.editions[ferry.fingerprint] = PlaceEdition(fingerprint: ferry.fingerprint, title: ferry.title, author: ferry.author, format: .epub, chapters: outline)
+        let kyoto = AreaLabel(city: "Kyoto", region: "Kyoto", country: "Japan", countryCode: "JP")
+        let areas: [(id: String, latitude: Double, longitude: Double, label: AreaLabel?, name: String?)] = [
+            ("remote-kyoto", 35.0052, 135.7716, kyoto, nil),
+            ("remote-outback", -23.55, 134.6, nil, nil),
+            ("remote-death-valley", 36.4572, -116.8656, nil, nil),
+            ("remote-birdsville", -25.8989, 139.352, nil, nil),
+            ("remote-tanami", -20.5, 130.5, nil, "Desert camp"),
+            ("remote-pacific", 10, -135, nil, nil)]
+        for (index, area) in areas.enumerated() {
+            contents.areas[area.id] = ReadingArea(id: area.id, latitude: area.latitude, longitude: area.longitude, radius: PlaceAreaGrid.radius(.neighbourhood),
+                                                  precision: .neighbourhood, label: area.label, personalName: area.name)
+            contents.visits.append(PlaceVisit(edition: ferry.fingerprint, day: LocalDay(year: 2026, month: 11, day: index + 3), order: index + 1,
+                                              mode: .read, range: range(Double(index) / 10, Double(index) / 10 + 0.08), areaID: area.id))
+        }
+        contents.nextOrder = areas.count + 1
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(contents).write(to: file)
+    }
+
     // MARK: Front matter, as the owner's memoir had it
 
     /// Where the front-matter book's saved place is: just into Chapter 1.

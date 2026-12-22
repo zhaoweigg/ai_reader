@@ -123,6 +123,9 @@ enum UITestFlag: String, CaseIterable {
     // With the places fixture: Night Ferry's journal as the owner's Bothell book had it, one
     // chapter opened again and again the same day, written by 1.63 and 1.64.0 (UITestPlacesFixture.writeBothell)
     case placesBothell = "LEAF_UI_PLACES_BOTHELL"
+    // With the places fixture: Night Ferry read far from any town, in a journal as Leaf 1.85
+    // left it, with those places unnamed (UITestPlacesFixture.writeRemote)
+    case placesRemote = "LEAF_UI_PLACES_REMOTE"
     // With the places fixture: Night Ferry's journal with a memoir's contents, six entries of front
     // matter before Chapter 1, read once in Bothell at the start of Chapter 1 (UITestPlacesFixture.writeFrontMatter)
     case placesFrontMatter = "LEAF_UI_PLACES_FRONT_MATTER"

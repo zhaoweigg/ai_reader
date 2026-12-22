@@ -17,14 +17,23 @@ struct OfflineMapLanguage {
 }
 
 /// The bundled place names: GeoNames towns (population 500 and up, and seats of local
-/// government) and the neighbourhoods GeoNames records inside them, with Chinese names
-/// from Wikidata. The file is cut into 5° tiles, each compressed on its own, so a lookup
-/// opens only the tiles around one point. Built by `scripts/make_place_names.py`.
+/// government) and the neighbourhoods GeoNames records inside them; away from the towns,
+/// smaller settlements and national parks and reserves; and which region and country each
+/// 0.05° cell is in. Chinese names are from Wikidata. The file is cut into 5° tiles, each
+/// compressed on its own, so a lookup opens only the tiles around one point. Built by
+/// `scripts/make_place_names.py`.
 final class PlaceNameData: @unchecked Sendable {
     struct Place: Equatable {
-        enum Kind: UInt8 { case town = 0, neighbourhood = 1 }
+        enum Kind: UInt8 {
+            case town = 0, neighbourhood = 1
+            /// Fewer than 500 people, or an unknown number, away from every town.
+            case settlement = 2
+            /// A circle inside a national park or reserve; a large one has several.
+            case park = 3
+        }
         let latitude: Double
         let longitude: Double
+        /// How many people live there. For a park, how far its circle reaches, in metres.
         let population: Int
         let kind: Kind
         /// ISO 3166-1 alpha-2.
@@ -44,13 +53,28 @@ final class PlaceNameData: @unchecked Sendable {
         }
     }
 
+    /// The region and country a point is in; the region is empty when unknown.
+    struct Region: Equatable {
+        let country: String
+        let name: String
+    }
+
+    private struct Tile {
+        var places: [Place] = []
+        var regions: [Region?] = []
+        /// An index into `regions` for each cell, south to north and west to east; empty when
+        /// the whole tile is in the first.
+        var cells: [UInt8] = []
+    }
+
     static let tileDegrees = 5.0
+    private static let cellsPerTile = 100
     private static let columns = 72
     static let bundled = PlaceNameData(url: Bundle.main.url(forResource: "places", withExtension: "bin", subdirectory: "Places"))
 
     private let data: Data
     private var directory: [Int: (offset: Int, compressed: Int, raw: Int)] = [:]
-    private var cache: [Int: [Place]] = [:]
+    private var cache: [Int: Tile] = [:]
     private let lock = NSLock()
 
     /// How many tiles the file has; zero when it is missing or unreadable.
@@ -89,16 +113,30 @@ final class PlaceNameData: @unchecked Sendable {
                 column += 1
             }
         }
-        return keys.flatMap(tile)
+        return keys.flatMap { tile($0).places }
             .map { ($0, OfflinePlaceNamer.distance(coordinate, $0.coordinate)) }
             .filter { $0.1 <= metres }
             .sorted { $0.1 < $1.1 }
     }
 
-    private func tile(_ key: Int) -> [Place] {
+    /// The region and country at `coordinate`, or nil far out at sea.
+    func region(at coordinate: CLLocationCoordinate2D) -> Region? {
+        let latitude = min(max(coordinate.latitude + 90, 0), 179.999_99) / Self.tileDegrees
+        let longitude = (coordinate.longitude + 540).truncatingRemainder(dividingBy: 360) / Self.tileDegrees
+        let row = Int(latitude), column = min(Int(longitude), Self.columns - 1)
+        let tile = tile(row * Self.columns + column)
+        guard !tile.cells.isEmpty else { return tile.regions.first ?? nil }
+        func cell(_ position: Double, _ whole: Int) -> Int {
+            min(Self.cellsPerTile - 1, Int((position - Double(whole)) * Double(Self.cellsPerTile)))
+        }
+        let index = Int(tile.cells[cell(latitude, row) * Self.cellsPerTile + cell(longitude, column)])
+        return index < tile.regions.count ? tile.regions[index] : nil
+    }
+
+    private func tile(_ key: Int) -> Tile {
         lock.lock(); defer { lock.unlock() }
         if let cached = cache[key] { return cached }
-        guard let entry = directory[key], entry.raw > 0 else { return [] }
+        guard let entry = directory[key], entry.raw > 0 else { return Tile() }
         var raw = [UInt8](repeating: 0, count: entry.raw)
         let written = data.withUnsafeBytes { source -> Int in
             guard let base = source.baseAddress else { return 0 }
@@ -108,20 +146,21 @@ final class PlaceNameData: @unchecked Sendable {
                                           nil, COMPRESSION_ZLIB)
             }
         }
-        let places = written == entry.raw ? Self.parse(raw) : []
-        cache[key] = places
-        return places
+        let tile = written == entry.raw ? Self.parse(raw) : Tile()
+        cache[key] = tile
+        return tile
     }
 
-    /// A tile: its strings (length-prefixed UTF-8, the first one empty), then its places.
-    private static func parse(_ raw: [UInt8]) -> [Place] {
+    /// A tile: its strings (length-prefixed UTF-8, the first one empty), then its places, then
+    /// its regions and the cells they cover.
+    private static func parse(_ raw: [UInt8]) -> Tile {
         var reader = ByteReader(raw)
         let stringCount = Int(reader.uint32())
         var strings: [String] = []
         strings.reserveCapacity(stringCount)
         for _ in 0..<stringCount {
             let length = Int(reader.uint16())
-            guard let bytes = reader.bytes(length) else { return [] }
+            guard let bytes = reader.bytes(length) else { return Tile() }
             strings.append(String(decoding: bytes, as: UTF8.self))
         }
         let count = Int(reader.uint32())
@@ -137,11 +176,17 @@ final class PlaceNameData: @unchecked Sendable {
             _ = reader.uint8()
             let english = string(reader.uint32()), simplified = string(reader.uint32())
             let traditional = string(reader.uint32()), region = string(reader.uint32())
-            guard !reader.isPastEnd else { return places }
+            guard !reader.isPastEnd else { return Tile(places: places) }
             places.append(Place(latitude: latitude, longitude: longitude, population: population, kind: kind, country: country,
                                 english: english, simplifiedChinese: simplified, traditionalChinese: traditional, region: region))
         }
-        return places
+        var tile = Tile(places: places)
+        for _ in 0..<Int(reader.uint8()) {
+            let country = String(decoding: reader.bytes(2) ?? [], as: UTF8.self), region = string(reader.uint32())
+            tile.regions.append(country == "--" ? nil : Region(country: country, name: region))
+        }
+        if tile.regions.count > 1 { tile.cells = reader.bytes(cellsPerTile * cellsPerTile) ?? [] }
+        return reader.isPastEnd ? Tile(places: places) : tile
     }
 
     private struct ByteReader {
@@ -155,14 +200,14 @@ final class PlaceNameData: @unchecked Sendable {
             defer { index += count }
             return Array(bytes[index..<index + count])
         }
-        mutating func uint8() -> UInt8 { bytes(1)?[0] ?? 0 }
-        mutating func uint16() -> UInt16 {
-            guard let b = bytes(2) else { return 0 }
-            return UInt16(b[0]) | UInt16(b[1]) << 8
-        }
-        mutating func uint32() -> UInt32 {
-            guard let b = bytes(4) else { return 0 }
-            return UInt32(b[0]) | UInt32(b[1]) << 8 | UInt32(b[2]) << 16 | UInt32(b[3]) << 24
+        mutating func uint8() -> UInt8 { UInt8(integer(1)) }
+        mutating func uint16() -> UInt16 { UInt16(integer(2)) }
+        mutating func uint32() -> UInt32 { integer(4) }
+        /// Little-endian; zero past the end.
+        private mutating func integer(_ count: Int) -> UInt32 {
+            guard index + count <= bytes.count else { isPastEnd = true; return 0 }
+            defer { index += count }
+            return (0..<count).reduce(0) { $0 | UInt32(bytes[index + $1]) << (8 * $1) }
         }
     }
 }
@@ -172,19 +217,44 @@ final class PlaceNameData: @unchecked Sendable {
 ///
 /// An area is named after the town it is in, and after the neighbourhood too when the
 /// area is small enough to sit in one. A city- or region-sized area, as approximate
-/// location gives, is named after a town large enough to stand for it.
+/// location gives, is named after a town large enough to stand for it. Outside every town
+/// it is named after the settlement or park it is in, and failing that as near a town.
 enum OfflinePlaceNamer {
     /// How far a town of this population reaches from its centre, in metres.
     static func reach(population: Int) -> Double {
         min(25_000, max(1_000, 1_500 * pow(Double(max(population, 500)) / 1_000, 0.4)))
     }
 
+    /// How far from its centre a visit still counts as in the town: well past its reach, since
+    /// towns spread unevenly and calling people "near" their own town is the worse mistake.
+    static func limit(population: Int) -> Double { min(30_000, 1.5 * reach(population: population) + 5_000) }
+    /// The farthest town an area can be "near".
+    static let nearLimit = 300_000.0
+
     static func label(for coordinate: CLLocationCoordinate2D, uncertainty: CLLocationAccuracy,
                       locale: Locale = OfflineMapLanguage.preferred.locale, data: PlaceNameData = .bundled) -> AreaLabel? {
         guard CLLocationCoordinate2DIsValid(coordinate), uncertainty.isFinite, uncertainty >= 0 else { return nil }
         let nearby = data.places(near: coordinate, within: 60_000 + uncertainty)
         let towns = nearby.filter { $0.place.kind == .town }
-        guard var town = town(among: towns, uncertainty: uncertainty) else { return nil }
+        func isInside(_ town: (place: PlaceNameData.Place, distance: Double)) -> Bool {
+            town.distance - uncertainty <= limit(population: town.place.population)
+        }
+        if let town = town(among: towns, uncertainty: uncertainty) {
+            let label = label(in: town.place, uncertainty: uncertainty, nearby: nearby, towns: towns, locale: locale)
+            // Standing in one of its neighbourhoods is being in the town, however far its centre.
+            if isInside(town) || label.neighbourhood != nil { return label }
+        }
+        // A city-sized area can be in a smaller town than the known one it is far from. A
+        // region holds many, and none of them stands for it.
+        if uncertainty < 20_000, let town = town(among: towns.filter(isInside), uncertainty: 0) {
+            return label(in: town.place, uncertainty: uncertainty, nearby: nearby, towns: towns, locale: locale)
+        }
+        return remoteLabel(for: coordinate, uncertainty: uncertainty, nearby: nearby, towns: towns, locale: locale, data: data)
+    }
+
+    private static func label(in found: PlaceNameData.Place, uncertainty: Double, nearby: [(place: PlaceNameData.Place, distance: Double)],
+                              towns: [(place: PlaceNameData.Place, distance: Double)], locale: Locale) -> AreaLabel {
+        var town = found
         var neighbourhood: String?
         // A ward or district inside a far larger city (Chūō in Tokyo, White Center by Seattle)
         // is a part of that city.
@@ -203,14 +273,59 @@ enum OfflinePlaceNamer {
                          country: locale.localizedString(forRegionCode: town.country) ?? town.country, countryCode: town.country)
     }
 
-    private static func town(among towns: [(place: PlaceNameData.Place, distance: Double)], uncertainty: Double) -> PlaceNameData.Place? {
-        // A wide area (approximate location gives one) is named after a town big enough to be
-        // known across it: 10,000 people for a city-sized area, 100,000 for a region.
+    /// A name for an area outside every town. None of these is a city.
+    private static func remoteLabel(for coordinate: CLLocationCoordinate2D, uncertainty: Double,
+                                    nearby: [(place: PlaceNameData.Place, distance: Double)], towns: [(place: PlaceNameData.Place, distance: Double)],
+                                    locale: Locale, data: PlaceNameData) -> AreaLabel? {
+        let here = data.region(at: coordinate)
+        func label(_ place: PlaceNameData.Place, in region: PlaceNameData.Region?, neighbourhood: String? = nil, spot: String? = nil, near: String? = nil) -> AreaLabel {
+            let region = region ?? PlaceNameData.Region(country: place.country, name: place.region)
+            return AreaLabel(neighbourhood: neighbourhood, region: region.name.isEmpty ? nil : region.name,
+                             country: locale.localizedString(forRegionCode: region.country) ?? region.country, countryCode: region.country,
+                             spot: spot, near: near)
+        }
+        let settlement = uncertainty > 2_000 ? nil : nearby.first { $0.place.kind == .settlement && $0.distance <= 2_500 + uncertainty }?.place
+        // The park it is deepest inside, on this side of a border.
+        let park = nearby.filter {
+            $0.place.kind == .park && $0.distance <= Double($0.place.population) && here?.country == $0.place.country
+                && (uncertainty <= 2_000 || uncertainty <= Double($0.place.population))
+        }.min { $0.distance / Double($0.place.population) < $1.distance / Double($1.place.population) }?.place
+        if let park { return label(park, in: here, neighbourhood: settlement?.name(in: locale), spot: park.name(in: locale)) }
+        if let settlement { return label(settlement, in: nil, spot: settlement.name(in: locale)) }
+
+        // The nearest town, as far as `nearLimit`; one across a border gives way to one in the
+        // area's own country unless that is more than twice as far.
+        var around = towns
+        for metres in [150_000, nearLimit] where around.isEmpty {
+            around = data.places(near: coordinate, within: metres).filter { $0.place.kind == .town }
+        }
+        guard var town = known(around, uncertainty: uncertainty).first else { return nil }
+        if let here, town.place.country != here.country {
+            let farther = data.places(near: coordinate, within: min(nearLimit, 2 * town.distance)).filter { $0.place.kind == .town }
+            if let own = farther.first(where: { $0.place.country == here.country }) { (town, around) = (own, farther) }
+        }
+        // A far larger town that is hardly farther says more: Alice Springs, not its outskirts.
+        let nearest = town
+        town = around.filter { $0.distance <= 1.25 * nearest.distance && $0.place.country == nearest.place.country
+            && $0.place.population >= 10 * max(500, nearest.place.population) }
+            .max { $0.place.population < $1.place.population } ?? nearest
+        let name = town.place.name(in: locale)
+        // The area's own region and country, which may not be the town's.
+        return label(town.place, in: here, near: OfflineMapLanguage(locale: locale).text("Near \(name)", "\(name)附近", "\(name)附近"))
+    }
+
+    private static func town(among towns: [(place: PlaceNameData.Place, distance: Double)], uncertainty: Double) -> (place: PlaceNameData.Place, distance: Double)? {
+        // The town whose reach the area is deepest inside.
+        known(towns, uncertainty: uncertainty)
+            .min { $0.distance / reach(population: $0.place.population) < $1.distance / reach(population: $1.place.population) }
+    }
+
+    /// A wide area (approximate location gives one) is named after a town big enough to be
+    /// known across it: 10,000 people for a city-sized area, 100,000 for a region.
+    private static func known(_ towns: [(place: PlaceNameData.Place, distance: Double)], uncertainty: Double) -> [(place: PlaceNameData.Place, distance: Double)] {
         let smallest = uncertainty >= 20_000 ? 100_000 : uncertainty > 2_000 ? 10_000 : 0
         let known = towns.filter { $0.place.population >= smallest }
-        // The town whose reach the area is deepest inside.
-        return (known.isEmpty ? towns : known)
-            .min { $0.distance / reach(population: $0.place.population) < $1.distance / reach(population: $1.place.population) }?.place
+        return known.isEmpty ? towns : known
     }
 
     static func distance(_ lhs: CLLocationCoordinate2D, _ rhs: CLLocationCoordinate2D) -> Double {
