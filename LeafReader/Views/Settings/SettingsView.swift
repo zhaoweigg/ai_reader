@@ -140,7 +140,7 @@ struct AcknowledgmentsView: View {
             // Data first: the licence texts below are long.
             Section("GeoNames") {
                 Link("Project website", destination: URL(string: "https://www.geonames.org/")!)
-                Text("Where I read names places on this device from GeoNames place names, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Leaf keeps towns of 500 people or more and their neighbourhoods, shortened and repacked. Chinese place names come from Wikidata (https://www.wikidata.org/), available under CC0.")
+                Text("Where I read names places on this device from GeoNames place names, licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Leaf keeps towns of 500 people or more, their neighbourhoods, and smaller settlements away from towns, shortened and repacked. The extent of national parks and reserves comes from the U.S. National Park Service; from the Collaborative Australian Protected Areas Database 2024, © Commonwealth of Australia, licensed under Creative Commons Attribution 4.0, simplified by Leaf; and elsewhere from Wikidata. Wikidata (https://www.wikidata.org/), available under CC0, also gives the Chinese place names.")
                     .font(.caption).textSelection(.enabled)
                     .accessibilityIdentifier("geonamesAttribution")
             }.listRowBackground(theme.surface)

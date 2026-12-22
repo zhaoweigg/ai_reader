@@ -1056,12 +1056,24 @@
             {
               "label": "Names",
               "value": "The town, with the neighbourhood when Leaf knows it, such as “Capitol Hill, Seattle”."
+            },
+            {
+              "label": "Away from towns",
+              "value": "The settlement or national park you were in. If there is none, the nearest town with “Near”, such as “Near Alice Springs”."
             }
           ],
           "limits": [
             {
               "label": "Connection",
               "value": "Maps need one. The names do not."
+            },
+            {
+              "label": "No name",
+              "value": "More than 300 km from any town, as in mid-ocean, a place stays “Unnamed place”. You can name it yourself."
+            },
+            {
+              "label": "Parks",
+              "value": "Leaf knows the best-known parks and reserves. Their edges are rough, above all outside the United States and Australia."
             },
             {
               "label": "Language",
@@ -1100,6 +1112,10 @@
             {
               "label": "1.63.1",
               "value": "Names of towns and neighbourhoods."
+            },
+            {
+              "label": "1.87.0",
+              "value": "Names away from towns: settlements, parks and “Near” the closest town."
             }
           ]
         }
@@ -1119,6 +1135,9 @@
           "neighbourhood",
           "offline map",
           "geonames",
+          "national park",
+          "near",
+          "unnamed place",
           "scale",
           "map language"
         ],
@@ -1129,6 +1148,9 @@
           "放大地图",
           "城镇",
           "街区",
+          "国家公园",
+          "附近",
+          "未命名地点",
           "离线",
           "比例尺",
           "地图语言"

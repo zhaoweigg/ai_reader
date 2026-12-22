@@ -163,6 +163,7 @@ struct LibraryReadingPlacesView: View {
                     Text(verbatim: [child ? nil : place.wider, count].compactMap { $0 }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 6)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                     .foregroundStyle(theme.accent).accessibilityHidden(true)

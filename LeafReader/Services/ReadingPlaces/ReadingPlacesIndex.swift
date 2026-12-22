@@ -23,12 +23,14 @@ struct ReadingPlacesIndex {
         let aliases: [String]
 
         init(_ area: ReadingArea, locale: Locale, best: PlaceFix?) {
-            let point = ReadingPlaceJournal.namingPoint(for: area, best: best)
+            func bundled(in locale: Locale) -> AreaLabel? {
+                ReadingPlaceJournal.label(for: area, best: best) { OfflinePlaceNamer.label(for: $0, uncertainty: $1, locale: locale) }
+            }
             let locales = [Locale(identifier: "en"), Locale(identifier: "zh-Hans"), Locale(identifier: "zh-Hant")]
             // Named again from the bundled data in each language, so search finds an area by its
             // English or Chinese name whichever language it was recorded in.
-            let named = locales.map { OfflinePlaceNamer.label(for: point.coordinate, uncertainty: point.uncertainty, locale: $0) }
-            let local = OfflinePlaceNamer.label(for: point.coordinate, uncertainty: point.uncertainty, locale: locale)
+            let named = locales.map(bundled(in:))
+            let local = bundled(in: locale)
             let label = local ?? area.label
             let name = area.personalName?.trimmingCharacters(in: .whitespacesAndNewlines)
             let personal = name.flatMap { $0.isEmpty ? nil : $0 }
@@ -44,8 +46,8 @@ struct ReadingPlacesIndex {
             }
             title = personal ?? label?.name ?? OfflineMapLanguage(locale: locale).text("Unnamed place", "未命名地点", "未命名地點")
             wider = label?.wider(in: locale)
-            let recorded = area.label.map { [$0.neighbourhood, $0.city].compactMap { $0 } + $0.searchTerms } ?? []
-            let localized = (named + [local]).compactMap { $0 }.flatMap { [$0.neighbourhood, $0.city].compactMap { $0 } + $0.searchTerms }
+            let recorded = area.label.map { $0.nameParts + $0.searchTerms } ?? []
+            let localized = (named + [local]).compactMap { $0 }.flatMap { $0.nameParts + $0.searchTerms }
             aliases = recorded + localized + [title]
         }
     }

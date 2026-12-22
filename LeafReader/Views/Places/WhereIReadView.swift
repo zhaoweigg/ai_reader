@@ -216,6 +216,7 @@ private struct WhereIReadContent: View {
                                 }
                                 Text(subtitle(place)).font(.subheadline).foregroundStyle(.secondary)
                             }
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 8)
                             if selectedPlace == place.id { Image(systemName: "checkmark").foregroundStyle(theme.accent) }
                         }
@@ -348,8 +349,10 @@ struct VisitRow: View {
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                VisitText.titleText(visit, in: places).multilineTextAlignment(.leading)
+                // Never squeezed to one line: "Near Alice Springs · Northern Territ…" over an empty line.
+                VisitText.titleText(visit, in: places).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Text(VisitText.details(visit, in: places)).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 6)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(theme.accent).accessibilityHidden(true)

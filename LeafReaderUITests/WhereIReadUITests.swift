@@ -6,7 +6,7 @@ import XCTest
 /// Preview passage shows the book without moving the saved place, and only Read from here opens it.
 final class WhereIReadUITests: XCTestCase {
     @MainActor private func launch(chinese: Bool = false, largestText: Bool = false, textSize: String? = nil, theme: String? = nil,
-                                   bothell: Bool = false, frontMatter: Bool = false, menuFixture: Bool = false,
+                                   bothell: Bool = false, frontMatter: Bool = false, remote: Bool = false, menuFixture: Bool = false,
                                    traditional: Bool = false, removedHighlight: Bool = false, lockedPDF: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
@@ -15,6 +15,7 @@ final class WhereIReadUITests: XCTestCase {
         if let size = largestText ? "UICTContentSizeCategoryAccessibilityXXXL" : textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
         if bothell { app.launchEnvironment["LEAF_UI_PLACES_BOTHELL"] = "1" }
         if frontMatter { app.launchEnvironment["LEAF_UI_PLACES_FRONT_MATTER"] = "1" }
+        if remote { app.launchEnvironment["LEAF_UI_PLACES_REMOTE"] = "1" }
         if let theme { app.launchArguments += ["-reader.theme", theme] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
@@ -184,6 +185,23 @@ final class WhereIReadUITests: XCTestCase {
         note.name = "Sheet geometry \(message)"; note.lifetime = .keepAlways; add(note)
         XCTAssertEqual(visible.width, frame.width, accuracy: 1, "\(message) (clipped horizontally)", file: file, line: line)
         XCTAssertEqual(visible.height, frame.height, accuracy: 1, "\(message) (clipped vertically)", file: file, line: line)
+    }
+    /// Points between a row's last line of text and its bottom edge, from its picture: a line cut to
+    /// "Northern Territ…" keeps the height of the lines it should have wrapped to.
+    @MainActor private func emptyBelowText(_ image: UIImage) -> CGFloat {
+        guard let picture = image.cgImage else { return .infinity }
+        let width = picture.width, height = picture.height
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return .infinity }
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // Past the rounded corners and the divider, short of the chevron.
+        let columns = width / 20..<width * 4 / 5, edge = Int(3 * image.scale)
+        let last = (edge..<height - edge).last { y in
+            let line = columns.map { pixels[y * width + $0] }
+            return line.max()! - line.min()! > 60
+        }
+        return last.map { CGFloat(height - $0) / image.scale } ?? .infinity
     }
     /// One page drag that starts and ends inside the window and starts off the map (a drag that
     /// starts on the map pans it). With a visit open, the drag runs on its sheet.
@@ -659,6 +677,81 @@ final class WhereIReadUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    /// Reading far from towns, in a journal 1.85 left unnamed: opening it names the settlement, the
+    /// park with its settlement, and "Near" the closest town, with region and country; a name the
+    /// reader gave stays and the open ocean has none. The share card offers only the real town.
+    @MainActor private func checkRemotePlaces(size: String? = nil, theme: String, chinese: Bool = false, traditional: Bool = false) {
+        continueAfterFailure = false
+        let name = "\(chinese ? traditional ? "Traditional Chinese" : "Simplified Chinese" : "English"), \(size == nil ? "default" : "largest"), \(theme)"
+        let app = launch(chinese: chinese, textSize: size, theme: theme, remote: true, traditional: traditional)
+        openFromShelf("Night Ferry", app)
+        XCTAssertTrue(header(app).contains("6 places · 6 visits"), "\(name): \(header(app))")
+        capture("Remote places, \(name)")
+        let rows = !chinese ? ["Near Alice Springs · Northern Territory, Australia", "Furnace Creek, Death Valley National Park · California, United States",
+                               "Birdsville · Queensland, Australia", "Desert camp", "Unnamed place"]
+            : traditional ? ["愛麗斯泉附近 · 澳洲北領地", "Desert camp"]
+            : ["艾丽斯斯普林斯附近 · 澳大利亚北领地", "死亡谷国家公园弗尼斯克里克 · 美国加利福尼亚州", "Desert camp"]
+        for text in rows {
+            let row = visitRow(text, app)
+            reveal(row, app)
+            // At the largest text a row can be taller than the space between the bars.
+            let visible = shown(row, app)
+            XCTAssertEqual(visible.width, row.frame.width, accuracy: 1, "\(text), \(name) (clipped horizontally)")
+            XCTAssertGreaterThanOrEqual(visible.height, min(row.frame.height - 1, app.frame.height - 160), "\(text), \(name) (clipped vertically)")
+            if size != nil { capture("Remote visit row, \(text), \(name)") } else {
+                XCTAssertLessThan(emptyBelowText(row.screenshot().image), 28, "\(text), \(name): a line was cut short and left its room empty")
+            }
+        }
+        capture("Remote visits, \(name)")
+        openVisit(rows[0], app)
+        let title = rows[0].components(separatedBy: " · ")
+        XCTAssertTrue(app.staticTexts[title[0]].exists, name)
+        // The heading's own element carries the identifier too.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'visitWhere' AND label == %@", title[1])).firstMatch.exists, name)
+        capture("Remote visit, \(name)")
+        closeVisit(app)
+        guard size == nil else { app.terminate(); return }
+        openVisit("Desert camp", app)
+        capture("Remote named visit, \(name)")
+        closeVisit(app)
+
+        // The book's own list of places, then every caption of Play journey.
+        let list = app.descendants(matching: .any)["whereIReadPlacesList"].firstMatch
+        reveal(list, app, down: false)
+        list.buttons.firstMatch.leafTapVisible(in: app)
+        let last = app.buttons["placeRow-Desert camp"]
+        XCTAssertTrue(last.waitForExistence(timeout: 5), name)
+        reveal(last, app)
+        capture("Remote places opened, \(name)")
+        let play = app.buttons["playJourney"]
+        reveal(play, app, down: false)
+        play.leafTapVisible(in: app)
+        XCTAssertTrue(app.buttons["journeyPlayPause"].waitForExistence(timeout: 5), name)
+        app.buttons["journeyPlayPause"].tap()
+        let caption = app.descendants(matching: .any)["journeyCaption"].firstMatch
+        // Leaf has the player's words in Simplified Chinese too; a Traditional Chinese phone reads English.
+        func counter(_ index: Int) -> String { chinese && !traditional ? "第 \(index) 条，共 6 条" : "Visit \(index) of 6." }
+        for _ in 0..<5 where !caption.label.hasPrefix(counter(1)) { app.buttons["journeyPrevious"].tap() }
+        for index in 1...6 {
+            XCTAssertTrue(wait(caption, label: counter(index)), "\(name): \(caption.label)")
+            capture("Remote journey \(index), \(name)")
+            if index < 6 { app.buttons["journeyNext"].tap() }
+        }
+        app.buttons["journeyClose"].tap()
+        guard !chinese else { app.terminate(); return }
+        let share = app.buttons["bookJourneyShare"]
+        reveal(share, app, down: false)
+        share.leafTapVisible(in: app)
+        XCTAssertTrue(app.buttons["bookJourneyShareImage"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "bookJourneyCity").allElementsBoundByIndex.map(\.label), ["Kyoto"], "Only the town is offered")
+        capture("Share card offers only the town, \(name)")
+        app.terminate()
+    }
+    @MainActor func testRemotePlacesInDay() { checkRemotePlaces(theme: "day") }
+    @MainActor func testRemotePlacesAtTheLargestTextInNight() { checkRemotePlaces(size: "UICTContentSizeCategoryAccessibilityXXXL", theme: "night") }
+    @MainActor func testRemotePlacesInSimplifiedChinese() { checkRemotePlaces(theme: "day", chinese: true) }
+    @MainActor func testRemotePlacesInTraditionalChinese() { checkRemotePlaces(theme: "night", chinese: true, traditional: true) }
 
     /// The owner's book on 1.64.0 (screenshot of 2026-12-11, default text size): one chapter,
     /// opened again and again in Bothell, showed identical visit rows, a tile of "4×" over
