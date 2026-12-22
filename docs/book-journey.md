@@ -32,7 +32,7 @@ stored. Its `bookID` is nil, so there is no cover to show.
 
 ### Filter first
 
-Everything starts from what the book's Where I read page shows (`BookPlaces.load`). The
+Everything starts from what the book's Where I read page shows (`BookPlaces.load`). The map uses the rounded area. The private journal can also hold a visit's exact position, accuracy and fix time. Those fields stay in the journal and its optional unencrypted recovery copy. The journey, card and sharing provider use the public-facing book and rounded-area data. The
 journal already leaves out hidden places and their visits, and deleted visits are gone. On
 top of that, a visit whose area the journal cannot find is left out. The page shows such a
 visit as one with no place, but the journey never relabels a visit that may belong to a

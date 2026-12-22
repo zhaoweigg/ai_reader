@@ -227,6 +227,33 @@ final class FeatureGuideUITests: XCTestCase {
         readThrough("listen.start-ax5", in: app)
     }
 
+    @MainActor
+    func testPositionAndRecoveryGuideInDayAndNightAtLargestText() throws {
+        for (theme, query) in [("day", "exact position"), ("night", "精确位置")] {
+            let app = try launch(theme: theme, largeText: true, shipped: true)
+            enterGuide(app)
+            let field = app.textFields["guide-search"]
+            field.tap()
+            field.typeText(query + "\n")
+            let result = element("guide-result-places.recovery", in: app)
+            scrollTo(result, in: app, attempts: 25)
+            result.tap()
+            let disclosure = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Leaf does not encrypt the file.")).firstMatch
+            for _ in 0..<30 where !disclosure.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(disclosure.isHittable)
+            XCTAssertTrue(disclosure.label.contains("exact positions"))
+            attachScreenshot("Where I read recovery guide \(theme) largest")
+            // The disclosure spans multiple screens at this size.
+            for page in 1...5 {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.79))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.32))
+                start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+                attachScreenshot("Where I read recovery guide \(theme) largest \(page)")
+            }
+            app.terminate()
+        }
+    }
+
     /// The longest privacy page, read to its end.
     @MainActor
     func testPrivacyPageAtLargestTextInNight() throws {

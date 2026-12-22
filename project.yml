@@ -51,12 +51,12 @@ targets:
       path: LeafReader/Info.plist
       properties:
         CFBundleDisplayName: $(LEAF_DISPLAY_NAME)
-        CFBundleShortVersionString: "1.84.0"
-        CFBundleVersion: "266"
+        CFBundleShortVersionString: "1.86.0"
+        CFBundleVersion: "268"
         # Only exempt encryption; docs/testflight.md says why.
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [audio]
-        NSLocationWhenInUseUsageDescription: "Leaf uses your approximate location while you read or listen to show where you read. With recovery copy on, your reading places are copied to your private iCloud Drive folder when one is available."
+        NSLocationWhenInUseUsageDescription: "Leaf saves the position and time iOS provides while you read or listen, including exact positions when Precise Location is on. The map shows rounded areas. With recovery copy on, these positions and times are copied to your private iCloud Drive folder when available."
         UIAppFonts:
           - Reader/fonts/LXGWWenKaiLite-Regular.ttf
           - Reader/fonts/NotoSerifCJKsc-Regular.otf

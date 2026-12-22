@@ -3,7 +3,7 @@ import CoreLocation
 import Foundation
 import UIKit
 
-/// Where I read: the journal of reading visits and the coarse areas they happened in.
+/// Where I read: reading visits, their rounded areas and the best fix for each mapped visit.
 ///
 /// It lives on this device only, outside Documents (which the Files app can browse) and
 /// outside device backups, in a protected file. It is not part of the library, of sync,
@@ -27,8 +27,8 @@ final class ReadingPlaceJournal: ObservableObject {
         var placeNames: Int? = ReadingPlaceJournal.placeNamesRevision
     }
 
-    /// The place-name data now bundled. Areas named by older data are named again from
-    /// their saved centre and radius when the journal opens.
+    /// The place-name data now bundled. Areas named by older data are named again when
+    /// the journal opens.
     nonisolated static let placeNamesRevision = 2
 
     @Published private(set) var contents = Contents()
@@ -222,13 +222,21 @@ final class ReadingPlaceJournal: ObservableObject {
     /// visit gets the next place in the sequence. Returns the visit as kept, or nil when
     /// the journal cannot be written now.
     @discardableResult
-    func record(_ visit: PlaceVisit) -> PlaceVisit? {
+    func record(_ visit: PlaceVisit, in area: ReadingArea? = nil,
+                namer: ((CLLocationCoordinate2D, Double) -> AreaLabel?)? = nil) -> PlaceVisit? {
         if !isAvailable { reload() }
         guard !recoveryHistory.erasedVisits.contains(visit.id) else { return nil }
         var kept = visit
-        let done = change { contents in
+        if kept.areaID == nil || kept.position?.isValid == false { kept.position = nil }
+        let done = change(namer: namer) { contents in
+            if let area, area.id == kept.areaID, contents.areas[area.id] == nil { contents.areas[area.id] = area }
+            if kept.areaID.flatMap({ contents.areas[$0] }) == nil { kept.position = nil }
             if let index = contents.visits.firstIndex(where: { $0.id == visit.id }) {
-                kept.order = contents.visits[index].order
+                let previous = contents.visits[index]
+                kept.order = previous.order
+                if kept.areaID != nil, kept.areaID == previous.areaID {
+                    kept.position = PlaceFix.best(previous.position, kept.position)
+                }
                 contents.visits[index] = kept
             } else {
                 kept.order = contents.nextOrder
@@ -332,22 +340,43 @@ final class ReadingPlaceJournal: ObservableObject {
 
     // MARK: Storage
 
-    /// Names an area from its saved centre and radius; replaced in tests.
+    /// Names an area from its best usable fix, or from its centre and radius; replaced in tests.
     static var namer: (CLLocationCoordinate2D, Double) -> AreaLabel? = { OfflinePlaceNamer.label(for: $0, uncertainty: $1) }
 
-    /// Visits outside hidden areas, in the order they happened.
+    nonisolated static func namingPoint(for area: ReadingArea, best: PlaceFix?) -> (coordinate: CLLocationCoordinate2D, uncertainty: Double) {
+        if let best, best.isExact, best.isValid, !area.isHidden, !area.hasPersonalName {
+            return (best.coordinate, best.accuracy)
+        }
+        return (CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude), area.radius)
+    }
+
+    /// Visits outside hidden areas, with the private fixes removed before a query returns them.
     private var visibleVisits: [PlaceVisit] {
         contents.visits
             .filter { visit in visit.areaID.map { contents.areas[$0]?.isHidden != true } ?? true }
             .sorted { ($0.day, $0.order) < ($1.day, $1.order) }
+            .map { visit in
+                var visible = visit
+                visible.position = nil
+                return visible
+            }
     }
 
-    private func change(reset: Bool = false, _ body: (inout Contents) -> Void) -> Bool {
+    private func change(reset: Bool = false, namer: ((CLLocationCoordinate2D, Double) -> AreaLabel?)? = nil,
+                        _ body: (inout Contents) -> Void) -> Bool {
         if !isAvailable { reload() }
         guard isAvailable else { return false }
         var next = contents
         body(&next)
         guard reset || next != contents else { return true }
+        let priorPositions = contents.namingPositions()
+        let nextPositions = next.namingPositions()
+        let name = namer ?? Self.namer
+        for id in Set(priorPositions.keys).union(nextPositions.keys) where priorPositions[id] != nextPositions[id] {
+            guard let area = next.areas[id], !area.isHidden, !area.hasPersonalName else { continue }
+            let point = Self.namingPoint(for: area, best: nextPositions[id])
+            if let label = name(point.coordinate, point.uncertainty) { next.areas[id]?.label = label }
+        }
         var ledger = next.recovery ?? recoveryHistory
         let removedVisits = Set(contents.visits.map(\.id)).subtracting(next.visits.map(\.id))
         ledger.revision += 1
@@ -404,12 +433,24 @@ extension Collection where Element == AreaSummary {
 }
 
 extension ReadingPlaceJournal.Contents {
-    /// Names every area again with the bundled place names, from the centre and radius the
-    /// journal keeps. The reader's own names, hidden areas and visits are untouched; an
+    /// One exact fix per visible area, from the visit history across books, days and modes.
+    func namingPositions() -> [String: PlaceFix] {
+        var positions: [String: PlaceFix] = [:]
+        for visit in visits {
+            guard let id = visit.areaID, let area = areas[id], !area.isHidden, !area.hasPersonalName,
+                  let fix = visit.position, fix.isExact, fix.isValid else { continue }
+            positions[id] = PlaceFix.best(positions[id], fix)
+        }
+        return positions
+    }
+
+    /// Names every area again with the bundled place names. Personal names, hiding and visits are untouched; an
     /// area the data cannot name keeps the label it had.
     mutating func renamePlaces(namer: (CLLocationCoordinate2D, Double) -> AreaLabel?) {
+        let positions = namingPositions()
         for (id, area) in areas {
-            guard let label = namer(CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude), area.radius) else { continue }
+            let point = ReadingPlaceJournal.namingPoint(for: area, best: positions[id])
+            guard let label = namer(point.coordinate, point.uncertainty) else { continue }
             areas[id]?.label = label
         }
         placeNames = ReadingPlaceJournal.placeNamesRevision
@@ -480,6 +521,7 @@ extension PlaceVisit {
         }
         joined.highlightIDs = highlightIDs + later.highlightIDs.filter { !highlightIDs.contains($0) }
         joined.finishedHere = finishedHere || later.finishedHere
+        if let areaID, areaID == later.areaID { joined.position = PlaceFix.best(position, later.position) }
         // Two stretches with no place: one heard in the background keeps the whole from being
         // taken for the rest of the visit before it.
         if areaID == nil, later.areaID == nil, later.inBackground == true { joined.inBackground = true }

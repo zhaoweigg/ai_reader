@@ -22,13 +22,13 @@ struct ReadingPlacesIndex {
         let wider: String?
         let aliases: [String]
 
-        init(_ area: ReadingArea, locale: Locale) {
-            let coordinate = CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude)
+        init(_ area: ReadingArea, locale: Locale, best: PlaceFix?) {
+            let point = ReadingPlaceJournal.namingPoint(for: area, best: best)
             let locales = [Locale(identifier: "en"), Locale(identifier: "zh-Hans"), Locale(identifier: "zh-Hant")]
             // Named again from the bundled data in each language, so search finds an area by its
             // English or Chinese name whichever language it was recorded in.
-            let named = locales.map { OfflinePlaceNamer.label(for: coordinate, uncertainty: area.radius, locale: $0) }
-            let local = OfflinePlaceNamer.label(for: coordinate, uncertainty: area.radius, locale: locale)
+            let named = locales.map { OfflinePlaceNamer.label(for: point.coordinate, uncertainty: point.uncertainty, locale: $0) }
+            let local = OfflinePlaceNamer.label(for: point.coordinate, uncertainty: point.uncertainty, locale: locale)
             let label = local ?? area.label
             let name = area.personalName?.trimmingCharacters(in: .whitespacesAndNewlines)
             let personal = name.flatMap { $0.isEmpty ? nil : $0 }
@@ -61,7 +61,8 @@ struct ReadingPlacesIndex {
         let summaries = journal.areas()
         let books = journal.books(at: summaries.map(\.id))
         years = Set(books.flatMap(\.days).map(\.year)).sorted(by: >)
-        let names = Dictionary(uniqueKeysWithValues: summaries.map { ($0.id, Name($0.area, locale: locale)) })
+        let positions = journal.contents.namingPositions()
+        let names = Dictionary(uniqueKeysWithValues: summaries.map { ($0.id, Name($0.area, locale: locale, best: positions[$0.id])) })
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         var booksByArea: [String: [AreaBook]] = [:]
         for book in books {

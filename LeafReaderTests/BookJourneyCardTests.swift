@@ -98,6 +98,43 @@ final class BookJourneyCardTests: XCTestCase {
                        BookJourneyCardRenderer.render(after.card, wording: english)?.png)
     }
 
+    func testPositionWithTheSameTownLeavesTheSharedPNGAndItsPresentationIdentical() async throws {
+        let (journal, library) = try sources()
+        let before = try XCTUnwrap(BookJourney.load(edition: edition, journal: journal, library: library))
+        var visit = try XCTUnwrap(journal.visits(for: edition).first { $0.areaID.flatMap(journal.area)?.label?.city == "Kyoto" })
+        let area = try XCTUnwrap(visit.areaID.flatMap(journal.area))
+        visit.position = PlaceFix(latitude: 35.00521, longitude: 135.77161, accuracy: 8,
+                                  timestamp: Date(timeIntervalSinceReferenceDate: 800_100_200))
+        journal.record(visit, namer: { _, _ in area.label })
+        let after = try XCTUnwrap(BookJourney.load(edition: edition, journal: journal, library: library))
+        XCTAssertEqual(before.fingerprint, after.fingerprint)
+        XCTAssertEqual(before.cityCandidates, after.cityCandidates)
+        let privacy = ReadingPlacesPrivacySession(observesSystemScene: false)
+        privacy.observe(sceneActive: true, captured: false)
+        var previews = [before, after].map { BookJourneyCardPreview($0, restores: journal.recoveryHistory.restored, wording: english) }
+        for index in previews.indices {
+            let candidate = try XCTUnwrap(previews[index].candidates.first { $0.name == "Kyoto" })
+            var choice = previews[index].choice
+            XCTAssertTrue(choice.toggle(candidate.id, among: previews[index].candidates))
+            previews[index].apply(choice, wording: english)
+        }
+        let first = try XCTUnwrap(previews[0].card)
+        let current = try XCTUnwrap(previews[1].card)
+        XCTAssertEqual(first.png, current.png)
+        XCTAssertEqual(first.accessibilityLabel, current.accessibilityLabel)
+        let activity = try XCTUnwrap(previews[1].activity(edition: edition, journal: journal, library: library, privacy: privacy))
+        let provider = try XCTUnwrap(activity.configuration().itemProvidersForActivityItemsConfiguration.first)
+        let (filename, data) = try await file(from: provider)
+        XCTAssertEqual(filename, "Book journey.png")
+        XCTAssertEqual(provider.suggestedName, filename)
+        XCTAssertEqual(data, first.png)
+        try assertPNGHasOnlyPixels(data)
+        for coordinate in ["35.00521", "135.77161"] {
+            XCTAssertNil(data.range(of: Data(coordinate.utf8)))
+            XCTAssertFalse(current.accessibilityLabel.contains(coordinate))
+        }
+    }
+
     func testNamedChineseChaptersUseStartAndEndWithNoAuthorOrPrivateNames() throws {
         let (journal, library) = try sources()
         let named = UITestJourneyFixture.Fixture(title: "河边的灯", author: "", chapters: ["晨雾", "私密的名字", "归途"],

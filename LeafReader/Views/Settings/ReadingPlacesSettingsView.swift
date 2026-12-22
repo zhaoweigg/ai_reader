@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings › Where I read: what it does, turning it on (which asks for location access), how precise a place is, and pausing on this device.
+/// Settings › Where I read: location access, place grouping and privacy controls.
 struct ReadingPlacesSettingsView: View {
     @EnvironmentObject private var places: ReadingPlaceCapture
     @Environment(\.leafTheme) private var theme
@@ -26,8 +26,9 @@ struct ReadingPlacesSettingsView: View {
                 Section {
                     precisionRow(.neighbourhood, "Neighbourhood", "About 1 km across · recommended")
                     precisionRow(.spot, "Nearby spot", "About 200 m across · tells cafés apart")
-                } header: { Text("How precise") } footer: {
-                    Text("Leaf keeps the rounded area, never the exact spot. When your location is uncertain, the area is larger. A change applies to places from now on.")
+                } header: { Text("How places are grouped") } footer: {
+                    Text("Maps show the rounded area. Leaf also keeps the exact position and time when iOS provides them, or the approximate position and time when Precise Location is off. Less certain positions use larger areas. A change applies to places from now on.")
+                        .accessibilityIdentifier("placesGroupingDisclosure")
                 }
                 Section {
                     Toggle("Pause on this device", isOn: Binding(get: { places.isPaused }, set: { places.setPaused($0) }))
@@ -55,7 +56,7 @@ struct ReadingPlacesSettingsView: View {
                 .accessibilityHidden(true)
             Text("Remember where you read.").font(.system(.title2, design: .serif)).foregroundStyle(theme.foreground)
                 .accessibilityAddTraits(.isHeader)
-            Text("While you read or listen with Leaf open, it notes the rough area you’re in. Your reading map stays out of Ask Leaf, sharing and exports. Unless you turn it off below, Leaf also keeps a private recovery copy of it in iCloud Drive.")
+            Text("While you read or listen with Leaf open, it saves your reading places and the positions and times iOS provides. Ask Leaf, share cards and exports leave out those positions and times. You can manage the iCloud Drive recovery copy below.")
                 .font(.subheadline).foregroundStyle(.secondary)
             Text(ReadingMapPrivacy.sentence).font(.subheadline).foregroundStyle(.secondary)
         }

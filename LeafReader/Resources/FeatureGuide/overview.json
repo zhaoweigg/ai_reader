@@ -87,7 +87,7 @@
                 },
                 {
                   "label": "Where I read",
-                  "value": "Once you turn it on, remembers the rough area you read each part of a book in, and shows it on maps."
+                  "value": "Once you turn it on, keeps where you read each part of a book and shows the rounded areas on maps."
                 },
                 {
                   "label": "Today's portion",
@@ -409,7 +409,7 @@
             },
             {
               "label": "Where I read, when on",
-              "value": "A recovery copy of your places goes to your own iCloud Drive folder, once there are places and a folder to use, unless you turn that off. It holds the rounded areas and their names, book and chapter names, and the visits."
+              "value": "A recovery copy of your places goes to your own iCloud Drive folder, once there are places and a folder to use, unless you turn that off. It holds the areas and their names, book and chapter names, and the visits, including exact positions and times when available. Leaf does not encrypt the file."
             },
             {
               "label": "Dictation",
@@ -480,7 +480,9 @@
           "library search privacy",
           "cover hosts",
           "quote privacy",
-          "Share card"
+          "Share card",
+          "exact position",
+          "approximate location"
         ],
         "zh-Hans": [
           "隐私",
@@ -499,7 +501,10 @@
           "个人信息",
           "追踪",
           "名言隐私",
-          "分享卡片"
+          "分享卡片",
+          "精确位置",
+          "大致位置",
+          "定位时间"
         ]
       },
       "firstVersion": null,

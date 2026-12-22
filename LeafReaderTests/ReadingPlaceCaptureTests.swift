@@ -9,16 +9,16 @@ final class ScriptedPlaceLocator: PlaceLocating {
     var onAuthorizationChange: (() -> Void)?
     private(set) var permissionRequests = 0
     private(set) var cancels = 0
-    /// When each request was made, and whether it asked for a fine fix.
-    private(set) var requests: [(at: Date, fine: Bool)] = []
+    /// When each request was made.
+    private(set) var requests: [Date] = []
     /// Answers a request at once; nil leaves it waiting in `waiting`.
     var answer: (() -> PlaceFix?)?
     private(set) var waiting: [(PlaceFix?) -> Void] = []
     var clock: () -> Date = Date.init
 
     func requestPermission() { permissionRequests += 1 }
-    func requestFix(fine: Bool, _ completion: @escaping (PlaceFix?) -> Void) {
-        requests.append((clock(), fine))
+    func requestFix(_ completion: @escaping (PlaceFix?) -> Void) {
+        requests.append(clock())
         if let answer { completion(answer()) } else { waiting.append(completion) }
     }
     func cancel() { cancels += 1 }
@@ -41,7 +41,8 @@ final class ReadingPlaceCaptureTests: XCTestCase {
     static let kyoto = (latitude: 35.0052, longitude: 135.7716), tokyo = (latitude: 35.681, longitude: 139.767)
 
     private func rig(enabled: Bool = true, schedule: ReadingPlaceCapture.Schedule = .init(), at place: (latitude: Double, longitude: Double)? = ReadingPlaceCaptureTests.kyoto,
-                     journal stored: ReadingPlaceJournal? = nil) -> Rig {
+                     journal stored: ReadingPlaceJournal? = nil,
+                     namer: ((CLLocationCoordinate2D, Double) -> AreaLabel?)? = nil) -> Rig {
         let journal = stored ?? ReadingPlaceJournal()
         let name = "LeafPlaces-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
@@ -51,7 +52,7 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         locator.clock = { clock.now }
         if let place { locator.answer = { PlaceFix(latitude: place.latitude, longitude: place.longitude, accuracy: 20, timestamp: clock.now) } }
         let capture = ReadingPlaceCapture(journal: journal, locator: locator, defaults: defaults, schedule: schedule, clock: { clock.now },
-                                          namer: { coordinate, _ in
+                                          namer: namer ?? { coordinate, _ in
                                               coordinate.longitude < 0 ? AreaLabel(city: "Bothell", region: "Washington", country: "United States")
                                                   : AreaLabel(city: coordinate.longitude > 138 ? "Tokyo" : "Kyoto", country: "Japan") }, observesApp: false)
         return Rig(capture: capture, journal: journal, locator: locator, clock: clock, defaults: defaults)
@@ -95,8 +96,8 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         let rig = rig()
         // Twenty-five minutes, a page every thirty seconds.
         read(rig, from: 0.10, pages: 51)
-        let start = rig.locator.requests[0].at
-        XCTAssertEqual(rig.locator.requests.map { $0.at.timeIntervalSince(start) }, [0, 120, 720, 1_320],
+        let start = rig.locator.requests[0]
+        XCTAssertEqual(rig.locator.requests.map { $0.timeIntervalSince(start) }, [0, 120, 720, 1_320],
                        "At the first page, after two minutes, then every ten")
         rig.capture.stop()
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–20.0 place"],
@@ -129,7 +130,7 @@ final class ReadingPlaceCaptureTests: XCTestCase {
             rig.capture.activity(edition: turn.isMultiple(of: 2) ? "ferry" : "garden", mode: .read, at: at(0.10 + Double(turn) * 0.001))
             rig.clock.now += 20
         }
-        let times = rig.locator.requests.map(\.at)
+        let times = rig.locator.requests
         XCTAssertEqual(times.count, 10, "Five in the first half hour, five in the second")
         for time in times {
             XCTAssertLessThanOrEqual(times.filter { $0 >= time && $0.timeIntervalSince(time) < 1_800 }.count, 5, "Never more than five in any half hour")
@@ -491,7 +492,7 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         read(rig, from: 0.10, pages: 2)
         rig.capture.stop()
         let first = try XCTUnwrap(rig.journal.areas().first)
-        // The exact fix is not what is kept: the area is a cell's centre with a radius.
+        // The map uses the cell's centre and radius. The visit keeps its own fix.
         XCTAssertNotEqual(first.area.latitude, Self.kyoto.latitude)
         XCTAssertNotEqual(first.area.longitude, Self.kyoto.longitude)
         let centre = CLLocationCoordinate2D(latitude: first.area.latitude, longitude: first.area.longitude)
@@ -539,15 +540,104 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         let south = PlaceAreaGrid.cell(latitude: -33.8688, longitude: -70.6693, precision: .neighbourhood)
         XCTAssertEqual(south.latitude, -33.8688, accuracy: 0.01)
         XCTAssertEqual(south.longitude, -70.6693, accuracy: 0.01)
-        // Nearby spot asks for a finer fix and keeps a smaller area.
+        // Nearby spot keeps a smaller rounded area.
         let rig = rig()
         rig.capture.setPrecision(.spot)
         read(rig, from: 0.10, pages: 1)
         rig.capture.stop()
-        XCTAssertEqual(rig.locator.requests.map(\.fine), [true])
+        XCTAssertEqual(rig.locator.requests.count, 1)
         XCTAssertEqual(rig.journal.areas().first?.area.precision, .spot)
         XCTAssertEqual(rig.journal.areas().first?.area.radius, 150)
         XCTAssertEqual(rig.defaults.string(forKey: ReadingPlaceCapture.Keys.precision), "spot")
+    }
+
+    func testCheckpointsAndReturnVisitsKeepTheMostAccurateFixAndItsOriginalTime() throws {
+        let rig = rig()
+        let first = fix(rig, Self.kyoto, accuracy: 20)
+        rig.locator.answer = { first }
+        read(rig, from: 0.1, pages: 1)
+        rig.locator.answer = { self.fix(rig, Self.kyoto, accuracy: 8, age: 5) }
+        read(rig, from: 0.102, pages: 5)
+        rig.capture.stop()
+        let initialVisit = try XCTUnwrap(rig.journal.contents.visits.first)
+        XCTAssertEqual(initialVisit.position, fix(rig, Self.kyoto, accuracy: 8, age: 5))
+
+        rig.clock.now += 90
+        rig.locator.answer = { self.fix(rig, Self.kyoto, accuracy: 8) }
+        read(rig, from: 0.112, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(rig.journal.contents.visits.map(\.id), [initialVisit.id])
+        XCTAssertEqual(rig.journal.contents.visits.first?.position, initialVisit.position)
+
+        rig.clock.now += 86_400
+        rig.locator.answer = { self.fix(rig, Self.kyoto, accuracy: 3) }
+        read(rig, from: 0.114, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(rig.journal.contents.visits.count, 2)
+        XCTAssertEqual(rig.journal.contents.visits.compactMap(\.areaID), [initialVisit.areaID, initialVisit.areaID].compactMap { $0 })
+        XCTAssertEqual(rig.journal.contents.visits.last?.position, fix(rig, Self.kyoto, accuracy: 3))
+    }
+
+    func testReducedAccuracyKeepsThePositionIOSProvidedAndNamesFromTheRoundedArea() throws {
+        let rig = rig()
+        let fix = PlaceFix(latitude: Self.kyoto.latitude, longitude: Self.kyoto.longitude, accuracy: 3_200,
+                           timestamp: rig.clock.now, isReducedAccuracy: true)
+        rig.locator.answer = { fix }
+        read(rig, from: 0.1, pages: 1)
+        rig.capture.stop()
+        let visit = try XCTUnwrap(rig.journal.contents.visits.first)
+        XCTAssertEqual(visit.position, fix)
+        XCTAssertEqual(visit.position?.isExact, false)
+        XCTAssertTrue(rig.journal.contents.namingPositions().isEmpty)
+        let area = try XCTUnwrap(rig.journal.areas().first?.area)
+        let point = ReadingPlaceJournal.namingPoint(for: area, best: fix)
+        XCTAssertEqual(area.precision, .city)
+        XCTAssertEqual(point.coordinate.latitude, area.latitude)
+        XCTAssertEqual(point.coordinate.longitude, area.longitude)
+        XCTAssertEqual(point.uncertainty, area.radius)
+    }
+
+    func testMoreAccurateFixAcrossTownNeverReplacesTheVisitAreasPosition() throws {
+        let shibuya = (latitude: 35.6580, longitude: 139.7016)
+        let asakusa = (latitude: 35.7148, longitude: 139.7967)
+        let rig = rig(at: shibuya, namer: { point, _ in
+            AreaLabel(neighbourhood: point.longitude < 139.75 ? "Shibuya" : "Asakusa", city: "Tokyo", country: "Japan")
+        })
+        let first = fix(rig, shibuya, accuracy: 40)
+        rig.locator.answer = { first }
+        read(rig, from: 0.1, pages: 1)
+        let original = try XCTUnwrap(rig.journal.contents.visits.first)
+        let originalArea = try XCTUnwrap(original.areaID)
+        rig.locator.answer = { self.fix(rig, asakusa, accuracy: 8) }
+        read(rig, from: 0.102, pages: 5)
+        rig.capture.stop()
+        XCTAssertEqual(rig.locator.requests.count, 2)
+        XCTAssertEqual(rig.journal.contents.visits.map(\.id), [original.id])
+        XCTAssertEqual(rig.journal.contents.visits.first?.position, first)
+        XCTAssertEqual(rig.journal.contents.visits.first?.areaID, originalArea)
+        XCTAssertEqual(rig.journal.area(originalArea)?.title, "Shibuya, Tokyo")
+
+        rig.clock.now += 90
+        read(rig, from: 0.112, pages: 1)
+        rig.capture.stop()
+        XCTAssertEqual(rig.locator.requests.count, 3)
+        XCTAssertEqual(rig.journal.contents.visits.map(\.id), [original.id])
+        XCTAssertEqual(rig.journal.contents.visits.first?.position, first)
+        XCTAssertEqual(rig.journal.contents.visits.first?.areaID, originalArea)
+        XCTAssertEqual(rig.journal.area(originalArea)?.title, "Shibuya, Tokyo")
+    }
+
+    func testANameAlreadySavedSurvivesAnUnnameableBetterFix() throws {
+        let rig = rig(namer: { _, accuracy in accuracy < 20 ? nil : AreaLabel(city: "Kyoto", country: "Japan") })
+        read(rig, from: 0.1, pages: 1)
+        let original = try XCTUnwrap(rig.journal.contents.visits.first)
+        rig.locator.answer = { self.fix(rig, Self.kyoto, accuracy: 8) }
+        read(rig, from: 0.102, pages: 5)
+        rig.capture.stop()
+        XCTAssertEqual(rig.locator.requests.count, 2)
+        XCTAssertEqual(rig.journal.contents.visits.map(\.id), [original.id])
+        XCTAssertEqual(rig.journal.contents.visits.first?.position?.accuracy, 8)
+        XCTAssertEqual(rig.journal.areas().first?.area.title, "Kyoto")
     }
 
     // MARK: Listening and highlights
@@ -821,14 +911,14 @@ final class ReadingPlaceCaptureTests: XCTestCase {
     /// What iOS shows with the question, and how the setup screen describes the two sizes.
     func testTheLocationQuestionAndTheSizesSayWhatHappens() {
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") as? String,
-                       "Leaf uses your approximate location while you read or listen to show where you read. With recovery copy on, your reading places are copied to your private iCloud Drive folder when one is available.")
+                       "Leaf saves the position and time iOS provides while you read or listen, including exact positions when Precise Location is on. The map shows rounded areas. With recovery copy on, these positions and times are copied to your private iCloud Drive folder when available.")
         XCTAssertEqual(PlaceAreaGrid.edge(.neighbourhood), 1_000, accuracy: 0.001)
         XCTAssertEqual(PlaceAreaGrid.edge(.spot), 200, accuracy: 0.001)
         // "Up to five times per half hour"; a steady hour makes seven checks.
         let rig = rig()
         read(rig, from: 0.10, pages: 120)
         XCTAssertEqual(rig.locator.requests.count, 7)
-        let times = rig.locator.requests.map(\.at)
+        let times = rig.locator.requests
         for start in times { XCTAssertLessThanOrEqual(times.filter { $0 >= start && $0 < start + 1_800 }.count, 5) }
     }
 
@@ -902,7 +992,7 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         XCTAssertEqual(spans(rig.journal.visits(for: "ferry")), ["10.0–10.0 place", "10.2–10.2 place"])
     }
 
-    func testTheBooksTitleAndOutlineAreWrittenWithItsFirstVisitAndNoClockTime() throws {
+    func testTheBooksTitleAndOutlineAreWrittenWithItsFirstVisitAndItsPosition() throws {
         let directory = ReadingPlaceJournal.directory(in: try temporaryFolder("LeafPlaces"))
         let rig = rig(journal: ReadingPlaceJournal(directory: directory))
         let edition = PlaceEdition(fingerprint: "ferry", title: "夜航船", author: "张岱", format: .epub,
@@ -913,13 +1003,15 @@ final class ReadingPlaceCaptureTests: XCTestCase {
         rig.capture.stop()
         XCTAssertEqual(rig.journal.edition("ferry"), edition)
         XCTAssertEqual(rig.journal.visits(for: "ferry").first?.day, LocalDay(rig.clock.now))
-        // The file holds days and an order: no time of day, and not the fix.
-        let text = try String(contentsOf: directory.appendingPathComponent("journal.json"), encoding: .utf8)
-        XCTAssertFalse(text.contains(String(Int(rig.clock.now.timeIntervalSince1970))))
-        XCTAssertFalse(text.contains("35.0052"))
-        XCTAssertFalse(text.contains("135.7716"))
-        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
-        let keys = Set((stored["visits"] as? [[String: Any]] ?? []).flatMap(\.keys))
-        XCTAssertEqual(keys, ["id", "edition", "day", "order", "mode", "range", "areaID", "highlightIDs", "finishedHere"])
+        let stored = try JSONDecoder().decode(ReadingPlaceJournal.Contents.self, from: Data(contentsOf: directory.appendingPathComponent("journal.json")))
+        let visit = try XCTUnwrap(stored.visits.first)
+        XCTAssertEqual(visit.position, PlaceFix(latitude: Self.kyoto.latitude, longitude: Self.kyoto.longitude,
+                                                 accuracy: 20, timestamp: rig.clock.now - 30))
+        let cell = PlaceAreaGrid.cell(latitude: Self.kyoto.latitude, longitude: Self.kyoto.longitude, precision: .neighbourhood)
+        let area = try XCTUnwrap(visit.areaID.flatMap { stored.areas[$0] })
+        XCTAssertEqual(area.id, cell.id)
+        XCTAssertEqual(area.latitude, cell.latitude)
+        XCTAssertEqual(area.longitude, cell.longitude)
+        XCTAssertEqual(area.radius, PlaceAreaGrid.radius(.neighbourhood))
     }
 }

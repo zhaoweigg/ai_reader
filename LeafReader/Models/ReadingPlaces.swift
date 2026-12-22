@@ -1,10 +1,11 @@
+import CoreLocation
 import Foundation
 
 // Where I read: what the reading-places journal keeps. It records that a stretch of a
-// book was read or listened to on a local day, and in which coarse area if one was
-// observed. It never holds an exact fix, a clock time, a route or any of the book's text.
+// book was read or listened to on a local day. A mapped visit also keeps its rounded
+// area and its best location fix.
 
-/// A local calendar day. A visit keeps its day and its order in the journal, not a time.
+/// The local calendar day used to order and group visits.
 struct LocalDay: Codable, Hashable, Comparable {
     var year: Int
     var month: Int
@@ -215,6 +216,34 @@ struct VisitRange: Codable, Equatable {
     }
 }
 
+/// A location observation from iOS, stored only with a mapped visit in the private journal.
+struct PlaceFix: Codable, Equatable, Sendable {
+    var latitude: Double
+    var longitude: Double
+    /// Horizontal accuracy in metres.
+    var accuracy: Double
+    var timestamp: Date
+    /// iOS reports when Precise Location was off for this observation.
+    var isReducedAccuracy = false
+
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+    var isValid: Bool {
+        CLLocationCoordinate2DIsValid(coordinate) && accuracy.isFinite && accuracy >= 0
+            && timestamp.timeIntervalSinceReferenceDate.isFinite
+    }
+    var isExact: Bool { !isReducedAccuracy }
+
+    /// Prefer lower uncertainty, then the earlier fix. Coordinates and accuracy authorization
+    /// break exact ties so folding the same observations always keeps the same one.
+    static func best(_ first: Self?, _ second: Self?) -> Self? {
+        guard let first else { return second }
+        guard let second else { return first }
+        let firstRank = (first.accuracy, first.timestamp, first.latitude, first.longitude, first.isReducedAccuracy ? 1 : 0)
+        let secondRank = (second.accuracy, second.timestamp, second.latitude, second.longitude, second.isReducedAccuracy ? 1 : 0)
+        return firstRank <= secondRank ? first : second
+    }
+}
+
 /// One stretch of one book, read or listened to on one local day. A jump, a pause or
 /// another place ends it; reading the same pages again is another visit.
 struct PlaceVisit: Identifiable, Codable, Equatable {
@@ -230,6 +259,8 @@ struct PlaceVisit: Identifiable, Codable, Equatable {
     var range: VisitRange
     /// The area it happened in; nil is "No place recorded".
     var areaID: String?
+    /// The best position iOS supplied. Optional for older journals and visits without a place.
+    var position: PlaceFix?
     /// The reader's own name for this visit: two cafés in one area, or "Train to Osaka".
     var label: String?
     /// Highlights made during the visit, on this device, in the mapped stretch.

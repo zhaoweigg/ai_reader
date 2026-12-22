@@ -25,9 +25,11 @@ final class ReadingPlacesUITests: XCTestCase {
     /// With a place, the launch is a capture test: location access starts from "never
     /// asked", the device is at `place`, and the probe is shown.
     @MainActor private func launch(at place: CLLocation? = nil, scrolling: Bool = false, schedule: String = "3,600", speech: Bool = false,
-                                   switchedOn: Bool = false) -> XCUIApplication {
+                                   switchedOn: Bool = false, theme: String? = nil, largest: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-reader.scrolling", scrolling ? "YES" : "NO"]
+        if let theme { app.launchArguments += ["-reader.theme", theme] }
+        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if switchedOn { app.launchArguments += ["-places.enabled", "YES"] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
@@ -145,7 +147,7 @@ final class ReadingPlacesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 10))
     }
     /// Settings › Where I read.
-    @MainActor private func openSetup(_ app: XCUIApplication) {
+    @MainActor private func openSetup(_ app: XCUIApplication, revealCaptureToggle: Bool = true) {
         app.selectTab("Settings")
         // Settings may still show this screen, scrolled down past the switch: a Form drops the
         // rows it has scrolled away from, so go back to its top.
@@ -157,18 +159,23 @@ final class ReadingPlacesUITests: XCTestCase {
             // Library's Reading places entry shares this identifier; the Settings row is Where I read.
             let row = app.descendants(matching: .any).matching(identifier: "openReadingPlaces")
                 .matching(NSPredicate(format: "label BEGINSWITH 'Where I read'")).firstMatch
-            let top = app.frame.height * 0.15, bottom = app.frame.height * 0.82
-            for _ in 0..<14 {
-                if row.exists, row.frame.height > 0, row.frame.minY >= top, row.frame.maxY <= bottom { break }
-                let up = !row.exists || row.frame.maxY > bottom
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.62 : 0.4))
-                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.4 : 0.62))
-                start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            let visible = CGRect(x: 0, y: app.frame.height * 0.15, width: app.frame.width, height: app.frame.height * 0.67)
+            for _ in 0..<45 {
+                let frame = row.exists ? (try? row.snapshot())?.frame : nil
+                if let frame, frame.height > 0, frame.intersection(visible).height >= min(frame.height, 44) - 1 { break }
+                let up = (frame?.midY ?? .infinity) > visible.midY
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: up ? 0.66 : 0.4))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: up ? 0.4 : 0.66))
+                start.press(forDuration: 0, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0)
             }
             XCTAssertTrue(row.exists, "Settings should have a Where I read row")
             tapVisibleCentre(of: row, in: app)
         }
-        XCTAssertTrue(app.switches["placesEnabled"].waitForExistence(timeout: 10))
+        if revealCaptureToggle {
+            XCTAssertTrue(app.switches["placesEnabled"].waitForExistence(timeout: 10))
+        } else {
+            XCTAssertTrue(app.navigationBars["Where I read"].waitForExistence(timeout: 10))
+        }
     }
     @MainActor private func flip(_ toggle: XCUIElement, to value: String, app: XCUIApplication) {
         // A Form makes rows only as they come near, so a row below the fold must be scrolled to.
@@ -285,6 +292,52 @@ final class ReadingPlacesUITests: XCTestCase {
         capture("Setup shows private recovery, hidden places and deletion")
         tapVisibleCentre(of: hidden, in: app)
         XCTAssertTrue(app.staticTexts["There are no hidden reading places."].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testGroupingAndRecoveryDisclosuresInDayAndNightAtLargestText() {
+        continueAfterFailure = false
+        func showFirstLines(of row: XCUIElement, in app: XCUIApplication) {
+            let top = app.navigationBars["Where I read"].frame.maxY
+            let tabs = app.tabBars.firstMatch
+            let bottom = tabs.exists ? tabs.frame.minY : app.frame.maxY
+            for _ in 0..<30 {
+                let frame = row.exists ? (try? row.snapshot())?.frame : nil
+                if let frame, frame.height > 0, frame.minY >= top, frame.minY + min(frame.height, 44) <= bottom {
+                    return
+                }
+                let up = frame.map { $0.isEmpty || $0.minY >= top } ?? true
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: up ? 0.78 : 0.40))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: up ? 0.40 : 0.78))
+                start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            }
+            capture("Where I read could not reveal \(row.identifier)")
+            XCTFail("Could not show the first lines of \(row.identifier)")
+        }
+        func captureDisclosure(_ name: String, in app: XCUIApplication) {
+            capture(name)
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.77))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.47))
+            start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            capture(name + " continued")
+        }
+        for theme in ["day", "night"] {
+            let app = launch(theme: theme, largest: true)
+            openSetup(app, revealCaptureToggle: false)
+            let header = app.staticTexts["How places are grouped"]
+            showFirstLines(of: header, in: app)
+            capture("Where I read grouping \(theme) largest")
+            let grouping = app.staticTexts["placesGroupingDisclosure"]
+            showFirstLines(of: grouping, in: app)
+            XCTAssertTrue(grouping.label.contains("exact position and time"))
+            XCTAssertTrue(grouping.label.contains("approximate position and time"))
+            captureDisclosure("Where I read grouping disclosure \(theme) largest", in: app)
+            let recovery = app.staticTexts["readingPlacesRecoveryContents"]
+            showFirstLines(of: recovery, in: app)
+            XCTAssertTrue(recovery.label.contains("exact positions and their times"))
+            XCTAssertTrue(recovery.label.contains("does not encrypt"))
+            captureDisclosure("Where I read recovery disclosure \(theme) largest", in: app)
+            app.terminate()
+        }
     }
 
     // MARK: The fixture (PR 1)
@@ -562,7 +615,10 @@ final class ReadingPlacesUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.buttons["audioPlayPause"].waitForExistence(timeout: 10))
         state = expectProbe(app, "a new checkpoint on return, in another place", timeout: 60) { probe in
-            probe.visits.contains { $0.hasPrefix("listened|") && $0.contains("|fixture-tokyo|Tokyo|") }
+            probe.visits.contains { visit in
+                visit.hasPrefix("listened|") && visit.contains("|fixture-tokyo|")
+                    && (visit.contains("|Tokyo|") || visit.contains(", Tokyo|"))
+            }
         }
         XCTAssertEqual(state.background, 0, "No location request while the app was not in front: \(state.summary)")
         XCTAssertTrue(state.visits[0].contains("|fixture-home|Home|"), state.summary)
