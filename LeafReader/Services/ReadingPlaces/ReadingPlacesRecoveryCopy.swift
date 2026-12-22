@@ -43,6 +43,9 @@ struct ReadingPlacesRecoveryCopy: Codable, Equatable, Sendable {
                   snapshot.editions[visit.edition] != nil,
                   visit.areaID.map({ snapshot.areas[$0] != nil }) != false,
                   !erasedVisits.contains(visit.id) else { throw Failure.invalid }
+            if let position = visit.position {
+                guard visit.areaID != nil, position.isValid else { throw Failure.invalid }
+            }
         }
         return self
     }

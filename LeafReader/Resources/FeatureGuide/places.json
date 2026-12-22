@@ -8,7 +8,7 @@
         "en": {
           "title": "Where I read",
           "summary": [
-            "Leaf can note the rough area you are in while you read or listen, then show each book’s chapters on a map.",
+            "Leaf can keep where you read or listen, then show each book’s chapters on a map of rounded areas.",
             "It is off until you turn it on. Leaf never asks for your location before that."
           ],
           "where": [
@@ -38,7 +38,7 @@
             },
             {
               "label": "Approximate location",
-              "value": "Works too. Places are then as large as a city or region."
+              "value": "Works too. Leaf keeps the approximate position, its accuracy and its time. Places can be as large as a city or region."
             },
             {
               "label": "Turning it off",
@@ -90,7 +90,9 @@
           "reading map",
           "turn on",
           "allow location",
-          "permission"
+          "permission",
+          "exact position",
+          "approximate location"
         ],
         "zh-Hans": [
           "阅读地点",
@@ -104,7 +106,10 @@
           "开启定位",
           "定位权限",
           "阅读足迹",
-          "位置信息"
+          "位置信息",
+          "精确位置",
+          "大致位置",
+          "定位时间"
         ]
       },
       "firstVersion": "1.61.0",
@@ -123,7 +128,7 @@
         "en": {
           "title": "Where I read settings",
           "summary": [
-            "Choose how precise places are, pause recording, and manage the recovery copy and hidden places."
+            "Choose how places are grouped, pause recording, and manage the recovery copy and hidden places."
           ],
           "where": [
             {
@@ -133,7 +138,7 @@
           ],
           "default": [
             {
-              "label": "How precise",
+              "label": "How places are grouped",
               "value": "Neighbourhood, about 1 km across."
             },
             {
@@ -167,8 +172,8 @@
           ],
           "kept": [
             {
-              "label": "Only the rounded area",
-              "value": "Leaf never keeps the exact spot."
+              "label": "Positions and grouping",
+              "value": "Maps show rounded areas. Leaf also keeps the exact position and time when iOS provides them, or the approximate position and time when Precise Location is off."
             },
             {
               "label": "Delete all reading places",
@@ -186,7 +191,7 @@
       "controls": [
         "Reading places",
         "Where I read",
-        "How precise",
+        "How places are grouped",
         "Neighbourhood",
         "Nearby spot",
         "Pause on this device",
@@ -203,7 +208,10 @@
           "hidden places",
           "delete places",
           "neighbourhood",
-          "settings"
+          "settings",
+          "exact position",
+          "approximate location",
+          "how places are grouped"
         ],
         "zh-Hans": [
           "精确度",
@@ -214,7 +222,11 @@
           "删除所有地点",
           "阅读地点设置",
           "位置设置",
-          "关闭定位"
+          "关闭定位",
+          "精确位置",
+          "大致位置",
+          "定位时间",
+          "地点分组"
         ]
       },
       "firstVersion": "1.61.0",
@@ -232,8 +244,8 @@
         "en": {
           "title": "What Where I read records",
           "summary": [
-            "The rough area, the day, and which part of the book you read or listened to there.",
-            "A visit never holds your exact position, the time of day, a route or any of the book’s text."
+            "The rounded area, the day, and which part of the book you read or listened to there.",
+            "When iOS supplies a position, Leaf keeps the most accurate one for the visit, its accuracy in meters, and the time of that location check."
           ],
           "where": [
             {
@@ -297,7 +309,9 @@
           "exact location",
           "time",
           "route",
-          "visits"
+          "visits",
+          "exact position",
+          "approximate location"
         ],
         "zh-Hans": [
           "记录什么",
@@ -307,7 +321,8 @@
           "路线",
           "读了哪一段",
           "定位时间",
-          "记录时间"
+          "记录时间",
+          "大致位置"
         ]
       },
       "firstVersion": "1.61.0",
@@ -354,8 +369,8 @@
           ],
           "kept": [
             {
-              "label": "Rounded at once",
-              "value": "Leaf keeps the rounded area, never the exact spot, and sends the exact spot to nobody."
+              "label": "Rounded area and position",
+              "value": "Leaf keeps the rounded area for the map and the position, accuracy and time from iOS for the visit. The only copy of those positions outside the journal is your iCloud Drive recovery copy, if on."
             },
             {
               "label": "Times of checks",
@@ -380,7 +395,9 @@
           "arrow",
           "location icon",
           "frequency",
-          "how many times"
+          "how many times",
+          "exact position",
+          "approximate location"
         ],
         "zh-Hans": [
           "定位频率",
@@ -389,7 +406,10 @@
           "耗电",
           "位置图标",
           "定位箭头",
-          "定位次数"
+          "定位次数",
+          "精确位置",
+          "大致位置",
+          "定位时间"
         ]
       },
       "firstVersion": "1.61.0",
@@ -1240,7 +1260,7 @@
           "sent": [
             {
               "label": "What is in the copy",
-              "value": "Each area’s center and size, place names and the names you gave, book titles, authors and chapter names, and the visits, with which highlights were made there but not their text. Leaf does not encrypt the file."
+              "value": "The rounded areas and their names, book and chapter details, and visits with linked highlights. Visits can include exact positions, their accuracy and their times. Leaf does not encrypt the file."
             },
             {
               "label": "Where it goes",
@@ -1282,7 +1302,9 @@
           "new phone",
           "encrypted",
           "delete recovery copy",
-          "pending"
+          "pending",
+          "exact position",
+          "approximate location"
         ],
         "zh-Hans": [
           "恢复副本",
@@ -1294,7 +1316,10 @@
           "加密",
           "删除恢复副本",
           "阅读地点备份",
-          "恢复阅读地点"
+          "恢复阅读地点",
+          "精确位置",
+          "大致位置",
+          "定位时间"
         ]
       },
       "firstVersion": "1.61.0",
@@ -1312,7 +1337,7 @@
           "title": "What is kept of your places",
           "summary": [
             "Your places are on this device. They do not sync and are kept out of this device’s backup.",
-            "The only other copy is the recovery copy in your own iCloud Drive, while that switch is on."
+            "The recovery copy in your own iCloud Drive also contains exact positions and times when available. Leaf does not encrypt the file."
           ],
           "where": [
             {
@@ -1349,7 +1374,7 @@
           "kept": [
             {
               "label": "In this device’s backup",
-              "value": "Leaf keeps the record of your places out of it. Only the switches, such as Remember where I read and How precise, and the times of up to five recent location checks can be included. The recovery copy is separate."
+              "value": "Leaf keeps the record of your places out of it. Only the switches, such as Remember where I read and How places are grouped, and the times of up to five recent location checks can be included. The recovery copy is separate."
             }
           ],
           "since": [
@@ -1365,7 +1390,7 @@
         "Where I read",
         "Delete all reading places",
         "Remember where I read",
-        "How precise",
+        "How places are grouped",
         "Share card"
       ],
       "searchWords": {
@@ -1377,7 +1402,9 @@
           "sync places",
           "who can see",
           "delete location",
-          "Share card"
+          "Share card",
+          "exact position",
+          "approximate location"
         ],
         "zh-Hans": [
           "隐私",
@@ -1387,7 +1414,10 @@
           "位置同步",
           "谁能看到",
           "删除位置",
-          "分享卡片"
+          "分享卡片",
+          "精确位置",
+          "大致位置",
+          "定位时间"
         ]
       },
       "firstVersion": "1.61.0",

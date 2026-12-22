@@ -190,13 +190,13 @@
             },
             {
               "label": "Your places",
-              "value": "With Where I read on, a recovery copy goes to your own iCloud Drive, once there is a folder for it, unless you turn that off."
+              "value": "With Where I read on, a recovery copy goes to your own iCloud Drive, once there is a folder for it, unless you turn that off. It includes exact positions and times when available. Leaf does not encrypt the file."
             }
           ],
           "kept": [
             {
               "label": "Location, While Using the App",
-              "value": "Asked when you turn on Remember where I read. If it is on and this device has no answer from you, asked when you next read or listen. Leaf keeps the rounded area on this device."
+              "value": "Asked when you turn on Remember where I read. If it is on and this device has no answer from you, asked when you next read or listen. Leaf keeps the rounded area and the position, accuracy and time iOS provides."
             },
             {
               "label": "Microphone",
@@ -251,7 +251,9 @@
           "allow",
           "denied",
           "privacy",
-          "notifications off"
+          "notifications off",
+          "exact position",
+          "approximate location"
         ],
         "zh-Hans": [
           "权限",
@@ -263,7 +265,10 @@
           "允许",
           "拒绝",
           "隐私",
-          "关闭通知"
+          "关闭通知",
+          "精确位置",
+          "大致位置",
+          "定位时间"
         ]
       },
       "firstVersion": null,

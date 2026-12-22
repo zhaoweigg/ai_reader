@@ -16,15 +16,6 @@ struct CapturePosition: Equatable {
     var isApproximate = false
 }
 
-/// One location observation. It lives in memory just long enough to choose a coarse area.
-struct PlaceFix: Equatable {
-    var latitude: Double
-    var longitude: Double
-    /// Metres; negative when the fix is invalid.
-    var accuracy: Double
-    var timestamp: Date
-}
-
 enum PlaceAuthorization: Equatable { case notDetermined, denied, allowed }
 
 /// Where fixes come from: Core Location in the app, a script in tests.
@@ -34,8 +25,8 @@ protocol PlaceLocating: AnyObject {
     var onAuthorizationChange: (() -> Void)? { get set }
     /// Asks for While Using access. Only ever called while the reader has the feature on.
     func requestPermission()
-    /// One fix, or nil when none could be had. `fine` asks for enough accuracy to tell a spot.
-    func requestFix(fine: Bool, _ completion: @escaping (PlaceFix?) -> Void)
+    /// One fix, or nil when none could be had.
+    func requestFix(_ completion: @escaping (PlaceFix?) -> Void)
     /// Forgets a request in flight; its completion is not called.
     func cancel()
 }
@@ -112,7 +103,7 @@ final class ReadingPlaceCapture: ObservableObject {
     @Published private(set) var isEnabled: Bool
     /// "Pause on this device".
     @Published private(set) var isPaused: Bool
-    /// "How precise": `.neighbourhood` or `.spot`. Applies to fixes from now on.
+    /// "How places are grouped": `.neighbourhood` or `.spot`. Applies to fixes from now on.
     @Published private(set) var precision: ReadingArea.Precision
     @Published private(set) var authorization: PlaceAuthorization
     /// When each location request was made, for the last half hour: the budget's own record.
@@ -133,7 +124,7 @@ final class ReadingPlaceCapture: ObservableObject {
     /// The system's question was put since access last changed.
     private var hasAskedForAccess = false
     /// The last area observed and when: a range that starts within a minute of it needs no new request.
-    private var lastObservation: (area: String, at: Date)?
+    private var lastObservation: (area: String, fix: PlaceFix, at: Date)?
     private var editions: [String: PlaceEdition] = [:]
     private var observers: Set<AnyCancellable> = []
 
@@ -339,7 +330,7 @@ final class ReadingPlaceCapture: ObservableObject {
                 session.requests = 1; session.firstRequestAt = seen.at; session.lastRequestAt = seen.at; session.hasAdvanced = false
                 self.session = session
             }
-            checkpoint(area, observed: seen.at, now: now)
+            checkpoint(area, fix: seen.fix, observed: seen.at, now: now)
             return
         }
         var due: Bool
@@ -361,7 +352,7 @@ final class ReadingPlaceCapture: ObservableObject {
         self.session = session
         requestPending = true
         let token = generation
-        locator.requestFix(fine: precision == .spot) { [weak self] fix in self?.receive(fix, token: token) }
+        locator.requestFix { [weak self] fix in self?.receive(fix, token: token) }
     }
 
     private func receive(_ fix: PlaceFix?, token: Int) {
@@ -370,42 +361,46 @@ final class ReadingPlaceCapture: ObservableObject {
         guard token == generation else { return }
         requestPending = false
         let now = clock()
-        guard let fix, isActive, isRecording, session?.range != nil, fix.accuracy >= 0,
+        guard let fix, isActive, isRecording, session?.range != nil, fix.isValid,
               abs(now.timeIntervalSince(fix.timestamp)) <= schedule.freshness, let area = area(for: fix) else { return }
         let observed = min(now, fix.timestamp)
-        lastObservation = (area.id, observed)
-        checkpoint(area, observed: observed, now: now)
+        lastObservation = (area.id, fix, observed)
+        checkpoint(area, fix: fix, observed: observed, now: now)
     }
 
     /// The coarse area a fix falls in: one the journal already has when the fix is inside
-    /// it, otherwise the fix's cell. The fix itself goes no further than this.
+    /// it, otherwise the fix's cell.
     private func area(for fix: PlaceFix) -> ReadingArea? {
-        guard let level = PlaceAreaGrid.precision(accuracy: fix.accuracy, wanted: precision),
-              CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)) else { return nil }
-        let here = CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)
+        guard let level = PlaceAreaGrid.precision(accuracy: fix.accuracy, wanted: precision) else { return nil }
+        let here = fix.coordinate
         let known = journal.contents.areas.values.filter { $0.precision == level }
             .map { ($0, OfflinePlaceNamer.distance(here, CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))) }
             .filter { $0.1 <= $0.0.radius }
             .min { ($0.1, $0.0.id) < ($1.1, $1.0.id) }
-        if let known { return known.0 }
         let cell = PlaceAreaGrid.cell(latitude: fix.latitude, longitude: fix.longitude, precision: level)
-        if let existing = journal.contents.areas[cell.id] { return existing }
         let radius = PlaceAreaGrid.radius(level)
-        return ReadingArea(id: cell.id, latitude: cell.latitude, longitude: cell.longitude, radius: radius, precision: level,
-                           label: namer(CLLocationCoordinate2D(latitude: cell.latitude, longitude: cell.longitude), radius))
+        let existing = known?.0 ?? journal.contents.areas[cell.id]
+        var area = existing ?? ReadingArea(id: cell.id, latitude: cell.latitude, longitude: cell.longitude, radius: radius, precision: level)
+        let previous = journal.contents.namingPositions()[area.id]
+        let best = fix.isExact ? PlaceFix.best(previous, fix) : previous
+        if existing != nil, area.isHidden || area.hasPersonalName || best == previous { return area }
+        let point = ReadingPlaceJournal.namingPoint(for: area, best: best)
+        if let label = namer(point.coordinate, point.uncertainty) { area.label = label }
+        return area
     }
 
     /// The reader is at the position reached, and is in `area`.
-    private func checkpoint(_ area: ReadingArea, observed: Date, now: Date) {
+    private func checkpoint(_ area: ReadingArea, fix: PlaceFix, observed: Date, now: Date) {
         guard var session, var range = session.range else { return }
         let here = range.reached
         materialize(&range, session)
         var known = journal.contents
-        if known.areas[area.id] == nil { known.areas[area.id] = area }
+        known.areas[area.id] = area
         if var mapped = range.mapped, known.samePlace(mapped.areaID, area.id) {
             // The same place again: everything read since the last checkpoint is part of this
             // visit (one visit per place a day). The stretch that had no place joins it.
             mapped.range = visitRange(from: range.mappedStart ?? here, to: here)
+            if mapped.areaID == area.id { mapped.position = PlaceFix.best(mapped.position, fix) }
             range.mapped = mapped
             if let tail = range.tail { journal.delete(visit: tail.id) }
         } else if range.mapped == nil, let found = continued(by: opening(range, at: here, in: area, session), excluding: range.tail?.id,
@@ -423,7 +418,7 @@ final class ReadingPlaceCapture: ObservableObject {
             }
             let earlier = previous.range
             range.mapped = joined.joined(with: PlaceVisit(edition: session.edition, day: session.day, mode: session.mode,
-                                                          range: visitRange(from: here, to: here), areaID: area.id))
+                                                          range: visitRange(from: here, to: here), areaID: area.id, position: fix))
             range.mappedStart = CapturePosition(locator: earlier.start, fraction: earlier.startFraction, chapterID: earlier.chapterID,
                                                 chapter: earlier.chapter, page: earlier.pages?.lowerBound, isApproximate: earlier.isApproximate)
             range.carriedHighlights = carried
@@ -437,8 +432,9 @@ final class ReadingPlaceCapture: ObservableObject {
                 else if let mapped = finished { finished = mapped.joined(with: tail) }
                 else { journal.record(tail); range.highlights.removeAll { tail.highlightIDs.contains($0.id) } }
             }
-            if let mapped = finished { journal.record(mapped); range.highlights.removeAll { mapped.highlightIDs.contains($0.id) } }
-            range.mapped = PlaceVisit(edition: session.edition, day: session.day, mode: session.mode, range: visitRange(from: here, to: here), areaID: area.id)
+            if let mapped = finished { journal.record(mapped, namer: namer); range.highlights.removeAll { mapped.highlightIDs.contains($0.id) } }
+            range.mapped = PlaceVisit(edition: session.edition, day: session.day, mode: session.mode,
+                                      range: visitRange(from: here, to: here), areaID: area.id, position: fix)
             range.mappedStart = here
             range.carriedHighlights = []
         }
@@ -448,8 +444,7 @@ final class ReadingPlaceCapture: ObservableObject {
         session.range = range
         self.session = session
         // A drifted fix that went on with a visit elsewhere in the same place makes no area of its own.
-        if journal.contents.areas[area.id] == nil, range.mapped?.areaID == area.id { journal.save(area) }
-        save(now)
+        save(now, in: area)
     }
 
     /// This sitting as a visit in `area`, from its first page turned to `here`: what may go on
@@ -462,7 +457,7 @@ final class ReadingPlaceCapture: ObservableObject {
     /// between them that it takes in.
     private func continued(by fresh: PlaceVisit, excluding own: UUID?, in area: ReadingArea, resumedAt: Double?) -> (PlaceVisit, [PlaceVisit])? {
         var contents = journal.contents
-        if contents.areas[area.id] == nil { contents.areas[area.id] = area }
+        contents.areas[area.id] = area
         let book = contents.visits.filter { $0.edition == fresh.edition && $0.id != own }.sorted { $0.order < $1.order }
         return contents.joinTarget(for: fresh, among: book, resumedAt: resumedAt).map { ($0.target, $0.between) }
     }
@@ -493,13 +488,13 @@ final class ReadingPlaceCapture: ObservableObject {
         if let end = range.finishedAt, let mapped = range.mapped, mapped.range.endFraction >= end - Self.slack { range.mapped?.finishedHere = true }
     }
     /// Writes the visits of the range under way as they stand now.
-    private func save(_ now: Date) {
+    private func save(_ now: Date, in area: ReadingArea? = nil) {
         guard var session, var range = session.range else { return }
         if let edition = editions[session.edition], journal.contents.editions[session.edition] != edition { journal.save(edition) }
         materialize(&range, session)
         // What was read after the sitting's last fix is part of its visit there, unless a later
         // fix somewhere else ends that visit first (the checkpoint then writes it with no place).
-        if let mapped = range.mapped { journal.record(range.tail.map { mapped.joined(with: $0) } ?? mapped) }
+        if let mapped = range.mapped { journal.record(range.tail.map { mapped.joined(with: $0) } ?? mapped, in: area, namer: namer) }
         else if let tail = range.tail { journal.record(tail) }
         session.range = range
         session.lastSavedAt = now
@@ -569,19 +564,23 @@ final class SystemPlaceLocator: NSObject, PlaceLocating, CLLocationManagerDelega
     private(set) static var requestCount = 0, requestsWhileInactive = 0
     #endif
     func requestPermission() { manager.requestWhenInUseAuthorization() }
-    func requestFix(fine: Bool, _ completion: @escaping (PlaceFix?) -> Void) {
+    func requestFix(_ completion: @escaping (PlaceFix?) -> Void) {
         #if DEBUG
         Self.requestCount += 1
         if UIApplication.shared.applicationState != .active { Self.requestsWhileInactive += 1 }
         #endif
         self.completion = completion
-        manager.desiredAccuracy = fine ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyHundredMeters
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         manager.requestLocation()
     }
     func cancel() { completion = nil; manager.stopUpdatingLocation() }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        let fix = locations.last.map { PlaceFix(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude, accuracy: $0.horizontalAccuracy, timestamp: $0.timestamp) }
+        let reduced = manager.accuracyAuthorization != .fullAccuracy
+        let fix = locations.last.map {
+            PlaceFix(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude, accuracy: $0.horizontalAccuracy,
+                     timestamp: $0.timestamp, isReducedAccuracy: reduced)
+        }
         Task { @MainActor in self.finish(fix) }
     }
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

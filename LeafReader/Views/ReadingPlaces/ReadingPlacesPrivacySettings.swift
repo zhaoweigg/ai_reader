@@ -105,6 +105,11 @@ struct ReadingPlacesPrivacySettings: View {
             Text(verbatim: language.text("If you lose this phone", "如果丢失这部手机", "如果遺失這部手機"))
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: language.text(
+                    "The recovery copy includes exact positions and their times, or approximate positions and their times when Precise Location is off. Leaf does not encrypt this file.",
+                    "恢复副本包含精确位置及定位时间。关闭“精确位置”后，副本保存大致位置及定位时间。Leaf 不会加密此文件。",
+                    "復原副本包含精確位置及定位時間。關閉「精確位置」後，副本保留大致位置及定位時間。Leaf 不會加密此檔案。"
+                )).accessibilityIdentifier("readingPlacesRecoveryContents")
                 Text(verbatim: wording.status(wanted: recovery.isWanted, folder: recovery.isEnabled ? recovery.folderName : nil,
                                               removing: recovery.pendingDeletion && !recovery.isEnabled,
                                               syncFolder: sync.folderName, issue: recovery.issue))

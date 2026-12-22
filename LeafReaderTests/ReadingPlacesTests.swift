@@ -1,3 +1,4 @@
+import CoreLocation
 import PDFKit
 import XCTest
 @testable import LeafReader
@@ -31,6 +32,159 @@ final class ReadingPlacesTests: XCTestCase {
             journal.save(PlaceEdition(fingerprint: edition, title: edition.capitalized, author: "Author", format: .epub, chapters: outline()))
         }
         return journal
+    }
+
+    func testFoldingKeepsTheBestPositionRegardlessOfJoinOrder() throws {
+        let stamp = Date(timeIntervalSinceReferenceDate: 800_100_200)
+        var first = visit(0.05, 0.06, area: "kyoto")
+        var later = visit(0.065, 0.075, area: "kyoto")
+        first.position = PlaceFix(latitude: 35.00521, longitude: 135.77161, accuracy: 8, timestamp: stamp)
+        later.position = PlaceFix(latitude: 35.00522, longitude: 135.77162, accuracy: 8, timestamp: stamp + 20)
+        XCTAssertEqual(first.joined(with: later).position, first.position)
+        XCTAssertEqual(later.joined(with: first).position, first.position)
+        later.position?.accuracy = 4
+        XCTAssertEqual(first.joined(with: later).position, later.position)
+        XCTAssertEqual(later.joined(with: first).position, later.position)
+
+        let journal = journal()
+        journal.save(area("kyoto", city: "Kyoto"))
+        journal.record(first)
+        journal.record(later)
+        var snapshot = journal.contents
+        XCTAssertTrue(snapshot.mergeResumedVisits())
+        XCTAssertEqual(snapshot.visits.map(\.id), [first.id])
+        XCTAssertEqual(snapshot.visits.first?.position, later.position)
+        later.areaID = "other-side"
+        XCTAssertEqual(first.joined(with: later).position, first.position)
+        XCTAssertEqual(later.joined(with: first).position, later.position)
+    }
+
+    func testFirstPositionRenamesANeighbourhoodWithoutFoldingAnotherBookDayOrMode() throws {
+        let journal = journal(["book", "other"])
+        let original = area("border", city: "Old Town")
+        journal.save(original)
+        let previous = [visit("other", 0.05, 0.09, day: 4, area: original.id),
+                        visit(0.05, 0.08, day: 2, area: original.id),
+                        visit(0.06, 0.07, day: 5, mode: .listened, area: original.id)]
+        for item in previous { journal.record(item) }
+        var first = visit(0.05, 0.09, area: original.id)
+        let coordinate = PlaceFix(latitude: 35.00521, longitude: 135.77161, accuracy: 5,
+                                  timestamp: Date(timeIntervalSinceReferenceDate: 800_100_200))
+        first.position = coordinate
+        let name: (CLLocationCoordinate2D, Double) -> AreaLabel? = { point, accuracy in
+            AreaLabel(city: point.latitude == coordinate.latitude && accuracy == coordinate.accuracy ? "Kyoto" : "Old Town", country: "Japan")
+        }
+        journal.record(first, namer: name)
+        let updated = try XCTUnwrap(journal.area(original.id))
+        XCTAssertEqual(updated.title, "Kyoto")
+        XCTAssertEqual(updated.latitude, original.latitude)
+        XCTAssertEqual(updated.longitude, original.longitude)
+        XCTAssertEqual(updated.radius, original.radius)
+
+        var otherTown = area("other-side", city: "Kyoto")
+        otherTown.longitude += 1
+        journal.save(otherTown)
+        let other = [visit("other", 0.05, 0.09, area: otherTown.id),
+                     visit(0.05, 0.09, day: 3, area: otherTown.id),
+                     visit(0.05, 0.09, mode: .listened, area: otherTown.id)]
+        for item in other { journal.record(item) }
+        var snapshot = journal.contents
+        XCTAssertTrue(snapshot.samePlace(original.id, otherTown.id))
+        XCTAssertFalse(snapshot.mergeResumedVisits())
+        XCTAssertEqual(Set(snapshot.visits.map(\.id)), Set((previous + [first] + other).map(\.id)))
+        journal.setPersonalName("My reading place", area: original.id)
+        var better = visit(0.11, 0.15, day: 4, area: original.id)
+        better.position = PlaceFix(latitude: 35.00523, longitude: 135.77163, accuracy: 2, timestamp: coordinate.timestamp + 100)
+        journal.record(better, namer: name)
+        XCTAssertEqual(journal.area(original.id)?.title, "My reading place")
+        XCTAssertEqual(journal.area(original.id)?.label?.city, "Kyoto")
+    }
+
+    func testPositionsRoundTripInTheJournalAndRecoveryAndAreRemovedByDeletion() throws {
+        let root = try temporaryFolder("LeafPositionFiles")
+        let directory = ReadingPlaceJournal.directory(in: root)
+        let original = ReadingPlaceJournal(directory: directory)
+        original.save(PlaceEdition(fingerprint: "book", title: "Test book", author: "", format: .epub))
+        original.save(area("kyoto", city: "Kyoto"))
+        let device = UUID()
+        let journalFile = directory.appendingPathComponent("journal.json")
+        let recoveryFile = root.appendingPathComponent("recovery.json")
+        let timestamp = Date(timeIntervalSinceReferenceDate: 800_100_200)
+        var item = visit(0.05, 0.09, area: "kyoto")
+        original.record(item)
+        XCTAssertNil(ReadingPlaceJournal(directory: directory).contents.visits.first?.position)
+        let oldCopy = try original.recoveryCopy(device: device, now: timestamp)
+        let restoredOld = ReadingPlaceJournal()
+        try restoredOld.restore(oldCopy, localDevice: UUID())
+        XCTAssertNil(restoredOld.contents.visits.first?.position)
+
+        let position = PlaceFix(latitude: 35.00521, longitude: 135.77161, accuracy: 8, timestamp: timestamp)
+        item.position = position
+        func filesContainPosition(_ expected: Bool, source: ReadingPlaceJournal) throws {
+            let copy = try source.recoveryCopy(device: device, now: timestamp)
+            try JSONEncoder().encode(copy).write(to: recoveryFile, options: .atomic)
+            for file in [journalFile, recoveryFile] {
+                let text = try String(contentsOf: file, encoding: .utf8)
+                XCTAssertEqual(text.contains("35.00521"), expected, file.lastPathComponent)
+                XCTAssertEqual(text.contains("135.77161"), expected, file.lastPathComponent)
+            }
+        }
+        original.record(item)
+        try filesContainPosition(true, source: original)
+        let copy = try JSONDecoder().decode(ReadingPlacesRecoveryCopy.self, from: Data(contentsOf: recoveryFile))
+        let restored = ReadingPlaceJournal()
+        try restored.restore(copy, localDevice: UUID())
+        XCTAssertEqual(restored.contents.visits.first?.position, position)
+        let reopened = ReadingPlaceJournal(directory: directory)
+        XCTAssertEqual(reopened.contents.visits.first?.position, position)
+
+        original.setHidden(true, area: "kyoto")
+        try filesContainPosition(true, source: original)
+        XCTAssertTrue(original.visits(for: "book").isEmpty)
+        XCTAssertTrue(original.books(at: ["kyoto"]).isEmpty)
+        XCTAssertTrue(original.search("Kyoto").isEmpty)
+        XCTAssertTrue(original.contents.namingPositions().isEmpty)
+        original.setHidden(false, area: "kyoto")
+        try filesContainPosition(true, source: original)
+        XCTAssertEqual(original.visits(for: "book").count, 1)
+        XCTAssertNil(original.visits(for: "book").first?.position)
+
+        let deletions: [(ReadingPlaceJournal, UUID) -> Bool] = [
+            { $0.delete(visit: $1) }, { journal, _ in journal.delete(area: "kyoto") },
+            { journal, _ in journal.deleteHistory(edition: "book") }, { journal, _ in journal.reset() },
+        ]
+        for delete in deletions {
+            let fresh = ReadingPlaceJournal(directory: directory)
+            try fresh.restore(copy, localDevice: UUID())
+            XCTAssertTrue(delete(fresh, item.id))
+            try filesContainPosition(false, source: fresh)
+            // Subsequent restore checks are isolated from the earlier deletion ledger.
+            try FileManager.default.removeItem(at: journalFile)
+        }
+    }
+
+    func testRecoveryValidationRejectsInvalidPositionAndPositionWithoutAnArea() throws {
+        let journal = journal()
+        journal.save(area("kyoto"))
+        journal.record(visit(0.05, 0.09, area: "kyoto"))
+        let device = UUID()
+        let timestamp = Date(timeIntervalSinceReferenceDate: 800_100_200)
+        let copy = try journal.recoveryCopy(device: device, now: timestamp)
+        for position in [
+            PlaceFix(latitude: 91, longitude: 135.77, accuracy: 8, timestamp: timestamp),
+            PlaceFix(latitude: 35, longitude: 181, accuracy: 8, timestamp: timestamp),
+            PlaceFix(latitude: 35, longitude: 135.77, accuracy: -1, timestamp: timestamp),
+            PlaceFix(latitude: 35, longitude: 135.77, accuracy: .infinity, timestamp: timestamp),
+            PlaceFix(latitude: 35, longitude: 135.77, accuracy: 8, timestamp: Date(timeIntervalSinceReferenceDate: .infinity)),
+        ] {
+            var damaged = copy
+            damaged.snapshot.visits[0].position = position
+            XCTAssertThrowsError(try damaged.validated(for: device)) { XCTAssertEqual($0 as? ReadingPlacesRecoveryCopy.Failure, .invalid) }
+        }
+        var orphan = copy
+        orphan.snapshot.visits[0].areaID = nil
+        orphan.snapshot.visits[0].position = PlaceFix(latitude: 35, longitude: 135.77, accuracy: 0, timestamp: timestamp)
+        XCTAssertThrowsError(try orphan.validated(for: device)) { XCTAssertEqual($0 as? ReadingPlacesRecoveryCopy.Failure, .invalid) }
     }
     /// The fixture's two books in a temporary library, and a journal seeded for them.
     private func fixture(directory: URL? = nil) throws -> (journal: ReadingPlaceJournal, ferry: Book, garden: Book, disk: LibraryDisk) {
