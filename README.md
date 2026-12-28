@@ -43,7 +43,7 @@ For what each feature does, open Settings → Leaf guide. You can search in Engl
 
 ## Run
 
-Open `LeafReader.xcodeproj`, select the **LeafReader** scheme and an iPhone or iPad simulator, and press Run. There are no package-manager dependencies. Device signing is set up for one Personal Team and its bundle identifier; with another account, choose your own team and a unique identifier under Signing & Capabilities.
+Open `LeafReader.xcodeproj`, select the **LeafReader** scheme and an iPhone or iPad simulator, and press Run. There are no package-manager dependencies. Device signing is set up for one team and its bundle identifier; with another account, choose your own team and a unique identifier under Signing & Capabilities.
 
 `project.yml` is the source of truth for targets, version and Info.plist keys. After changing it, or after moving source files, regenerate the project with [XcodeGen](https://github.com/yonaskolb/XcodeGen):
 
@@ -57,9 +57,9 @@ To build and test from the command line, name a simulator you have (`xcrun simct
 xcodebuild -project LeafReader.xcodeproj -scheme LeafReader -destination 'platform=iOS Simulator,name=<simulator name>' -derivedDataPath build test CODE_SIGNING_ALLOWED=NO
 ```
 
-### The TestFlight flavour
+### TestFlight
 
-The `TestFlight` configuration builds the same app as Release under its own bundle ID, with the name **New Leaf**, so that it can sit beside the other Leaf on a phone. Archive it with `xcodebuild archive -configuration TestFlight`, then run `python3 scripts/check_testflight_archive.py <archive>`. The team, certificate and provisioning profile are not in the repository; they come in as `LEAF_TESTFLIGHT_TEAM` and `LEAF_TESTFLIGHT_PROFILE`, and without them signing fails. The bundle ID `com.weizhao.leafreader` stays with the Personal Team that signs Debug and Release: never build it for another team. [docs/testflight.md](docs/testflight.md) has the commands, the privacy manifest and the encryption answer.
+TestFlight gets the same app as Release: the same bundle ID, name and team, so it updates the Leaf already on the phone. Archive with `xcodebuild archive -configuration Release`, run `python3 scripts/check_testflight_archive.py <archive> --team TXCLU6TPCW`, then export with `scripts/testflight-export-options.plist`. Xcode signs for the App Store at that step with the account signed in on the Mac; no API key is needed. Each upload needs a higher build number, and Leaf's data should be copied off the phone before the first installation from TestFlight. [docs/testflight.md](docs/testflight.md) has the commands, the privacy manifest and the encryption answer.
 
 ## How Leaf is put together
 

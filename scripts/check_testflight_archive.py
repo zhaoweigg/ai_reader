@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Check a Leaf archive made with the TestFlight configuration before it is uploaded.
+"""Check a Release archive of Leaf before it goes to TestFlight.
 
 It looks at the app inside the archive, never at the project: identity, privacy manifest,
-encryption key, icon, usage texts, test code and leftovers. The bundle ID of the Leaf signed by
-the other team is refused unless --bundle-id names it on purpose.
+encryption key, icon, usage texts, test code and leftovers. TestFlight updates the installed
+Leaf only under the same bundle ID and team, so any other is refused. An unsigned archive
+passes as a trial; with --team it is refused too.
 """
 
 import argparse
@@ -14,6 +15,9 @@ import re
 import subprocess
 import sys
 
+BUNDLE_ID = "com.weizhao.leafreader"
+NAME = "Leaf"
+TEAM = "TXCLU6TPCW"
 TEST_CODE = ("SilentTestAudio", "--ui-testing", "LEAF_UI_", "_webProcessIdentifier")
 USAGE_TEXTS = ("NSLocationWhenInUseUsageDescription", "NSMicrophoneUsageDescription",
                "NSPhotoLibraryAddUsageDescription", "NSSpeechRecognitionUsageDescription")
@@ -55,6 +59,13 @@ def problems(info, manifest, symbols, words, files, bundle_id, name):
     return found
 
 
+def signing_problems(signed, team):
+    """`signed` is what codesign says about the app. Without a team, only a missing signature is let through."""
+    if f"TeamIdentifier={team or TEAM}\n" in signed or (not team and "is not signed at all" in signed):
+        return []
+    return [f"the app is not signed by team {team or TEAM}"]
+
+
 def run(*command):
     return subprocess.run(command, check=True, capture_output=True, text=True, errors="replace").stdout
 
@@ -62,7 +73,7 @@ def run(*command):
 def check(archive, bundle_id, name, team):
     apps = list((archive / "Products/Applications").glob("*.app"))
     if len(apps) != 1:
-        return None, [f"expected one app in {archive}, found {len(apps)}"]
+        return None, "", [f"expected one app in {archive}, found {len(apps)}"]
     app = apps[0]
     info = plistlib.loads((app / "Info.plist").read_bytes())
     binary = str(app / info["CFBundleExecutable"])
@@ -77,26 +88,25 @@ def check(archive, bundle_id, name, team):
     icons = json.loads(run("xcrun", "assetutil", "--info", str(app / "Assets.car"))) if "Assets.car" in files else []
     if not any(icon.get("PixelWidth") == 1024 and icon.get("Opaque") for icon in icons):
         found.append("no opaque 1024 icon")
-    if team:
-        signed = subprocess.run(["codesign", "-dv", str(app)], capture_output=True, text=True).stderr
-        if f"TeamIdentifier={team}\n" not in signed:
-            found.append("the app is not signed by the team given with --team")
-    return info, found
+    signed = subprocess.run(["codesign", "-dv", str(app)], capture_output=True, text=True).stderr
+    return info, signed, found + signing_problems(signed, team)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--bundle-id", default="com.weizhao.leaf")
-    parser.add_argument("--name", default="New Leaf")
-    parser.add_argument("--team", help="also check that this team signed the app")
+    parser.add_argument("--bundle-id", default=BUNDLE_ID)
+    parser.add_argument("--name", default=NAME)
+    parser.add_argument("--team", help="refuse an unsigned app too, and any team but this one")
     options = parser.parse_args()
-    info, found = check(options.archive, options.bundle_id, options.name, options.team)
+    info, signed, found = check(options.archive, options.bundle_id, options.name, options.team)
     for problem in found:
         print(f"REFUSED: {problem}")
     if found:
         return 1
     print(f"OK: {info['CFBundleDisplayName']} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']}), {info['CFBundleIdentifier']}")
+    if "is not signed at all" in signed:
+        print("NOT SIGNED: a trial archive, not one to upload")
     return 0
 
 

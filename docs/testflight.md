@@ -1,32 +1,37 @@
-# The TestFlight flavour
+# TestFlight
 
-Leaf has three build configurations. **Debug** and **Release** belong to the Leaf that is signed by the Personal Team in `project.yml`, with the bundle ID `com.weizhao.leafreader`. **TestFlight** is Release with another identity: the same compiler settings and no test code, the bundle ID `com.weizhao.leaf`, the name **New Leaf** under the icon, and manual signing without a team. iOS treats the two as different apps, so both can be on one phone, each with its own library.
+Leaf has one identity: the bundle ID `com.weizhao.leafreader`, the name **Leaf** and the team `TXCLU6TPCW`. TestFlight gets the **Release** build under that identity, so it updates the Leaf already on the phone instead of adding a second app. There is no separate build configuration. The archive is signed for development, like any Release build; the export signs it again with the team's Apple Distribution certificate.
 
-The old bundle ID stays with the old team. iOS does not update an app signed by one team with a build from another, and an ID that a second team takes over can be lost to the first.
+## Before each upload
 
-## Values from outside
-
-The repository has no team, certificate or profile for TestFlight, so a signed build without them stops with an error instead of using the Personal Team. Give them on the command line, or in an `.xcconfig` file outside the repository with `-xcconfig <file>`:
-
-| Setting | Default | What it is |
-| --- | --- | --- |
-| `LEAF_TESTFLIGHT_TEAM` | none | The team ID |
-| `LEAF_TESTFLIGHT_PROFILE` | none | The name of the App Store provisioning profile |
-| `LEAF_TESTFLIGHT_BUNDLE_ID` | `com.weizhao.leaf` | The bundle ID |
-| `LEAF_TESTFLIGHT_NAME` | `New Leaf` | The name under the icon |
-
-Use only these names. Debug and Release never read them, so they cannot give the old bundle ID to another team. The certificate is the team's **Apple Distribution** one in the login keychain.
+- **Build number.** It must be higher than the one installed on the phone and than any uploaded before. Set it in `project.yml`, run `xcodegen generate`, and commit both `project.yml` and `LeafReader/Info.plist`. The export options stop Xcode from choosing a number of its own.
+- **Leaf's data.** Installing from TestFlight replaces the Leaf that Xcode installed. The bundle ID and team are the same, so iOS should treat it as an update, but copy Leaf's data off the phone first. Some of it, such as reading statistics, exists only inside the installed app. Never delete Leaf to try an installation again: that deletes its data.
 
 ## Archive and check
 
 ```bash
-xcodebuild archive -project LeafReader.xcodeproj -scheme LeafReader -configuration TestFlight \
-  -destination 'generic/platform=iOS' -archivePath <folder>/Leaf.xcarchive \
-  LEAF_TESTFLIGHT_TEAM=<team ID> LEAF_TESTFLIGHT_PROFILE='<profile name>'
-python3 scripts/check_testflight_archive.py <folder>/Leaf.xcarchive --team <team ID>
+xcodebuild archive -project LeafReader.xcodeproj -scheme LeafReader -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath <folder>/Leaf.xcarchive
+python3 scripts/check_testflight_archive.py <folder>/Leaf.xcarchive --team TXCLU6TPCW
 ```
 
-To try an archive without any account, leave out the two values, add `CODE_SIGNING_ALLOWED=NO`, and run the check without `--team`. The check refuses the old bundle ID, a missing privacy manifest, icon or usage text, an API that needs a reason and has none, test code, and leftover frameworks. To use another ID or name on purpose, name it there too with `--bundle-id` or `--name`.
+The check refuses another bundle ID, name or team, a missing privacy manifest, icon or usage text, an API that needs a reason and has none, test code, and leftover frameworks. To try an archive without any account, add `CODE_SIGNING_ALLOWED=NO` and run the check without `--team`; it then says that the archive is not signed.
+
+## Export and upload
+
+Both steps use the Apple account signed in to Xcode on the Mac (Settings → Accounts). They need no API key, and no key belongs in this repository. `-allowProvisioningUpdates` lets Xcode contact Apple and create the distribution certificate and profile if they are missing.
+
+```bash
+# Makes the signed .ipa in <folder>/export. Nothing is uploaded.
+xcodebuild -exportArchive -archivePath <folder>/Leaf.xcarchive -exportPath <folder>/export \
+  -exportOptionsPlist scripts/testflight-export-options.plist -allowProvisioningUpdates
+
+# Signs the same archive again and sends it to App Store Connect.
+xcodebuild -exportArchive -archivePath <folder>/Leaf.xcarchive -exportPath <folder>/upload \
+  -exportOptionsPlist scripts/testflight-upload-options.plist -allowProvisioningUpdates
+```
+
+The two option files differ only in `destination`. Both set `testFlightInternalTestingOnly`: such a build can never go to outside testers or the App Store. Look at the exported app before the upload: its identifier, team and build number must be the ones above.
 
 ## Privacy manifest
 
