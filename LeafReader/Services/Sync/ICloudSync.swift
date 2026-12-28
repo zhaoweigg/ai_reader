@@ -589,7 +589,24 @@ final class ICloudSync: ObservableObject {
     private var stamping = false
 
     private func encodedSetting(_ key: String) -> Data? {
-        defaults.object(forKey: key).flatMap { try? PropertyListSerialization.data(fromPropertyList: [$0], format: .binary, options: 0) }
+        defaults.object(forKey: key).flatMap(Self.encodedSetting)
+    }
+    private static func encodedSetting(_ value: Any) -> Data? {
+        try? PropertyListSerialization.data(fromPropertyList: [value], format: .binary, options: 0)
+    }
+
+    /// Stores a shared setting that Leaf itself brought up to date, not the reader. Its time
+    /// moves on by a moment only: enough to replace the old form on the other devices, never a
+    /// newer choice the reader made on one of them.
+    static func convertSetting(_ key: String, to value: Any, in defaults: UserDefaults) {
+        let changed = (defaults.dictionary(forKey: Keys.stamps) as? [String: Date])?[key]
+        defaults.set(value, forKey: key)
+        guard let changed, let stored = defaults.object(forKey: key).flatMap(encodedSetting), stored == encodedSetting(value) else { return }
+        // Read again: an observer may have stamped the change just now.
+        var stamps = defaults.dictionary(forKey: Keys.stamps) as? [String: Date] ?? [:]
+        var snapshot = defaults.dictionary(forKey: Keys.snapshot) as? [String: Data] ?? [:]
+        stamps[key] = changed.addingTimeInterval(0.001); snapshot[key] = stored
+        defaults.set(snapshot, forKey: Keys.snapshot); defaults.set(stamps, forKey: Keys.stamps)
     }
 
     private func adoptSettings(_ merged: SyncedSettings) {
@@ -603,8 +620,11 @@ final class ICloudSync: ObservableObject {
             snapshot[key] = value.data; stamps[key] = value.updatedAt
         }
         guard !incoming.isEmpty else { return }
-        // Record the incoming values first, so the change observer does not
-        // restamp them as this device's own edits.
+        // Each write below posts a defaults change at once. The incoming values keep the time
+        // they came with: stamped as this device's own edits they would go out again, and could
+        // win over a newer choice made on another device.
+        stamping = true
+        defer { stamping = false }
         defaults.set(snapshot, forKey: Keys.snapshot); defaults.set(stamps, forKey: Keys.stamps)
         for (key, value) in incoming { defaults.set(value, forKey: key) }
     }

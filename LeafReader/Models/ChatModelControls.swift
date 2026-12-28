@@ -15,9 +15,9 @@ struct ChatReasoningEffort: Hashable, Identifiable {
     var title: String { self == .xhigh ? "XHigh" : rawValue.capitalized }
 }
 
-/// A chat-compatible URL alone does not identify a model's request contract.
-/// Only send these optional fields to the endpoints and model IDs documented
-/// to accept them. The settings form uses the same capabilities as the wire.
+/// An endpoint alone does not identify a model's request contract. Only send
+/// these optional fields to the endpoints and model IDs documented to accept
+/// them. The settings form uses the same capabilities as the wire.
 struct ChatModelControls {
     // Product policy. Fast is an explicit opt-in wherever the provider offers it.
     static let offersPaidFast = true
@@ -30,23 +30,11 @@ struct ChatModelControls {
     private var endpoint: URL? { try? profile.validatedURL() }
     private var model: String { profile.model.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var claude: Bool { matchesEndpoint("api.anthropic.com", paths: ["/v1/messages"]) }
-    private var openAI: Bool {
-        provider == .chatGPT || (!profile.legacyTokenLimit && matchesEndpoint("api.openai.com", paths: ["/v1/chat/completions"]))
-    }
-    var deepSeek: Bool {
-        provider == .chatCompletions && matchesEndpoint("api.deepseek.com", paths: ["/chat/completions", "/v1/chat/completions"])
-    }
 
     var availableEfforts: [ChatReasoningEffort] {
         switch provider {
         case .anthropic:
             return claude ? claudeEfforts : []
-        case .chatCompletions:
-            // https://api-docs.deepseek.com/api/create-chat-completion/
-            if deepSeek && ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"].contains(model) {
-                return [.none, .low, .high, .max]
-            }
-            return openAI ? openAIEfforts : []
         case .chatGPT:
             if let subscriptionEfforts {
                 var seen = Set<String>()
@@ -77,8 +65,6 @@ struct ChatModelControls {
         switch provider {
         case .anthropic:
             if claude && modelMatches(Self.claudeFastModels, datePattern: Self.claudeDate) { return ("speed", "fast") }
-        case .chatCompletions:
-            if openAI && modelMatches(Self.openAIFastModels, datePattern: Self.openAIDate) { return ("service_tier", "fast") }
         case .chatGPT:
             // Only the signed-in account's model catalog can advertise its tier.
             // API-key offerings and Codex app plans do not establish access here.
@@ -123,6 +109,7 @@ struct ChatModelControls {
     // https://platform.claude.com/docs/en/build-with-claude/fast-mode
     private static let claudeFastModels: Set<String> = ["claude-fable-5-2", "claude-mythos-5-2", "claude-opus-5-5"]
 
+    // Used until the account's own model list says which levels a model takes.
     // https://developers.openai.com/api/docs/models/all
     private var openAIEfforts: [ChatReasoningEffort] {
         switch modelID(without: Self.openAIDate) {
@@ -139,17 +126,11 @@ struct ChatModelControls {
         case "o3", "o4-mini":
             [.low, .medium, .high]
         case "gpt-5.5-pro", "gpt-5.4-pro", "gpt-5.2-pro":
-            provider == .chatGPT ? [.medium, .high, .xhigh] : []
-        case "gpt-5-pro" where provider == .chatGPT:
+            [.medium, .high, .xhigh]
+        case "gpt-5-pro":
             [.high]
         default:
             []
         }
     }
-    // https://developers.openai.com/api/docs/guides/fast-mode
-    // https://developers.openai.com/api/docs/pricing
-    private static let openAIFastModels: Set<String> = [
-        "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra",
-        "gpt-6-luna", "gpt-6-sol", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"
-    ]
 }

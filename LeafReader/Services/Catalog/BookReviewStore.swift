@@ -86,6 +86,8 @@ struct MoreReaderReviews: Equatable {
     /// What the summary is doing now, for each book being summarized.
     @Published private(set) var summarizing: [String: String] = [:]
     @Published private(set) var summaryErrors: [String: String] = [:]
+    /// The books whose summary waits for the AI connection, which AI settings can fix.
+    @Published private(set) var summariesNeedingSettings: Set<String> = []
     /// More reader reviews, loaded on request; not kept across launches.
     @Published private(set) var more: [String: MoreReaderReviews] = [:]
     private let defaults: UserDefaults
@@ -248,7 +250,7 @@ struct MoreReaderReviews: Equatable {
     func summarize(_ query: BookReviewQuery, settings: AISettingsStore) async {
         let key = query.key
         guard summarizing[key] == nil else { return }
-        summarizing[key] = "Looking for reviews…"; summaryErrors[key] = nil
+        summarizing[key] = "Looking for reviews…"; clearSummaryError(for: query)
         do {
             let summary = try await summarizer.summarize(query, reviews: entries[key], settings: settings) { [weak self] text in
                 if self?.summarizing[key] != nil { self?.summarizing[key] = text }
@@ -257,9 +259,13 @@ struct MoreReaderReviews: Equatable {
         } catch {
             if !(error is CancellationError) {
                 summaryErrors[key] = (error as? LocalizedError)?.errorDescription ?? "The summary could not be made. Try again."
+                if AISettingsStore.canFix(ChatRequestFailure.source(error)) { summariesNeedingSettings.insert(key) }
             }
         }
         summarizing[key] = nil
+    }
+    func clearSummaryError(for query: BookReviewQuery) {
+        summaryErrors[query.key] = nil; summariesNeedingSettings.remove(query.key)
     }
 
     private func save() {

@@ -185,7 +185,10 @@ final class FeatureGuideUITests: XCTestCase {
     func testShippedGuideFindsChineseWordsAndShowsLongPages() throws {
         let app = try launch(shipped: true)
         enterGuide(app)
-        XCTAssertEqual(element("guide-new-goals.reminder", in: app).value as? String, "Added in 1.78.0")
+        // Which features are new changes with the releases.
+        let newest = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'guide-new-'")).firstMatch
+        XCTAssertTrue(newest.waitForExistence(timeout: 5))
+        XCTAssertTrue((newest.value as? String)?.hasPrefix("Added in 1.") == true, newest.debugDescription)
         attachScreenshot("shipped-home-day")
         let field = app.textFields["guide-search"]
         for (query, id) in [("朗读", "listen.start"), ("阅读时间", "history.recording")] {

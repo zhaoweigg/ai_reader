@@ -168,15 +168,7 @@ final class ReadingAgentTests: XCTestCase {
         XCTAssertEqual(responses[1]["type"] as? String, "function_call"); XCTAssertEqual(responses[1]["call_id"] as? String, "t1")
         XCTAssertEqual(responses[2]["type"] as? String, "function_call_output")
 
-        var profile = ChatProviderKind.chatCompletions.defaultProfile; profile.model = "test-model"
-        let completions = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "test-only")
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: completions.makeAgentRequest(system: "S", items: items, tools: AgentTool.all, allowTools: false).httpBody!) as? [String: Any])
-        let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
-        XCTAssertEqual(messages.map { $0["role"] as? String }, ["system", "user", "assistant", "tool"])
-        XCTAssertEqual(messages[3]["tool_call_id"] as? String, "t1"); XCTAssertEqual(body["tool_choice"] as? String, "none")
-        XCTAssertEqual((body["tools"] as? [[String: Any]])?.count, 4)
-
-        let anthropic = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "test-only")
+        let anthropic = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "test-only")
         let request = try anthropic.makeAgentRequest(system: "S", items: items, tools: AgentTool.all, allowTools: true)
         let claude = try XCTUnwrap(JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
         let turns = try XCTUnwrap(claude["messages"] as? [[String: Any]])
@@ -187,14 +179,14 @@ final class ReadingAgentTests: XCTestCase {
         XCTAssertNotNil((claude["tools"] as? [[String: Any]])?.first?["input_schema"])
     }
 
-    func testClaudeGetsItsOwnWebSearchToolAndOtherServersDoNot() throws {
+    func testClaudeGetsItsOwnWebSearchTool() throws {
         let items = [AgentItem.turn(ChatTurn(role: "user", content: "Q"))]
         let tools = AgentTool.all + [AgentTool.webSearch]
-        func body(_ provider: HTTPChatProvider, allowTools: Bool = true, webSearch: Bool = true, tools: [AgentTool]) throws -> [String: Any] {
+        func body(_ provider: AnthropicChatProvider, allowTools: Bool = true, webSearch: Bool = true, tools: [AgentTool]) throws -> [String: Any] {
             try XCTUnwrap(JSONSerialization.jsonObject(with: provider.makeAgentRequest(system: "S", items: items, tools: tools, allowTools: allowTools, webSearch: webSearch).httpBody!) as? [String: Any])
         }
         var profile = ChatProviderKind.anthropic.defaultProfile; profile.model = "claude-haiku-5-5"
-        let haiku = HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "k")
+        let haiku = AnthropicChatProvider(profile: profile, apiKey: "k")
         let open = try body(haiku, tools: tools)
         let definitions = try XCTUnwrap(open["tools"] as? [[String: Any]])
         XCTAssertEqual(definitions.count, AgentTool.all.count + 1)
@@ -207,19 +199,14 @@ final class ReadingAgentTests: XCTestCase {
         XCTAssertEqual((closing["tool_choice"] as? [String: Any])?["type"] as? String, "none"); XCTAssertEqual(closing["system"] as? String, open["system"] as? String)
         let refused = try body(haiku, webSearch: false, tools: tools)
         XCTAssertEqual((refused["tools"] as? [[String: Any]])?.count, AgentTool.all.count); XCTAssertEqual(refused["system"] as? String, "S")
-        XCTAssertEqual(HTTPChatProvider.anthropicWebSearchType("claude-opus-5-5"), "web_search_20260209")
-        XCTAssertEqual(HTTPChatProvider.anthropicWebSearchType("claude-sonnet-4-6"), "web_search_20260209")
-        XCTAssertEqual(HTTPChatProvider.anthropicWebSearchType("claude-sonnet-4-5"), "web_search_20250305")
-        var other = ChatProviderKind.chatCompletions.defaultProfile; other.model = "test-model"
-        let completions = try body(HTTPChatProvider(kind: .chatCompletions, profile: other, apiKey: "k"), tools: tools)
-        let functions = (completions["tools"] as? [[String: Any]] ?? []).compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
-        XCTAssertEqual(functions, AgentTool.all.map(\.name), "Servers without hosted search never see a web_search function")
-        XCTAssertNil(try body(HTTPChatProvider(kind: .chatCompletions, profile: other, apiKey: "k"), tools: [AgentTool.webSearch])["tools"])
+        XCTAssertEqual(AnthropicChatProvider.anthropicWebSearchType("claude-opus-5-5"), "web_search_20260209")
+        XCTAssertEqual(AnthropicChatProvider.anthropicWebSearchType("claude-sonnet-4-6"), "web_search_20260209")
+        XCTAssertEqual(AnthropicChatProvider.anthropicWebSearchType("claude-sonnet-4-5"), "web_search_20250305")
     }
 
     func testClaudeWebSearchStreamIsShownCitedAndSentBackUnchanged() async throws {
         func line(_ json: String) -> [String] { ["data: " + json, ""] }
-        let anthropic = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
+        let anthropic = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
             #"{"type":"message_start","message":{"usage":{"input_tokens":900,"output_tokens":1}}}"#,
             #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
             #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me look. "}}"#,
@@ -242,7 +229,7 @@ final class ReadingAgentTests: XCTestCase {
         var events: [AgentEvent] = []
         for try await event in anthropic.streamAgent(system: "S", items: [.turn(ChatTurn(role: "user", content: "Q"))],
                                                      tools: AgentTool.all + [AgentTool.webSearch], allowTools: true) { events.append(event) }
-        XCTAssertEqual(events.first, .diagnostic(title: "Hosted tools", detail: "\(HTTPChatProvider.anthropicWebSearchType(ChatProviderKind.anthropic.defaultProfile.model)) sent · model \(ChatProviderKind.anthropic.defaultProfile.model) · HTTP 200"))
+        XCTAssertEqual(events.first, .diagnostic(title: "Hosted tools", detail: "\(AnthropicChatProvider.anthropicWebSearchType(ChatProviderKind.anthropic.defaultProfile.model)) sent · model \(ChatProviderKind.anthropic.defaultProfile.model) · HTTP 200"))
         events = events.filter { if case .diagnostic = $0 { return false }; return true }
         let call = AgentToolCall(id: "toolu_1", name: "search_book", arguments: #"{"terms":["青山"]}"#)
         XCTAssertEqual(Array(events.prefix(6)), [.text("Let me look. "), .webSearch(nil), .webSearch("青山 会说话的肘子"), .text("少年骑马走向江湖。"), .toolCall(call),
@@ -258,21 +245,21 @@ final class ReadingAgentTests: XCTestCase {
         XCTAssertEqual(((blocks[3]["citations"] as? [[String: Any]])?.first)?["encrypted_index"] as? String, "ei")
         XCTAssertEqual((blocks[4]["input"] as? [String: Any])?["terms"] as? [String], ["青山"])
         // The next request repeats that content as the assistant turn, before the tool results.
-        let next = HTTPChatProvider.anthropicMessages([.providerContent(data, text: "少年骑马走向江湖。", calls: [call]),
+        let next = AnthropicChatProvider.anthropicMessages([.providerContent(data, text: "少年骑马走向江湖。", calls: [call]),
                                                        .toolResults([AgentToolResult(id: "toolu_1", name: "search_book", output: "{}")])])
         XCTAssertEqual(next[0]["role"] as? String, "assistant")
         XCTAssertEqual((next[0]["content"] as? [[String: Any]])?.count, 5)
         XCTAssertEqual(((next[1]["content"] as? [[String: Any]])?.first)?["tool_use_id"] as? String, "toolu_1")
         // Without content (or unreadable content) a reply is rebuilt from its text and calls, as before.
-        XCTAssertEqual(((HTTPChatProvider.anthropicMessages([.providerContent(Data("x".utf8), text: "", calls: [call])])[0]["content"] as? [[String: Any]])?.first)?["type"] as? String, "tool_use")
+        XCTAssertEqual(((AnthropicChatProvider.anthropicMessages([.providerContent(Data("x".utf8), text: "", calls: [call])])[0]["content"] as? [[String: Any]])?.first)?["type"] as? String, "tool_use")
         // A reply that never searched sends nothing extra back.
-        let plain = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
+        let plain = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
             #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}"#, #"{"type":"message_stop"}"#].flatMap(line)))
         var plainEvents: [AgentEvent] = []
         for try await event in plain.streamAgent(system: "S", items: [.turn(ChatTurn(role: "user", content: "Q"))], tools: AgentTool.all + [AgentTool.webSearch], allowTools: true) { plainEvents.append(event) }
         XCTAssertEqual(plainEvents.dropFirst(), [.text("Hi"), .diagnostic(title: "Web search not used", detail: "offered and accepted; the model answered without searching"), .finished(truncated: false)])
         // A search Claude could not run comes back as an error object, logged for troubleshooting.
-        let failed = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
+        let failed = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
             #"{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"s","name":"web_search","input":{"query":"Unsuccessful search"}}}"#,
             #"{"type":"content_block_stop","index":0}"#,
             #"{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"s","content":{"type":"web_search_tool_result_error","error_code":"unavailable"}}}"#,
@@ -299,7 +286,7 @@ final class ReadingAgentTests: XCTestCase {
         let refused = (400, [#"{"type":"error","error":{"type":"invalid_request_error","message":"web search is disabled for <org>"}}"#])
         let answered = (200, [#"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"From the book."}}"#, "", #"data: {"type":"message_stop"}"#, ""])
         let transport = SearchSequence([refused, answered, answered])
-        let provider = HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "k", transport: transport)
+        let provider = AnthropicChatProvider(profile: profile, apiKey: "k", transport: transport)
         func run() async throws -> [AgentEvent] {
             var events: [AgentEvent] = []
             for try await event in provider.streamAgent(system: "S", items: [.turn(ChatTurn(role: "user", content: "Q"))], tools: AgentTool.all + [AgentTool.webSearch], allowTools: true) { events.append(event) }
@@ -341,20 +328,12 @@ final class ReadingAgentTests: XCTestCase {
     }
 
     func testStreamsDecodeFragmentedToolCalls() async throws {
-        func collect(_ provider: HTTPChatProvider) async throws -> [AgentEvent] {
+        func collect(_ provider: AnthropicChatProvider) async throws -> [AgentEvent] {
             var events: [AgentEvent] = []
             for try await event in provider.streamAgent(system: "S", items: [.turn(ChatTurn(role: "user", content: "Q"))], tools: AgentTool.all, allowTools: true) { events.append(event) }
             return events
         }
-        var profile = ChatProviderKind.chatCompletions.defaultProfile; profile.model = "test-model"
-        let completions = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "k", transport: ScriptedTransport(lines: [
-            #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_9","function":{"name":"search_book","arguments":"{\"ter"}}]}}]}"#, "",
-            #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ms\":[\"白虎\"]}"}}]}}]}"#, "",
-            #"data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#, "", "data: [DONE]", ""]))
-        let completionEvents = try await collect(completions)
-        XCTAssertEqual(completionEvents, [.toolCall(AgentToolCall(id: "call_9", name: "search_book", arguments: #"{"terms":["白虎"]}"#)), .finished(truncated: false)])
-
-        let anthropic = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
+        let anthropic = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
             #"data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#, "",
             #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Checking."}}"#, "",
             #"data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"read_passage","input":{}}}"#, "",
@@ -496,24 +475,13 @@ final class ReadingAgentTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(ChatConfiguration.self, from: Data("{}".utf8)).agentLimits, AgentLimits())
     }
 
-    func testTokenUsageIsDecodedForAllThreeProviders() async throws {
-        func collect(_ provider: HTTPChatProvider) async throws -> [AgentEvent] {
+    func testTokenUsageIsDecodedForBothProviders() async throws {
+        func collect(_ provider: AnthropicChatProvider) async throws -> [AgentEvent] {
             var events: [AgentEvent] = []
             for try await event in provider.streamAgent(system: "S", items: [.turn(ChatTurn(role: "user", content: "Q"))], tools: AgentTool.all, allowTools: true) { events.append(event) }
             return events
         }
-        var profile = ChatProviderKind.chatCompletions.defaultProfile; profile.model = "test-model"
-        let completions = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "k", transport: ScriptedTransport(lines: [
-            #"data: {"choices":[{"delta":{"content":"Hi"}}]}"#, "",
-            #"data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"#, "",
-            #"data: {"choices":[],"usage":{"prompt_tokens":1500,"completion_tokens":12,"prompt_tokens_details":{"cached_tokens":1024},"completion_tokens_details":{"reasoning_tokens":4}}}"#, "",
-            "data: [DONE]", ""]))
-        let completionEvents = try await collect(completions)
-        XCTAssertTrue(completionEvents.contains(.usage(TokenUsage(input: 1500, output: 12, cachedInput: 1024, reasoning: 4))))
-        let request = try completions.makeAgentRequest(system: "S", items: [.turn(ChatTurn(role: "user", content: "Q"))], tools: AgentTool.all, allowTools: true)
-        XCTAssertNotNil((try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])?["stream_options"])
-
-        let anthropic = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
+        let anthropic = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k", transport: ScriptedTransport(lines: [
             #"data: {"type":"message_start","message":{"usage":{"input_tokens":2100,"cache_read_input_tokens":2000,"output_tokens":1}}}"#, "",
             #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}"#, "",
             #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":33}}"#, "",
@@ -523,7 +491,7 @@ final class ReadingAgentTests: XCTestCase {
 
         XCTAssertEqual(try ChatGPTSubscriptionProvider.decodeAgent(#"{"type":"response.completed","response":{"usage":{"input_tokens":900,"output_tokens":40,"input_tokens_details":{"cached_tokens":512},"output_tokens_details":{"reasoning_tokens":16}}}}"#),
                        [.usage(TokenUsage(input: 900, output: 40, cachedInput: 512, reasoning: 16)), .finished(truncated: false)])
-        let plain = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k")
+        let plain = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "k")
         let toolless = try JSONSerialization.jsonObject(with: plain.makeAgentRequest(system: "S", items: [.turn(ChatTurn(role: "user", content: "Q"))], tools: [], allowTools: false).httpBody!) as? [String: Any]
         XCTAssertNil(toolless?["tools"]); XCTAssertNil(toolless?["tool_choice"])
     }

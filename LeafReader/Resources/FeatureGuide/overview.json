@@ -262,7 +262,7 @@
           "where": [
             {
               "label": "Ask Leaf",
-              "value": "Settings › AI settings. It needs an API key or a ChatGPT sign-in."
+              "value": "Settings › AI settings. It needs a ChatGPT sign-in or an Anthropic API key."
             },
             {
               "label": "Books from Discover",

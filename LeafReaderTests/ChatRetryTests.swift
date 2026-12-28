@@ -213,9 +213,9 @@ final class ChatRetryTests: XCTestCase {
     func testInitialTransportDropRecoversWithIdenticalRequest() async throws {
         let transport = RetryTransport()
         transport.payloads = [(0, [:], [], URLError(.networkConnectionLost)),
-                              (200, ["Content-Type": "text/event-stream"], ["data: {\"choices\":[{\"delta\":{\"content\":\"Recovered\"}}]}", "", "data: [DONE]", ""], nil)]
-        var profile = ChatProviderKind.chatCompletions.defaultProfile; profile.model = "fixture-model"
-        let provider = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "fixture", transport: transport)
+                              (200, ["Content-Type": "text/event-stream"], [
+                                  #"data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Recovered"}}"#, "", #"data: {"type":"message_stop"}"#, ""], nil)]
+        let provider = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "fixture", transport: transport)
         let session = ReaderChatSession(); session.retryPolicy = immediate; session.draft = "Why?"
         let settings = try settings(provider)
         var captures = 0

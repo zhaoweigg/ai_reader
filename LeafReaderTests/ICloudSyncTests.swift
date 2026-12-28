@@ -467,7 +467,7 @@ final class ICloudSyncTests: XCTestCase {
         let phone = try device(), tablet = try device()
         let onPhone = AISettingsStore(defaults: phone.defaults, credentials: NoCredentials())
         let onTablet = AISettingsStore(defaults: tablet.defaults, credentials: NoCredentials())
-        var changed = onPhone.configuration
+        var changed = onPhone.configuration; changed.provider = .anthropic
         changed.profile.model = "claude-opus-5-5"; changed.sharePage = false
         changed.profile.reasoningEffort = "low"; changed.profile.prefersFastResponses = true
         try onPhone.save(changed, replacementKey: nil)
@@ -491,7 +491,7 @@ final class ICloudSyncTests: XCTestCase {
         let first = try device(), second = try device()
         let source = AISettingsStore(defaults: first.defaults, credentials: NoCredentials())
         let receiving = AISettingsStore(defaults: second.defaults, credentials: NoCredentials())
-        var configuration = source.configuration
+        var configuration = source.configuration; configuration.provider = .anthropic
         configuration.profile.model = "claude-opus-5-5"
         configuration.profile.prefersFastResponses = true
 
@@ -511,6 +511,73 @@ final class ICloudSyncTests: XCTestCase {
             XCTAssertEqual(received.effort?.rawValue, chosen == "xhigh" ? chosen : nil)
             XCTAssertEqual(received.fast?.value, "fast")
         }
+    }
+
+    /// Settings as an older Leaf saves them with the provider Leaf no longer offers.
+    private let retiredAISettings = Data(#"{"provider":"chatCompletions","profiles":{"chatCompletions":{"endpoint":"https://old.example/v1/chat/completions","model":"m","maxOutputTokens":2048,"legacyTokenLimit":true}},"sharePage":false}"#.utf8)
+    private func openAISettings(_ device: Device) -> AISettingsStore { AISettingsStore(defaults: device.defaults, credentials: NoCredentials()) }
+    private func syncedSettings() throws -> Data { try Data(contentsOf: folder.appendingPathComponent("Settings.json")) }
+
+    func testDevicesThatMoveToChatGPTAgreeAndStayQuiet() async throws {
+        let phone = try device(), tablet = try device()
+        phone.defaults.set(retiredAISettings, forKey: "ai.configuration")
+        await syncBoth(phone, tablet)
+        XCTAssertEqual(tablet.defaults.data(forKey: "ai.configuration"), retiredAISettings)
+        // Both start on this version before they sync again.
+        var stores = [openAISettings(phone), openAISettings(tablet)]
+        await syncBoth(phone, tablet)
+        let moved = try XCTUnwrap(phone.defaults.data(forKey: "ai.configuration")), file = try syncedSettings()
+        XCTAssertNotEqual(moved, retiredAISettings)
+        for _ in 0..<3 {
+            stores = [openAISettings(phone), openAISettings(tablet)]
+            await syncBoth(tablet, phone)
+            XCTAssertEqual(phone.defaults.data(forKey: "ai.configuration"), moved); XCTAssertEqual(tablet.defaults.data(forKey: "ai.configuration"), moved)
+            XCTAssertEqual(try syncedSettings(), file, "Nobody touched the settings, so nothing changes")
+        }
+        XCTAssertTrue(stores.allSatisfy { $0.configuration.provider == .chatGPT && !$0.configuration.sharePage })
+    }
+
+    func testMovingToChatGPTNeverReplacesANewerChoiceFromAnotherDevice() async throws {
+        let phone = try device(), tablet = try device()
+        phone.defaults.set(retiredAISettings, forKey: "ai.configuration")
+        await syncBoth(phone, tablet)
+        try await Task.sleep(for: .milliseconds(20))
+        // The tablet is set up with Anthropic while the phone is away.
+        let onTablet = openAISettings(tablet)
+        var anthropic = onTablet.configuration; anthropic.provider = .anthropic; anthropic.profile.model = "claude-opus-5-5"
+        try onTablet.save(anthropic, replacementKey: nil)
+        await tablet.sync.syncNow()
+        try await Task.sleep(for: .milliseconds(20))
+        // The phone starts later, makes its move and only then syncs.
+        let onPhone = openAISettings(phone)
+        XCTAssertEqual(onPhone.configuration.provider, .chatGPT)
+        await syncBoth(phone, tablet)
+        XCTAssertEqual(onPhone.configuration, anthropic); XCTAssertEqual(onTablet.configuration, anthropic)
+    }
+
+    func testAnOlderLeafSendingTheRetiredProviderIsNotAnsweredUntilTheNextStart() async throws {
+        let phone = try device(), older = try device()
+        let onPhone = openAISettings(phone)
+        var anthropic = onPhone.configuration; anthropic.provider = .anthropic
+        try onPhone.save(anthropic, replacementKey: nil)
+        await syncBoth(phone, older)
+        try await Task.sleep(for: .milliseconds(20))
+        older.defaults.set(retiredAISettings, forKey: "ai.configuration")
+        await syncBoth(older, phone)
+        XCTAssertEqual(onPhone.configuration.provider, .chatGPT, "Read as ChatGPT at once")
+        let file = try syncedSettings()
+        for _ in 0..<2 {
+            await syncBoth(phone, older)
+            XCTAssertEqual(phone.defaults.data(forKey: "ai.configuration"), retiredAISettings)
+            XCTAssertEqual(try syncedSettings(), file)
+        }
+        let next = openAISettings(phone)
+        await syncBoth(phone, older)
+        XCTAssertEqual(older.defaults.data(forKey: "ai.configuration"), phone.defaults.data(forKey: "ai.configuration"), "The next start sends the move once")
+        XCTAssertEqual(next.configuration.provider, .chatGPT)
+        let settled = try syncedSettings()
+        await syncBoth(older, phone)
+        XCTAssertEqual(try syncedSettings(), settled)
     }
 
     func testQuickPromptsEditedOnOneDeviceAppearOnTheOtherAndAResetFollows() async throws {

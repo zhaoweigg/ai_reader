@@ -74,7 +74,12 @@ struct ChatGPTConnectionView: View {
         } header: { Text("ChatGPT subscription") } footer: {
             Text("Sign in on OpenAI’s secure page. Leaf never sees your password. Eligible requests use your ChatGPT plan and its limits, including any credit settings you approve there. This connection does not fall back to API-key billing.")
         }
-        .task { if accounts.selected?.canUsePlan == true { await accounts.loadModels() } }
+        .task {
+            guard accounts.selected?.canUsePlan == true else { return }
+            await accounts.loadModels()
+            // The same list again is no change: coming back before anything was saved still picks a model.
+            if model.isEmpty { model = accounts.models.first?.slug ?? "" }
+        }
         .onChange(of: accounts.models) { _, models in
             if !models.contains(where: { $0.slug == model }) { model = models.first?.slug ?? "" }
         }

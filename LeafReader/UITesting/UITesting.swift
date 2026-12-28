@@ -189,6 +189,9 @@ enum UITestValue: String, CaseIterable {
     case listenPace = "LEAF_UI_LISTEN_PACE"
     // Chat
     case chatHistory = "LEAF_UI_CHAT_HISTORY"
+    // AI settings saved before the first launch: "anthropic", or "retired" for what an older
+    // Leaf saved for Chat Completions, with a key (UITestAISetup)
+    case aiSetup = "LEAF_UI_AI_SETUP"
     // Contents
     case contentsBook = "LEAF_UI_CONTENTS_BOOK"
     case contentsFormat = "LEAF_UI_CONTENTS_FORMAT"

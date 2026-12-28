@@ -390,7 +390,7 @@ struct ReaderContent: View {
             Group {
                 switch panel {
                 case .appearance: ReaderAppearancePanel()
-                case .aiSettings: AISettingsView()
+                case .aiSettings: AISettingsView(settings: aiSettings)
                 case .audio:
                     ReaderAudioSettings(session: audio, onStart: {
                         audio.start(at: book.format == .pdf ? model.visiblePDFListeningPosition() : model.locator)

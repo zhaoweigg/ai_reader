@@ -17,7 +17,7 @@ enum ChatGPTEndpoints {
 
 enum ChatGPTError: LocalizedError {
     case signInRequired, cancelled, timedOut, invalidCallback, invalidIdentity, permissionMissing, invalidRefresh
-    case network, unavailable, rejected, unsupported, ineligible, usageLimit, missingModel, storage, browser, invalidResponse
+    case network, unavailable, rejected, unsupported, ineligible, usageLimit, missingModel, modelNotSaved, storage, browser, invalidResponse
     var errorDescription: String? {
         switch self {
         case .signInRequired: return "Continue with ChatGPT in AI settings to connect your subscription."
@@ -35,6 +35,7 @@ enum ChatGPTError: LocalizedError {
         case .ineligible: return "ChatGPT plan access is not available for this account, workspace, or app. Check ChatGPT settings or choose another provider."
         case .usageLimit: return "The ChatGPT usage allowance for this app has been reached. Review ChatGPT Settings → Usage, or try again later."
         case .missingModel: return "Refresh the model list and choose an available ChatGPT model in AI settings."
+        case .modelNotSaved: return "ChatGPT is connected. In AI settings, choose a model and tap Save AI settings."
         case .storage: return "Could not securely save the ChatGPT connection. Unlock your device and try again."
         case .browser: return "Could not open the secure sign-in browser. Try again while Leaf is on screen."
         }

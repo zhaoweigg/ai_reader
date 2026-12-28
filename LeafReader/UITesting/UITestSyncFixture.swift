@@ -114,6 +114,7 @@ enum UITestSyncFixture {
             try JSONEncoder().encode(SyncedBook(book)).write(to: folder.library.appendingPathComponent(book.fingerprint + ".json"))
         }
         var configuration = ChatConfiguration()
+        configuration.provider = .anthropic
         configuration.sharePage = false
         UITesting.defaults.set(try JSONEncoder().encode(configuration), forKey: "ai.configuration")
     }
@@ -125,6 +126,7 @@ enum UITestSyncFixture {
         otherDevice = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             otherDeviceEdits += 1
             var configuration = ChatConfiguration()
+            configuration.provider = .anthropic
             configuration.profile.model = otherDeviceEdits == 1 ? "claude-haiku-4-5" : "claude-opus-5-5"
             do {
                 var stored = ["ai.configuration": try JSONEncoder().encode(configuration)]

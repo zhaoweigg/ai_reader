@@ -6,13 +6,13 @@ final class RecapUITests: XCTestCase {
     private static let noStop = "Leaf has no reliable reading stop for this book yet. Read on a page or two and Recap will know where you stopped."
     private static let unsourced = "Leaf couldn’t tie the recap to the pages it read, so it isn’t shown."
 
-    @MainActor private func launchApp(textSize: String? = nil) -> XCUIApplication {
+    @MainActor private func launchApp(textSize: String? = nil, mock: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launchEnvironment["LEAF_UI_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["LEAF_UI_ZLIB_MOCK"] = "1"
-        app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = "1"
+        app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = mock ? "1" : "0"
         app.launchEnvironment["LEAF_UI_SCENE_GEOMETRY_FIXTURE"] = "1"
         app.launch()
         setReaderOrientation(.portrait, app: app)
@@ -385,6 +385,27 @@ final class RecapUITests: XCTestCase {
         XCTAssertEqual(recaps(app), 1)
         app.buttons["closeReaderChat"].tap()
         XCTAssertNotEqual(progress(app), stoppedAt, "The page did turn")
+    }
+
+    /// A fresh Leaf, nothing connected: Recap says so and leads to ChatGPT's sign-in.
+    @MainActor func testTheFirstRecapLeadsToChatGPT() {
+        continueAfterFailure = false
+        let app = launchApp(mock: false)
+        openBook(app, flow: nil); readOn(2, app); closeBook(app)
+        returnDaysLater(app)
+        XCTAssertFalse(app.buttons["recapLastScene"].waitForExistence(timeout: 3), "No offer that cannot be kept")
+        _ = openChat(app)
+        hideKeyboard(app)
+        let ask = app.buttons["recapFromEmptyChat"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        tap(ask, in: app)
+        let message = app.staticTexts["recapMessage"]
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertEqual(message.label, Self.connectChatGPT)
+        reveal(app.buttons["recapSettings"], in: app)
+        capture("First recap")
+        tap(app.buttons["recapSettings"], in: app)
+        assertChatGPTSignInShows(app, "First recap, AI settings")
     }
 
     // MARK: No reading stop yet, and a book Recap does not cover.

@@ -23,7 +23,7 @@ struct AgentLimitsSection: View {
             }
         } header: { Text("Agent tools") } footer: {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("Higher limits can give fuller answers but take longer and use more of your plan. web_search uses the web search of ChatGPT or Claude; other providers don’t offer it.")
+                Text("Higher limits can give fuller answers but take longer and use more of your plan. web_search uses the web search of ChatGPT or Claude.")
                 Button("Reset to defaults") { configuration.agentLimits = AgentLimits() }.font(.footnote).accessibilityIdentifier("agentLimitsReset")
             }
         }

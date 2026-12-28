@@ -94,12 +94,33 @@ final class CompareBooksUITests: XCTestCase {
         XCTAssertFalse(app.buttons["sendBookComparison"].isEnabled)
     }
 
-    @MainActor private func launch(largeType: Bool = false) -> XCUIApplication {
+    /// A fresh Leaf, nothing connected: the comparison stays asked and leads to ChatGPT's sign-in.
+    @MainActor func testTheFirstComparisonLeadsToChatGPT() {
+        let app = launch(mock: false)
+        openComparison(app); enterTopic(app)
+        select("A Short History of Stars", app: app); select("The Art of Noticing", app: app)
+        app.buttons["sendBookComparison"].tap()
+        let error = app.staticTexts["readerChatError"], settings = app.buttons["chatErrorSettings"]
+        XCTAssertTrue(error.waitForExistence(timeout: 10))
+        XCTAssertEqual(error.label, Self.connectChatGPT)
+        assertOnScreen(settings, in: app, overBars: true, "AI settings button")
+        capture("First comparison")
+        settings.tap()
+        assertChatGPTSignInShows(app, "First comparison, AI settings")
+        app.navigationBars["AI settings"].buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["AI settings"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Retry"].firstMatch.waitForExistence(timeout: 5), "The comparison can be asked again")
+        expandChat(app)
+        XCTAssertTrue(app.textViews["chatQuestion"].firstMatch.exists, "The question stays in the conversation")
+        capture("First comparison kept for Retry")
+    }
+
+    @MainActor private func launch(largeType: Bool = false, mock: Bool = true) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
         if largeType { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"] }
-        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_CHAT_MOCK": "1",
+        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_CHAT_MOCK": mock ? "1" : "0",
             "LEAF_UI_CHAT_COMPARISON": "1", "LEAF_UI_SCENE_GEOMETRY_FIXTURE": "1"]
         app.launch()
         let launcher = app.buttons["openLibraryChat"]
