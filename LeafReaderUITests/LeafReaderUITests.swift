@@ -7,7 +7,7 @@ final class LeafReaderUITests: XCTestCase {
         if let app = geometryApp, app.state == .runningForeground { setReaderOrientation(direction, app: app) }
         else { XCUIDevice.shared.orientation = direction }
     }
-    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, audioStop: String? = nil, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, contentsPDF: Data? = nil, largeType: Bool = false, failingSpeech: Bool = false, formatFixture: String? = nil, extraArguments: [String] = []) -> XCUIApplication {
+    @MainActor private func launchApp(mockChat: Bool = true, slowChat: Bool = false, chatGPTBrowser: Bool = false, chatGPTConnected: Bool = false, geometryFixture: Bool = true, appleSpeech: Bool = false, backgroundAudio: Bool = false, audioStop: String? = nil, nowPlayingProbe: Bool = false, contextProbe: Bool = false, markdown: Bool = false, chatImage: Bool = false, dictation: Bool = false, nativeDictation: Bool = false, scrollStream: Bool = false, slowStart: Bool = false, legacyScroll: Bool = false, scrollPerformance: Bool = false, chatFollow: Bool = false, scrollTouchTrace: Bool = false, syncFixture: Bool = false, otherDeviceSettings: Bool = false, contentsFixture: Bool = false, contentsBook: String = "ContentsLocation", contentsLocator: String? = nil, chatRecovery: Bool = false, recoveryAgent: Bool = false, scriptedAgent: Bool = false, chatHistory: Int? = nil, contentsPDF: Data? = nil, largeType: Bool = false, failingSpeech: Bool = false, formatFixture: String? = nil, aiSetup: String? = nil, extraArguments: [String] = []) -> XCUIApplication {
 
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"] + extraArguments
@@ -31,6 +31,7 @@ final class LeafReaderUITests: XCTestCase {
         // The mock model calls tools only when a case scripts the agent.
         app.launchEnvironment["LEAF_UI_CHAT_AGENT"] = scriptedAgent ? "1" : "0"
         app.launchEnvironment["LEAF_UI_CHAT_MOCK"] = mockChat ? "1" : "0"
+        if let aiSetup { app.launchEnvironment["LEAF_UI_AI_SETUP"] = aiSetup }
         app.launchEnvironment["LEAF_UI_CHAT_SLOW"] = slowChat ? "1" : "0"
         app.launchEnvironment["LEAF_UI_CHAT_CONTEXT_PROBE"] = contextProbe ? "1" : "0"
         app.launchEnvironment["LEAF_UI_CHAT_MARKDOWN"] = markdown ? "1" : "0"
@@ -1462,7 +1463,7 @@ final class LeafReaderUITests: XCTestCase {
     /// Another device changes shared settings each time the app is in the background.
     @MainActor func testOpenAISettingsShowSyncedChangesButKeepUnsavedEdits() {
         continueAfterFailure = false
-        let app = launchApp(mockChat: false, syncFixture: true, otherDeviceSettings: true)
+        let app = launchApp(mockChat: false, syncFixture: true, otherDeviceSettings: true, aiSetup: "anthropic")
         // The book's own card is below a small screen, where the grid has not made it yet.
         XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15), "The first sync has finished")
         app.selectTab("Settings")
@@ -5389,8 +5390,6 @@ final class LeafReaderUITests: XCTestCase {
         app.selectTab("Settings")
         revealSettingsRow(app.buttons["openAISettings"], app: app)
         app.buttons["openAISettings"].tap()
-        app.buttons["aiProvider"].tap()
-        app.buttons["ChatGPT subscription"].tap()
         XCTAssertTrue(app.buttons["continueWithChatGPT"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.secureTextFields["aiAPIKey"].exists)
         let check = app.buttons["testChatGPTBrowser"]
@@ -6321,7 +6320,7 @@ final class LeafReaderUITests: XCTestCase {
 
     @MainActor func testAskLeafEffortAndFastSettingsFollowModelAndPersist() {
         continueAfterFailure = false
-        let app = launchApp()
+        let app = launchApp(aiSetup: "anthropic")
         func openSettings() {
             app.buttons["openLibraryChat"].tap()
             app.buttons["chatOptions"].tap()
@@ -6392,56 +6391,6 @@ final class LeafReaderUITests: XCTestCase {
         capture("Unsupported model hides both settings")
     }
 
-    @MainActor func testCompatibleEffortPickerShowsOpenAIAndDeepSeekLevels() {
-        continueAfterFailure = false
-        let app = launchApp()
-        app.buttons["openLibraryChat"].tap()
-        app.buttons["chatOptions"].tap()
-        app.buttons["AI settings"].firstMatch.tap()
-        let provider = app.descendants(matching: .any)["aiProvider"].firstMatch
-        revealSettingsRow(provider, app: app)
-        provider.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        app.buttons["Chat Completions compatible"].firstMatch.tap()
-        let model = app.textFields["aiModel"]
-        let effort = app.descendants(matching: .any)["aiReasoningEffort"].firstMatch
-
-        revealSettingsRow(model, app: app)
-        model.tap(); model.typeText("gpt-5\n")
-        revealSettingsRow(effort, app: app)
-        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let minimal = app.buttons["Minimal"].firstMatch
-        XCTAssertTrue(minimal.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["None"].firstMatch.exists)
-        XCTAssertFalse(app.buttons["Max"].firstMatch.exists)
-        capture("GPT-5 effort menu includes Minimal")
-        minimal.tap()
-        XCTAssertEqual(effort.value as? String, "Minimal")
-
-        let endpoint = app.textFields["aiEndpoint"]
-        let deepSeekEndpoint = "https://api.deepseek.com/chat/completions"
-        revealSettingsRow(endpoint, app: app)
-        endpoint.tap()
-        endpoint.typeKey("a", modifierFlags: .command)
-        endpoint.typeText(deepSeekEndpoint)
-        XCTAssertEqual(endpoint.value as? String, deepSeekEndpoint)
-        revealSettingsRow(model, app: app)
-        model.tap()
-        model.typeKey("a", modifierFlags: .command)
-        model.typeText("deepseek-flash\n")
-        XCTAssertEqual(model.value as? String, "deepseek-flash")
-        revealSettingsRow(effort, app: app)
-        XCTAssertEqual(effort.value as? String, "Default")
-        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let none = app.buttons["None"].firstMatch
-        XCTAssertTrue(none.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Max"].firstMatch.exists)
-        XCTAssertFalse(app.buttons["Minimal"].firstMatch.exists)
-        XCTAssertFalse(app.buttons["Medium"].firstMatch.exists)
-        capture("DeepSeek effort menu includes None and Max")
-        none.tap()
-        XCTAssertEqual(effort.value as? String, "None")
-    }
-
     @MainActor func testChatGPTUsesEffortLevelsAdvertisedByEachModel() {
         continueAfterFailure = false
         let app = launchApp(mockChat: false, chatGPTConnected: true)
@@ -6477,7 +6426,7 @@ final class LeafReaderUITests: XCTestCase {
     }
 
     @MainActor func testAISettingsPersistAndMissingKeyKeepsQuestion() {
-        let app = launchApp(mockChat: false)
+        let app = launchApp(mockChat: false, aiSetup: "anthropic")
         app.selectTab("Settings")
         revealSettingsRow(app.buttons["openAISettings"], app: app)
         app.buttons["openAISettings"].tap()
@@ -6516,11 +6465,60 @@ final class LeafReaderUITests: XCTestCase {
         let error = app.staticTexts["readerChatError"]
         XCTAssertTrue(error.waitForExistence(timeout: 5))
         XCTAssertTrue(error.label.contains("Add your API key"))
+        XCTAssertTrue(app.buttons["chatErrorSettings"].exists, "The error leads to AI settings")
         XCTAssertEqual(input.value as? String, "Explain this passage")
         XCTAssertFalse(app.textViews["chatQuestion"].exists)
         capture("AI missing key preserves draft")
         app.buttons["closeReaderChat"].tap()
         XCTAssertTrue(app.buttons["openReaderChat"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testTheFirstQuestionLeadsToChatGPTInPages() { verifyFirstQuestion("Pages") }
+    @MainActor func testTheFirstQuestionLeadsToChatGPTInScroll() { verifyFirstQuestion("Scroll") }
+    /// A fresh Leaf, nothing connected: a typed question, Translate and a quick prompt each say
+    /// that ChatGPT needs connecting, lead to its sign-in, and lose nothing.
+    @MainActor private func verifyFirstQuestion(_ flow: String) {
+        continueAfterFailure = false
+        for request in ["typed question", "Translate", "quick prompt"] {
+            // A fresh Leaf each time: a draft left over would hold Translate and quick prompts back.
+            let app = launchApp(mockChat: false); openSelectionFixture(flow, app: app); waitForBook(app)
+            let input = app.descendants(matching: .any)["readerChatInput"].firstMatch, passage = app.staticTexts["chatSelectedPassage"]
+            let draft: String
+            switch request {
+            case "typed question":
+                draft = "Who is speaking here?"
+                app.buttons["openReaderChat"].tap()
+                XCTAssertTrue(input.waitForExistence(timeout: 5))
+                input.tap(); input.typeText(draft)
+                app.buttons["sendReaderChat"].tap()
+            case "Translate":
+                draft = "请把这段文字翻译成简体中文。"
+                selectFixturePassage(flow, app: app)
+                revealSelectionAction("translate", app: app).tap()
+            default:
+                draft = "Explain this passage."
+                selectFixturePassage(flow, app: app)
+                revealSelectionAction("ask", app: app).tap()
+                XCTAssertTrue(app.buttons["explainChatSelection"].waitForExistence(timeout: 5))
+                app.buttons["explainChatSelection"].tap()
+            }
+            let error = app.staticTexts["readerChatError"], settings = app.buttons["chatErrorSettings"], stage = flow + " " + request
+            XCTAssertTrue(error.waitForExistence(timeout: 6), stage)
+            XCTAssertEqual(error.label, Self.connectChatGPT)
+            XCTAssertEqual(input.value as? String, draft)
+            XCTAssertEqual(passage.exists, request != "typed question", "The passage waits with the request")
+            assertOnScreen(settings, in: app, overBars: true, stage + ": AI settings button")
+            capture(stage)
+            settings.tap()
+            assertChatGPTSignInShows(app, stage + ", AI settings")
+            app.navigationBars["AI settings"].buttons["Done"].tap()
+            XCTAssertTrue(app.navigationBars["AI settings"].waitForNonExistence(timeout: 5))
+            XCTAssertFalse(error.exists, "The message is gone once the reader went to AI settings")
+            XCTAssertEqual(input.value as? String, draft, "Nothing typed is lost")
+            XCTAssertEqual(passage.exists, request != "typed question")
+            XCTAssertFalse(app.textViews["chatQuestion"].exists, "Nothing was sent")
+            app.terminate()
+        }
     }
 
     @MainActor func testNightChatKeepsBookVisibleWhileTyping() {

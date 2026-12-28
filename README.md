@@ -1,6 +1,6 @@
 # Leaf for iOS
 
-A native ebook reader for iPhone and iPad: offline reading of EPUB, PDF and eleven other file types, read-aloud with Apple voices, highlights and voice notes, a book catalog with bestseller, Chinese and other public lists, a place to stop for today, reading goals and statistics, a map of where you read, sync through your own iCloud Drive, and an optional AI reading companion ("Ask Leaf") that works with your own API key or ChatGPT subscription. Built with SwiftUI, WebKit and PDFKit. Requires iOS 17 or later and Xcode 16 or later.
+A native ebook reader for iPhone and iPad: offline reading of EPUB, PDF and eleven other file types, read-aloud with Apple voices, highlights and voice notes, a book catalog with bestseller, Chinese and other public lists, a place to stop for today, reading goals and statistics, a map of where you read, sync through your own iCloud Drive, and an optional AI reading companion ("Ask Leaf") that works with your ChatGPT subscription or your own Anthropic API key. Built with SwiftUI, WebKit and PDFKit. Requires iOS 17 or later and Xcode 16 or later.
 
 ```mermaid
 mindmap
@@ -21,7 +21,7 @@ mindmap
       Voice notes
       Markdown export
     Ask Leaf
-      Anthropic · Chat Completions · ChatGPT subscription
+      ChatGPT subscription · Anthropic
       Passage, page or the book so far
       Also on Discover, Bookmarks and Library
       Dictation · pictures · Markdown
@@ -246,10 +246,9 @@ flowchart TB
     Agent -->|"provider has tools"| Tools["Model calls read-only tools<br/>(table below)"]
     Agent -->|"provider or model has none"| Plain["One request without tools<br/>passage · earlier discussion · screen list as text"]
     Tools & Plain --> Provider["ChatProvider"]
+    Provider --> ChatGPT["ChatGPT subscription (default)<br/>OAuth · Responses API · can draw pictures"]
     Provider --> Anthropic["Anthropic Messages<br/>API key"]
-    Provider --> OpenAICompat["Chat Completions compatible<br/>any HTTPS endpoint + key"]
-    Provider --> ChatGPT["ChatGPT subscription<br/>OAuth · Responses API · can draw pictures"]
-    Anthropic & OpenAICompat & ChatGPT --> Stream["SSE stream → ChatEvent"]
+    ChatGPT & Anthropic --> Stream["SSE stream → ChatEvent"]
     Stream --> Panel["Markdown reply, 80 ms batches<br/>history follows unless you scroll"]
     Stream --> HistoryDB["SQLite history per book<br/>loaded as you scroll back · pictures beside it"]
 ```
@@ -283,7 +282,7 @@ Every Ask Leaf chat, in a book or on a tab, offers the read-only tools below. Le
 | `list_library` · `search_saved` | your books with progress; bookmarks, highlights and notes | every chat |
 | `search_my_books` | other books' text, each only up to where you stopped | every chat, passage sharing on |
 | `search_conversation` | older messages in this chat | every chat |
-| `web_search` | the web, through the provider's own hosted search, not Leaf | every chat, with Anthropic or ChatGPT; Chat Completions has none |
+| `web_search` | the web, through the provider's own hosted search, not Leaf | every chat |
 
 ```mermaid
 flowchart LR
@@ -376,9 +375,10 @@ Leaf considers up to 12 recent messages, questions and replies counted separatel
 
 | Provider | Auth | Transport | Notes |
 | --- | --- | --- | --- |
-| Anthropic | API key in Keychain | `HTTPChatProvider`, Messages API streaming | Default model `claude-haiku-5-5`; any model ID can be typed |
-| Chat Completions compatible | API key per endpoint | `HTTPChatProvider` | Full HTTPS endpoint and model ID; legacy `max_tokens` switch |
-| ChatGPT subscription | OAuth via `ASWebAuthenticationSession`, loopback callback on 127.0.0.1 | `ChatGPTSubscriptionProvider`, `POST /v1/responses` with `store: false` | Account-specific model list; RS256 ID-token verification; image generation tool |
+| ChatGPT subscription (the default) | OAuth via `ASWebAuthenticationSession`, loopback callback on 127.0.0.1 | `ChatGPTSubscriptionProvider`, `POST /v1/responses` with `store: false` | Account-specific model list; RS256 ID-token verification; image generation tool |
+| Anthropic | API key in Keychain, one per endpoint | `AnthropicChatProvider`, Messages API streaming | Default model `claude-haiku-5-5`; any model ID can be typed |
+
+ChatGPT is chosen only where no AI settings were ever saved. Until an account is connected, a question stays unsent and Leaf leads to AI settings. "Chat Completions compatible", offered until 1.87.1, is gone: saved settings that used it move to ChatGPT with their other choices kept, the move is saved first, and then its keys are deleted from the Keychain. Saved AI settings still carry the `legacyTokenLimit` field, which older versions of Leaf need to read them after a sync.
 
 Keys and tokens are stored `WhenUnlockedThisDeviceOnly` and are not synced. Requests require HTTPS, refuse redirects and disable caching and cookies. Raw provider error bodies are never shown or logged. Each reply's caption says whether the agent used tools; for a question asked in a book, its steps can be inspected in an agent trace.
 

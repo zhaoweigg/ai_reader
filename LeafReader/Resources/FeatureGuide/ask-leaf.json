@@ -1008,7 +1008,7 @@
         "en": {
           "title": "Setting up an AI provider",
           "summary": [
-            "Ask Leaf has no AI of its own. You connect one: an Anthropic key, a ChatGPT plan, or another service that uses the Chat Completions format.",
+            "Ask Leaf has no AI of its own. You connect one: your ChatGPT plan, or Anthropic with your own key.",
             "Nothing is sent to an AI until you do this."
           ],
           "where": [
@@ -1017,24 +1017,28 @@
               "value": "Settings › Reading companion › AI settings."
             },
             {
-              "label": "Then",
-              "value": "Choose a Provider, fill in its details and tap Save AI settings."
-            },
-            {
               "label": "ChatGPT",
               "value": "Continue with ChatGPT opens OpenAI’s sign-in page and saves your sign-in when you return. Choose a model, then tap Save AI settings to apply the provider and model."
+            },
+            {
+              "label": "Anthropic",
+              "value": "Choose Anthropic under Provider, enter your API key and tap Save AI settings."
             }
           ],
           "default": [
             {
               "label": "Provider",
-              "value": "Anthropic, with no key. Until you save one, sending shows “Add your API key in AI settings to start chatting.”"
+              "value": "ChatGPT subscription, not connected. Until it is, your question stays where you typed it, and Leaf shows “Continue with ChatGPT in AI settings to connect your subscription.” with an AI settings button."
             }
           ],
           "limits": [
             {
               "label": "It starts working",
               "value": "Only after Save AI settings. ChatGPT sign-in and sign-out, quick prompts and Remove saved key apply at once."
+            },
+            {
+              "label": "Other AI services",
+              "value": "Not offered, DeepSeek included. An address that accepts Anthropic’s format can be typed under Anthropic."
             },
             {
               "label": "Signing out",
@@ -1073,6 +1077,10 @@
             {
               "label": "1.59.0",
               "value": "Reasoning effort and Speed."
+            },
+            {
+              "label": "1.88.0",
+              "value": "ChatGPT subscription comes first. Chat Completions compatible is gone: a setup that used it moves to ChatGPT, and its keys are deleted from this device."
             }
           ],
           "moreDetail": [
@@ -1081,16 +1089,12 @@
               "heading": "What each can do",
               "values": [
                 {
-                  "label": "Anthropic",
-                  "value": "Web search. No pictures. Starts with Claude Haiku 5.5; you can type another model."
-                },
-                {
                   "label": "ChatGPT subscription",
                   "value": "Web search and pictures. The models come from your plan."
                 },
                 {
-                  "label": "Chat Completions compatible",
-                  "value": "No web search and no pictures. You type the model, and the address if it is not OpenAI."
+                  "label": "Anthropic",
+                  "value": "Web search. No pictures. Starts with Claude Haiku 5.5; you can type another model."
                 }
               ]
             },
@@ -1199,6 +1203,10 @@
           ],
           "default": [
             {
+              "label": "Provider",
+              "value": "ChatGPT subscription, until you save another."
+            },
+            {
               "label": "Include current passage",
               "value": "On."
             },
@@ -1306,11 +1314,7 @@
               "values": [
                 {
                   "label": "Maximum output",
-                  "value": "2,048 tokens. From 256 to 8,192. Not shown for a ChatGPT subscription."
-                },
-                {
-                  "label": "Use legacy max_tokens field",
-                  "value": "Off. Only for Chat Completions."
+                  "value": "2,048 tokens. From 256 to 8,192. Only for Anthropic."
                 }
               ]
             },
@@ -1341,7 +1345,6 @@
         "Book preparation time",
         "Search highlighted name first",
         "Response length",
-        "Use legacy max_tokens field",
         "Reset to defaults"
       ],
       "searchWords": {
@@ -1590,7 +1593,7 @@
                 },
                 {
                   "label": "The web",
-                  "value": "Web search, run by the provider. Anthropic and ChatGPT only."
+                  "value": "Web search, run by the provider."
                 }
               ]
             }
@@ -1830,7 +1833,7 @@
           "limits": [
             {
               "label": "Web search works with",
-              "value": "The Anthropic format and a ChatGPT subscription. Chat Completions does not have it."
+              "value": "ChatGPT subscription and Anthropic."
             },
             {
               "label": "Pictures",

@@ -9,6 +9,7 @@ struct BookReviewsSection: View {
     @EnvironmentObject private var reviews: BookReviewStore
     @EnvironmentObject private var settings: AISettingsStore
     @Environment(\.leafTheme) private var theme
+    @State private var showsAISettings = false
 
     private static let padding: CGFloat = 18
     private var entry: BookReviews? { reviews.reviews(for: query) }
@@ -28,6 +29,13 @@ struct BookReviewsSection: View {
         .padding(Self.padding).frame(maxWidth: .infinity, alignment: .leading).background(theme.surface, in: .rect(cornerRadius: 18))
         .accessibilityElement(children: .contain).accessibilityIdentifier("bookReviewsSection")
         .task(id: ready ? query.key : "") { if ready { await reviews.load(query, on: .discover) } }
+        .sheet(isPresented: $showsAISettings) {
+            NavigationStack {
+                AISettingsView(settings: settings).toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Close") { showsAISettings = false } }
+                }
+            }.environment(\.leafTheme, theme).tint(theme.accent)
+        }
     }
 
     @ViewBuilder private var status: some View {
@@ -153,6 +161,10 @@ struct BookReviewsSection: View {
                 .accessibilityIdentifier("bookReviewSummaryDisclosure")
             if let error = reviews.summaryErrors[query.key], reviews.summarizing[query.key] == nil {
                 Text(error).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("bookReviewSummaryError")
+                if reviews.summariesNeedingSettings.contains(query.key) {
+                    Button("AI settings") { reviews.clearSummaryError(for: query); showsAISettings = true }
+                        .font(.footnote.weight(.semibold)).accessibilityIdentifier("bookReviewSummarySettings")
+                }
             }
         }
     }

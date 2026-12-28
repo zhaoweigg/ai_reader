@@ -30,11 +30,12 @@ private final class FastRefusalTransport: ChatTransport {
     func open(_ request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<String, Error>) {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
         bodies.append(body)
-        if body["service_tier"] != nil {
-            return try await FixtureChatTransport(status: 400, lines: [#"{"error":{"param":"service_tier","message":"Tier not allowed."}}"#]).open(request)
+        if body["speed"] != nil {
+            return try await FixtureChatTransport(status: 400, lines: [#"{"type":"error","error":{"type":"invalid_request_error","message":"Fast mode is not enabled for this organization."}}"#]).open(request)
         }
-        let data = #"data: {"choices":[{"delta":{"content":"An answer."},"finish_reason":"stop"}]}"#
-        return try await FixtureChatTransport(lines: [data, "", "data: [DONE]", ""]).open(request)
+        return try await FixtureChatTransport(lines: [
+            #"data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"An answer."}}"#, "",
+            #"data: {"type":"message_stop"}"#, ""]).open(request)
     }
 }
 
@@ -72,10 +73,9 @@ final class ChatTests: XCTestCase {
     private var conversation: ChatRequest {
         ChatRequest.conversation([ReaderChatMessage(isUser: true, text: "Why?", context: context)])
     }
-    private func provider(_ kind: ChatProviderKind = .anthropic, lines: [String] = [], status: Int = 200) -> HTTPChatProvider {
-        var profile = kind.defaultProfile
-        if kind == .chatCompletions { profile.model = "another-model" }
-        return HTTPChatProvider(kind: kind, profile: profile, apiKey: "test-only-secret", transport: FixtureChatTransport(status: status, lines: lines))
+    private func provider(lines: [String] = [], status: Int = 200) -> AnthropicChatProvider {
+        AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "test-only-secret",
+                              transport: FixtureChatTransport(status: status, lines: lines))
     }
     private func collect(_ provider: any ChatProvider) async throws -> [ChatEvent] {
         var events: [ChatEvent] = []
@@ -112,40 +112,21 @@ final class ChatTests: XCTestCase {
         XCTAssertTrue(messages[0]["content"]?.contains("The door stayed shut.") == true)
     }
 
-    func testCompatibleProviderUsesItsOwnModelEndpointAndWireFormat() throws {
-        var profile = ChatProviderKind.chatCompletions.defaultProfile
-        profile.endpoint = "https://custom.example/api/chat/completions"; profile.model = "custom-model"
-        let client = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "own-key")
-        let request = try client.makeRequest(conversation)
-        XCTAssertEqual(request.url?.host, "custom.example")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer own-key")
-        XCTAssertNil(request.value(forHTTPHeaderField: "x-api-key"))
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
-        XCTAssertEqual(body["model"] as? String, "custom-model")
-        XCTAssertEqual(body["max_completion_tokens"] as? Int, 2048)
-        XCTAssertNil(body["max_tokens"])
-        XCTAssertEqual((body["messages"] as? [[String: String]])?.first?["role"], "system")
-        profile.legacyTokenLimit = true
-        let legacy = try HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "own-key").makeRequest(conversation)
-        let legacyBody = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(legacy.httpBody)) as? [String: Any])
-        XCTAssertEqual(legacyBody["max_tokens"] as? Int, 2048)
-    }
-
     func testAnthropicEffortAndFastAreExplicitAndReachEveryRound() throws {
         var profile = ChatProviderKind.anthropic.defaultProfile
-        let standard = try body(HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture").makeRequest(conversation))
+        let standard = try body(AnthropicChatProvider(profile: profile, apiKey: "fixture").makeRequest(conversation))
         XCTAssertEqual((standard["thinking"] as? [String: String])?["type"], "disabled")
         XCTAssertNil(standard["output_config"])
         XCTAssertNil(standard["speed"])
 
         profile.reasoningEffort = "low"; profile.prefersFastResponses = true
-        let haiku = try body(HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture").makeRequest(conversation))
+        let haiku = try body(AnthropicChatProvider(profile: profile, apiKey: "fixture").makeRequest(conversation))
         XCTAssertEqual((haiku["thinking"] as? [String: String])?["type"], "adaptive")
         XCTAssertEqual((haiku["output_config"] as? [String: String])?["effort"], "low")
         XCTAssertNil(haiku["speed"])
 
         profile.model = "claude-opus-5-5"
-        let opus = HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture")
+        let opus = AnthropicChatProvider(profile: profile, apiKey: "fixture")
         let turns = conversation.turns.map(AgentItem.turn)
         let tools = AgentTool.all
         for request in [try opus.makeRequest(conversation),
@@ -158,58 +139,52 @@ final class ChatTests: XCTestCase {
         }
 
         profile.model = "claude-haiku-4-5-20251001"
-        let older = try body(HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture").makeRequest(conversation))
+        let older = try body(AnthropicChatProvider(profile: profile, apiKey: "fixture").makeRequest(conversation))
         XCTAssertNil(older["output_config"])
         XCTAssertNil(older["speed"])
     }
 
-    func testCompatibleEffortAndFastRequireTheDocumentedEndpointAndModel() throws {
-        var profile = ChatProfile(endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-6.2-sol",
+    func testEffortAndFastRequireTheDocumentedEndpointAndModel() throws {
+        var profile = ChatProfile(endpoint: "https://api.anthropic.com/v1/messages", model: "claude-opus-5-5",
                                   reasoningEffort: "medium", prefersFastResponses: true)
         func requestBody() throws -> [String: Any] {
-            try body(HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: "fixture").makeRequest(conversation))
+            try body(AnthropicChatProvider(profile: profile, apiKey: "fixture").makeRequest(conversation))
         }
         var result = try requestBody()
-        XCTAssertEqual(result["reasoning_effort"] as? String, "medium")
-        XCTAssertEqual(result["service_tier"] as? String, "fast")
+        XCTAssertEqual((result["output_config"] as? [String: String])?["effort"], "medium")
+        XCTAssertEqual(result["speed"] as? String, "fast")
 
-        profile.endpoint = "https://api.openai.com.example.org/v1/chat/completions"
+        profile.endpoint = "https://api.anthropic.com.example.org/v1/messages"
         result = try requestBody()
-        XCTAssertNil(result["reasoning_effort"])
-        XCTAssertNil(result["service_tier"])
+        XCTAssertNil(result["output_config"])
+        XCTAssertNil(result["speed"])
 
-        profile.endpoint = "https://api.deepseek.com/chat/completions"
-        profile.model = "deepseek-v4-pro"
+        profile.endpoint = "https://api.anthropic.com/v1/messages"
+        profile.model = "claude-opus-4-5"; profile.reasoningEffort = "max"
         result = try requestBody()
-        XCTAssertNil(result["reasoning_effort"], "A synced Medium selection is not a supported effort here")
-        XCTAssertNil(result["service_tier"])
-        profile.reasoningEffort = "high"
-        result = try requestBody()
-        XCTAssertEqual(result["reasoning_effort"] as? String, "high")
-        XCTAssertEqual(result["max_tokens"] as? Int, 2048)
-        XCTAssertNil(result["max_completion_tokens"])
+        XCTAssertNil(result["output_config"], "A synced Max selection is not a supported effort here")
+        XCTAssertNil(result["speed"])
     }
 
     func testFastRefusalUsesDefaultWithTheSameEffortAndIsRememberedForTheKey() async throws {
-        let profile = ChatProfile(endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-6.2-sol",
+        let profile = ChatProfile(endpoint: "https://api.anthropic.com/v1/messages", model: "claude-opus-5-5",
                                   reasoningEffort: "high", prefersFastResponses: true)
         let transport = FastRefusalTransport()
-        let client = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: UUID().uuidString, transport: transport)
+        let client = AnthropicChatProvider(profile: profile, apiKey: UUID().uuidString, transport: transport)
         let answer = try await collect(client)
         XCTAssertTrue(answer.contains(.text("An answer.")))
         _ = try await collect(client)
-        XCTAssertEqual(transport.bodies.map { $0["service_tier"] as? String }, ["fast", nil, nil])
-        XCTAssertEqual(transport.bodies.map { $0["reasoning_effort"] as? String }, ["high", "high", "high"])
-        let otherKey = HTTPChatProvider(kind: .chatCompletions, profile: profile, apiKey: UUID().uuidString)
-        XCTAssertEqual(try body(otherKey.makeRequest(conversation))["service_tier"] as? String, "fast")
+        XCTAssertEqual(transport.bodies.map { $0["speed"] as? String }, ["fast", nil, nil])
+        XCTAssertEqual(transport.bodies.map { ($0["output_config"] as? [String: String])?["effort"] }, ["high", "high", "high"])
+        let otherKey = AnthropicChatProvider(profile: profile, apiKey: UUID().uuidString)
+        XCTAssertEqual(try body(otherKey.makeRequest(conversation))["speed"] as? String, "fast")
     }
 
     func testDocumentedEffortLevelsDrivePickerAndAPIRequests() throws {
         let standard = ["low", "medium", "high"]
         let extended = standard + ["xhigh", "max"]
         let claude = "https://api.anthropic.com/v1/messages"
-        let openAI = "https://api.openai.com/v1/chat/completions"
-        let deepSeek = "https://api.deepseek.com/chat/completions"
+        let openAI = "https://api.openai.com/v1/responses"
         let cases: [(ChatProviderKind, String, String, [String])] = [
             (.anthropic, claude, "claude-opus-4-5-20251101", standard),
             (.anthropic, claude, "claude-opus-4-6", standard + ["max"]),
@@ -218,16 +193,14 @@ final class ChatTests: XCTestCase {
             (.anthropic, claude, "claude-haiku-5-5", extended),
             (.anthropic, claude, "claude-fable-5-2", extended),
             (.anthropic, claude, "claude-haiku-4-5-20251001", []),
-            (.chatCompletions, openAI, "gpt-5-mini", ["minimal"] + standard),
-            (.chatCompletions, openAI, "gpt-5.1", ["none"] + standard),
-            (.chatCompletions, openAI, "gpt-5.5-2026-04-23", ["none"] + standard + ["xhigh"]),
-            (.chatCompletions, openAI, "gpt-5.5-pro", []),
-            (.chatCompletions, openAI, "gpt-6.2-sol", extended),
-            (.chatCompletions, openAI, "gpt-6.1-terra", ["none"] + extended),
-            (.chatCompletions, openAI, "gpt-4o", []),
-            (.chatCompletions, deepSeek, "deepseek-flash", ["none", "low", "high", "max"]),
-            (.chatCompletions, deepSeek, "deepseek-v4-pro", ["none", "low", "high", "max"]),
-            (.chatCompletions, deepSeek, "deepseek-r1", [])
+            // ChatGPT without a model list yet: levels by model.
+            (.chatGPT, openAI, "gpt-5-mini", ["minimal"] + standard),
+            (.chatGPT, openAI, "gpt-5.1", ["none"] + standard),
+            (.chatGPT, openAI, "gpt-5.5-2026-04-23", ["none"] + standard + ["xhigh"]),
+            (.chatGPT, openAI, "gpt-5.5-pro", ["medium", "high", "xhigh"]),
+            (.chatGPT, openAI, "gpt-6.2-sol", extended),
+            (.chatGPT, openAI, "gpt-6.1-terra", ["none"] + extended),
+            (.chatGPT, openAI, "gpt-4o", [])
         ]
         let possible = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "future-effort"]
         for (provider, endpoint, model, levels) in cases {
@@ -237,15 +210,15 @@ final class ChatTests: XCTestCase {
             XCTAssertNil(controls.effort, model)
             for choice in [nil] + possible.map(Optional.some) {
                 profile.reasoningEffort = choice
-                let client = HTTPChatProvider(kind: provider, profile: profile, apiKey: "fixture")
+                let expected = choice.flatMap { levels.contains($0) ? $0 : nil }
+                XCTAssertEqual(ChatModelControls(provider: provider, profile: profile).effort?.rawValue, expected, "\(model): \(choice ?? "Default")")
+                guard provider == .anthropic else { continue }
+                let client = AnthropicChatProvider(profile: profile, apiKey: "fixture")
                 let payload = try body(client.makeRequest(conversation))
                 let agentPayload = try body(client.makeAgentRequest(system: "Read", items: conversation.turns.map(AgentItem.turn),
                                                                    tools: AgentTool.all, allowTools: true))
-                let expected = choice.flatMap { levels.contains($0) ? $0 : nil }
                 for request in [payload, agentPayload] {
-                    let sent = provider == .anthropic ? (request["output_config"] as? [String: String])?["effort"]
-                                                     : request["reasoning_effort"] as? String
-                    XCTAssertEqual(sent, expected, "\(model): \(choice ?? "Default")")
+                    XCTAssertEqual((request["output_config"] as? [String: String])?["effort"], expected, "\(model): \(choice ?? "Default")")
                     if model == "claude-opus-4-5-20251101" { XCTAssertNil(request["thinking"]) }
                 }
             }
@@ -254,8 +227,8 @@ final class ChatTests: XCTestCase {
 
     func testExplicitClaudeThinkingStaysInTheToolContinuation() throws {
         let profile = ChatProfile(endpoint: "https://api.anthropic.com/v1/messages", model: "claude-haiku-5-5", reasoningEffort: "low")
-        let client = HTTPChatProvider(kind: .anthropic, profile: profile, apiKey: "fixture")
-        var state = HTTPChatProvider.AgentStreamState()
+        let client = AnthropicChatProvider(profile: profile, apiKey: "fixture")
+        var state = AnthropicChatProvider.AgentStreamState()
         let thinking = #"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}"#
         let signature = #"{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"signed-thinking"}}"#
         let call = #"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call-1","name":"search_book","input":{}}}"#
@@ -281,7 +254,7 @@ final class ChatTests: XCTestCase {
             + sse(#"{"type":"message_stop"}"#)
         ChatStreamURLProtocol.payload = Data((lines.joined(separator: "\r\n") + "\r\n").utf8)
         defer { ChatStreamURLProtocol.payload = Data() }
-        let client = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "test-only-key",
+        let client = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "test-only-key",
                                       transport: URLSessionChatTransport(configuration: configuration))
         let events = try await collect(client)
         XCTAssertEqual(events, [.text("中文 🌱"), .finished(truncated: false)])
@@ -294,7 +267,7 @@ final class ChatTests: XCTestCase {
         ChatStreamURLProtocol.payload = Data((lines.joined(separator: "\n") + "\n").utf8)
         ChatStreamURLProtocol.remainOpen = true; ChatStreamURLProtocol.stopped = false
         defer { ChatStreamURLProtocol.payload = Data(); ChatStreamURLProtocol.remainOpen = false }
-        let client = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "test-only-key",
+        let client = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "test-only-key",
                                       transport: URLSessionChatTransport(configuration: configuration))
         var received = false
         let task = Task {
@@ -350,15 +323,6 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(events, [.text("你好"), .text(" 🌱"), .finished(truncated: true)])
     }
 
-    func testCompatibleStreamHandlesUsageFinishAndDone() async throws {
-        let lines = sse(#"{"choices":[{"delta":{"role":"assistant"},"finish_reason":null}]}"#)
-            + sse(#"{"choices":[{"delta":{"content":"An answer"},"finish_reason":null}]}"#)
-            + sse(#"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#)
-            + sse(#"{"choices":[],"usage":{"total_tokens":12}}"#) + sse("[DONE]")
-        let events = try await collect(provider(.chatCompletions, lines: lines))
-        XCTAssertEqual(events, [.text("An answer"), .finished(truncated: false)])
-    }
-
     func testHTTPAndStreamErrorsNeverExposeRawServerBody() async throws {
         for status in [401, 402, 403, 404, 429, 500, 529, 302] {
             do { _ = try await collect(provider(lines: ["test-only-secret"], status: status)); XCTFail("Expected HTTP error") }
@@ -375,7 +339,7 @@ final class ChatTests: XCTestCase {
             do { _ = try await collect(provider(lines: lines)); XCTFail("Expected incomplete/empty/malformed response") }
             catch { XCTAssertTrue(error is ChatError) }
         }
-        let client = HTTPChatProvider(kind: .anthropic, profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "x",
+        let client = AnthropicChatProvider(profile: ChatProviderKind.anthropic.defaultProfile, apiKey: "x",
                                       transport: FixtureChatTransport(contentType: "application/json", lines: []))
         do { _ = try await collect(client); XCTFail("Expected MIME rejection") } catch { XCTAssertTrue(error is ChatError) }
     }
@@ -386,7 +350,7 @@ final class ChatTests: XCTestCase {
             XCTAssertThrowsError(try profile.validatedURL())
         }
         let (settings, credentials, defaults) = settings()
-        var config = settings.configuration
+        var config = settings.configuration; config.provider = .anthropic
         try settings.save(config, replacementKey: "test-key")
         XCTAssertNotNil(try settings.provider())
         XCTAssertEqual(credentials.values.count, 1)

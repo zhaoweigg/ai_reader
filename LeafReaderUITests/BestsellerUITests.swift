@@ -3,11 +3,11 @@ import XCTest
 final class BestsellerUITests: XCTestCase {
     @MainActor private func launch(_ flags: [String] = [], agent: Bool = false, catalogFlags: [String] = [], emptyLibrary: Bool = true,
                                    webNovels: Bool = false, webNovelFeedFailure: Bool = false, reviewsFailure: Bool = false,
-                                   bookLists: Bool = false, bookListsFailure: Bool = false) -> XCUIApplication {
+                                   bookLists: Bool = false, bookListsFailure: Bool = false, chatMock: Bool = true) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(); app.launchArguments = ["--ui-testing"]
-        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_ZLIB_MOCK": "1", "LEAF_UI_CHAT_MOCK": "1",
+        app.launchEnvironment = ["LEAF_UI_TEST_ID": UUID().uuidString, "LEAF_UI_ZLIB_MOCK": "1", "LEAF_UI_CHAT_MOCK": chatMock ? "1" : "0",
                                  "LEAF_UI_BESTSELLERS_MOCK": "1", "LEAF_UI_ZLIB_SHELF": "1", "LEAF_UI_EMPTY_LIBRARY": "1", "LEAF_UI_SCENE_GEOMETRY_FIXTURE": "1"]
         for flag in flags { app.launchEnvironment["LEAF_UI_BESTSELLERS_" + flag] = "1" }
         for flag in catalogFlags { app.launchEnvironment["LEAF_UI_ZLIB_" + flag] = "1" }
@@ -622,6 +622,24 @@ final class BestsellerUITests: XCTestCase {
         XCTAssertTrue(summary.waitForExistence(timeout: 10))
         expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: summary); waitForExpectations(timeout: 10)
         reveal(summary, app: app)
+    }
+
+    /// A fresh Leaf, nothing connected: the review summary leads to ChatGPT's sign-in.
+    @MainActor func testTheFirstReviewSummaryLeadsToChatGPT() {
+        let app = launch(chatMock: false); open(app); detail(app)
+        let button = app.buttons["summarizeBookReviews"]; reveal(button, app: app); button.leafTapVisible(in: app)
+        let error = app.staticTexts["bookReviewSummaryError"], settings = app.buttons["bookReviewSummarySettings"]
+        XCTAssertTrue(error.waitForExistence(timeout: 10))
+        XCTAssertEqual(error.label, Self.connectChatGPT)
+        reveal(settings, app: app)
+        capture("First review summary")
+        settings.leafTapVisible(in: app)
+        assertChatGPTSignInShows(app, "First review summary, AI settings")
+        app.navigationBars["AI settings"].buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["AI settings"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(error.exists)
+        reveal(button, app: app)
+        XCTAssertTrue(button.isEnabled, "The summary can be asked for again")
     }
 
     @MainActor func testBestsellerPageShowsOpenLibraryRatingsACriticAndAnAskLeafSummaryThatIsKept() {

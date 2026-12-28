@@ -64,6 +64,7 @@ struct LeafReaderApp: App {
             }
             if UITesting.flag(.chatRecovery) { chatProvider = UITestRecoveryChatProvider() }
             defaults = UITesting.defaults
+            if let setup = UITesting.value(.aiSetup) { UITestAISetup.seed(setup, defaults: defaults, credentials: chatCredentials) }
             if UITesting.flag(.syncFixture), let root {
                 syncFolder = UITestSyncFixture.seed(next: root)
                 defaults.set(false, forKey: ICloudSync.Keys.keepBooks)

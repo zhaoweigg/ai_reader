@@ -2,12 +2,18 @@ import SwiftUI
 
 struct AISettingsView: View {
     @Environment(\.leafTheme) private var theme
-    @EnvironmentObject private var settings: AISettingsStore
-    @State private var configuration = ChatConfiguration()
+    @ObservedObject var settings: AISettingsStore
+    /// Starts as saved, so the ChatGPT section never appears (and loads models) for someone on Anthropic.
+    @State private var configuration: ChatConfiguration
     @State private var replacementKey = ""
     @State private var hasKey = false
     @State private var error: String?
     @State private var saved = false
+
+    init(settings: AISettingsStore) {
+        self.settings = settings
+        _configuration = State(initialValue: settings.configuration)
+    }
 
     var body: some View {
         Form {
@@ -16,18 +22,16 @@ struct AISettingsView: View {
                     Picker("Provider", selection: $configuration.provider) {
                         ForEach(ChatProviderKind.allCases) { kind in Text(kind.title).tag(kind) }
                     }.accessibilityIdentifier("aiProvider")
-                    if configuration.provider != .chatGPT {
+                    if configuration.provider == .anthropic {
                         TextField("Model ID", text: $configuration.profile.model)
                             .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("aiModel")
-                        if configuration.provider == .anthropic {
-                            Menu {
-                                Button("Haiku 5.5") { configuration.profile.model = "claude-haiku-5-5" }
-                                Button("Haiku 4.5") { configuration.profile.model = "claude-haiku-4-5" }
-                            } label: {
-                                // Fill the row: on iOS 27 a Form menu row only opens from its
-                                // text, so a tap on the row's empty side did nothing.
-                                Text("Choose a Haiku model").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                            }
+                        Menu {
+                            Button("Haiku 5.5") { configuration.profile.model = "claude-haiku-5-5" }
+                            Button("Haiku 4.5") { configuration.profile.model = "claude-haiku-4-5" }
+                        } label: {
+                            // Fill the row: on iOS 27 a Form menu row only opens from its
+                            // text, so a tap on the row's empty side did nothing.
+                            Text("Choose a Haiku model").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }
                         TextField("Full HTTPS endpoint", text: $configuration.profile.endpoint, axis: .vertical)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -37,7 +41,7 @@ struct AISettingsView: View {
                     if configuration.provider == .chatGPT {
                         Text("Connect your ChatGPT account and choose a model available to your plan. No API key is needed.")
                     } else {
-                        Text("Change the model ID without changing the reader. For another service, choose its API format and full endpoint. Each destination has its own saved key.")
+                        Text("Claude answers through Anthropic’s API, with your own key. Change the model ID to use another Claude model. Each endpoint has its own saved key.")
                     }
                 }
                 if configuration.provider == .chatGPT {
@@ -86,12 +90,9 @@ struct AISettingsView: View {
                         }
                     }.accessibilityIdentifier("openQuickPrompts")
                 } footer: { Text("The buttons Ask Leaf shows for selected text. Changes to them are saved as you make them.") }
-                if configuration.provider != .chatGPT {
+                if configuration.provider == .anthropic {
                     Section("Response length") {
                         Stepper("Maximum output: \(configuration.profile.maxOutputTokens) tokens", value: $configuration.profile.maxOutputTokens, in: 256...8192, step: 256)
-                        if configuration.provider == .chatCompletions {
-                            Toggle("Use legacy max_tokens field", isOn: $configuration.profile.legacyTokenLimit)
-                        }
                     }
                 }
                 AgentTroubleshootingSection(configuration: $configuration)

@@ -85,15 +85,15 @@ struct ServerSentEventDecoder {
     }
 }
 
-struct HTTPChatProvider: ChatProvider {
-    let kind: ChatProviderKind
+/// Claude through Anthropic's Messages API, with the reader's own key.
+struct AnthropicChatProvider: ChatProvider {
     let profile: ChatProfile
     let apiKey: String
     var transport: any ChatTransport = URLSessionChatTransport()
 
     private var fastRoute: ChatFastRoute? {
         guard profile.prefersFastResponses == true else { return nil }
-        return ChatFastRoute(ChatModelControls(provider: kind, profile: profile), credential: apiKey)
+        return ChatFastRoute(ChatModelControls(provider: .anthropic, profile: profile), credential: apiKey)
     }
     func send(_ request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<String, Error>) {
         if let fastRoute { return try await fastRoute.open(request, transport: transport) }
@@ -118,57 +118,39 @@ struct HTTPChatProvider: ChatProvider {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        var messages = input
         var body: [String: Any] = ["model": profile.model.trimmingCharacters(in: .whitespacesAndNewlines), "stream": true]
-        let controls = ChatModelControls(provider: kind, profile: profile)
+        let controls = ChatModelControls(provider: .anthropic, profile: profile)
         let effort = controls.effort
         fastRoute?.apply(to: &body)
-        switch kind {
-        case .anthropic:
-            request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-            body["system"] = system
-            body["max_tokens"] = profile.maxOutputTokens
-            if let tools, !tools.isEmpty {
-                // Claude runs web search itself. The tool stays defined in the closing round
-                // (with tool_choice none), because earlier searches remain in the messages.
-                let searching = webSearch && tools.contains { $0.hosted }
-                var definitions: [[String: Any]] = tools.filter { !$0.hosted }
-                    .map { ["name": $0.name, "description": $0.description, "input_schema": $0.parameters] }
-                if searching {
-                    definitions.append(["type": Self.anthropicWebSearchType(profile.model), "name": AgentTool.webSearchName, "max_uses": 5])
-                    // Same instructions in every round, so the cached prompt prefix still matches.
-                    body["system"] = system + "\n\n" + AgentTool.webSearchInstruction
-                }
-                if !definitions.isEmpty {
-                    body["tools"] = definitions
-                    body["tool_choice"] = ["type": allowTools ? "auto" : "none"]
-                }
+        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        body["system"] = system
+        body["max_tokens"] = profile.maxOutputTokens
+        if let tools, !tools.isEmpty {
+            // Claude runs web search itself. The tool stays defined in the closing round
+            // (with tool_choice none), because earlier searches remain in the messages.
+            let searching = webSearch && tools.contains { $0.hosted }
+            var definitions: [[String: Any]] = tools.filter { !$0.hosted }
+                .map { ["name": $0.name, "description": $0.description, "input_schema": $0.parameters] }
+            if searching {
+                definitions.append(["type": Self.anthropicWebSearchType(profile.model), "name": AgentTool.webSearchName, "max_uses": 5])
+                // Same instructions in every round, so the cached prompt prefix still matches.
+                body["system"] = system + "\n\n" + AgentTool.webSearchInstruction
             }
-            // Haiku 5.5 defaults to adaptive thinking. Keep short reading answers
-            // responsive; older Haiku models also support disabled thinking.
-            if let effort {
-                body["output_config"] = ["effort": effort.rawValue]
-                body["thinking"] = controls.anthropicThinking
-            } else if profile.model.hasPrefix("claude-haiku-5") {
-                body["thinking"] = ["type": "disabled"]
+            if !definitions.isEmpty {
+                body["tools"] = definitions
+                body["tool_choice"] = ["type": allowTools ? "auto" : "none"]
             }
-        case .chatCompletions:
-            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-            messages.insert(["role": "system", "content": system], at: 0)
-            let usesLegacyLimit = profile.legacyTokenLimit || (controls.deepSeek && effort != nil)
-            body[usesLegacyLimit ? "max_tokens" : "max_completion_tokens"] = profile.maxOutputTokens
-            if let effort { body["reasoning_effort"] = effort.rawValue }
-            // These servers have no hosted web search: offer only the app's own tools.
-            if let functions = tools?.filter({ !$0.hosted }), !functions.isEmpty {
-                body["tools"] = functions.map { ["type": "function", "function": ["name": $0.name, "description": $0.description, "parameters": $0.parameters]] }
-                body["tool_choice"] = allowTools ? "auto" : "none"
-            }
-            // Ask OpenAI for token usage in traced agent requests; other servers may not know the option.
-            if tools != nil, request.url?.host?.hasSuffix("openai.com") == true { body["stream_options"] = ["include_usage": true] }
-        case .chatGPT: throw ChatGPTError.signInRequired
         }
-        body["messages"] = messages
+        // Haiku 5.5 defaults to adaptive thinking. Keep short reading answers
+        // responsive; older Haiku models also support disabled thinking.
+        if let effort {
+            body["output_config"] = ["effort": effort.rawValue]
+            body["thinking"] = controls.anthropicThinking
+        } else if profile.model.hasPrefix("claude-haiku-5") {
+            body["thinking"] = ["type": "disabled"]
+        }
+        body["messages"] = input
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         return request
     }
@@ -210,7 +192,6 @@ struct HTTPChatProvider: ChatProvider {
     }
 
     func decode(_ data: String, truncated: inout Bool) throws -> [ChatEvent] {
-        if kind == .chatCompletions, data == "[DONE]" { return [.finished(truncated: truncated)] }
         guard let object = try? JSONSerialization.jsonObject(with: Data(data.utf8)) as? [String: Any] else { throw ChatError.invalidResponse }
         if let error = object["error"] as? [String: Any] {
             // Do not display arbitrary server text, which may echo credentials or book content.
@@ -218,28 +199,20 @@ struct HTTPChatProvider: ChatProvider {
             let known = ["overloaded_error", "rate_limit_error", "authentication_error", "permission_error", "invalid_request_error", "api_error"]
             throw ChatError.provider(known.contains(raw) ? raw : "provider_error")
         }
-        if kind == .anthropic {
-            switch object["type"] as? String {
-            case "content_block_start":
-                if let block = object["content_block"] as? [String: Any], block["type"] as? String == "text",
-                   let text = block["text"] as? String, !text.isEmpty { return [.text(text)] }
-            case "content_block_delta":
-                if let delta = object["delta"] as? [String: Any], delta["type"] as? String == "text_delta",
-                   let text = delta["text"] as? String { return [.text(text)] }
-            case "message_delta":
-                if let delta = object["delta"] as? [String: Any] {
-                    let reason = delta["stop_reason"] as? String
-                    truncated = reason == "max_tokens" || reason == "model_context_window_exceeded"
-                }
-            case "message_stop": return [.finished(truncated: truncated)]
-            default: break // Pings, thinking, usage, and future metadata are not answer text.
+        switch object["type"] as? String {
+        case "content_block_start":
+            if let block = object["content_block"] as? [String: Any], block["type"] as? String == "text",
+               let text = block["text"] as? String, !text.isEmpty { return [.text(text)] }
+        case "content_block_delta":
+            if let delta = object["delta"] as? [String: Any], delta["type"] as? String == "text_delta",
+               let text = delta["text"] as? String { return [.text(text)] }
+        case "message_delta":
+            if let delta = object["delta"] as? [String: Any] {
+                let reason = delta["stop_reason"] as? String
+                truncated = reason == "max_tokens" || reason == "model_context_window_exceeded"
             }
-        } else if let choices = object["choices"] as? [[String: Any]], let choice = choices.first {
-            if let reason = choice["finish_reason"] as? String {
-                truncated = reason == "length"
-                if reason == "content_filter" { throw ChatError.provider("content_filter") }
-            }
-            if let delta = choice["delta"] as? [String: Any], let text = delta["content"] as? String { return [.text(text)] }
+        case "message_stop": return [.finished(truncated: truncated)]
+        default: break // Pings, thinking, usage, and future metadata are not answer text.
         }
         return []
     }

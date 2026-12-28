@@ -4,6 +4,7 @@ struct SettingsView: View {
     @Environment(\.leafTheme) private var theme
     @EnvironmentObject private var sync: ICloudSync
     @EnvironmentObject private var places: ReadingPlaceCapture
+    @EnvironmentObject private var aiSettings: AISettingsStore
     @ObservedObject private var diagnostics = ReaderScrollDiagnostics.shared
     @EnvironmentObject private var history: ReadingHistoryStore
     @Environment(\.readingGoals) private var goals
@@ -110,7 +111,7 @@ struct SettingsView: View {
         case .places: ReadingPlacesSettingsView()
         case .history: ReadingHistorySettingsView()
         case .floatingButton: ReaderChatButtonSettings()
-        case .ai: AISettingsView()
+        case .ai: AISettingsView(settings: aiSettings)
         case .nyt: NYTBooksConnectionView()
         case .websiteLog: ZLibraryWebsiteLogView(log: .shared)
         case .visitsKeptApart: ReadingPlacesKeptApartView()

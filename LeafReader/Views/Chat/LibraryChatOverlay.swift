@@ -136,7 +136,7 @@ struct LibraryChatOverlay: View {
             } else {
                 NavigationStack {
                     Group {
-                        if value == .settings { AISettingsView() }
+                        if value == .settings { AISettingsView(settings: settings) }
                         else { ReaderChatButtonSettings() }
                     }.toolbar {
                         ToolbarItem(placement: .confirmationAction) { Button("Close") { panel = nil } }

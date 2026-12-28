@@ -1,35 +1,15 @@
 import Foundation
 
-// Tool calling for the book search agent in Anthropic Messages and Chat
-// Completions formats. Plain chat requests are unchanged.
-extension HTTPChatProvider: ToolChatProvider {
+// Tool calling for the book search agent in Anthropic's Messages format.
+// Plain chat requests are unchanged.
+extension AnthropicChatProvider: ToolChatProvider {
     func makeAgentRequest(system: String, items: [AgentItem], tools: [AgentTool], allowTools: Bool, webSearch: Bool = true) throws -> URLRequest {
-        try makeRequest(system: system, messages: kind == .anthropic ? Self.anthropicMessages(items) : Self.completionMessages(items),
+        try makeRequest(system: system, messages: Self.anthropicMessages(items),
                         tools: tools, allowTools: allowTools, webSearch: webSearch)
     }
     /// Endpoint and model pairs that refused web search during this launch, with the reason.
     static let webSearchRefusals = HostedToolRefusals()
     private var refusalKey: String { (profile.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)) + "\n" + profile.model }
-    static func completionMessages(_ items: [AgentItem]) -> [[String: Any]] {
-        items.flatMap { item -> [[String: Any]] in
-            switch item {
-            case .turn(let turn): return [["role": turn.role, "content": turn.content]]
-            case .toolCalls(let text, let calls):
-                return [completionToolMessage(text, calls: calls)]
-            case .providerContent(let data, let text, let calls):
-                var message = completionToolMessage(text, calls: calls)
-                if let reasoning = try? JSONDecoder().decode(String.self, from: data) {
-                    message["reasoning_content"] = reasoning
-                }
-                return [message]
-            case .toolResults(let results): return results.map { ["role": "tool", "tool_call_id": $0.id, "content": $0.output] }
-            }
-        }
-    }
-    private static func completionToolMessage(_ text: String, calls: [AgentToolCall]) -> [String: Any] {
-        ["role": "assistant", "content": text.isEmpty ? NSNull() : text as Any,
-         "tool_calls": calls.map { ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]] }]
-    }
     static func anthropicMessages(_ items: [AgentItem]) -> [[String: Any]] {
         items.map { item -> [String: Any] in
             switch item {
@@ -58,7 +38,7 @@ extension HTTPChatProvider: ToolChatProvider {
                 do {
                     // Claude's web search can be turned off for an organization or a model. Ask
                     // once more without it; only if that is accepted is it set aside until relaunch.
-                    let offersSearch = kind == .anthropic && tools.contains { $0.hosted }
+                    let offersSearch = tools.contains { $0.hosted }
                     var webSearch = offersSearch
                     if offersSearch, let reason = Self.webSearchRefusals[refusalKey] {
                         webSearch = false
@@ -135,7 +115,6 @@ extension HTTPChatProvider: ToolChatProvider {
         var paused = false
         var answer = ""
         var sources: [WebSource] = []
-        var completionReasoning = ""
         func content(preserveThinking: Bool) -> Data? {
             let list = blocks.keys.sorted().compactMap { blocks[$0] }
             guard searched || (preserveThinking && list.contains {
@@ -157,138 +136,105 @@ extension HTTPChatProvider: ToolChatProvider {
     }
 
     func decodeAgent(_ data: String, state: inout AgentStreamState) throws -> [AgentEvent] {
-        if kind == .chatCompletions, data == "[DONE]" { return state.flush() + [.finished(truncated: state.truncated)] }
         guard let object = try? JSONSerialization.jsonObject(with: Data(data.utf8)) as? [String: Any] else { throw ChatError.invalidResponse }
-        if kind == .anthropic {
-            let index = (object["index"] as? NSNumber)?.intValue ?? 0
-            switch object["type"] as? String {
-            case "content_block_start":
-                if let block = object["content_block"] as? [String: Any] {
-                    state.blocks[index] = block
-                    switch block["type"] as? String {
-                    case "tool_use":
-                        state.pending[index] = (block["id"] as? String ?? "", block["name"] as? String ?? "", "")
-                        return []
-                    case "server_tool_use":
-                        state.searched = true
-                        return block["name"] as? String == AgentTool.webSearchName ? [.webSearch(nil)] : []
-                    case "web_search_tool_result":
-                        state.searched = true
-                        // A failed search returns an error object instead of a list of results.
-                        if let failure = block["content"] as? [String: Any] {
-                            return [.diagnostic(title: "Web search error", detail: failure["error_code"] as? String ?? "unknown")]
-                        }
-                        // Claude closes the request block before it supplies these results.
-                        // Only a result list means the search succeeded.
-                        guard block["content"] is [[String: Any]], let id = block["tool_use_id"] as? String,
-                              let search = state.blocks.values.first(where: {
-                                  $0["type"] as? String == "server_tool_use" && $0["id"] as? String == id
-                                  && $0["name"] as? String == AgentTool.webSearchName
-                              }) else { return [] }
-                        let query = (search["input"] as? [String: Any])?["query"] as? String ?? ""
-                        return [.webSearch(query.trimmingCharacters(in: .whitespacesAndNewlines))]
-                    default: break // Text, which the plain decoder below reads, and thinking.
+        let index = (object["index"] as? NSNumber)?.intValue ?? 0
+        switch object["type"] as? String {
+        case "content_block_start":
+            if let block = object["content_block"] as? [String: Any] {
+                state.blocks[index] = block
+                switch block["type"] as? String {
+                case "tool_use":
+                    state.pending[index] = (block["id"] as? String ?? "", block["name"] as? String ?? "", "")
+                    return []
+                case "server_tool_use":
+                    state.searched = true
+                    return block["name"] as? String == AgentTool.webSearchName ? [.webSearch(nil)] : []
+                case "web_search_tool_result":
+                    state.searched = true
+                    // A failed search returns an error object instead of a list of results.
+                    if let failure = block["content"] as? [String: Any] {
+                        return [.diagnostic(title: "Web search error", detail: failure["error_code"] as? String ?? "unknown")]
                     }
+                    // Claude closes the request block before it supplies these results.
+                    // Only a result list means the search succeeded.
+                    guard block["content"] is [[String: Any]], let id = block["tool_use_id"] as? String,
+                          let search = state.blocks.values.first(where: {
+                              $0["type"] as? String == "server_tool_use" && $0["id"] as? String == id
+                              && $0["name"] as? String == AgentTool.webSearchName
+                          }) else { return [] }
+                    let query = (search["input"] as? [String: Any])?["query"] as? String ?? ""
+                    return [.webSearch(query.trimmingCharacters(in: .whitespacesAndNewlines))]
+                default: break // Text, which the plain decoder below reads, and thinking.
                 }
-            case "content_block_delta":
-                if let delta = object["delta"] as? [String: Any] {
-                    switch delta["type"] as? String {
-                    case "input_json_delta":
-                        let part = delta["partial_json"] as? String ?? ""
-                        state.inputs[index, default: ""] += part
-                        state.pending[index]?.arguments += part
-                        return []
-                    case "text_delta":
-                        let text = state.blocks[index]?["text"] as? String ?? ""
-                        state.blocks[index]?["text"] = text + (delta["text"] as? String ?? "")
-                    case "thinking_delta":
-                        let thinking = state.blocks[index]?["thinking"] as? String ?? ""
-                        state.blocks[index]?["thinking"] = thinking + (delta["thinking"] as? String ?? "")
-                        return []
-                    case "signature_delta":
-                        state.blocks[index]?["signature"] = delta["signature"] as? String ?? ""
-                        return []
-                    case "citations_delta":
-                        if let citation = delta["citation"] as? [String: Any] {
-                            let citations = state.blocks[index]?["citations"] as? [Any] ?? []
-                            state.blocks[index]?["citations"] = citations + [citation]
-                            if citation["type"] as? String == "web_search_result_location",
-                               let source = WebSource(url: citation["url"] as? String, title: citation["title"] as? String),
-                               !state.sources.contains(where: { $0.url == source.url }) { state.sources.append(source) }
-                        }
-                        return []
-                    default: break
+            }
+        case "content_block_delta":
+            if let delta = object["delta"] as? [String: Any] {
+                switch delta["type"] as? String {
+                case "input_json_delta":
+                    let part = delta["partial_json"] as? String ?? ""
+                    state.inputs[index, default: ""] += part
+                    state.pending[index]?.arguments += part
+                    return []
+                case "text_delta":
+                    let text = state.blocks[index]?["text"] as? String ?? ""
+                    state.blocks[index]?["text"] = text + (delta["text"] as? String ?? "")
+                case "thinking_delta":
+                    let thinking = state.blocks[index]?["thinking"] as? String ?? ""
+                    state.blocks[index]?["thinking"] = thinking + (delta["thinking"] as? String ?? "")
+                    return []
+                case "signature_delta":
+                    state.blocks[index]?["signature"] = delta["signature"] as? String ?? ""
+                    return []
+                case "citations_delta":
+                    if let citation = delta["citation"] as? [String: Any] {
+                        let citations = state.blocks[index]?["citations"] as? [Any] ?? []
+                        state.blocks[index]?["citations"] = citations + [citation]
+                        if citation["type"] as? String == "web_search_result_location",
+                           let source = WebSource(url: citation["url"] as? String, title: citation["title"] as? String),
+                           !state.sources.contains(where: { $0.url == source.url }) { state.sources.append(source) }
                     }
+                    return []
+                default: break
                 }
-            case "content_block_stop":
-                var events: [AgentEvent] = []
-                if let raw = state.inputs.removeValue(forKey: index) {
-                    let input = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] ?? [:]
-                    state.blocks[index]?["input"] = input
-                }
-                if let call = state.pending.removeValue(forKey: index), !call.name.isEmpty {
-                    events.append(.toolCall(AgentToolCall(id: call.id, name: call.name, arguments: call.arguments.isEmpty ? "{}" : call.arguments)))
-                }
-                return events
-            case "message_start":
-                let usage = (object["message"] as? [String: Any])?["usage"] as? [String: Any]
-                state.usage.input = usage?["input_tokens"] as? Int
-                state.usage.cachedInput = usage?["cache_read_input_tokens"] as? Int
-                return []
-            case "message_stop":
-                var events = state.flush()
-                // Web results always show where they came from.
-                if let footnote = WebSource.footnote(state.sources, after: state.answer) { events.append(.text(footnote)) }
-                let explicitEffort = ChatModelControls(provider: kind, profile: profile).effort != nil
-                if let content = state.content(preserveThinking: explicitEffort) {
-                    events.append(.providerContent(content, paused: state.paused))
-                }
-                return events + (state.usage.isEmpty ? [] : [.usage(state.usage)]) + [.finished(truncated: state.truncated)]
-            default: break
             }
-        } else if let choice = (object["choices"] as? [[String: Any]])?.first {
-            let delta = choice["delta"] as? [String: Any]
-            if let reasoning = delta?["reasoning_content"] as? String,
-               ChatModelControls(provider: kind, profile: profile).deepSeek {
-                state.completionReasoning += reasoning
+        case "content_block_stop":
+            var events: [AgentEvent] = []
+            if let raw = state.inputs.removeValue(forKey: index) {
+                let input = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] ?? [:]
+                state.blocks[index]?["input"] = input
             }
-            for fragment in delta?["tool_calls"] as? [[String: Any]] ?? [] {
-                let index = (fragment["index"] as? NSNumber)?.intValue ?? 0
-                var call = state.pending[index] ?? ("", "", "")
-                if let id = fragment["id"] as? String { call.id = id }
-                if let function = fragment["function"] as? [String: Any] {
-                    call.name += function["name"] as? String ?? ""
-                    call.arguments += function["arguments"] as? String ?? ""
-                }
-                state.pending[index] = call
+            if let call = state.pending.removeValue(forKey: index), !call.name.isEmpty {
+                events.append(.toolCall(AgentToolCall(id: call.id, name: call.name, arguments: call.arguments.isEmpty ? "{}" : call.arguments)))
             }
+            return events
+        case "message_start":
+            let usage = (object["message"] as? [String: Any])?["usage"] as? [String: Any]
+            state.usage.input = usage?["input_tokens"] as? Int
+            state.usage.cachedInput = usage?["cache_read_input_tokens"] as? Int
+            return []
+        case "message_stop":
+            var events = state.flush()
+            // Web results always show where they came from.
+            if let footnote = WebSource.footnote(state.sources, after: state.answer) { events.append(.text(footnote)) }
+            let explicitEffort = ChatModelControls(provider: .anthropic, profile: profile).effort != nil
+            if let content = state.content(preserveThinking: explicitEffort) {
+                events.append(.providerContent(content, paused: state.paused))
+            }
+            return events + (state.usage.isEmpty ? [] : [.usage(state.usage)]) + [.finished(truncated: state.truncated)]
+        default: break
         }
-        // Text, errors, finish reasons and message_delta use the plain chat decoder.
+        // Text, errors and message_delta use the plain chat decoder.
         var truncated = state.truncated
-        var events = try decode(data, truncated: &truncated).map(\.agentEvent)
+        let events = try decode(data, truncated: &truncated).map(\.agentEvent)
         state.truncated = truncated
-        // Completions end tool calls with a finish reason before [DONE].
-        if kind == .chatCompletions, (object["choices"] as? [[String: Any]])?.first?["finish_reason"] as? String == "tool_calls" {
-            events += state.flush()
-            let controls = ChatModelControls(provider: kind, profile: profile)
-            if controls.deepSeek, let effort = controls.effort, effort != .none {
-                events.append(.providerContent(try JSONEncoder().encode(state.completionReasoning), paused: false))
-            }
-        }
-        // Token usage: Anthropic reports output in message_delta; Completions in a final usage chunk.
-        if kind == .anthropic, object["type"] as? String == "message_delta", let usage = object["usage"] as? [String: Any] {
+        // Input tokens arrived with message_start; the output count comes here.
+        if object["type"] as? String == "message_delta", let usage = object["usage"] as? [String: Any] {
             state.usage.output = usage["output_tokens"] as? Int
         }
         // Claude stopped its own searching mid-turn and expects the reply back to go on.
-        if kind == .anthropic, object["type"] as? String == "message_delta",
+        if object["type"] as? String == "message_delta",
            (object["delta"] as? [String: Any])?["stop_reason"] as? String == "pause_turn" { state.paused = true }
         for case .text(let text) in events { state.answer += text }
-        if kind == .chatCompletions, let usage = object["usage"] as? [String: Any] {
-            let reported = TokenUsage(input: usage["prompt_tokens"] as? Int, output: usage["completion_tokens"] as? Int,
-                                      cachedInput: (usage["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] as? Int,
-                                      reasoning: (usage["completion_tokens_details"] as? [String: Any])?["reasoning_tokens"] as? Int)
-            if !reported.isEmpty { events.insert(.usage(reported), at: 0) }
-        }
         return events
     }
 }

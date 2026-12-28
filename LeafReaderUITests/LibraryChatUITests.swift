@@ -240,6 +240,26 @@ final class LibraryChatUITests: XCTestCase {
         XCTAssertEqual(input(app).value as? String, "Ask Leaf…")
         capture("Removed book falls back to General only when requested")
     }
+    /// A fresh Leaf, nothing connected: General chat keeps the question and leads to ChatGPT's sign-in.
+    @MainActor func testTheFirstGeneralQuestionLeadsToChatGPT() {
+        continueAfterFailure = false
+        let app = launch(mock: false)
+        app.buttons["openLibraryChat"].tap()
+        XCTAssertEqual(app.buttons["chooseLibraryConversation"].value as? String, "General chat")
+        input(app).tap(); input(app).typeText("Where should I start?")
+        app.buttons["sendReaderChat"].tap()
+        let error = app.staticTexts["readerChatError"], settings = app.buttons["chatErrorSettings"]
+        XCTAssertTrue(error.waitForExistence(timeout: 6))
+        XCTAssertEqual(error.label, Self.connectChatGPT)
+        assertOnScreen(settings, in: app, overBars: true, "AI settings button")
+        capture("General chat first question")
+        settings.tap()
+        assertChatGPTSignInShows(app, "General chat first question, AI settings")
+        app.navigationBars["AI settings"].buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["AI settings"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(input(app).value as? String, "Where should I start?")
+        XCTAssertFalse(app.textViews["chatQuestion"].exists)
+    }
     @MainActor func testLibraryConversationPickerKeepsDraftsSeparateAndSettingsReachable() {
         let app = launch()
         app.buttons["openLibraryChat"].tap()

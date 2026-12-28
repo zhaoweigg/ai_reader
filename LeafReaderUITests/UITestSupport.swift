@@ -61,6 +61,23 @@ extension XCTestCase {
         XCTAssertTrue(row.exists && (row.frame.minY >= top && row.frame.maxY <= bottom || visibleFrame(of: row, in: app).height >= row.frame.height - 1), "Could not reveal \(row.identifier): \(row.exists ? "\(row.frame)" : "absent") within \(top)...\(bottom)")
     }
 
+    /// AI settings opened from a fresh Leaf: ChatGPT is chosen, and its sign-in button is on
+    /// screen without scrolling.
+    @MainActor func assertChatGPTSignInShows(_ app: XCUIApplication, _ stage: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.navigationBars["AI settings"].waitForExistence(timeout: 6), stage, file: file, line: line)
+        let sign = app.buttons["continueWithChatGPT"]
+        XCTAssertTrue(sign.waitForExistence(timeout: 6), stage, file: file, line: line)
+        XCTAssertEqual(sign.label, "Continue with ChatGPT", file: file, line: line)
+        XCTAssertFalse(app.textFields["aiModel"].exists, stage, file: file, line: line)
+        // The sheet or page slides in.
+        var last = CGRect.null
+        for _ in 0..<20 where sign.frame != last { last = sign.frame; Thread.sleep(forTimeInterval: 0.2) }
+        capture(stage)
+        assertOnScreen(sign, in: app, stage, file: file, line: line)
+    }
+    /// The one sentence a fresh Leaf answers with, whatever was asked.
+    static let connectChatGPT = "Continue with ChatGPT in AI settings to connect your subscription."
+
     /// The part of `element` a person can see: inside the app window, above the
     /// tab bar and the keyboard and, unless `overBars` is set, below the
     /// navigation bar. On iOS 27.2 a fully visible SwiftUI control next to the

@@ -1,15 +1,18 @@
 import Foundation
 
 enum ChatProviderKind: String, Codable, CaseIterable, Identifiable {
-    case anthropic, chatCompletions, chatGPT
+    // In menu order; the first is the default.
+    case chatGPT, anthropic
+    /// "Chat Completions compatible", which Leaf offered until 1.87.1. Settings saved with
+    /// it, here or by an older Leaf on another device, are read as ChatGPT subscription.
+    static let retired = "chatCompletions"
     var id: String { rawValue }
     var title: String {
-        switch self { case .anthropic: return "Anthropic"; case .chatCompletions: return "Chat Completions compatible"; case .chatGPT: return "ChatGPT subscription" }
+        switch self { case .anthropic: return "Anthropic"; case .chatGPT: return "ChatGPT subscription" }
     }
     var defaultProfile: ChatProfile {
         switch self {
         case .anthropic: return ChatProfile(endpoint: "https://api.anthropic.com/v1/messages", model: "claude-haiku-5-5")
-        case .chatCompletions: return ChatProfile(endpoint: "https://api.openai.com/v1/chat/completions", model: "")
         case .chatGPT: return ChatProfile(endpoint: "https://api.openai.com/v1/responses", model: "")
         }
     }
@@ -19,8 +22,6 @@ struct ChatProfile: Codable, Equatable {
     var endpoint: String
     var model: String
     var maxOutputTokens = 2048
-    // Some compatible servers use the older max_tokens field.
-    var legacyTokenLimit = false
     var reasoningEffort: String?
     var prefersFastResponses: Bool?
     func validatedURL() throws -> URL {
@@ -37,8 +38,30 @@ struct ChatProfile: Codable, Equatable {
     }
 }
 
+extension ChatProfile {
+    private enum CodingKeys: String, CodingKey { case endpoint, model, maxOutputTokens, legacyTokenLimit, reasoningEffort, prefersFastResponses }
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(endpoint: try container.decode(String.self, forKey: .endpoint), model: try container.decode(String.self, forKey: .model),
+                  maxOutputTokens: try container.decode(Int.self, forKey: .maxOutputTokens),
+                  reasoningEffort: try container.decodeIfPresent(String.self, forKey: .reasoningEffort),
+                  prefersFastResponses: try container.decodeIfPresent(Bool.self, forKey: .prefersFastResponses))
+    }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(endpoint, forKey: .endpoint)
+        try container.encode(model, forKey: .model)
+        try container.encode(maxOutputTokens, forKey: .maxOutputTokens)
+        // Leaf 1.87.1 and earlier, on another device in the sync, cannot read a profile without
+        // this field and would fall back to its defaults. Nothing here uses it.
+        try container.encode(false, forKey: .legacyTokenLimit)
+        try container.encodeIfPresent(reasoningEffort, forKey: .reasoningEffort)
+        try container.encodeIfPresent(prefersFastResponses, forKey: .prefersFastResponses)
+    }
+}
+
 struct ChatConfiguration: Codable, Equatable {
-    var provider: ChatProviderKind = .anthropic
+    var provider: ChatProviderKind = .chatGPT
     var profiles: [String: ChatProfile] = [:]
     var sharePage = true
     var agentLimits = AgentLimits()
@@ -51,12 +74,23 @@ struct ChatConfiguration: Codable, Equatable {
     // A saved "harness" from before pre-fetched evidence was retired is ignored.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        provider = try container.decodeIfPresent(ChatProviderKind.self, forKey: .provider) ?? .anthropic
+        // Data without a provider was saved while Anthropic was the default.
+        provider = Self.usesRetiredProvider(container) ? .chatGPT
+            : try container.decodeIfPresent(ChatProviderKind.self, forKey: .provider) ?? .anthropic
         profiles = try container.decodeIfPresent([String: ChatProfile].self, forKey: .profiles) ?? [:]
+        profiles[ChatProviderKind.retired] = nil
         sharePage = try container.decodeIfPresent(Bool.self, forKey: .sharePage) ?? true
         agentLimits = (try? container.decodeIfPresent(AgentLimits.self, forKey: .agentLimits)) ?? AgentLimits()
         contextLimits = (try? container.decodeIfPresent(ReadingContextLimits.self, forKey: .contextLimits)) ?? ReadingContextLimits()
         recordTraces = (try? container.decodeIfPresent(Bool.self, forKey: .recordTraces)) ?? true
+    }
+    private static func usesRetiredProvider(_ container: KeyedDecodingContainer<CodingKeys>) -> Bool {
+        (try? container.decodeIfPresent(String.self, forKey: .provider)) == ChatProviderKind.retired
+    }
+    /// Whether saved settings still name the retired provider.
+    static func usesRetiredProvider(_ data: Data) -> Bool {
+        struct Saved: Decodable { var provider: String? }
+        return (try? JSONDecoder().decode(Saved.self, from: data))?.provider == ChatProviderKind.retired
     }
     var profile: ChatProfile {
         get { profiles[provider.rawValue] ?? provider.defaultProfile }
@@ -343,7 +377,7 @@ enum ChatError: LocalizedError {
         case .http(429): return "The provider is rate limiting requests or the API quota is exhausted. Try again later."
         case .http(let code): return "The provider could not complete the request (HTTP \(code)). Try again later."
         case .provider(let type): return "The provider stopped the response (\(type)). Try again."
-        case .invalidResponse: return "The provider returned an unexpected response. Check the endpoint and API format."
+        case .invalidResponse: return "The provider returned an unexpected response. Check the endpoint in AI settings."
         case .interrupted: return "The connection ended before the response finished. You can retry."
         case .emptyResponse: return "The model returned no text. Try another question or increase the output limit."
         case .tooLarge: return "The response exceeded Leaf’s size limit. Try a shorter question."

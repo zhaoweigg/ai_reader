@@ -20,7 +20,9 @@ final class ReaderChatSession: ObservableObject {
             updateRetention()
         }
     }
-    @Published private(set) var error: String?
+    @Published private(set) var error: String? { didSet { errorOpensSettings = false } }
+    /// The error is about the AI connection, so it is shown with a way to AI settings.
+    @Published private(set) var errorOpensSettings = false
     @Published private(set) var notice: String?
     @Published private(set) var historyError: String?
     @Published private(set) var clearCleanupError: String?
@@ -228,7 +230,7 @@ final class ReaderChatSession: ObservableObject {
         for (message, sequence) in zip(page.messages, page.sequences) { sequences[message.id] = sequence }
     }
     private func restoredNotice() {
-        notice = canRetry ? "The previous reply did not finish. You can retry it." : nil
+        notice = canRetry ? Self.unfinishedNotice : nil
     }
     private func setSavedDraft(_ value: String) {
         restoring = true; draft = value; restoring = false; draftDirty = false
@@ -359,7 +361,7 @@ final class ReaderChatSession: ObservableObject {
         guard question.count <= 4000 else { error = "Keep your question under 4,000 characters."; return }
         let provider: (any ChatProvider)?
         do { provider = comparison == nil ? try settings.provider() : nil }
-        catch { self.error = error.localizedDescription; return }
+        catch { fail(error, error.localizedDescription); return }
         let configuration = settings.configuration
         let sharePage = configuration.sharePage
         replySettings = settings
@@ -417,7 +419,7 @@ final class ReaderChatSession: ObservableObject {
             } catch {
                 guard self.generation == token else { return }
                 self.withdrawPending()
-                self.error = self.errorMessage(error); self.isSending = false
+                self.fail(error, self.errorMessage(error)); self.isSending = false
             }
         }
     }
@@ -456,7 +458,7 @@ final class ReaderChatSession: ObservableObject {
                 countedQuestion = (question.id, statistics?.recording(outsideBook: isComparison))
             }
             start { [weak self] token in await self?.respond(provider: provider, token: token, configuration: configuration) }
-        } catch { self.error = error.localizedDescription }
+        } catch { fail(error, error.localizedDescription) }
     }
 
     func stop() {
@@ -829,7 +831,7 @@ final class ReaderChatSession: ObservableObject {
                 activeRecorder = nil; activity = nil; isSending = false; task = nil; flush(); refreshLatest()
                 return
             }
-            self.error = errorMessage(error)
+            fail(error, errorMessage(error))
             if let recorder {
                 recorder.failed(self.error ?? "Failed", outcome: .failed)
                 recordTrace(recorder.finish(outcome: .failed))
@@ -1073,6 +1075,17 @@ final class ReaderChatSession: ObservableObject {
             matches.append(match)
         }
         return ReadingAgentToolbox.json(["matches": Array(matches.suffix(4)), "note": "Earlier answers may be wrong; prefer book text."])
+    }
+    private static let unfinishedNotice = "The previous reply did not finish. You can retry it."
+    private func fail(_ error: Error, _ message: String) {
+        self.error = message
+        errorOpensSettings = AISettingsStore.canFix(ChatRequestFailure.source(error))
+    }
+    /// The reader went to AI settings from the error. The draft stays, and a question that
+    /// was already asked can still be retried.
+    func leaveErrorForSettings() {
+        guard errorOpensSettings else { return }
+        error = nil; notice = canRetry ? Self.unfinishedNotice : nil
     }
     private func errorMessage(_ error: Error) -> String {
         let error = ChatRequestFailure.source(error)

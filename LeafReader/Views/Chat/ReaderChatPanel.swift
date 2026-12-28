@@ -244,7 +244,7 @@ struct ReaderChatPanel: View {
                     if dictation.isActive {
                         Text(dictation.status).font(.caption).foregroundStyle(accent).lineLimit(1)
                             .accessibilityIdentifier("chatDictationStatus")
-                    } else if context == .reader && !isComposing && !compact {
+                    } else if context == .reader && !isComposing && !compact, !settings.configuration.profile.model.isEmpty {
                         Text(settings.configuration.profile.model).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                     if !isComposing && (!compact || onCompareBooks != nil) {
@@ -493,6 +493,11 @@ struct ReaderChatPanel: View {
                     HStack(spacing: 8) {
                         Text(error).font(.caption).foregroundStyle(.red).lineLimit(3).accessibilityIdentifier("readerChatError")
                             .contentShape(Rectangle()).onTapGesture(perform: focusComposer)
+                        if session.errorOpensSettings {
+                            Button("AI settings") { dictation.cancel(); session.leaveErrorForSettings(); onSettings() }
+                                .font(.caption.bold()).fixedSize().frame(minHeight: 44)
+                                .accessibilityIdentifier("chatErrorSettings")
+                        }
                         if session.canRetry { Button("Retry") { session.retry(settings: settings, statistics: statistics) }.font(.caption.bold()) }
                     }
                     .frame(maxWidth: .infinity).background(composerFocusArea)

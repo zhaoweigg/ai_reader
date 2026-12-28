@@ -277,6 +277,9 @@ private actor PagedReviews: BookReviewServing {
         let other = BookReviewQuery(title: "Dune", author: "Frank Herbert")
         await store.summarize(other, settings: unset)
         XCTAssertNil(store.summary(for: other)); XCTAssertNotNil(store.summaryErrors[other.key])
+        XCTAssertEqual(store.summariesNeedingSettings, [other.key], "With a way to AI settings")
+        store.clearSummaryError(for: other)
+        XCTAssertNil(store.summaryErrors[other.key]); XCTAssertTrue(store.summariesNeedingSettings.isEmpty)
     }
 
     // MARK: About this book and The New York Times

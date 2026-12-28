@@ -151,6 +151,22 @@ private final class HeldAppReplyProvider: ToolChatProvider {
         XCTAssertNil(reopened.messages.last?.passages)
     }
 
+    func testAComparisonBeforeChatGPTIsConnectedKeepsItsQuestionForRetry() async throws {
+        let (data, _, open) = try await app()
+        let library = data.library, read = try XCTUnwrap(library.books.first { $0.fingerprint == "fp-read" })
+        let question = try XCTUnwrap(LibraryBookComparison.Question(first: open, second: read, topic: "白虎"))
+        let settings = AISettingsStore(defaults: defaults(), credentials: credentials())
+        let session = ReaderChatSession(directory: try XCTUnwrap(library.disk).root.appendingPathComponent("ChatHistory"), conversation: "unconnected")
+        session.comparisonLibrary = library
+        session.send(settings: settings, comparison: question) { nil }
+        await waitUntil { !session.isSending }
+        XCTAssertEqual(session.error, ChatGPTError.signInRequired.localizedDescription); XCTAssertTrue(session.errorOpensSettings)
+        XCTAssertEqual(session.messages.first?.comparison, question)
+        session.leaveErrorForSettings()
+        XCTAssertNil(session.error); XCTAssertNotNil(session.notice, "The row with Retry stays after AI settings")
+        XCTAssertTrue(session.canRetry)
+    }
+
     func testComparisonExplainsPartialCoverageAndSkipsProviderWithoutTwoMatchesOrSharing() async throws {
         let (data, _, open) = try await app()
         let library = data.library, root = try XCTUnwrap(data.library.disk).root

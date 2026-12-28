@@ -126,7 +126,7 @@ final class FeatureGuideDoorsUITests: XCTestCase {
 
     /// Typing goes on in the same place after help, and nothing typed is lost or saved.
     @MainActor func testHelpKeepsUnsavedAISettingsAndTheCursor() {
-        let app = launch()
+        let app = launch(["LEAF_UI_AI_SETUP": "anthropic"])
         openSettingsRow("openAISettings", app: app)
         let model = app.textFields["aiModel"]
         XCTAssertTrue(model.waitForExistence(timeout: 6))
@@ -202,11 +202,13 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         for _ in 0..<12 { app.swipeDown(velocity: .fast) }
         openGuide(app)
         capture("Largest text - guide home")
-        let entry = element("guide-new-goals.reminder", app: app)
+        // Which features are new changes with the releases.
+        let entry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'guide-new-'")).firstMatch
         scrollTo(entry, app: app)
+        let title = entry.label
         entry.tap()
-        assertEntry("Reminder", app: app)
-        capture("Largest text - Reminder entry")
+        assertEntry(title, app: app)
+        capture("Largest text - newest entry")
     }
 
     // MARK: Looking things up
@@ -378,18 +380,23 @@ final class FeatureGuideDoorsUITests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "controls", withExtension: "json"))
         let all = try JSONDecoder().decode(Map.self, from: Data(contentsOf: url)).controls
         var left = all, seen: [String] = []
-        @MainActor func check(_ page: String, _ app: XCUIApplication, only ids: [String]? = nil) {
-            let here = left.filter { $0.page == page && ids?.contains($0.accessibilityID) != false }
+        @MainActor func check(_ page: String, _ app: XCUIApplication, only ids: [String]? = nil, named label: String? = nil) {
+            let wanted = { (control: Mapping) in
+                control.page == page && ids?.contains(control.accessibilityID) != false && (label == nil || control.shown == label)
+            }
+            let here = left.filter(wanted)
             XCTAssertFalse(here.isEmpty, "Nothing mapped on \(page)")
             for control in here {
                 // The Library's Reading places tile and the Settings row share an identifier.
-                let found = app.descendants(matching: .any).matching(identifier: control.accessibilityID)
-                    .matching(NSPredicate(format: "label CONTAINS %@", control.shown)).firstMatch
+                let owner = app.descendants(matching: .any).matching(identifier: control.accessibilityID)
+                // The journey player is a whole screen: its name is the title on it, not its own label.
+                let found = page == "BookJourneyPlayerView" ? owner.firstMatch.staticTexts[control.shown]
+                    : owner.matching(NSPredicate(format: "label CONTAINS %@", control.shown)).firstMatch
                 if !found.waitForExistence(timeout: 2) || ["SettingsView", "DailyQuoteSettingsSection"].contains(page) { bring(found, app: app) }
                 XCTAssertTrue(found.exists, "\(page): \(control.accessibilityID) named \(control.shown)")
                 seen.append("\(control.entryID): \(page) / \(control.shown) (\(control.accessibilityID)) at \(found.frame)")
             }
-            left.removeAll { $0.page == page && ids?.contains($0.accessibilityID) != false }
+            left.removeAll(where: wanted)
         }
 
         // A synced library, so the iCloud page has Sync Now and Stop Syncing.
@@ -432,6 +439,26 @@ final class FeatureGuideDoorsUITests: XCTestCase {
             check("GoalReminderView", app, only: [button])
             app.terminate()
         }
+
+        // One button plays a book's journey under three names: at first, with a chapter chosen, and once played.
+        app = launch(["LEAF_UI_JOURNEY_FIXTURE": "1"])
+        XCTAssertTrue(app.buttons["featuredBook"].waitForExistence(timeout: 15))
+        pressVisibleCentre(of: app.buttons["featuredBook"], in: app, duration: 1.2)
+        let whereIRead = app.buttons["mappin.and.ellipse"]
+        XCTAssertTrue(whereIRead.waitForExistence(timeout: 5)); whereIRead.tap()
+        XCTAssertTrue(app.buttons["playJourney"].waitForExistence(timeout: 10))
+        check("BookJourneyActions", app, named: "Play journey")
+        let chapter = app.buttons["timelineCell-9"]
+        XCTAssertTrue(chapter.waitForExistence(timeout: 5))
+        bring(chapter, app: app)
+        tapVisibleCentre(of: chapter, in: app)
+        check("BookJourneyActions", app, named: "Play whole journey")
+        bring(app.buttons["playJourney"], app: app)
+        tapVisibleCentre(of: app.buttons["playJourney"], in: app)
+        check("BookJourneyPlayerView", app)
+        app.buttons["journeyClose"].tap()
+        check("BookJourneyActions", app, named: "Replay journey")
+        app.terminate()
 
         // No folder chosen yet, and the sample books.
         app = launch()
