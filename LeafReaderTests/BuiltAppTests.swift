@@ -19,7 +19,6 @@ final class BuiltAppTests: XCTestCase {
     }
 
     func testTheNameAndTheEncryptionKey() {
-        // Tests run in Debug, which keeps the name Leaf; only the TestFlight configuration changes it.
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String, "Leaf")
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "ITSAppUsesNonExemptEncryption") as? Bool, false)
     }
