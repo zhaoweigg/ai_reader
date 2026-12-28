@@ -169,6 +169,13 @@ final class NextVolumeUITests: XCTestCase {
             capture("\(flow) next volume above way back")
             hideReaderControls(app)
             try captureReaderFrames("\(flow) portrait next volume with way back and controls down", app: app)
+            // The way back's close button reaches up to the card and no further.
+            let close = app.buttons["dismissReturnPoint"], area = close.frame
+            XCTAssertGreaterThanOrEqual(area.height, 56)
+            XCTAssertGreaterThanOrEqual(area.minY, card.frame.maxY - 0.5, "\(area) under \(card.frame)")
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.midX - app.frame.minX, dy: area.minY + 2 - app.frame.minY)).tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 4), "Its top edge closes the way back")
+            XCTAssertTrue(card.exists, "and leaves the card")
         }
 
         if flow == "Scroll" {

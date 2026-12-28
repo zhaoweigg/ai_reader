@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import LeafReader
 
@@ -9,7 +10,7 @@ final class ReaderChatSizingTests: XCTestCase {
         XCTAssertEqual(shown.playerBottom, 112)
         XCTAssertEqual(shown.playerTopWithChat, 68)
         XCTAssertEqual(shown.pillBottom, 196)
-        XCTAssertEqual(shown.nextVolumeBottom, 248)
+        XCTAssertEqual(shown.nextVolumeBottom, 252)
 
         let hidden = ReaderControlInsets(showsControls: false, headerHeight: 49, footerHeight: 97,
                                         audioHeight: 85.5, returnPillHeight: 40)
@@ -20,6 +21,39 @@ final class ReaderChatSizingTests: XCTestCase {
         XCTAssertEqual(hidden.nextVolumeBottom, 156)
     }
 
+    func testTheWayBackPillsCloseAreaTakesOnlyFreeRoom() {
+        func insets(_ shown: Bool, audio: CGFloat? = nil, pill: CGFloat = 40, overflow: CGFloat = 0) -> ReaderControlInsets {
+            ReaderControlInsets(showsControls: shown, headerHeight: 49, footerHeight: 97, audioHeight: audio, returnPillHeight: pill, footerOverflow: overflow)
+        }
+        func reach(_ insets: ReaderControlInsets, pill: CGFloat = 40) -> EdgeInsets {
+            ReaderReturnPillClose.reach(pillHeight: pill, roomBelow: insets.pillRoomBelow)
+        }
+        // Down to the footer, but not onto it, also where large text has grown into the gap.
+        XCTAssertEqual(reach(insets(true)), EdgeInsets(top: 12, leading: 0, bottom: 15, trailing: 14))
+        XCTAssertEqual(reach(insets(true, overflow: 9)).bottom, 6)
+        XCTAssertEqual(reach(insets(true, overflow: 30)).bottom, 0)
+        // Down to the safe area with the controls hidden; the hidden footer takes nothing.
+        XCTAssertEqual(reach(insets(false, overflow: 9)).bottom, 20)
+        // The pill rests on the player: only up, and still 56 points high.
+        XCTAssertEqual(reach(insets(true, audio: 85.5)), EdgeInsets(top: 16, leading: 0, bottom: 0, trailing: 14))
+        // With the controls hidden it floats a little above the player.
+        XCTAssertEqual(reach(insets(false, audio: 85.5)), EdgeInsets(top: 12, leading: 0, bottom: 6.5, trailing: 14))
+        XCTAssertEqual(reach(insets(true, audio: 85.5), pill: 90).top, 12)
+        // The next volume's card keeps clear of it, 12 points above the pill as before without the player.
+        for (state, gap) in [(insets(true), 12.0), (insets(false), 12), (insets(true, audio: 85.5), 16), (insets(false, audio: 85.5), 12)] {
+            XCTAssertEqual(state.nextVolumeBottom - state.pillBottom - 40, gap)
+            XCTAssertGreaterThanOrEqual(state.nextVolumeBottom - state.pillBottom - 40, reach(state).top)
+        }
+        // Under the header, or over a panel that has come too near, it gives way.
+        XCTAssertEqual(ReaderReturnPillClose.reach(pillHeight: 40, roomBelow: 0, roomAbove: 5), EdgeInsets(top: 5, leading: 0, bottom: 0, trailing: 14))
+        XCTAssertEqual(ReaderReturnPillClose.reach(pillHeight: 40, roomBelow: -10, roomAbove: 20), EdgeInsets(top: 16, leading: 0, bottom: 0, trailing: 14))
+        // It never gets lower than 44 points.
+        XCTAssertEqual(ReaderReturnPillClose.reach(pillHeight: 40, roomBelow: 0, roomAbove: 2).top, 4)
+        XCTAssertEqual(ReaderReturnPillClose.reach(pillHeight: 40, roomBelow: -10, roomAbove: -3).top, 4)
+        XCTAssertEqual(ReaderReturnPillClose.reach(pillHeight: 40, roomBelow: 6, roomAbove: -3).top, 0)
+        XCTAssertGreaterThanOrEqual(ReaderReturnPillClose.column + ReaderReturnPillClose.trailing, 56)
+    }
+
     func testReaderOverlaysFollowMeasuredHeightAndKeepTheSavedLauncherPosition() {
         let original = ReaderControlInsets(showsControls: true, headerHeight: 49, footerHeight: 97,
                                            audioHeight: 85.5, returnPillHeight: 40)
@@ -28,7 +62,7 @@ final class ReaderChatSizingTests: XCTestCase {
         XCTAssertEqual(expanded.playerTopWithChat - original.playerTopWithChat, 12)
         XCTAssertEqual(expanded.playerBottom - original.playerBottom, 32)
         XCTAssertEqual(expanded.pillBottom - original.pillBottom, 32 + 8)
-        XCTAssertEqual(expanded.nextVolumeBottom - original.nextVolumeBottom, 32 + 8 + 10)
+        XCTAssertEqual(expanded.nextVolumeBottom - original.nextVolumeBottom, 32 + 8 + 10 - 4)
 
         let size = CGSize(width: 402, height: 780)
         let launcher = ReaderChatPlacement.center(x: -1, y: -1, in: size, bottom: original.launcherBottom)

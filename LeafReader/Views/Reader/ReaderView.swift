@@ -89,7 +89,8 @@ struct ReaderContent: View {
             headerHeight: controlHeights[.header, default: 0] - titleOverflow,
             footerHeight: controlHeights[.footer, default: 0] - progressOverflow,
             audioHeight: audio.isPresented ? audioPlayerFrame?.height : nil,
-            returnPillHeight: model.returnPoint == nil ? nil : controlHeights[.returnPill]
+            returnPillHeight: model.returnPoint == nil ? nil : controlHeights[.returnPill],
+            footerOverflow: progressOverflow
         )
     }
     /// Ask Leaf's resting place: above the player while it is up, so neither covers the other.
@@ -97,6 +98,21 @@ struct ReaderContent: View {
     private var launcherBottom: CGFloat {
         guard audio.isPresented, !chatIsPresented, let height = audioPlayerFrame?.height, height > 0 else { return controlInsets.launcherBottom }
         return max(controlInsets.launcherBottom, controlInsets.playerBottom + height + 8)
+    }
+    private var returnPillBottom: CGFloat {
+        chatIsPresented ? ReaderClearance.height(book: bookViewportFrame, chat: chatFrame) + 8 : controlInsets.pillBottom
+    }
+    /// How far the pill's close button reaches past the pill, by what is around it now.
+    private var returnPillCloseReach: EdgeInsets {
+        let pill = controlHeights[.returnPill, default: 0], insets = controlInsets
+        var top = showsControls ? controlHeights[.header, default: 0] : 0
+        var below = insets.pillRoomBelow
+        if chatIsPresented {
+            if let player = insets.audioHeight { top = max(top, insets.playerTopWithChat + player) }
+            below = chatFrame.map { $0.minY - (bookViewportFrame.maxY - returnPillBottom) - ReaderReturnPillClose.panelGap } ?? 0
+        }
+        return ReaderReturnPillClose.reach(pillHeight: pill, roomBelow: below,
+                                           roomAbove: bookViewportFrame.height - returnPillBottom - pill - top)
     }
     private var theme: ReadingTheme { ReadingTheme(rawValue: themeName) ?? .day }
     private var preferences: ReaderPreferences {
@@ -179,6 +195,7 @@ struct ReaderContent: View {
                     readerFooter { portionLineView }.measureReaderControl(.footer)
                 }.transition(.opacity)
             }
+            returnPill // Under Ask Leaf's button, which can be dragged over it.
             if model.isReady, !model.isLocked, model.error == nil, panel == nil, !chatIsPresented {
                 if chatButtonIsMoving {
                     // Consume the finishing tap, including taps over the reader controls.
@@ -209,32 +226,6 @@ struct ReaderContent: View {
                 .padding(.leading, 16)
                 .padding(.trailing, 84) // Clear of Ask Leaf's resting place on the trailing edge.
                 .padding(.bottom, controlInsets.nextVolumeBottom)
-                .transition(.opacity)
-                .environment(\.leafTheme, theme)
-            }
-            if let point = model.returnPoint, model.isReady, model.error == nil, panel == nil,
-               !chatIsPresented || point.isEarlierMentions {
-                // A floating pill, like the Ask Leaf button: the text keeps its full width.
-                VStack {
-                    Spacer(minLength: 0)
-                    HStack {
-                        ReaderReturnPill(label: point.isEarlierMentions ? "Return to reading" : "Back to \(point.label)",
-                            onReturn: model.returnToReadingPoint, onDismiss: model.dismissReturnPoint)
-                            .measureReaderControl(.returnPill)
-                            .background {
-                                if book.format == .pdf {
-                                    GeometryReader { geometry in
-                                        Color.clear.preference(key: ReaderReturnPillFrame.self, value: geometry.frame(in: .global))
-                                    }
-                                }
-                            }
-                        Spacer(minLength: 0)
-                    }
-                }
-                .padding(.leading, 16)
-                .padding(.bottom, chatIsPresented
-                    ? ReaderClearance.height(book: bookViewportFrame, chat: chatFrame) + 8
-                    : controlInsets.pillBottom)
                 .transition(.opacity)
                 .environment(\.leafTheme, theme)
             }
@@ -497,6 +488,33 @@ struct ReaderContent: View {
                                           isAbove ? 0 : ReaderClearance.height(book: bookViewportFrame, chat: player))
         model.spokenTopClearance = isAbove ? max(header, player.maxY - bookViewportFrame.minY + 12) : header
     }
+    /// A floating pill, like the Ask Leaf button: the text keeps its full width.
+    @ViewBuilder private var returnPill: some View {
+        if let point = model.returnPoint, model.isReady, model.error == nil, panel == nil,
+           !chatIsPresented || point.isEarlierMentions {
+            VStack {
+                Spacer(minLength: 0)
+                HStack {
+                    ReaderReturnPill(label: point.isEarlierMentions ? "Return to reading" : "Back to \(point.label)", closeReach: returnPillCloseReach,
+                        onReturn: model.returnToReadingPoint, onDismiss: model.dismissReturnPoint)
+                        .measureReaderControl(.returnPill)
+                        .background {
+                            if book.format == .pdf {
+                                GeometryReader { geometry in
+                                    Color.clear.preference(key: ReaderReturnPillFrame.self, value: geometry.frame(in: .global))
+                                }
+                            }
+                        }
+                    Spacer(minLength: 0)
+                }
+            }
+            // At large text sizes the label wraps instead of reaching under the Ask Leaf button's corner.
+            .padding(.leading, 16).padding(.trailing, 96)
+            .padding(.bottom, returnPillBottom)
+            .transition(.opacity)
+            .environment(\.leafTheme, theme)
+        }
+    }
     private var askLeafStatistics: AskLeafCounter.Source {
         let progress = model.isReady && !model.isLocked && model.error == nil && !model.locator.isEmpty ? model.fraction : nil
         return .init(writer: askLeafHistory, book: book, entry: .reader, progress: progress)
@@ -681,7 +699,6 @@ struct ReaderContent: View {
     }
 }
 
-/// Offers the way back after a jump; stays until tapped, dismissed, or reached.
 /// Keeps Recap honest while the book is open: a recap rests on one reading stop and on the
 /// permission to share, so it is abandoned when either changes; and a saved recap is compared
 /// with the first text of the page now shown.
@@ -716,24 +733,37 @@ private struct PortionUpkeep: ViewModifier {
     }
 }
 
+/// Offers the way back after a jump; stays until tapped, dismissed, or reached.
 struct ReaderReturnPill: View {
     @Environment(\.leafTheme) private var theme
     let label: String
+    /// How far the close button takes touches past the pill's edges.
+    let closeReach: EdgeInsets
     let onReturn: () -> Void
     let onDismiss: () -> Void
     var body: some View {
-        HStack(spacing: 0) {
-            Button(action: onReturn) {
-                Label(label, systemImage: "arrow.uturn.backward").font(.footnote.weight(.semibold))
-                    .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 40)
-            }.accessibilityLabel(label).accessibilityIdentifier("returnToReading")
-            Button(action: onDismiss) { Image(systemName: "xmark").font(.footnote.weight(.semibold)).frame(width: 36, height: 40) }
-                .accessibilityLabel("Dismiss return point").accessibilityIdentifier("dismissReturnPoint")
+        Button(action: onReturn) {
+            Label(label, systemImage: "arrow.uturn.backward").font(.footnote.weight(.semibold))
+                .padding(.leading, 14).frame(minHeight: 40)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label).accessibilityIdentifier("returnToReading")
+        .padding(.trailing, ReaderReturnPillClose.column)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(theme.foreground.opacity(0.12)).allowsHitTesting(false))
+        // Reaching past the edges in an overlay leaves the pill's measured size alone.
+        .overlay(alignment: .trailing) {
+            Button(action: onDismiss) {
+                Image(systemName: "xmark").font(.footnote.weight(.semibold))
+                    .frame(width: ReaderReturnPillClose.column).frame(maxHeight: .infinity)
+                    .padding(closeReach)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Dismiss return point").accessibilityIdentifier("dismissReturnPoint")
+            .padding(EdgeInsets(top: -closeReach.top, leading: 0, bottom: -closeReach.bottom, trailing: -closeReach.trailing))
         }
         .buttonStyle(.plain)
         .foregroundStyle(theme.foreground)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(theme.foreground.opacity(0.12)))
     }
 }
 

@@ -94,7 +94,9 @@ final class ReaderPDFPortionUITests: XCTestCase {
         XCTAssertLessThanOrEqual(cue.frame.maxY, upperEdge, "The cue must clear the visible reading area")
         let wayBack = app.buttons["returnToReading"], dismiss = app.buttons["dismissReturnPoint"]
         if wayBack.exists, dismiss.exists {
-            XCTAssertFalse(cue.frame.intersects(wayBack.frame.union(dismiss.frame)), "The way-back pill must clear the cue")
+            // The pill is as high as its label; its close button takes touches 14 points past the end.
+            let pill = CGRect(x: wayBack.frame.minX, y: wayBack.frame.minY, width: dismiss.frame.maxX - 14 - wayBack.frame.minX, height: wayBack.frame.height)
+            XCTAssertFalse(cue.frame.intersects(pill), "The way-back pill must clear the cue")
         }
         capture(name)
     }
