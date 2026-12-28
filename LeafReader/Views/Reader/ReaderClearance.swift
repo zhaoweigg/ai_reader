@@ -47,6 +47,8 @@ struct ReaderControlInsets {
     let footerHeight: CGFloat
     let audioHeight: CGFloat?
     let returnPillHeight: CGFloat?
+    /// How far the footer reaches into the gap above it at the largest text sizes.
+    var footerOverflow: CGFloat = 0
 
     private static let footerGap: CGFloat = 15
     private static let edgeGap: CGFloat = 12
@@ -62,8 +64,36 @@ struct ReaderControlInsets {
         let base = showsControls ? launcherBottom : Self.edgeGap + Self.tightEdgeGap
         return base + (audioHeight.map { $0 - Self.audioEdgeOverlap } ?? 0)
     }
+    /// Free room under the way-back pill, which rests on the player while the controls show.
+    var pillRoomBelow: CGFloat {
+        guard audioHeight == nil else { return showsControls ? 0 : Self.tightEdgeGap - Self.audioEdgeOverlap }
+        return showsControls ? max(0, Self.footerGap - footerOverflow) : Self.edgeGap + Self.tightEdgeGap
+    }
     var nextVolumeBottom: CGFloat {
-        pillBottom + (returnPillHeight.map { $0 + Self.edgeGap } ?? 0)
+        // The card keeps clear of the room the pill's close button takes above the pill.
+        pillBottom + (returnPillHeight.map { $0 + max(Self.edgeGap, ReaderReturnPillClose.reach(pillHeight: $0, roomBelow: pillRoomBelow).top) } ?? 0)
+    }
+}
+
+/// The way-back pill's close button takes touches past the pill's own edges: a finger pad lands
+/// below or beside where a long nail aims. Only touches reach out; the pill keeps its size.
+enum ReaderReturnPillClose {
+    /// The button's part of the pill, from the end of the label to the pill's edge.
+    static let column: CGFloat = 48
+    static let trailing: CGFloat = 14
+    static let minimumHeight: CGFloat = 56
+    /// Kept even between the header and a tall player in landscape, where it takes the header's empty lower edge.
+    static let leastHeight: CGFloat = 44
+    private static let above: CGFloat = 12
+    /// Kept free over Ask Leaf's panel, for its grabber.
+    static let panelGap: CGFloat = 8
+
+    /// Takes the free room below. Where that is short, it reaches further up instead.
+    static func reach(pillHeight: CGFloat, roomBelow: CGFloat, roomAbove: CGFloat = .infinity) -> EdgeInsets {
+        let bottom = max(0, roomBelow)
+        let top = min(max(above, minimumHeight - pillHeight - bottom), max(0, roomAbove))
+        return EdgeInsets(top: max(top, leastHeight - pillHeight - bottom),
+                          leading: 0, bottom: bottom, trailing: trailing)
     }
 }
 

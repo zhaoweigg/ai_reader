@@ -136,7 +136,14 @@ final class TodaysPortionListenUITests: XCTestCase {
                                                 ("Contents", app.buttons["Contents"]), ("Appearance", app.buttons["Appearance"]),
                                                 ("way back", app.buttons["returnToReading"])]
         for (name, other) in others where other.exists && !other.frame.isEmpty {
-            XCTAssertFalse(player.frame.intersects(other.frame), "\(context): the player \(player.frame) overlaps \(name) \(other.frame)", file: file, line: line)
+            // The way back rests on the player: their rounded edges share 1.5 points, where the player has no buttons.
+            let edge = name == "way back" ? 2.0 : 0
+            XCTAssertFalse(player.frame.insetBy(dx: 0, dy: edge).intersects(other.frame), "\(context): the player \(player.frame) overlaps \(name) \(other.frame)", file: file, line: line)
+        }
+        for button in player.buttons.allElementsBoundByIndex {
+            for pill in ["returnToReading", "dismissReturnPoint"].map({ app.buttons[$0] }) where pill.exists {
+                XCTAssertFalse(button.frame.intersects(pill.frame), "\(context): \(pill.identifier) \(pill.frame) takes touches from the player's \(button.identifier) \(button.frame)", file: file, line: line)
+            }
         }
         // Ask Leaf floats over the reader; it never covers today's stop in the player.
         others = [("Keep listening", app.buttons["portionKeepListening"]), ("Pause there", app.buttons["portionPauseThere"]),
@@ -236,6 +243,14 @@ final class TodaysPortionListenUITests: XCTestCase {
         setReaderOrientation(.landscapeLeft, app: app)
         assertPlayerClear(app, "Scroll paused, way back up, landscape")
         capture("Scroll paused at the stop with the way back, landscape")
+        // The tightest place for the way back: between the header and the tall player. Its X still has 44 points.
+        let area = app.buttons["dismissReturnPoint"].frame
+        print("AREA Scroll landscape, paused at the stop: \(area), label \(app.buttons["returnToReading"].frame)")
+        XCTAssertGreaterThanOrEqual(area.height, 43.5); XCTAssertGreaterThanOrEqual(area.width, 56)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.midX - app.frame.minX, dy: area.minY + 1 - app.frame.minY)).tap()
+        XCTAssertTrue(app.buttons["returnToReading"].waitForNonExistence(timeout: 4), "The top edge of the X closes the way back")
+        XCTAssertTrue(app.buttons["closeBook"].exists)
+        XCTAssertEqual(player(app).value as? String, "Paused at today's stop")
         app.buttons["portionKeepListening"].tap()
         waitForStatus(app, "Listening · past today's stop")
         app.buttons["stopListening"].tap()
